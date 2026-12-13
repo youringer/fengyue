@@ -35,9 +35,7 @@ jobs:
       - name: Build IPA
         run: |
           set -e
-          export PLATFORM=iphoneos
-          export SDKVERSION=9.3
-          export SYSROOT=$HOME/theos/sdks/iPhoneOS9.3.sdk
+          export THEOS=$HOME/theos
           cd ios/FengyueTheos
           make clean || true
           make package
