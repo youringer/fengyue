@@ -5,6 +5,9 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-22.04
@@ -12,27 +15,68 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      # 统一走加速前缀（用户偏好）
-      - name: Install Theos + iOS 9.3 SDK
+      - name: Install Theos toolchain + iOS 9.3 SDK
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq build-essential perl git curl unzip fakeroot
+          sudo apt-get install -y -qq build-essential perl git curl unzip fakeroot python3
           git clone --depth 1 https://v4.gh-proxy.org/https://github.com/theos/theos.git $HOME/theos
           echo "THEOS=$HOME/theos" >> $GITHUB_ENV
           mkdir -p $HOME/theos/sdks
           git clone --depth 1 https://v4.gh-proxy.org/https://github.com/theos/sdks.git /tmp/sdks
           cp -r /tmp/sdks/iPhoneOS9.3.sdk $HOME/theos/sdks/
-          # ldid（假签名工具）
-          curl -fsSL https://v4.gh-proxy.org/https://github.com/ProcursusTeam/ldid/releases/latest/download/ldid_linux_x86_64 -o $HOME/theos/bin/ldid || true
-          chmod +x $HOME/theos/bin/ldid 2>/dev/null || true
+          # theos 自带 darwin cctools + clang 交叉工具链
+          ls $HOME/theos/toolchain/linux/iphoneos/bin/ | head || true
 
-      - name: Build IPA
+      - name: Build native IPA (clang cross-compile)
         run: |
+          set -e
+          export SDK=$HOME/theos/sdks/iPhoneOS9.3.sdk
+          export TC=$HOME/theos/toolchain/linux/iphoneos/bin
+          export PATH="$TC:$PATH"
           cd ios/FengyueTheos
-          make clean || true
-          make package
-          mkdir -p ../out
-          cp packages/*.ipa ../out/ 2>/dev/null || true
+
+          # ldid 假签名工具
+          curl -fsSL https://github.com/ProcursusTeam/ldid/releases/latest/download/ldid_linux_x86_64 -o ldid || \
+            curl -fsSL https://v4.gh-proxy.org/https://github.com/ProcursusTeam/ldid/releases/latest/download/ldid_linux_x86_64 -o ldid || true
+          chmod +x ldid || true
+
+          FLAGS="-isysroot $SDK -miphoneos-version-min=6.0 -arch armv7 -fobjc-abi-version=2 -fobjc-legacy-dispatch -I. -O2"
+          SRCS="main.mm FYAppDelegate.mm FYNetwork.mm FYOfflineStore.mm FYViewControllers.mm FYReaderVC.mm"
+
+          for f in $SRCS; do
+            echo "CC $f"
+            clang++ $FLAGS -c "$f" -o "${f%.mm}.o"
+          done
+
+          clang++ -isysroot $SDK -miphoneos-version-min=6.0 -arch armv7 \
+            -Wl,-syslibroot,$SDK \
+            -L$SDK/usr/lib -framework UIKit -framework Foundation -framework CoreGraphics \
+            *.o -o Fengyue
+
+          ./ldid -S Fengyue || true
+
+          # 打包 IPA
+          rm -rf Payload && mkdir -p Payload/Fengyue.app
+          cp Fengyue Payload/Fengyue.app/Fengyue
+          cat > Payload/Fengyue.app/Info.plist <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+          <key>CFBundleExecutable</key><string>Fengyue</string>
+          <key>CFBundleIdentifier</key><string>com.fengyue.reader</string>
+          <key>CFBundleName</key><string>枫阅</string>
+          <key>CFBundleDisplayName</key><string>枫阅</string>
+          <key>CFBundleVersion</key><string>0.2.0</string>
+          <key>CFBundleShortVersionString</key><string>0.2.0</string>
+          <key>CFBundlePackageType</key><string>APPL</string>
+          <key>LSRequiresIPhoneOS</key><true/>
+          <key>UILaunchImageFile</key><string>Default</string>
+          <key>UISupportedInterfaceOrientations</key><array><string>UIInterfaceOrientationPortrait</string></array>
+          <key>MinimumOSVersion</key><string>6.0</string>
+          </dict></plist>
+          PLIST
+          zip -qr Fengyue.ipa Payload
+          mkdir -p ../out && cp Fengyue.ipa ../out/
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
@@ -46,8 +90,11 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v0.2.0
-          name: 枫阅 IPA
-          body: 枫阅 iOS 版（WebView 壳，兼容 iOS 9+）。基于 site_v5 网页。
+          name: 枫阅 IPA 原生版
+          body: |
+            枫阅 iOS 原生版（Objective-C UIKit，非套壳），兼容 iPhone 4s（iOS 6/9）。
+            功能：书城/搜索/书架/我的四 Tab、原生分页阅读、离线缓存整本书、进度记忆自动跳已读。
+            可越狱机安装。服务器地址在「我的」里配置。
           files: ios/out/*.ipa
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
