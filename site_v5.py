@@ -718,7 +718,19 @@ class Handler(BaseHTTPRequestHandler):
         user = current_user(self)
         pc = self.is_pc()
         try:
-            if path == '/':
+            if path.startswith('/api/'):
+                # 原生 App API 网关：转发到本地后端并原样返回 JSON
+                target = API + path  # /api/v1/... 原样转发到后端
+                if u.query:
+                    target += '?' + u.query
+                req = urllib.request.Request(target, headers={'Authorization': 'Bearer ' + TOKEN})
+                try:
+                    with urllib.request.urlopen(req, timeout=45) as r:
+                        data = r.read()
+                    self.resp(data, ctype='application/json; charset=utf-8')
+                except Exception as ex:
+                    self.resp(json.dumps({'code': -1, 'msg': str(ex)}), ctype='application/json; charset=utf-8', code=502)
+            elif path == '/':
                 self.resp(home(user, pc))
             elif path == '/search':
                 q = qs.get('q', [''])[0].strip()

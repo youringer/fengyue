@@ -38,19 +38,8 @@ static UIColor *FYPaper(void) { return [UIColor colorWithRed:0xF4/255.0 green:0x
 - (void)loadCat
 {
     NSString *q = _selCat == 0 ? @"小说" : [_cats objectAtIndex:_selCat];
-    [FYNetwork get:@"/api/v1/search" params:@{@"keyword": q, @"offset": @"0"}
-           success:^(id json) {
-        NSArray *data = [json objectForKey:@"data"] ?: @[];
-        NSMutableArray *arr = [NSMutableArray array];
-        for (NSDictionary *tab in data) {
-            for (NSDictionary *b in ([tab objectForKey:@"data"] ?: @[])) {
-                NSArray *bds = [b objectForKey:@"book_data"];
-                NSDictionary *bd = (bds.count ? [bds objectAtIndex:0] : nil);
-                if (!bd) bd = b;  // 兼容 book_data 为空
-                if (bd) [arr addObject:bd];
-            }
-        }
-        _books = [arr copy];
+    [FYNetwork search:q success:^(NSArray *books) {
+        _books = [books copy];
         [self.tableView reloadData];
     } failure:^(NSError *e) {
         UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"网络错误" message:[e localizedDescription] delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
@@ -179,18 +168,8 @@ static UIColor *FYPaper(void) { return [UIColor colorWithRed:0xF4/255.0 green:0x
 - (void)searchBarSearchButtonClicked:(UISearchBar *)sb
 {
     [sb resignFirstResponder];
-    [FYNetwork get:@"/api/v1/search" params:@{@"keyword": sb.text, @"offset": @"0"}
-           success:^(id json) {
-        NSMutableArray *arr = [NSMutableArray array];
-        for (NSDictionary *tab in ([json objectForKey:@"data"] ?: @[])) {
-            for (NSDictionary *b in ([tab objectForKey:@"data"] ?: @[])) {
-                NSArray *bds = [b objectForKey:@"book_data"];
-                NSDictionary *bd = (bds.count ? [bds objectAtIndex:0] : nil);
-                if (!bd) bd = b;  // 兼容 book_data 为空
-                if (bd) [arr addObject:bd];
-            }
-        }
-        _results = [arr copy];
+    [FYNetwork search:sb.text success:^(NSArray *books) {
+        _results = [books copy];
         [self.tableView reloadData];
     } failure:^(NSError *e) { /* 静默 */ }];
 }

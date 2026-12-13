@@ -31,6 +31,32 @@ static NSString *gBaseURL = @"http://novel.148368.xyz";
     }];
 }
 
++ (void)search:(NSString *)keyword success:(void (^)(NSArray *))success failure:(void (^)(NSError *))failure
+{
+    [self get:@"/api/v1/search"
+       params:@{@"query": keyword, @"offset": @"0", @"tab_type": @"3", @"count": @"10"}
+      success:^(id json) {
+        NSArray *tabs = [json objectForKey:@"search_tabs"] ?: [[json objectForKey:@"data"] objectForKey:@"search_tabs"] ?: @[];
+        NSArray *books = @[];
+        for (NSDictionary *t in tabs) {
+            if ([[t objectForKey:@"title"] isEqualToString:@"书籍"] ||
+                [[NSString stringWithFormat:@"%@", [t objectForKey:@"tab_type"]] isEqualToString:@"3"]) {
+                books = [t objectForKey:@"data"] ?: @[];
+                break;
+            }
+        }
+        if (!books.count && tabs.count) books = [[tabs objectAtIndex:0] objectForKey:@"data"] ?: @[];
+        NSMutableArray *out = [NSMutableArray array];
+        for (NSDictionary *item in books) {
+            NSArray *bds = [item objectForKey:@"book_data"];
+            NSDictionary *b = bds.count ? [bds objectAtIndex:0] : item;
+            if (b) [out addObject:b];
+        }
+        if (success) success(out);
+      }
+      failure:failure];
+}
+
 + (void)fetchAllChapters:(NSString *)bid
                 progress:(void (^)(NSInteger, NSInteger))progress
                  success:(void (^)(NSArray *, NSString *))success
