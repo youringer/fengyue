@@ -2,6 +2,7 @@ TARGET := Fengyue
 TYPE := APPLICATION
 SDKVERSION := 9.3
 ARCHS := armv7 arm64
+SYSROOT := $(THEOS)/sdks/iPhoneOS9.3.sdk
 
 include $(THEOS)/makefiles/common.mk
 
