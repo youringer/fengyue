@@ -48,14 +48,9 @@ jobs:
             echo "CC $f"
             $CCLD $FLAGS -c "$f" -o "${f%.mm}.o"
           done
-          # 补齐老 SDK 缺失的 liblaunch（创建空 stub tbd，App 不直接调用它）
-          cat > $SDK/usr/lib/liblaunch.tbd <<'TBD'
-          --- !tapi-tbd-v3
-          archs: [ armv7, arm64 ]
-          platform: ios
-          install-name: /usr/lib/system/liblaunch.dylib
-          exports: [ armv7: [], arm64: [] ]
-          TBD
+          # 补齐老 SDK 缺失的 liblaunch：复制一个已有的有效 tbd 改 install-name
+          cp $SDK/usr/lib/system/libcache.tbd $SDK/usr/lib/liblaunch.tbd
+          sed -i '' 's|/usr/lib/system/libcache.dylib|/usr/lib/system/liblaunch.dylib|g' $SDK/usr/lib/liblaunch.tbd 2>/dev/null || true
           # 用老 SDK 自身库链接（Xcode 新 SDK 已移除 armv7）
           $CCLD -isysroot $SDK -miphoneos-version-min=6.0 -arch armv7 \
             -L$SDK/usr/lib \
