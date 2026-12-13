@@ -48,11 +48,17 @@ jobs:
             echo "CC $f"
             $CCLD $FLAGS -c "$f" -o "${f%.mm}.o"
           done
-          # 链接用 Xcode 新 SDK 的完整系统库（老 SDK 缺 liblaunch 等 tbd）
-          XSDK=$(xcrun --sdk iphoneos --show-sdk-path)
+          # 补齐老 SDK 缺失的 liblaunch（创建空 stub tbd，App 不直接调用它）
+          cat > $SDK/usr/lib/liblaunch.tbd <<'TBD'
+          --- !tapi-tbd-v3
+          archs: [ armv7, arm64 ]
+          platform: ios
+          install-name: /usr/lib/system/liblaunch.dylib
+          exports: [ armv7: [], arm64: [] ]
+          TBD
+          # 用老 SDK 自身库链接（Xcode 新 SDK 已移除 armv7）
           $CCLD -isysroot $SDK -miphoneos-version-min=6.0 -arch armv7 \
-            -Wl,-syslibroot,$XSDK \
-            -L$XSDK/usr/lib -L$XSDK/usr/lib/system \
+            -L$SDK/usr/lib \
             -framework UIKit -framework Foundation -framework CoreGraphics \
             *.o -o Fengyue
           # 假签名（Theos 附带的 ldid）
