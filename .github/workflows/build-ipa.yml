@@ -32,16 +32,34 @@ jobs:
           cp -r /tmp/sdks/iPhoneOS9.3.sdk "$HOME/theos/sdks/"
           ls "$HOME/theos/sdks/"
 
-      - name: Build IPA
+      - name: Build IPA (xcode clang + ldid)
         run: |
           set -e
-          export THEOS=$HOME/theos
+          # 用 Theos 的 iOS 9.3 SDK（支持 armv7 / iOS6 老设备）
+          SDK="$HOME/theos/sdks/iPhoneOS9.3.sdk"
+          echo "SDK=$SDK"
+          # 优先用 theos 自带 clang，否则 xcode clang
+          CCLD=$(find $HOME/theos/toolchain -name 'clang++' -type f 2>/dev/null | head -1)
+          if [ -z "$CCLD" ]; then CCLD=$(xcrun -sdk iphoneos -find clang++); fi
+          echo "clang=$CCLD"
           cd ios/FengyueTheos
-          make clean || true
-          make package
-          ls -la packages/
-          mkdir -p ../out
-          cp packages/*.ipa ../out/
+          FLAGS="-isysroot $SDK -miphoneos-version-min=6.0 -arch armv7 -I. -O2 -fobjc-abi-version=2"
+          for f in main.mm FYAppDelegate.mm FYNetwork.mm FYOfflineStore.mm FYViewControllers.mm FYReaderVC.mm; do
+            echo "CC $f"
+            $CCLD $FLAGS -c "$f" -o "${f%.mm}.o"
+          done
+          $CCLD -isysroot $SDK -miphoneos-version-min=6.0 -arch armv7 \
+            -L$SDK/usr/lib -framework UIKit -framework Foundation -framework CoreGraphics \
+            *.o -o Fengyue
+          # 假签名（Theos 附带的 ldid）
+          $HOME/theos/bin/ldid -S Fengyue || ldid -S Fengyue || true
+          # 打包 IPA
+          rm -rf Payload && mkdir -p Payload/Fengyue.app
+          cp Fengyue Payload/Fengyue.app/Fengyue
+          cp Resources/Info.plist Payload/Fengyue.app/Info.plist
+          zip -qr Fengyue.ipa Payload
+          mkdir -p ../out && cp Fengyue.ipa ../out/
+          ls -la ../out/
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
