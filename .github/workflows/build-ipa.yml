@@ -10,65 +10,31 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-22.04
+    runs-on: macos-14
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Install Theos (official installer, includes LLVM toolchain)
+      - name: Install Theos (macOS, includes toolchain)
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq build-essential curl git unzip fakeroot python3 perl
-          # 官方一键安装（含 clang 交叉工具链）
           bash -c "$(curl -fsSL https://raw.githubusercontent.com/theos/theos/master/bin/install-theos)"
           echo "THEOS=$HOME/theos" >> $GITHUB_ENV
-          # 确认交叉 clang 可用
-          find $HOME/theos/toolchain -name 'clang++' -type f | head || true
 
-      - name: Install iOS 9.3 SDK
+      - name: Install iOS 9.3 SDK (for iPhone 4s armv7)
         run: |
           mkdir -p $HOME/theos/sdks
           git clone --depth 1 https://github.com/theos/sdks.git /tmp/sdks
           cp -r /tmp/sdks/iPhoneOS9.3.sdk $HOME/theos/sdks/
 
-      - name: Build native IPA (Theos make)
+      - name: Build IPA
         run: |
           set -e
           cd ios/FengyueTheos
-          # ldid 假签名（Theos toolchain 自带，没有就下载）
-          if ! command -v ldid >/dev/null 2>&1; then
-            curl -fsSL https://github.com/ProcursusTeam/ldid/releases/latest/download/ldid_linux_x86_64 -o $HOME/theos/bin/ldid || true
-            chmod +x $HOME/theos/bin/ldid || true
-          fi
-          export PATH="$HOME/theos/bin:$PATH"
-          # 用 Theos 官方 make（Linux 不支持 application 模板，改用 tool + 手动打包）
           make clean || true
-          make || true
-          # Theos tool 模板产出可执行文件 in .theos/obj
-          BIN=$(find .theos -type f -name 'Fengyue' 2>/dev/null | head -1)
-          if [ -z "$BIN" ]; then echo "BUILD FAILED: no binary"; exit 1; fi
-          ldid -S "$BIN" || true
-
-          rm -rf Payload && mkdir -p Payload/Fengyue.app
-          cp "$BIN" Payload/Fengyue.app/Fengyue
-          cat > Payload/Fengyue.app/Info.plist <<'PLIST'
-          <?xml version="1.0" encoding="UTF-8"?>
-          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0"><dict>
-          <key>CFBundleExecutable</key><string>Fengyue</string>
-          <key>CFBundleIdentifier</key><string>com.fengyue.reader</string>
-          <key>CFBundleName</key><string>枫阅</string>
-          <key>CFBundleDisplayName</key><string>枫阅</string>
-          <key>CFBundleVersion</key><string>0.2.0</string>
-          <key>CFBundleShortVersionString</key><string>0.2.0</string>
-          <key>CFBundlePackageType</key><string>APPL</string>
-          <key>LSRequiresIPhoneOS</key><true/>
-          <key>UISupportedInterfaceOrientations</key><array><string>UIInterfaceOrientationPortrait</string></array>
-          <key>MinimumOSVersion</key><string>6.0</string>
-          </dict></plist>
-          PLIST
-          zip -qr Fengyue.ipa Payload
-          mkdir -p ../out && cp Fengyue.ipa ../out/
+          make package
+          ls -la packages/
+          mkdir -p ../out
+          cp packages/*.ipa ../out/
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4

@@ -1,12 +1,11 @@
 TARGET := Fengyue
-TYPE := TOOL
+TYPE := APPLICATION
 SDKVERSION := 9.3
-ARCHS := armv7
+ARCHS := armv7 arm64
 
 include $(THEOS)/makefiles/common.mk
 
 Fengyue_FILES := main.mm FYAppDelegate.mm FYNetwork.mm FYOfflineStore.mm FYViewControllers.mm FYReaderVC.mm
 Fengyue_FRAMEWORKS := UIKit Foundation CoreGraphics
-Fengyue_LIBRARIES := objc
 
-include $(THEOS_MAKE_PATH)/tool.mk
+include $(THEOS_MAKE_PATH)/application.mk
