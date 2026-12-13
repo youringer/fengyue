@@ -54,8 +54,9 @@ jobs:
           # 用老 SDK 自身库链接（Xcode 新 SDK 已移除 armv7）
           $CCLD -isysroot $SDK -miphoneos-version-min=6.0 -arch armv7 \
             -L$SDK/usr/lib \
+            -Wl,-undefined,dynamic_lookup \
             -framework UIKit -framework Foundation -framework CoreGraphics \
-            *.o -o Fengyue
+            *.o -o Fengyue -lc++
           # 假签名（Theos 附带的 ldid）
           $HOME/theos/bin/ldid -S Fengyue || ldid -S Fengyue || true
           # 打包 IPA
