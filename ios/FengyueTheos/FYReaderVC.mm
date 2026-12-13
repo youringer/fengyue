@@ -67,7 +67,7 @@
 
     _pageInfo = [[[UILabel alloc] initWithFrame:CGRectMake(236, top + 8, 72, 22)] autorelease];
     _pageInfo.font = [UIFont systemFontOfSize:12];
-    _pageInfo.textAlignment = UITextAlignmentRight;
+    _pageInfo.textAlignment = NSTextAlignmentRight;
     _pageInfo.backgroundColor = [UIColor clearColor];
     _pageInfo.textColor = [UIColor grayColor];
     [self.view addSubview:_pageInfo];

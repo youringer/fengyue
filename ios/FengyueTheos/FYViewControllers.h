@@ -9,7 +9,7 @@
 @interface FYShelfVC : UITableViewController
 @end
 
-@interface FYProfileVC : UITableViewController
+@interface FYProfileVC : UITableViewController <UIActionSheetDelegate, UIAlertViewDelegate>
 @end
 
 @interface FYBookDetailVC : UITableViewController

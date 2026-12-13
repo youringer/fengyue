@@ -121,7 +121,7 @@ static UIColor *FYPaper(void) { return [UIColor colorWithRed:0xF4/255.0 green:0x
     UIGraphicsBeginImageContext(CGSizeMake(40, 54));
     [col setFill]; UIRectFill(CGRectMake(0, 0, 40, 54));
     [[UIColor whiteColor] setFill];
-    [[nm substringToIndex:1] drawInRect:CGRectMake(0, 12, 40, 30) withFont:[UIFont boldSystemFontOfSize:22] lineBreakMode:UILineBreakModeClip alignment:UITextAlignmentCenter];
+    [[nm substringToIndex:1] drawInRect:CGRectMake(0, 12, 40, 30) withFont:[UIFont boldSystemFontOfSize:22] lineBreakMode:NSLineBreakByClipping alignment:NSTextAlignmentCenter];
     UIImage *cov = UIGraphicsGetImageFromCurrentImageContext();
     UIGraphicsEndImageContext();
     c.imageView.image = cov;
