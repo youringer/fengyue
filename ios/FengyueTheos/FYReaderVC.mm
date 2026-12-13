@@ -1,0 +1,250 @@
+#import "FYReaderVC.h"
+#import "FYOfflineStore.h"
+#import "FYNetwork.h"
+
+@interface FYReaderVC ()
+- (void)renderPage;
+@end
+
+@implementation FYReaderVC
+{
+    NSString *_bid;
+    NSArray *_chapters;
+    NSInteger _idx;
+    BOOL _offline;
+    UITextView *_text;
+    UILabel *_pageInfo;
+    NSInteger _fontSize;
+    CGFloat _lineSpacing;
+    BOOL _night;
+    NSArray *_paragraphs;
+    NSInteger _page;
+    NSInteger _pagesCount;
+    UIView *_settingsPanel;
+    UIAlertView *_progressAlert;
+}
+
+- (id)initWithBookId:(NSString *)bid chapters:(NSArray *)chapters index:(NSInteger)idx offline:(BOOL)offline
+{
+    self = [super init];
+    if (self) {
+        _bid = [bid copy];
+        _chapters = [chapters retain];
+        _idx = idx;
+        _offline = offline;
+        NSUserDefaults *d = [NSUserDefaults standardUserDefaults];
+        _fontSize = [d integerForKey:@"fy_font"] ?: 18;
+        _lineSpacing = [d floatForKey:@"fy_line"] ?: 1.7;
+        if (_lineSpacing < 1.0) _lineSpacing = 1.7;
+        _night = [d boolForKey:@"fy_night"];
+        _page = 0;
+    }
+    return self;
+}
+
+- (void)viewDidLoad
+{
+    [super viewDidLoad];
+    self.view.backgroundColor = _night ? [UIColor colorWithRed:0.11 green:0.10 blue:0.09 alpha:1] : [UIColor colorWithRed:0.957 green:0.953 blue:0.933 alpha:1];
+    CGFloat top = 0, bottom = 44;
+    if ([[[UIDevice currentDevice] systemVersion] floatValue] >= 7.0) { top = 20; }
+
+    _text = [[UITextView alloc] initWithFrame:CGRectMake(12, top + 34, 296, self.view.bounds.size.height - top - 34 - bottom - 12)];
+    _text.backgroundColor = [UIColor clearColor];
+    _text.editable = NO;
+    _text.scrollEnabled = NO;
+    _text.userInteractionEnabled = NO;
+    _text.font = [UIFont systemFontOfSize:_fontSize];
+    [self.view addSubview:_text];
+
+    UILabel *titleL = [[[UILabel alloc] initWithFrame:CGRectMake(12, top + 8, 220, 22)] autorelease];
+    titleL.text = [[_chapters objectAtIndex:_idx] objectForKey:@"title"] ?: @"正文";
+    titleL.font = [UIFont boldSystemFontOfSize:14];
+    titleL.backgroundColor = [UIColor clearColor];
+    titleL.textColor = _night ? [UIColor lightGrayColor] : [UIColor darkGrayColor];
+    titleL.tag = 10;
+    [self.view addSubview:titleL];
+
+    _pageInfo = [[[UILabel alloc] initWithFrame:CGRectMake(236, top + 8, 72, 22)] autorelease];
+    _pageInfo.font = [UIFont systemFontOfSize:12];
+    _pageInfo.textAlignment = UITextAlignmentRight;
+    _pageInfo.backgroundColor = [UIColor clearColor];
+    _pageInfo.textColor = [UIColor grayColor];
+    [self.view addSubview:_pageInfo];
+
+    // 左右翻页点击
+    UITapGestureRecognizer *tap = [[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(tap:)] autorelease];
+    tap.delegate = self;
+    [self.view addGestureRecognizer:tap];
+    // 左右滑动
+    UISwipeGestureRecognizer *swipeL = [[[UISwipeGestureRecognizer alloc] initWithTarget:self action:@selector(swipeLeft:)] autorelease];
+    swipeL.direction = UISwipeGestureRecognizerDirectionLeft;
+    [self.view addGestureRecognizer:swipeL];
+    UISwipeGestureRecognizer *swipeR = [[[UISwipeGestureRecognizer alloc] initWithTarget:self action:@selector(swipeRight:)] autorelease];
+    swipeR.direction = UISwipeGestureRecognizerDirectionRight;
+    [self.view addGestureRecognizer:swipeR];
+
+    // 底部工具条
+    UIToolbar *bar = [[[UIToolbar alloc] initWithFrame:CGRectMake(0, self.view.bounds.size.height - 44, 320, 44)] autorelease];
+    UIBarButtonItem *back = [[[UIBarButtonItem alloc] initWithTitle:@"目录返回" style:UIBarButtonItemStylePlain target:self action:@selector(back)] autorelease];
+    UIBarButtonItem *space = [[[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemFlexibleSpace target:nil action:nil] autorelease];
+    UIBarButtonItem *set = [[[UIBarButtonItem alloc] initWithTitle:@"设置" style:UIBarButtonItemStylePlain target:self action:@selector(showSettings)] autorelease];
+    UIBarButtonItem *dl = [[[UIBarButtonItem alloc] initWithTitle:@"缓存" style:UIBarButtonItemStylePlain target:self action:@selector(cacheBook)] autorelease];
+    [bar setItems:[NSArray arrayWithObjects:back, space, dl, set, nil]];
+    [self.view addSubview:bar];
+
+    // 准备段落
+    NSString *content = [[_chapters objectAtIndex:_idx] objectForKey:@"content"] ?: @"";
+    NSMutableArray *ps = [NSMutableArray array];
+    for (NSString *line in [content componentsSeparatedByString:@"\n"]) {
+        NSString *t = [line stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+        if (t.length) [ps addObject:t];
+    }
+    _paragraphs = [ps copy];
+
+    // 记录进度
+    [FYOfflineStore setProgress:[[_chapters objectAtIndex:_idx] objectForKey:@"iid"]
+                        forBook:_bid
+                   chapterTitle:[[_chapters objectAtIndex:_idx] objectForKey:@"title"]];
+
+    [self renderPage];
+}
+
+// 按可视区域估算每页字符数
+- (NSInteger)charsPerPage
+{
+    CGFloat h = _text.frame.size.height;
+    CGFloat lineH = _fontSize * _lineSpacing;
+    NSInteger lines = (NSInteger)(h / lineH) - 1;
+    NSInteger cols = (NSInteger)(_text.frame.size.width / (_fontSize * 0.95));
+    return MAX(20, lines * cols);
+}
+
+- (void)renderPage
+{
+    NSInteger cpp = [self charsPerPage];
+    NSInteger start = _page * cpp;
+    if (start >= (NSInteger)[[_paragraphs componentsJoinedByString:@"\n"] length]) { _page = 0; start = 0; }
+    NSString *all = [_paragraphs componentsJoinedByString:@"\n"];
+    NSInteger len = (NSInteger)all.length;
+    NSInteger end = MIN(start + cpp, len);
+    NSString *seg = @"";
+    if (start < len) seg = [all substringWithRange:NSMakeRange(start, end - start)];
+    // 首行缩进
+    seg = [@"\u3000\u3000" stringByAppendingString:seg];
+
+    NSMutableParagraphStyle *ps = [[[NSMutableParagraphStyle alloc] init] autorelease];
+    ps.lineSpacing = (_lineSpacing - 1.0) * _fontSize;
+    ps.firstLineHeadIndent = 0;
+    UIColor *fg = _night ? [UIColor colorWithRed:0.85 green:0.82 blue:0.78 alpha:1] : [UIColor colorWithRed:0.23 green:0.18 blue:0.14 alpha:1];
+    NSDictionary *attrs = [NSDictionary dictionaryWithObjectsAndKeys:
+                           [UIFont systemFontOfSize:_fontSize], UITextAttributeFont,
+                           fg, UITextAttributeTextColor, ps, NSParagraphStyleAttributeName, nil];
+    [_text setAttributedText:[[[NSAttributedString alloc] initWithString:seg attributes:attrs] autorelease]];
+    _pagesCount = MAX(1, (len + cpp - 1) / cpp);
+    _pageInfo.text = [NSString stringWithFormat:@"%d/%d 页", (int)_page + 1, (int)_pagesCount];
+}
+
+- (void)tap:(UITapGestureRecognizer *)g
+{
+    CGPoint p = [g locationInView:self.view];
+    if (p.x < self.view.bounds.size.width / 2) [self prevPage];
+    else [self nextPage];
+}
+- (void)swipeLeft:(id)s { [self nextPage]; }
+- (void)swipeRight:(id)s { [self prevPage]; }
+- (void)nextPage
+{
+    if (_page + 1 < _pagesCount) { _page++; [self renderPage]; }
+    else if (_idx + 1 < (NSInteger)_chapters.count) {
+        _idx++; _page = 0;
+        [self loadChapterAtIndex:_idx];
+    }
+}
+- (void)prevPage
+{
+    if (_page > 0) { _page--; [self renderPage]; }
+    else if (_idx > 0) {
+        _idx--; _page = 0;
+        [self loadChapterAtIndex:_idx];
+    }
+}
+- (void)loadChapterAtIndex:(NSInteger)i
+{
+    NSDictionary *c = [_chapters objectAtIndex:i];
+    NSString *content = [c objectForKey:@"content"] ?: @"";
+    NSMutableArray *ps = [NSMutableArray array];
+    for (NSString *line in [content componentsSeparatedByString:@"\n"]) {
+        NSString *t = [line stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+        if (t.length) [ps addObject:t];
+    }
+    [_paragraphs release];
+    _paragraphs = [ps copy];
+    ((UILabel *)[self.view viewWithTag:10]).text = [c objectForKey:@"title"] ?: @"正文";
+    [FYOfflineStore setProgress:[c objectForKey:@"iid"] forBook:_bid chapterTitle:[c objectForKey:@"title"]];
+    [self renderPage];
+}
+
+- (void)showSettings
+{
+    UIActionSheet *s = [[[UIActionSheet alloc] initWithTitle:@"阅读设置"
+                            delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
+                            otherButtonTitles:@"字号 -", @"字号 +", @"行距切换", @"夜间/日间", nil] autorelease];
+    s.tag = 1;
+    [s showInView:self.view];
+}
+
+- (void)actionSheet:(UIActionSheet *)s clickedButtonAtIndex:(NSInteger)b
+{
+    if (s.tag == 1) {
+        NSUserDefaults *d = [NSUserDefaults standardUserDefaults];
+        if (b == 0) { _fontSize = MAX(12, _fontSize - 2); [d setInteger:_fontSize forKey:@"fy_font"]; }
+        else if (b == 1) { _fontSize = MIN(30, _fontSize + 2); [d setInteger:_fontSize forKey:@"fy_font"]; }
+        else if (b == 2) { _lineSpacing = _lineSpacing > 1.8 ? 1.4 : (_lineSpacing < 1.6 ? 1.9 : 1.7); [d setFloat:_lineSpacing forKey:@"fy_line"]; }
+        else if (b == 3) { _night = !_night; [d setBool:_night forKey:@"fy_night"]; }
+        else return;
+        [d synchronize];
+        self.view.backgroundColor = _night ? [UIColor colorWithRed:0.11 green:0.10 blue:0.09 alpha:1] : [UIColor colorWithRed:0.957 green:0.953 blue:0.933 alpha:1];
+        [self renderPage];
+    } else if (s.tag == 2 && b == 0) {
+        _progressAlert = [[UIAlertView alloc] initWithTitle:@"正在缓存" message:@"0/0 章" delegate:nil cancelButtonTitle:nil otherButtonTitles:nil];
+        [_progressAlert show];
+        [FYNetwork fetchAllChapters:_bid
+                           progress:^(NSInteger done, NSInteger total) {
+            [_progressAlert setMessage:[NSString stringWithFormat:@"%d/%d 章", (int)done, (int)total]];
+        } success:^(NSArray *chapters, NSString *title) {
+            [_progressAlert dismissWithClickedButtonIndex:0 animated:YES];
+            [FYOfflineStore saveBook:_bid title:title chapters:chapters];
+            UIAlertView *a = [[[UIAlertView alloc] initWithTitle:@"缓存完成" message:[NSString stringWithFormat:@"《%@》共 %lu 章，断网也可阅读", title, (unsigned long)chapters.count] delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil] autorelease];
+            [a show];
+        } failure:^(NSError *e) {
+            [_progressAlert dismissWithClickedButtonIndex:0 animated:YES];
+            UIAlertView *a = [[[UIAlertView alloc] initWithTitle:@"缓存失败" message:[e localizedDescription] delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil] autorelease];
+            [a show];
+        }];
+    }
+}
+
+- (void)cacheBook
+{
+    if (_offline) {
+        UIAlertView *a = [[[UIAlertView alloc] initWithTitle:@"已缓存" message:@"这本书已在离线缓存中" delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil] autorelease];
+        [a show];
+        return;
+    }
+    UIActionSheet *s = [[[UIActionSheet alloc] initWithTitle:@"缓存整本书到本地？\n缓存后断网也能阅读"
+                            delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
+                            otherButtonTitles:@"缓存全书", nil] autorelease];
+    s.tag = 2;
+    [s showInView:self.view];
+}
+
+- (void)dealloc
+{
+    [_bid release]; [_chapters release]; [_paragraphs release]; [_text release]; [_settingsPanel release]; [_progressAlert release];
+    [super dealloc];
+}
+
+- (void)back { [self.navigationController popViewControllerAnimated:YES]; }
+- (void)viewWillAppear:(BOOL)a { [super viewWillAppear:a]; self.navigationController.navigationBarHidden = YES; }
+@end
