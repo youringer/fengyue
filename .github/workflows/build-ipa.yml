@@ -1,0 +1,53 @@
+name: Build Fengyue IPA
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # 统一走加速前缀（用户偏好）
+      - name: Install Theos + iOS 9.3 SDK
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq build-essential perl git curl unzip fakeroot
+          git clone --depth 1 https://v4.gh-proxy.org/https://github.com/theos/theos.git $HOME/theos
+          echo "THEOS=$HOME/theos" >> $GITHUB_ENV
+          mkdir -p $HOME/theos/sdks
+          git clone --depth 1 https://v4.gh-proxy.org/https://github.com/theos/sdks.git /tmp/sdks
+          cp -r /tmp/sdks/iPhoneOS9.3.sdk $HOME/theos/sdks/
+          # ldid（假签名工具）
+          curl -fsSL https://v4.gh-proxy.org/https://github.com/ProcursusTeam/ldid/releases/latest/download/ldid_linux_x86_64 -o $HOME/theos/bin/ldid || true
+          chmod +x $HOME/theos/bin/ldid 2>/dev/null || true
+
+      - name: Build IPA
+        run: |
+          cd ios/FengyueTheos
+          make clean || true
+          make package
+          mkdir -p ../out
+          cp packages/*.ipa ../out/ 2>/dev/null || true
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Fengyue-IPA
+          path: ios/out/*.ipa
+          if-no-files-found: error
+
+      - name: Create Release
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v0.2.0
+          name: 枫阅 IPA
+          body: 枫阅 iOS 版（WebView 壳，兼容 iOS 9+）。基于 site_v5 网页。
+          files: ios/out/*.ipa
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

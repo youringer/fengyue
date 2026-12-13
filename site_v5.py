@@ -1,0 +1,867 @@
+# -*- coding: utf-8 -*-
+"""枫阅 v2 — 番茄小说网页端。iPhone4s/iOS6 + PC 双端。
+新增：账户注册登录、首页推荐、PC 独立 UI。
+端口 8091。后端 fanqie-lite-api:18921。
+"""
+import os
+import re
+import json
+import html
+import time
+import asyncio
+import hashlib
+import secrets
+import zipfile
+import threading
+import urllib.request
+import urllib.parse
+import urllib.error
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+PORT = 8091
+API = 'http://127.0.0.1:18921'
+BASE = os.path.dirname(os.path.abspath(__file__))
+DL_DIR = os.path.join(BASE, 'downloads')
+AUDIO_DIR = os.path.join(BASE, 'audio')
+USERS_FILE = os.path.join(BASE, 'users.json')
+os.makedirs(DL_DIR, exist_ok=True)
+os.makedirs(AUDIO_DIR, exist_ok=True)
+VOICES = {'xiaoxiao': 'zh-CN-XiaoxiaoNeural', 'yunxi': 'zh-CN-YunxiNeural',
+          'xiaoyi': 'zh-CN-XiaoyiNeural'}
+JOBS = {}
+JLOCK = threading.Lock()
+SESSIONS = {}  # token -> username
+
+TOKEN = open(os.path.join(BASE, 'token.txt'), encoding='utf-8').read().strip() \
+    if os.path.exists(os.path.join(BASE, 'token.txt')) else 'fengyue2026'
+
+
+def api(path, **params):
+    url = API + path
+    if params:
+        url += '?' + urllib.parse.urlencode(params)
+    req = urllib.request.Request(url, headers={'Authorization': 'Bearer ' + TOKEN})
+    try:
+        with urllib.request.urlopen(req, timeout=45) as r:
+            obj = json.load(r)
+        if obj.get('code') not in (0, 200, None):
+            return None
+        return obj.get('data') if obj.get('data') is not None else obj
+    except Exception:
+        return None
+
+
+# ===== 账户 =====
+def load_users():
+    try:
+        with open(USERS_FILE, encoding='utf-8') as f:
+            return json.load(f)
+    except Exception:
+        return {}
+
+
+def save_users(u):
+    with open(USERS_FILE, 'w', encoding='utf-8') as f:
+        json.dump(u, f, ensure_ascii=False)
+
+
+def pw_hash(pw, salt):
+    return hashlib.sha256((salt + pw).encode('utf-8')).hexdigest()
+
+
+def current_user(handler):
+    ck = handler.headers.get('Cookie', '')
+    for part in ck.split(';'):
+        part = part.strip()
+        if part.startswith('fy_sess='):
+            return SESSIONS.get(part.split('=', 1)[1], '')
+    return ''
+
+
+# ===== TTS =====
+def tts_generate(text, key, voice='xiaoxiao'):
+    path = os.path.join(AUDIO_DIR, key + '.mp3')
+    if os.path.isfile(path) and os.path.getsize(path) > 0:
+        return path
+    text = text[:4000]
+    try:
+        import edge_tts
+        async def _gen():
+            c = edge_tts.Communicate(text, VOICES.get(voice, VOICES['xiaoxiao']))
+            await c.save(path)
+        asyncio.run(_gen())
+        return path if os.path.isfile(path) and os.path.getsize(path) > 0 else None
+    except Exception:
+        return None
+
+
+def safe_name(s):
+    return re.sub(r'[\\/:*?"<>|\r\n]', '_', str(s)).strip()[:80]
+
+
+# ===== 手机 CSS（iOS6 兼容）=====
+CSS = '''
+body{margin:0;padding:0;font-family:-webkit-system-font,"Helvetica Neue",Helvetica,Arial,sans-serif;
+ background:#F4F3EF;color:#262522;font-size:15px;-webkit-text-size-adjust:100%;}
+header{background:#EF5038;color:#fff;padding:13px 14px;box-shadow:0 1px 3px rgba(90,58,38,.25);}
+header a{color:#fff;text-decoration:none;}
+header h1{margin:0;font-size:19px;font-weight:bold;letter-spacing:2px;}
+header .sub{font-size:11px;opacity:.85;letter-spacing:1px;margin-top:2px;}
+.wrap{padding:12px 12px 68px;min-height:420px;}
+form.search{display:block;margin:0 0 14px 0;}
+form.search input[type=text]{width:64%;padding:11px 12px;border:1px solid #e0d3c6;border-radius:9px 0 0 9px;
+ font-size:15px;background:#fff;color:#262522;-webkit-appearance:none;box-sizing:border-box;}
+form.search input[type=submit]{width:32%;padding:11px 0;border:0;border-radius:0 9px 9px 0;
+ background:#D9412A;color:#fff;font-size:15px;font-weight:bold;-webkit-appearance:none;box-sizing:border-box;}
+ul.list{list-style:none;margin:0;padding:0;}
+ul.list li{margin:0 0 9px 0;}
+ul.list li a{display:block;background:#fff;border:1px solid #E7E2D8;border-radius:11px;
+ padding:12px 13px;text-decoration:none;color:#262522;-webkit-tap-highlight-color:rgba(185,138,106,.3);}
+.ttl{font-size:15px;font-weight:bold;word-break:break-all;line-height:1.4;}
+.meta{font-size:12px;color:#a08e80;margin-top:5px;}
+.pages{margin:16px 0;text-align:center;font-size:14px;}
+.pages a{display:inline-block;background:#fff;border:1px solid #d8cabc;border-radius:8px;
+ padding:8px 16px;margin:0 5px;text-decoration:none;color:#8A6A52;}
+.empty{text-align:center;color:#a08e80;padding:40px 0;}
+.art{background:#fff;border:1px solid #E7E2D8;border-radius:11px;padding:15px;}
+.art h2{font-size:19px;margin:0 0 5px 0;color:#262522;line-height:1.35;}
+.art .body{font-size:17px;line-height:1.9;color:#3a2d24;word-break:break-all;}
+.art .body p{margin:0 0 1em 0;text-indent:2em;}
+.nav{display:block;background:#EF5038;color:#fff;text-align:center;padding:12px;
+ border-radius:9px;text-decoration:none;margin-top:12px;font-size:15px;}
+.tip{font-size:12px;color:#a08e80;text-align:center;padding:11px;line-height:1.6;}
+.fav{display:block;text-align:center;color:#D9412A;font-size:14px;padding:11px;
+ text-decoration:none;border:1px solid #e6d5c8;border-radius:9px;background:#fff;margin-top:11px;}
+.section-title{font-size:13px;color:#8a7668;margin:16px 2px 8px;font-weight:bold;letter-spacing:1px;}
+.tabbar{position:fixed;bottom:0;left:0;right:0;height:56px;background:#fff;
+ border-top:1px solid #E7E2D8;display:-webkit-box;-webkit-box-orient:horizontal;z-index:10;}
+.tabbar a{-webkit-box-flex:1;display:block;text-align:center;text-decoration:none;color:#a08e80;
+ padding:8px 0 4px;font-size:11px;}
+.tabbar a.on{color:#D9412A;}
+.tabbar .ti{font-size:22px;line-height:1.1;display:block;font-weight:bold;}
+.bookcard{display:-webkit-box;-webkit-box-align:center;padding:12px;}
+.cover{width:52px;height:70px;border-radius:5px;margin-right:12px;display:-webkit-box;
+ -webkit-box-align:center;-webkit-box-pack:center;color:#fff;font-size:20px;font-weight:bold;
+ box-shadow:0 2px 5px rgba(90,58,38,.2);-webkit-box-flex:0;}
+.binfo{-webkit-box-flex:1;overflow:hidden;}
+.readset{background:#fff;border:1px solid #E7E2D8;border-radius:11px;padding:12px;margin-top:12px;}
+.readset .row{display:-webkit-box;-webkit-box-align:center;-webkit-box-pack:justify;padding:6px 0;}
+.readset .row span{font-size:14px;color:#8A6A52;}
+.readset .btns a{display:inline-block;padding:5px 12px;margin:0 3px;border:1px solid #d8cabc;
+ border-radius:7px;text-decoration:none;color:#8A6A52;font-size:13px;}
+.readset .btns a.sel{background:#D9412A;color:#fff;border-color:#D9412A;}
+.rec-card{background:#fff;border:1px solid #E7E2D8;border-radius:11px;padding:12px;margin-bottom:9px;}
+.userbar{background:#fff;border:1px solid #E7E2D8;border-radius:11px;padding:12px;margin-bottom:12px;font-size:14px;}
+.userbar a{color:#D9412A;text-decoration:none;margin-left:8px;}
+input.field{width:92%;padding:11px;border:1px solid #d8cabc;border-radius:8px;font-size:15px;
+ margin-bottom:10px;-webkit-appearance:none;box-sizing:border-box;}
+
+/* fqapp style */
+.chips{white-space:nowrap;overflow-x:auto;margin:6px 0 16px;padding-bottom:4px;}
+.chips .chip{display:inline-block;padding:7px 15px;margin:0 6px 0 0;background:#fff;
+ border:1px solid #E7E2D8;border-radius:18px;color:#8A6A52;text-decoration:none;font-size:13px;}
+.bcard{display:-webkit-box;-webkit-box-align:center;background:#fff;border:1px solid #E7E2D8;
+ border-radius:12px;padding:10px;margin-bottom:9px;text-decoration:none;color:#262522;}
+.bcov{width:46px;height:62px;border-radius:6px;margin-right:12px;color:#fff;font-size:19px;
+ font-weight:bold;display:-webkit-box;-webkit-box-align:center;-webkit-box-pack:center;}
+.bmeta b{font-size:15px;} .bmeta small{display:block;font-size:12px;color:#a08e80;margin-top:5px;}
+ul.list li a.bookrow{display:-webkit-box;-webkit-box-align:center;padding:10px 12px;}
+ul.list li a.bookrow .ttl,ul.list li a.bookrow .meta{display:block;}
+body.night{background:#1c1a18;color:#c9bfb5;}
+body.night header{background:#2e2822;}
+body.night .art,body.night .readset,body.night .tabbar,body.night .rec-card,body.night .userbar{background:#2b2723;border-color:#3d362e;}
+body.night .art .body,body.night .ttl,body.night .art h2{color:#d9cfc4;}
+body.night ul.list li a{background:#2b2723;border-color:#3d362e;}
+@media (max-width:320px){header h1{font-size:17px;} .art .body{font-size:16px;}}
+'''
+
+JS = '''
+function getFavs(){try{return JSON.parse(localStorage.getItem('fy_favs')||'[]');}catch(e){return [];}}
+function saveFavs(a){try{localStorage.setItem('fy_favs',JSON.stringify(a));}catch(e){}}
+function toggleFav(id,name){var a=getFavs(),found=false,n=[];for(var i=0;i<a.length;i++){if(a[i].id==id){found=true;}else{n.push(a[i]);}}if(!found){n.push({id:id,name:name});}saveFavs(n);renderFav(id);}
+function renderFav(id){var el=document.getElementById('favbtn');if(!el)return;var a=getFavs(),has=false;for(var i=0;i<a.length;i++){if(a[i].id==id)has=true;}el.innerHTML=has?'已加入书架 (点击移除)':'加入书架';}
+function loadShelf(){var a=getFavs(),box=document.getElementById('shelf');if(!box)return;if(a.length==0){box.innerHTML='<div class="empty">书架还是空的<br>搜索小说后点「加入书架」即可收藏</div>';return;}var colors=['#D9412A','#EF5038','#8a9a6a','#7a8fa8','#a8829a','#a8945a'];var h='<ul class="list">';for(var i=0;i<a.length;i++){var c=colors[i%colors.length];var nm=a[i].name||'未命名';h+='<li><a href="/book/'+a[i].id+'"><div class="bookcard"><div class="cover" style="background:'+c+'">'+nm.substring(0,1)+'</div><div class="binfo"><div class="ttl">'+nm+'</div><div class="meta">点击进入目录 →</div></div></div></a></li>';}box.innerHTML=h+'</ul>';}
+var FONTS=[15,17,19,21,23],LINES=[1.6,1.9,2.2];
+function getRead(){try{var o=JSON.parse(localStorage.getItem('fy_read')||'{}');return {font:o.font||1,line:o.line||1,night:o.night||0};}catch(e){return {font:1,line:1,night:0};}}
+function saveRead(o){try{localStorage.setItem('fy_read',JSON.stringify(o));}catch(e){}}
+function applyRead(){var o=getRead(),b=document.getElementById('rbody');if(b){b.style.fontSize=FONTS[o.font]+'px';b.style.lineHeight=LINES[o.line];}if(o.night){document.body.className='night';}else{document.body.className='';}var fs=document.getElementById('fs'+(o.font+1));if(fs)fs.className='sel';var ls=document.getElementById('ls'+(o.line+1));if(ls)ls.className='sel';var nb=document.getElementById('nightbtn');if(nb)nb.className=o.night?'sel':'';}
+function setFont(n){var o=getRead();o.font=n;saveRead(o);applyRead();}
+function setLine(n){var o=getRead();o.line=n;saveRead(o);applyRead();}
+function toggleNight(){var o=getRead();o.night=o.night?0:1;saveRead(o);applyRead();}
+// 离线缓存：把章节正文存 localStorage，断网也能读
+function cacheChapter(bid,iid,title,body){try{var k='fy_offline';var o=JSON.parse(localStorage.getItem(k)||'{}');o[bid]=o[bid]||{};o[bid][iid]={t:title,b:body,at:Date.now()};localStorage.setItem(k,JSON.stringify(o));return true;}catch(e){return false;}}
+function getCached(bid){try{return (JSON.parse(localStorage.getItem('fy_offline')||'{}')[bid])||{};}catch(e){return {};}}
+function delCached(bid,iid){try{var o=JSON.parse(localStorage.getItem('fy_offline')||'{}');if(o[bid]){delete o[bid][iid];localStorage.setItem('fy_offline',JSON.stringify(o));}}catch(e){}}
+function renderOffline(){var box=document.getElementById('offlinebox');if(!box)return;var books=JSON.parse(localStorage.getItem('fy_offline')||'{}');var keys=Object.keys(books);if(!keys.length){box.innerHTML='<div class="empty">还没有缓存章节<br>阅读时点「缓存本章」即可离线阅读</div>';return;}var h='';for(var b=0;b<keys.length;b++){var bid=keys[b],chs=books[bid],cs=Object.keys(chs);h+='<div class="section-title">书 '+bid+' · '+cs.length+' 章已缓存</div><ul class="list">';for(var c=0;c<cs.length;c++){var ch=chs[cs[c]];h+='<li><a href="javascript:showCached(\''+bid+'\',\''+cs[c]+'\')"><div class="ttl">'+ch.t+'</div><div class="meta">点击离线阅读</div></a></li>';}h+='</ul>';}box.innerHTML=h;}
+function showCached(bid,iid){var ch=getCached(bid)[iid];if(!ch)return;var box=document.getElementById('offlinebox');box.innerHTML='<div class="art"><h2>'+ch.t+'</h2><div class="body" id="rbody">'+ch.b+'</div></div><a class="nav" href="javascript:renderOffline()">← 返回缓存列表</a>';applyRead();}
+window.onload=function(){applyRead();var b=document.body;if(b.getAttribute('data-tab')){var el=document.getElementById('tab-'+b.getAttribute('data-tab'));if(el)el.className='on';}if(b.getAttribute('data-offline'))renderOffline();};
+'''
+
+# ===== PC 独立 CSS（宽屏专用，侧边栏布局）=====
+PC_CSS = '''
+*{box-sizing:border-box;}
+body{background:#F4F3EF;font-family:"Helvetica Neue",Helvetica,Arial,"Microsoft YaHei",sans-serif;color:#262522;font-size:15px;}
+.pc-app{display:flex;min-height:100vh;}
+.pc-side{width:230px;background:#EF5038;color:#fff;flex-shrink:0;padding:24px 0;position:sticky;top:0;height:100vh;}
+.pc-side h1{font-size:24px;margin:0 0 4px 24px;letter-spacing:3px;}
+.pc-side .sub{font-size:11px;opacity:.8;margin:0 0 28px 25px;letter-spacing:2px;}
+.pc-side a{display:block;color:#fff;text-decoration:none;padding:13px 26px;font-size:15px;}
+.pc-side a:hover,.pc-side a.on{background:rgba(255,255,255,.18);}
+.pc-side .user{margin:24px 18px 0;padding:14px;border-top:1px solid rgba(255,255,255,.3);font-size:13px;}
+.pc-side .user a{display:inline;color:#ffe;padding:0 4px;text-decoration:underline;}
+.pc-main{flex:1;padding:28px 40px;max-width:1100px;}
+.pc-head{font-size:22px;color:#262522;margin:0 0 20px;border-bottom:2px solid #e0d3c6;padding-bottom:12px;}
+.pc-search{display:flex;margin-bottom:26px;}
+.pc-search input[type=text]{flex:1;padding:14px 18px;border:1px solid #d8cabc;border-radius:10px 0 0 10px;font-size:16px;border-right:0;}
+.pc-search input[type=submit]{width:110px;padding:14px;border:0;border-radius:0 10px 10px 0;background:#D9412A;color:#fff;font-size:16px;font-weight:bold;cursor:pointer;}
+.pc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:18px;}
+.pc-card{background:#fff;border:1px solid #E7E2D8;border-radius:12px;padding:18px;text-decoration:none;color:#262522;
+ box-shadow:0 2px 8px rgba(90,58,38,.06);transition:transform .15s;}
+.pc-card:hover{transform:translateY(-3px);box-shadow:0 6px 18px rgba(90,58,38,.14);}
+.pc-card .t{font-size:16px;font-weight:bold;color:#262522;margin-bottom:8px;}
+.pc-card .m{font-size:12px;color:#a08e80;}
+.pc-art{background:#fff;border:1px solid #E7E2D8;border-radius:12px;padding:28px 34px;max-width:820px;line-height:2;}
+.pc-art h2{font-size:24px;color:#262522;margin:0 0 16px;}
+.pc-art .body{font-size:18px;line-height:2.1;}
+.pc-art .body p{text-indent:2em;margin:0 0 1em;}
+.pc-btn{display:inline-block;background:#EF5038;color:#fff;text-decoration:none;padding:11px 22px;
+ border-radius:8px;margin:10px 8px 0 0;font-size:15px;}
+.pc-btn.red{background:#D9412A;} .pc-btn.gray{background:#8A6A52;}
+.pc-form{max-width:420px;background:#fff;border:1px solid #E7E2D8;border-radius:12px;padding:28px;}
+.pc-form input{width:100%;padding:12px 14px;border:1px solid #d8cabc;border-radius:8px;font-size:15px;margin-bottom:14px;}
+.pc-set{background:#fff;border:1px solid #E7E2D8;border-radius:12px;padding:18px;margin:16px 0;max-width:820px;}
+.pc-set a{display:inline-block;padding:7px 16px;border:1px solid #d8cabc;border-radius:7px;
+ text-decoration:none;color:#8A6A52;margin:0 4px;font-size:14px;}
+.pc-set a.sel{background:#D9412A;color:#fff;border-color:#D9412A;}
+@media(max-width:760px){.pc-side{width:100%;height:auto;position:static;} .pc-app{display:block;} .pc-main{padding:18px;}}
+'''
+
+
+def page(title, body, tab='', user='', pc=False):
+    if pc:
+        return pc_page(title, body, tab, user)
+    userbar = ''
+    if user:
+        userbar = (f'<div class="userbar">👤 {html.escape(user)}'
+                   f'<a href="/logout">退出</a></div>')
+    else:
+        userbar = ('<div class="userbar">游客模式 · '
+                   f'<a href="/login">登录</a><a href="/register">注册</a></div>')
+    return f'''<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>{html.escape(title)}</title><style>{CSS}</style><script>{JS}</script></head>
+<body data-tab="{tab}"><header><a href="/"><h1>枫阅</h1><div class="sub">FENGYUE · 阅读</div></a></header>
+<div class="wrap">{userbar}{body}</div>
+<div class="tabbar">
+<a id="tab-shelf" href="/shelf"><span class="ti">架</span>书架</a>
+<a id="tab-search" href="/"><span class="ti">搜</span>搜索</a>
+<a id="tab-app" href="/app"><span class="ti">我</span>更多</a>
+</div></body></html>'''
+
+
+def pc_page(title, body, tab, user):
+    nav = [('', '首页'), ('/search?q=%E5%B0%8F%E8%AF%B4', '书城'),
+           ('/shelf', '我的书架'), ('/history', '阅读历史'), ('/settings', '阅读设置')]
+    links = ''
+    for href, name in nav:
+        cls = ' class="on"' if (href == '' and tab == 'search') or (href and tab and href.startswith('/' + tab)) else ''
+        links += f'<a{href and " href=" + chr(34) + href + chr(34) or ""}{cls}>{name}</a>'
+    if user:
+        ubar = f'<div class="user">👤 {html.escape(user)}<br><a href="/logout">退出登录</a></div>'
+    else:
+        ubar = '<div class="user"><a href="/login">登录</a> · <a href="/register">注册</a></div>'
+    return f'''<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>{html.escape(title)} - 枫阅</title>
+<style>{PC_CSS}</style><script>{JS}</script></head>
+<body data-tab="{tab}"><div class="pc-app">
+<div class="pc-side"><h1>枫阅</h1><div class="sub">FENGYUE READER</div>
+{links}{ubar}</div>
+<div class="pc-main">{body}</div>
+</div></body></html>'''
+
+
+def make_epub(title, chapters, path):
+    """每章一个独立 XHTML，完整目录 + 章内上一章/下一章/返回目录。"""
+    esc = html.escape
+    uid = 'fengyue-' + str(abs(hash(title)))
+    n = max(1, len(chapters))
+    container = '''<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>'''
+    css = '''body{font-family:"Noto Serif CJK SC","Songti SC",serif;line-height:1.9;margin:1.2em 1em;}h2{font-size:1.3em;margin:0 0 1em;}p{margin:0 0 0.8em;text-indent:2em;}.navlink{display:block;margin:1.5em 0 0.3em;color:#D9412A;text-decoration:none;}ol li{margin:0.4em 0;}a{color:#D9412A;text-decoration:none;}'''
+    manifest = ['<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>',
+                '<item id="css" href="style.css" media-type="text/css"/>']
+    spine = []
+    for i in range(n):
+        cid = f'c{i + 1}'
+        manifest.append(f'<item id="{cid}" href="{cid}.xhtml" media-type="application/xhtml+xml"/>')
+        spine.append(f'<itemref idref="{cid}"/>')
+    opf = ('<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" '
+           f'unique-identifier="uid"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/">'
+           f'<dc:title>{esc(title)}</dc:title><dc:creator>枫阅</dc:creator>'
+           f'<dc:identifier id="uid">{uid}</dc:identifier><dc:language>zh-CN</dc:language>'
+           f'</metadata><manifest>{"".join(manifest)}</manifest><spine>{"".join(spine)}</spine></package>')
+    toc = ''.join(f'<li><a href="c{i + 1}.xhtml">{esc(ct)}</a></li>' for i, (ct, _) in enumerate(chapters))
+    nav = ('<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>目录</title>'
+           '<link rel="stylesheet" type="text/css" href="style.css"/></head><body><h1>目录</h1>'
+           f'<ol>{toc}</ol></body></html>')
+    with zipfile.ZipFile(path, 'w', zipfile.ZIP_DEFLATED) as z:
+        z.writestr('mimetype', 'application/epub+zip', compress_type=zipfile.ZIP_STORED)
+        z.writestr('META-INF/container.xml', container)
+        z.writestr('OEBPS/content.opf', opf)
+        z.writestr('OEBPS/nav.xhtml', nav)
+        z.writestr('OEBPS/style.css', css)
+        for i, (ct, body) in enumerate(chapters):
+            cid = f'c{i + 1}'
+            paras = ''.join(f'<p>{esc(l.strip())}</p>' for l in (body or '').splitlines() if l.strip())
+            links = '<a class="navlink" href="nav.xhtml">← 返回目录</a>'
+            if i > 0:
+                links += f'<a class="navlink" href="c{i}.xhtml">← 上一章</a>'
+            if i < n - 1:
+                links += f'<a class="navlink" href="c{i + 2}.xhtml">下一章 →</a>'
+            page_html = ('<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><head>'
+                         f'<title>{esc(ct)}</title><link rel="stylesheet" type="text/css" href="style.css"/>'
+                         f'</head><body><h2>{esc(ct)}</h2>{paras}{links}</body></html>')
+            z.writestr(f'OEBPS/{cid}.xhtml', page_html)
+
+
+def build_download(bid):
+    with JLOCK:
+        job = JOBS.get(str(bid))
+    if not job:
+        return
+    try:
+        info = api(f'/api/v1/books/{bid}') or {}
+        title = info.get('title') or info.get('book_name') or str(bid)
+        d = api(f'/api/v1/books/{bid}/directory') or {}
+        ids = [str(x.get('item_id')) for x in (d.get('item_data_list') or []) if x.get('item_id')]
+        total = len(ids)
+        with JLOCK:
+            job.update(title=title, total=total, status='running')
+        chapters = []
+        for i in range(0, total, 80):
+            batch = ids[i:i + 80]
+            full = api('/api/v1/chapters/full', book_id=bid, item_ids=','.join(batch)) or {}
+            infos = full.get('item_infos') or {}
+            for cid in batch:
+                c = infos.get(cid) or {}
+                chapters.append((c.get('title') or '未命名', (c.get('content') or '').replace('\r', '')))
+            with JLOCK:
+                job['done'] = min(i + 80, total)
+        safe = safe_name(title)
+        fname = safe + '.txt'
+        with open(os.path.join(DL_DIR, fname), 'w', encoding='utf-8') as f:
+            f.write(f'{title}\n（枫阅导出）\n' + ''.join(f'\n\n{ct}\n\n{bd}\n' for ct, bd in chapters))
+        ename = safe + '.epub'
+        make_epub(title, chapters, os.path.join(DL_DIR, ename))
+        with JLOCK:
+            job.update(status='done', file=fname, epub=ename, size=os.path.getsize(os.path.join(DL_DIR, fname)))
+    except Exception as e:
+        with JLOCK:
+            job.update(status='error', error=str(e)[:100])
+
+
+def download_page(bid, user='', pc=False):
+    with JLOCK:
+        job = JOBS.get(str(bid))
+        if not job:
+            job = {'status': 'queued', 'done': 0, 'total': 0, 'title': '准备中'}
+            JOBS[str(bid)] = job
+        status = dict(job)
+    f = status.get('file')
+    if f and not os.path.isfile(os.path.join(DL_DIR, f)):
+        with JLOCK:
+            JOBS[str(bid)] = {'status': 'queued', 'done': 0, 'total': 0, 'title': '准备中'}
+        status = dict(JOBS[str(bid)])
+    if status['status'] in ('queued', 'none'):
+        threading.Thread(target=build_download, args=(bid,), daemon=True).start()
+    if status['status'] == 'done' and status.get('file'):
+        q = urllib.parse.quote(status['file'])
+        eq = urllib.parse.quote(status.get('epub', ''))
+        body = (f'<div class="art"><h2>{html.escape(status["title"])}</h2></div>'
+                f'<a class="nav" href="/dl/{eq}" style="background:#D9412A">下载 EPUB（图书 App 打开）</a>'
+                f'<a class="nav" href="/dl/{q}">下载 TXT</a>'
+                f'<a class="nav" href="/book/{bid}" style="background:#8A6A52">返回目录</a>')
+    elif status['status'] == 'error':
+        body = f'<div class="empty">下载失败：{html.escape(status.get("error", ""))}</div>'
+    else:
+        pct = int(status['done'] * 100 / status['total']) if status['total'] else 0
+        body = (f'<div class="art"><h2>{html.escape(status.get("title", "准备中"))}</h2>'
+                f'<div class="meta" id="dlprog">正在导出 {status["done"]}/{status["total"]} 章 · {pct}%</div>'
+                f'<div class="tip">生成后自动显示下载按钮，无需手动刷新</div></div>'
+                f'<a class="nav" href="/download/{bid}">刷新进度</a>'
+                f'<script>(function(){{var n=0;var t=setInterval(function(){{'
+                f'n++;if(n>120){{clearInterval(t);return;}}'
+                f'fetch(location.href,{{cache:"no-store"}}).then(function(r){{return r.text();}}).then(function(h){{'
+                f'if(h.indexOf("/dl/")>-1){{location.reload();}}'
+                f'else{{var m=h.match(/正在导出 ([^<]+)/);if(m){{var e=document.getElementById("dlprog");if(e)e.textContent=m[0];}}}}'
+                f'}}).catch(function(){{}});}},1500);}})();</script>')
+    return page('下载 - 枫阅', body, user=user, pc=pc)
+
+
+# ===== 首页（含推荐）=====
+RECOMMEND = [
+    ('剑来', '烽火戏诸侯'), ('十日终焉', '杀虫队队员'), ('诡秘之主', '爱潜水的乌贼'),
+    ('斗破苍穹', '天蚕土豆'), ('遮天', '辰东'), ('凡人修仙传', '忘语'),
+]
+
+
+def home(user='', pc=False):
+    search = ('<form class="search" action="/search" method="get">'
+              '<input type="text" name="q" placeholder="输入书名或作者" autocapitalize="off">'
+              '<input type="submit" value="搜索"></form>')
+    recs = ['<div class="section-title">热门推荐</div>']
+    for name, author in RECOMMEND:
+        q = urllib.parse.quote(name)
+        if pc:
+            recs.append(f'<a class="pc-card" href="/search?q={q}"><div class="t">{name}</div><div class="m">{author}</div></a>')
+        else:
+            recs.append(f'<div class="rec-card"><a href="/search?q={q}" style="text-decoration:none;color:#262522">'
+                        f'<div class="ttl">《{name}》</div><div class="meta">{author}</div></a></div>')
+    if pc:
+        body = f'<h2 class="pc-head">枫阅 · 阅读</h2><div class="pc-search"><input type="text" id="pq" placeholder="输入书名或作者"><input type="submit" value="搜索" onclick="location.href=\'/search?q=\'+encodeURIComponent(document.getElementById(\'pq\').value)"></div><div class="pc-grid">{"".join(recs[1:])}</div>'
+        return pc_page('枫阅', body, 'search', user)
+    cats = ['玄幻','都市','仙侠','历史','科幻','游戏','悬疑','言情']
+    chips = ''.join('<a class="chip" href="/search?q=' + urllib.parse.quote(c) + '">' + c + '</a>' for c in cats)
+    colors = ['#EF5038','#3E6A72','#8A6A52','#6B7A9A','#A06A8A','#A08A4A']
+    card_html = ''.join(
+        '<a class="bcard" href="/search?q=' + urllib.parse.quote(nm) + '"><span class="bcov" style="background:' + colors[i % 6] + '">' + nm[:1] + '</span><span class="bmeta"><b>' + nm + '</b><small>' + au + '</small></span></a>'
+        for i, (nm, au) in enumerate(RECOMMEND))
+    body = (f'<p class="tip">搜索番茄小说，在线阅读</p>{search}'
+            f'<div class="chips">{chips}</div>'
+            f'<div class="section-title">热门推荐</div>{card_html}'
+            f'<p class="tip">枫阅 · FENGYUE</p>')
+    return page('枫阅', body, tab='search', user=user)
+
+
+def do_search(q, offset=0, user='', pc=False):
+    d = api('/api/v1/search', query=q, offset=offset, tab_type=3, count=10)
+    if isinstance(d, dict):
+        tabs = d.get('search_tabs') or (d.get('data') or {}).get('search_tabs', [])
+    else:
+        tabs = []
+    books = []
+    for tab in tabs if isinstance(tabs, list) else []:
+        if tab.get('title') == '书籍' or str(tab.get('tab_type')) == '3':
+            books = tab.get('data', [])
+            break
+    if not books and tabs:
+        books = tabs[0].get('data', [])
+    rows = []
+    colors = ['#D9412A', '#EF5038', '#8a9a6a', '#7a8fa8', '#a8829a', '#a8945a']
+    for i, item in enumerate(books):
+        b = (item.get('book_data') or [{}])[0]
+        bid, name = b.get('book_id', ''), b.get('book_name', '未知')
+        author, words = b.get('author', ''), b.get('word_number', '')
+        if pc:
+            rows.append(f'<a class="pc-card" href="/book/{bid}"><div class="t">《{html.escape(str(name))}》</div>'
+                        f'<div class="m">{html.escape(str(author))} · {html.escape(str(words))}字</div></a>')
+        else:
+            c = colors[i % len(colors)]
+            rows.append(f'<li><a class="bookrow" href="/book/{bid}">'
+                        f'<div class="cover" style="background:{c}">{html.escape(str(name)[:1])}</div>'
+                        f'<div class="binfo"><div class="ttl">《{html.escape(str(name))}》</div>'
+                        f'<div class="meta">{html.escape(str(author))} · {html.escape(str(words))}字</div></div></a></li>')
+    qe = urllib.parse.quote(q)
+    nav = '<div class="pages">'
+    if offset > 0:
+        nav += f'<a href="/search?q={qe}&offset={max(0,offset-10)}">上一页</a>'
+    if len(books) >= 10:
+        nav += f'<a href="/search?q={qe}&offset={offset+10}">下一页</a>'
+    nav += '</div>'
+    if pc:
+        body = f'<h2 class="pc-head">搜索「{html.escape(q)}」</h2><div class="pc-grid">{"".join(rows)}</div>{nav}'
+        return pc_page('搜索 - 枫阅', body, 'search', user)
+    search = (f'<form class="search" action="/search" method="get">'
+              f'<input type="text" name="q" value="{html.escape(q)}"><input type="submit" value="搜索"></form>')
+    body = search + (f'<ul class="list">{"".join(rows)}</ul>' if rows else '<div class="empty">没有找到相关小说</div>') + nav
+    return page('搜索 - 枫阅', body, tab='search', user=user)
+
+
+def show_book(bid, user='', pc=False):
+    info = api(f'/api/v1/books/{bid}') or {}
+    title = info.get('title') or info.get('book_name') or '小说目录'
+    d = api(f'/api/v1/books/{bid}/directory') or {}
+    items = d.get('item_data_list') or []
+    rows = []
+    for it in items:
+        iid, name = it.get('item_id', ''), it.get('title', '未命名')
+        if pc:
+            rows.append(f'<a class="pc-card" href="/read/{bid}/{iid}"><div class="t">{html.escape(str(name))}</div></a>')
+        else:
+            rows.append(f'<li><a href="/read/{bid}/{iid}"><div class="ttl">{html.escape(str(name))}</div></a></li>')
+    st = html.escape(str(title)).replace("'", "\\'")
+    if pc:
+        body = (f'<h2 class="pc-head">{html.escape(str(title))} · 共 {len(items)} 章</h2>'
+                f'<a class="pc-btn" href="javascript:toggleFav(\'{bid}\',\'{st}\')" id="favbtn">加入书架</a>'
+                f'<a class="pc-btn red" href="/download/{bid}">下载全书 EPUB</a>'
+                f'<div class="pc-grid" style="margin-top:20px">{"".join(rows)}</div>'
+                f'<script>renderFav(\'{bid}\');</script>')
+        return pc_page(str(title), body, '', user)
+    first_id = str(items[0].get('item_id', '')) if items else ''
+    resume = (f'<a class="nav" id="resumebtn" href="/read/{bid}/{first_id}" '
+              f'style="background:#7a9a6a;display:none">继续阅读：上次读到 <b id="resumet"></b></a>'
+              f'<script>(function(){{try{{var p=JSON.parse(localStorage.getItem("fy_prog")||"{{}}")["{bid}"];'
+              f'if(p&&p.iid){{var a=document.getElementById("resumebtn");'
+              f'a.href="/read/{bid}/"+p.iid;document.getElementById("resumet").textContent=p.t||"上次章节";'
+              f'a.style.display="block";}}}}catch(e){{}}}})();</script>') if items else ''
+    body = (f'<div class="art"><h2>{html.escape(str(title))}</h2><div class="meta">共 {len(items)} 章</div></div>'
+            + resume +
+            f'<a class="fav" id="favbtn" href="javascript:toggleFav(\'{bid}\',\'{st}\')">加入书架</a>'
+            f'<script>renderFav(\'{bid}\');</script>'
+            f'<a class="nav" href="/download/{bid}" style="background:#D9412A">下载全书 EPUB</a>'
+            + (f'<ul class="list" style="margin-top:12px">{"".join(rows)}</ul>' if rows else '<div class="empty">目录加载失败</div>'))
+    return page(str(title) + ' - 枫阅', body, user=user)
+
+
+def read_chapter(bid, iid, user='', pc=False):
+    d = api('/api/v1/chapters/full', book_id=bid, item_ids=iid) or {}
+    infos = d.get('item_infos') or {}
+    info = infos.get(str(iid)) or {}
+    content, title = info.get('content', ''), info.get('title', '正文')
+    paras = ''.join(f'<p>{html.escape(l.strip())}</p>' for l in content.splitlines() if l.strip())
+    dd = api(f'/api/v1/books/{bid}/directory') or {}
+    ids = [str(x.get('item_id', '')) for x in (dd.get('item_data_list') or [])]
+    prev_link = next_link = ''
+    if str(iid) in ids:
+        i = ids.index(str(iid))
+        if i > 0:
+            prev_link = f'<a class="pc-btn" href="/read/{bid}/{ids[i-1]}">← 上一章</a>' if pc else f'<a class="nav" href="/read/{bid}/{ids[i-1]}">← 上一章</a>'
+        if i < len(ids) - 1:
+            next_link = f'<a class="pc-btn" href="/read/{bid}/{ids[i+1]}">下一章 →</a>' if pc else f'<a class="nav" href="/read/{bid}/{ids[i+1]}">下一章 →</a>'
+    settings = ('<div class="readset"><div class="row"><span>字号</span><div class="btns">'
+                '<a id="fs1" href="javascript:setFont(0)">小</a><a id="fs2" href="javascript:setFont(1)">中</a>'
+                '<a id="fs3" href="javascript:setFont(2)">大</a><a id="fs4" href="javascript:setFont(3)">特大</a>'
+                '<a id="fs5" href="javascript:setFont(4)">超大</a></div></div>'
+                '<div class="row"><span>行距</span><div class="btns">'
+                '<a id="ls1" href="javascript:setLine(0)">紧</a><a id="ls2" href="javascript:setLine(1)">适中</a>'
+                '<a id="ls3" href="javascript:setLine(2)">宽</a></div></div>'
+                '<div class="row"><span>模式</span><div class="btns">'
+                '<a id="nightbtn" href="javascript:toggleNight()">夜间</a></div></div></div>')
+    _jst = html.escape(str(title)).replace(chr(39), chr(92) + chr(39))
+    js_hist = (f'<script>try{{var h=JSON.parse(localStorage.getItem("fy_hist")||"[]");'
+               f'h=[{{bid:"{bid}",iid:"{iid}",t:"{_jst}",at:Date.now()}}]'
+               f'.concat(h.filter(function(x){{return x.iid!="{iid}";}})).slice(0,50);'
+               f'localStorage.setItem("fy_hist",JSON.stringify(h));'
+               f'var p=JSON.parse(localStorage.getItem("fy_prog")||"{{}}");'
+               f'p["{bid}"]={{iid:"{iid}",t:"{_jst}",at:Date.now()}};'
+               f'localStorage.setItem("fy_prog",JSON.stringify(p));}}catch(e){{}}</script>')
+    if pc:
+        body = (f'<h2 class="pc-head">{html.escape(str(title))}</h2>'
+                f'<a class="pc-btn" href="/listen/{bid}/{iid}">♪ 听这一章</a>'
+                f'<div class="pc-art"><div class="body" id="rbody">{paras or "<p>加载失败</p>"}</div></div>'
+                f'{prev_link}{next_link}<a class="pc-btn gray" href="/book/{bid}">返回目录</a>'
+                f'{settings}{js_hist}')
+        return pc_page(str(title), body, '', user)
+    cache_btn = (f'<a class="nav" id="cachebtn" href="javascript:void(0)" style="background:#5a7a9a" '
+                 f'onclick="cacheChapter(\'{bid}\',\'{iid}\',\'{_jst}\',document.getElementById(\'rbody\').innerHTML);'
+                 f'this.textContent=\'✓ 已缓存本章\';this.style.background=\'#7a8fa8\'">⬇ 缓存本章（离线可看）</a>')
+    body = (f'<a class="nav" href="/listen/{bid}/{iid}" style="background:#7a9a6a">♪ 听这一章</a>'
+            f'<div class="art"><h2>{html.escape(str(title))}</h2><div class="body" id="rbody">{paras or "<p>加载失败</p>"}</div></div>'
+            f'{prev_link}{next_link}{cache_btn}<a class="nav" href="/book/{bid}" style="background:#8A6A52">返回目录</a>'
+            f'{settings}{js_hist}')
+    return page(str(title) + ' - 枫阅', body, user=user)
+
+
+def shelf_page(user='', pc=False):
+    if pc:
+        body = ('<h2 class="pc-head">我的书架</h2><div id="shelf"></div><script>loadShelf();</script>')
+        return pc_page('书架 - 枫阅', body, 'shelf', user)
+    body = '<div id="shelf"></div><script>loadShelf();</script>'
+    return page('书架 - 枫阅', body, tab='shelf', user=user)
+
+
+def history_page(user='', pc=False):
+    script = ('<script>function loadHist(){var b=document.getElementById("hist");if(!b)return;'
+              'var h=[];try{h=JSON.parse(localStorage.getItem("fy_hist")||"[]");}catch(e){}'
+              'if(!h.length){b.innerHTML="<div class=empty>还没有阅读记录</div>";return;}'
+              'var s="<ul class=list>";for(var i=0;i<h.length&&i<30;i++){s+="<li><a href=/read/"+h[i].bid+"/"+h[i].iid+">'
+              '<div class=ttl>"+h[i].t+"</div><div class=meta>继续阅读 →</div></a></li>";}b.innerHTML=s+"</ul>";}loadHist();</script>')
+    if pc:
+        body = f'<h2 class="pc-head">阅读历史</h2><div id="hist"></div>{script}'
+        return pc_page('阅读历史 - 枫阅', body, 'history', user)
+    body = f'<div class="section-title">最近阅读</div><div id="hist"></div>{script}'
+    return page('阅读历史 - 枫阅', body, tab='app', user=user)
+
+
+def settings_page(user='', pc=False):
+    panel = ('<div class="readset"><div class="row"><span>字号</span><div class="btns">'
+             '<a id="fs1" href="javascript:setFont(0)">小</a><a id="fs2" href="javascript:setFont(1)">中</a>'
+             '<a id="fs3" href="javascript:setFont(2)">大</a><a id="fs4" href="javascript:setFont(3)">特大</a>'
+             '<a id="fs5" href="javascript:setFont(4)">超大</a></div></div>'
+             '<div class="row"><span>行距</span><div class="btns">'
+             '<a id="ls1" href="javascript:setLine(0)">紧</a><a id="ls2" href="javascript:setLine(1)">适中</a>'
+             '<a id="ls3" href="javascript:setLine(2)">宽</a></div></div>'
+             '<div class="row"><span>模式</span><div class="btns">'
+             '<a id="nightbtn" href="javascript:toggleNight()">夜间</a></div></div></div>')
+    if pc:
+        return pc_page('阅读设置 - 枫阅', f'<h2 class="pc-head">阅读设置</h2>{panel}', 'settings', user)
+    return page('阅读设置 - 枫阅', '<div class="section-title">阅读偏好</div>' + panel, tab='app', user=user)
+
+
+def app_page(user=''):
+    body = '''<div class="section-title">阅读</div><div class="appgrid">
+ <div class="appitem"><a href="/"><div class="ico">搜</div><div class="lbl">搜索小说</div></a></div>
+ <div class="appitem"><a href="/shelf"><div class="ico">架</div><div class="lbl">我的书架</div></a></div>
+ <div class="appitem"><a href="/history"><div class="ico">史</div><div class="lbl">阅读历史</div></a></div>
+ <div class="appitem"><a href="/offline"><div class="ico">离</div><div class="lbl">离线缓存</div></a></div>
+ <div class="appitem"><a href="/settings"><div class="ico">设</div><div class="lbl">阅读设置</div></a></div>
+ <div class="appitem"><a href="/listenhelp"><div class="ico">听</div><div class="lbl">听书说明</div></a></div>
+ <div class="appitem"><a href="/dlhelp"><div class="ico">存</div><div class="lbl">下载说明</div></a></div>
+</div><div class="install"><b>安装到主屏幕</b><br>iPhone4s 用 Safari 打开 →「分享」→「添加到主屏幕」，即可全屏使用。</div>
+<style>.appgrid{display:-webkit-box;-webkit-box-lines:multiple;-webkit-box-wrap:wrap;}
+.appitem{width:33%;padding:8px;text-align:center;}
+.appitem a{display:block;background:#fff;border:1px solid #e2d9d0;border-radius:12px;padding:16px 6px;text-decoration:none;color:#8A6A52;}
+.ico{font-size:30px;line-height:1.2;color:#D9412A;font-weight:bold;}
+.lbl{font-size:13px;margin-top:6px;}
+.install{background:#fff;border:1px solid #d8cabc;border-radius:8px;padding:12px;margin:12px 0;font-size:13px;color:#8A6A52;line-height:1.6;}</style>'''
+    return page('枫阅 · 应用', body, tab='app', user=user)
+
+
+def simple_page(title, heading, paras, user='', pc=False, tab='app'):
+    if pc:
+        body = f'<h2 class="pc-head">{heading}</h2><div class="pc-art">' + ''.join(f'<p>{p}</p>' for p in paras) + '</div>'
+        return pc_page(title, body, tab, user)
+    body = f'<div class="art"><h2>{heading}</h2><div class="body" style="text-indent:0;font-size:14px">' + ''.join(f'<p>{p}</p>' for p in paras) + '</div></div>'
+    return page(title, body, tab=tab, user=user)
+
+
+def login_page(user='', pc=False, err=''):
+    form = (f'<form method="post" action="/login" class="{"pc-form" if pc else ""}">'
+            '<input class="field" name="username" placeholder="用户名" autocapitalize="off">'
+            '<input class="field" name="password" type="password" placeholder="密码">'
+            '<input type="submit" value="登录" class="pc-btn red"></form>'
+            + (f'<div class="tip">{err}</div>' if err else '')
+            + '<p class="tip">没有账号？<a href="/register">注册</a></p>')
+    if pc:
+        return pc_page('登录 - 枫阅', f'<h2 class="pc-head">登录</h2>{form}', '', user)
+    return page('登录 - 枫阅', form, user=user)
+
+
+def register_page(user='', pc=False, err=''):
+    form = (f'<form method="post" action="/register" class="{"pc-form" if pc else ""}">'
+            '<input class="field" name="username" placeholder="用户名（3-20字）" autocapitalize="off">'
+            '<input class="field" name="password" type="password" placeholder="密码（至少4位）">'
+            '<input type="submit" value="注册" class="pc-btn red"></form>'
+            + (f'<div class="tip">{err}</div>' if err else '')
+            + '<p class="tip">已有账号？<a href="/login">登录</a></p>')
+    if pc:
+        return pc_page('注册 - 枫阅', f'<h2 class="pc-head">注册</h2>{form}', '', user)
+    return page('注册 - 枫阅', form, user=user)
+
+
+class Handler(BaseHTTPRequestHandler):
+    def is_pc(self):
+        ua = self.headers.get('User-Agent', '').lower()
+        # iPhone / 手机 = 移动；其余（含 iPad 桌面模式）按 PC
+        mobile = ('iphone' in ua or 'android' in ua or 'ipod' in ua)
+        # 显式 ?pc=1 / ?m=1 强制切换
+        q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+        if 'pc' in q:
+            return True
+        if 'm' in q:
+            return False
+        return not mobile and 'mobile' not in ua
+
+    def resp(self, body, ctype='text/html; charset=utf-8', code=200, headers=None):
+        data = body.encode('utf-8') if isinstance(body, str) else body
+        self.send_response(code)
+        self.send_header('Content-Type', ctype)
+        self.send_header('Cache-Control', 'no-cache')
+        for k, v in (headers or {}).items():
+            self.send_header(k, v)
+        self.send_header('Content-Length', str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_POST(self):
+        u = urllib.parse.urlparse(self.path)
+        path = u.path
+        try:
+            n = int(self.headers.get('Content-Length', 0))
+            body = self.rfile.read(n).decode('utf-8', 'replace')
+            data = urllib.parse.parse_qs(body)
+            uname = data.get('username', [''])[0].strip()
+            pw = data.get('password', [''])[0]
+            users = load_users()
+            pc = self.is_pc()
+            if path == '/register':
+                if len(uname) < 3 or len(pw) < 4:
+                    self.resp(register_page(pc=pc, err='用户名至少3字，密码至少4位'))
+                    return
+                if uname in users:
+                    self.resp(register_page(pc=pc, err='用户名已存在'))
+                    return
+                salt = secrets.token_hex(8)
+                users[uname] = {'salt': salt, 'hash': pw_hash(pw, salt)}
+                save_users(users)
+                token = secrets.token_urlsafe(24)
+                SESSIONS[token] = uname
+                self.resp(home(user=uname, pc=pc), headers={
+                    'Set-Cookie': f'fy_sess={token}; Path=/; Max-Age=2592000'})
+            elif path == '/login':
+                rec = users.get(uname)
+                if rec and pw_hash(pw, rec['salt']) == rec['hash']:
+                    token = secrets.token_urlsafe(24)
+                    SESSIONS[token] = uname
+                    self.resp(home(user=uname, pc=pc), headers={
+                        'Set-Cookie': f'fy_sess={token}; Path=/; Max-Age=2592000'})
+                else:
+                    self.resp(login_page(pc=pc, err='用户名或密码错误'))
+            else:
+                self.send_error(404)
+        except Exception as e:
+            self.resp(page('错误', f'<div class="empty">{html.escape(str(e))}</div>'))
+
+    def do_GET(self):
+        u = urllib.parse.urlparse(self.path)
+        path, qs = u.path, urllib.parse.parse_qs(u.query)
+        user = current_user(self)
+        pc = self.is_pc()
+        try:
+            if path == '/':
+                self.resp(home(user, pc))
+            elif path == '/search':
+                q = qs.get('q', [''])[0].strip()
+                if not q:
+                    self.resp(home(user, pc))
+                else:
+                    try:
+                        offset = int(qs.get('offset', ['0'])[0])
+                    except ValueError:
+                        offset = 0
+                    self.resp(do_search(q, offset, user, pc))
+            elif path.startswith('/book/'):
+                self.resp(show_book(path.split('/')[2], user, pc))
+            elif path.startswith('/read/'):
+                p = path.split('/')
+                self.resp(read_chapter(p[2], p[3], user, pc))
+            elif path.startswith('/listen/'):
+                p = path.split('/')
+                voice = qs.get('v', ['xiaoxiao'])[0]
+                self.resp(listen_page(p[2], p[3], voice, user, pc))
+            elif path.startswith('/audio/'):
+                name = urllib.parse.unquote(path[7:])
+                if '/' in name or '\\' in name or not name.endswith('.mp3'):
+                    self.send_error(403)
+                    return
+                fpath = os.path.join(AUDIO_DIR, name)
+                if not os.path.isfile(fpath):
+                    self.send_error(404)
+                    return
+                size = os.path.getsize(fpath)
+                rng = self.headers.get('Range')
+                start, end, status = 0, size - 1, 200
+                if rng and rng.startswith('bytes='):
+                    try:
+                        pp = rng[6:].split('-')
+                        start = int(pp[0]) if pp[0] else 0
+                        end = int(pp[1]) if pp[1] else size - 1
+                        status = 206
+                    except Exception:
+                        pass
+                self.send_response(status)
+                self.send_header('Content-Type', 'audio/mpeg')
+                self.send_header('Accept-Ranges', 'bytes')
+                self.send_header('Content-Length', str(end - start + 1))
+                if status == 206:
+                    self.send_header('Content-Range', f'bytes {start}-{end}/{size}')
+                self.end_headers()
+                with open(fpath, 'rb') as f:
+                    f.seek(start)
+                    rem = end - start + 1
+                    while rem > 0:
+                        c = f.read(min(65536, rem))
+                        if not c:
+                            break
+                        self.wfile.write(c)
+                        rem -= len(c)
+            elif path.startswith('/download/'):
+                self.resp(download_page(path.split('/')[2], user, pc))
+            elif path.startswith('/dl/'):
+                name = urllib.parse.unquote(path[4:])
+                if '/' in name or '\\' in name or not name.lower().endswith(('.txt', '.epub')):
+                    self.send_error(403)
+                    return
+                fpath = os.path.join(DL_DIR, name)
+                if not os.path.isfile(fpath):
+                    self.send_error(404)
+                    return
+                mime = 'application/epub+zip' if name.lower().endswith('.epub') else 'application/octet-stream'
+                self.send_response(200)
+                self.send_header('Content-Type', mime)
+                self.send_header('Content-Disposition', 'attachment; filename*=UTF-8\'\'' + urllib.parse.quote(name))
+                self.send_header('Content-Length', str(os.path.getsize(fpath)))
+                self.end_headers()
+                with open(fpath, 'rb') as f:
+                    while True:
+                        c = f.read(65536)
+                        if not c:
+                            break
+                        self.wfile.write(c)
+            elif path == '/shelf':
+                self.resp(shelf_page(user, pc))
+            elif path == '/history':
+                self.resp(history_page(user, pc))
+            elif path == '/settings':
+                self.resp(settings_page(user, pc))
+            elif path == '/offline':
+                obody = ('<div class="section-title">离线缓存</div>'
+                         '<div id="offlinebox"></div>'
+                         '<script>renderOffline();</script>')
+                self.resp(page('离线缓存 - 枫阅', obody, tab='app', user=user, pc=pc))
+            elif path == '/login':
+                self.resp(login_page(user, pc))
+            elif path == '/register':
+                self.resp(register_page(user, pc))
+            elif path == '/logout':
+                self.resp(home('', pc), headers={'Set-Cookie': 'fy_sess=; Path=/; Max-Age=0'})
+            elif path == '/app':
+                self.resp(app_page(user))
+            elif path == '/dlhelp':
+                self.resp(simple_page('下载说明 - 枫阅', '如何保存小说', [
+                    '<b>iPhone/iPad：</b>下载 EPUB 后用「图书」App 打开。',
+                    '<b>TXT：</b>iOS 会直接显示文本，属系统限制。',
+                    '<b>电脑：</b>TXT 和 EPUB 都能正常下载。'], user, pc))
+            elif path == '/listenhelp':
+                self.resp(simple_page('听书说明 - 枫阅', '枫阅听书', [
+                    '阅读页点「♪ 听这一章」即可语音朗读。',
+                    '支持晓晓/云希/晓伊 3 种音色。',
+                    '首次生成需几十秒，之后缓存秒开。'], user, pc))
+            elif path == '/healthz':
+                self.resp('ok', 'text/plain; charset=utf-8')
+            else:
+                self.send_error(404)
+        except Exception as e:
+            self.resp(page('错误 - 枫阅', f'<div class="empty">出错了：{html.escape(str(e))}</div>', user=user, pc=pc))
+
+    def log_message(self, fmt, *args):
+        pass
+
+
+def listen_page(bid, iid, voice='xiaoxiao', user='', pc=False):
+    d = api('/api/v1/chapters/full', book_id=bid, item_ids=iid) or {}
+    infos = d.get('item_infos') or {}
+    info = infos.get(str(iid)) or {}
+    content, title = info.get('content', ''), info.get('title', '章节')
+    if not content:
+        return page('听书 - 枫阅', f'<div class="empty">加载失败</div><a class="nav" href="/read/{bid}/{iid}">返回</a>', user=user, pc=pc)
+    key = re.sub(r'[^A-Za-z0-9]', '', bid + iid + voice)[:60]
+    if not tts_generate(content, key, voice):
+        return page('听书 - 枫阅', '<div class="empty">语音生成失败</div>', user=user, pc=pc)
+    qkey = urllib.parse.quote(key + '.mp3')
+    cur = {'xiaoxiao': '晓晓(女)', 'yunxi': '云希(男)', 'xiaoyi': '晓伊(女)'}
+    links = ''.join(f'<a{" class=sel" if vk == voice else ""} href="/listen/{bid}/{iid}?v={vk}">{vn}</a>' for vk, vn in cur.items())
+    voices = f'<div class="readset"><div class="row"><span>音色</span><div class="btns">{links}</div></div></div>'
+    if pc:
+        body = (f'<h2 class="pc-head">♪ {html.escape(str(title))}</h2>'
+                f'<div class="pc-art"><audio controls style="width:100%" src="/audio/{qkey}"></audio></div>'
+                f'{voices}<a class="pc-btn gray" href="/read/{bid}/{iid}">返回阅读</a>')
+        return pc_page('听书 - 枫阅', body, '', user)
+    body = (f'<div class="art"><h2>♪ {html.escape(str(title))}</h2></div>'
+            f'<div class="art" style="margin-top:12px"><audio controls preload="none" style="width:100%" src="/audio/{qkey}">不支持</audio></div>'
+            f'{voices}<a class="nav" href="/read/{bid}/{iid}" style="background:#8A6A52">返回阅读</a>')
+    return page('听书 - 枫阅', body, user=user)
+
+
+if __name__ == '__main__':
+    ThreadingHTTPServer(('0.0.0.0', PORT), Handler).serve_forever()
