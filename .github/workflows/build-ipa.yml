@@ -48,8 +48,12 @@ jobs:
             echo "CC $f"
             $CCLD $FLAGS -c "$f" -o "${f%.mm}.o"
           done
+          # 链接用 Xcode 新 SDK 的完整系统库（老 SDK 缺 liblaunch 等 tbd）
+          XSDK=$(xcrun --sdk iphoneos --show-sdk-path)
           $CCLD -isysroot $SDK -miphoneos-version-min=6.0 -arch armv7 \
-            -L$SDK/usr/lib -framework UIKit -framework Foundation -framework CoreGraphics \
+            -Wl,-syslibroot,$XSDK \
+            -L$XSDK/usr/lib -L$XSDK/usr/lib/system \
+            -framework UIKit -framework Foundation -framework CoreGraphics \
             *.o -o Fengyue
           # 假签名（Theos 附带的 ldid）
           $HOME/theos/bin/ldid -S Fengyue || ldid -S Fengyue || true
