@@ -16,19 +16,20 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Install Theos + iOS 9.3 SDK
+      - name: Install Theos
         run: |
-          # 手动准备 SDK，避免 install-theos 自动下载 API 失败
+          # 完整安装 theos（本体+工具链）。SDK 自动下载可能失败，忽略之。
+          unset THEOS_SDKS
+          bash -c "$(curl -fsSL https://raw.githubusercontent.com/theos/theos/master/bin/install-theos)" || true
+          echo "THEOS=$HOME/theos" >> $GITHUB_ENV
+          test -f "$HOME/theos/makefiles/common.mk"
+          echo "theos installed OK"
+
+      - name: Install iOS 9.3 SDK (for iPhone 4s armv7)
+        run: |
           mkdir -p "$HOME/theos/sdks"
           git clone --depth 1 https://github.com/theos/sdks.git /tmp/sdks
           cp -r /tmp/sdks/iPhoneOS9.3.sdk "$HOME/theos/sdks/"
-          export THEOS="$HOME/theos"
-          # 告诉 installer SDK 已装好，跳过自动下载
-          export THEOS_SDKS="$HOME/theos/sdks"
-          bash -c "$(curl -fsSL https://raw.githubusercontent.com/theos/theos/master/bin/install-theos)" || true
-          # 若 installer 因 SDK 检测失败中途退出，最低限度 theos 已 clone 完成即可
-          echo "THEOS=$HOME/theos" >> $GITHUB_ENV
-          ls "$HOME/theos/makefiles/common.mk"
           ls "$HOME/theos/sdks/"
 
       - name: Build IPA
