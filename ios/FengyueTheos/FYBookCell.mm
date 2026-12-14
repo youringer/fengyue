@@ -72,7 +72,7 @@
         [[UIColor whiteColor] setFill];
     }
     NSString *first = name.length ? [name substringToIndex:1] : @"书";
-    [first drawInRect:CGRectMake(0, 20, 56, 36) withFont:[UIFont boldSystemFontOfSize:28] lineBreakMode:UILineBreakModeClip alignment:UITextAlignmentCenter];
+    [first drawInRect:CGRectMake(0, 20, 56, 36) withFont:[UIFont boldSystemFontOfSize:28] lineBreakMode:NSLineBreakByClipping alignment:NSTextAlignmentCenter];
     UIImage *img = UIGraphicsGetImageFromCurrentImageContext();
     UIGraphicsEndImageContext();
     _cover.image = img;
