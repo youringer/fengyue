@@ -1,0 +1,26 @@
+#import <UIKit/UIKit.h>
+
+// 全局主题工具：fqapp 配色 + 省电（墨水屏）模式
+@interface FYTheme : NSObject
+
++ (BOOL)powerSaveEnabled;
++ (void)setPowerSave:(BOOL)on;
+
+// palette
++ (UIColor *)accent;        // #EF5038，省电模式返回黑
++ (UIColor *)accentStrong;  // #C73D29
++ (UIColor *)canvas;        // #F4F3EF，省电白
++ (UIColor *)surface;       // 卡片底色
++ (UIColor *)ink;           // 主文字
++ (UIColor *)inkSub;        // 次要文字
++ (UIColor *)line;          // 分隔线
++ (UIColor *)coverColorForIndex:(NSInteger)i;
+
+// 转场动画时长：省电模式为 0
++ (NSTimeInterval)transitionDuration;
+// 是否允许动画（省电模式关闭所有 CAAnimation）
++ (BOOL)animationsEnabled;
+
+// 给 view 应用统一背景
++ (void)applyCanvasToView:(UIView *)view;
+@end

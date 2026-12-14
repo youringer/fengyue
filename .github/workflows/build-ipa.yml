@@ -44,7 +44,7 @@ jobs:
           echo "clang=$CCLD"
           cd ios/FengyueTheos
           FLAGS="-isysroot $SDK -miphoneos-version-min=6.0 -arch armv7 -I. -O2 -fobjc-abi-version=2"
-          for f in main.mm FYAppDelegate.mm FYNetwork.mm FYOfflineStore.mm FYViewControllers.mm FYReaderVC.mm; do
+          for f in main.mm FYAppDelegate.mm FYNetwork.mm FYOfflineStore.mm FYViewControllers.mm FYReaderVC.mm FYTheme.mm FYBookCell.mm; do
             echo "CC $f"
             $CCLD $FLAGS -c "$f" -o "${f%.mm}.o"
           done
@@ -78,12 +78,15 @@ jobs:
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.2.0
-          name: 枫阅 IPA 原生版
+          tag_name: v0.2.1
+          name: 枫阅 IPA 原生版 v0.2.1
           body: |
-            枫阅 iOS 原生版（Objective-C UIKit，非套壳），兼容 iPhone 4s（iOS 6/9）。
-            功能：书城/搜索/书架/我的四 Tab、原生分页阅读、离线缓存整本书、进度记忆自动跳已读。
-            可越狱机安装。服务器地址在「我的」里配置。
+            枫阅 iOS 原生版 v0.2.1（Objective-C UIKit，非套壳），兼容 iPhone 4s（iOS 6/9，ARMv7）。
+            - 四 Tab：书城/搜索/书架/我的，fqapp 风格 Masthead + 彩色封面书卡片
+            - 原生分页阅读：字号/行距/夜间、进度记忆自动跳已读
+            - 离线缓存整本书，断网可读
+            - 新增「省电模式」：黑白墨水屏主题 + 禁用动画/转场，OLED/墨水屏更省电
+            - 可越狱机安装。服务器地址在「我的」里配置。
           files: ios/out/*.ipa
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

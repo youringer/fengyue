@@ -1,6 +1,7 @@
 #import "FYReaderVC.h"
 #import "FYOfflineStore.h"
 #import "FYNetwork.h"
+#import "FYTheme.h"
 
 @interface FYReaderVC ()
 - (void)renderPage;
@@ -24,6 +25,18 @@
     UIAlertView *_progressAlert;
 }
 
+// 省电模式强制纯白黑字（墨水屏/OLED 最省电），否则跟随夜间设置
+- (UIColor *)pageBackground
+{
+    if ([FYTheme powerSaveEnabled]) return [UIColor whiteColor];
+    return _night ? [UIColor colorWithRed:0.11 green:0.10 blue:0.09 alpha:1] : [FYTheme canvas];
+}
+- (UIColor *)pageForeground
+{
+    if ([FYTheme powerSaveEnabled]) return [UIColor blackColor];
+    return _night ? [UIColor colorWithRed:0.85 green:0.82 blue:0.78 alpha:1] : [UIColor colorWithRed:0.23 green:0.18 blue:0.14 alpha:1];
+}
+
 - (id)initWithBookId:(NSString *)bid chapters:(NSArray *)chapters index:(NSInteger)idx offline:(BOOL)offline
 {
     self = [super init];
@@ -45,7 +58,7 @@
 - (void)viewDidLoad
 {
     [super viewDidLoad];
-    self.view.backgroundColor = _night ? [UIColor colorWithRed:0.11 green:0.10 blue:0.09 alpha:1] : [UIColor colorWithRed:0.957 green:0.953 blue:0.933 alpha:1];
+    self.view.backgroundColor = [self pageBackground];
     CGFloat top = 0, bottom = 44;
     if ([[[UIDevice currentDevice] systemVersion] floatValue] >= 7.0) { top = 20; }
 
@@ -136,7 +149,7 @@
     NSMutableParagraphStyle *ps = [[[NSMutableParagraphStyle alloc] init] autorelease];
     ps.lineSpacing = (_lineSpacing - 1.0) * _fontSize;
     ps.firstLineHeadIndent = 0;
-    UIColor *fg = _night ? [UIColor colorWithRed:0.85 green:0.82 blue:0.78 alpha:1] : [UIColor colorWithRed:0.23 green:0.18 blue:0.14 alpha:1];
+    UIColor *fg = [self pageForeground];
     NSDictionary *attrs = [NSDictionary dictionaryWithObjectsAndKeys:
                            [UIFont systemFontOfSize:_fontSize], UITextAttributeFont,
                            fg, UITextAttributeTextColor, ps, NSParagraphStyleAttributeName, nil];
@@ -201,10 +214,13 @@
         if (b == 0) { _fontSize = MAX(12, _fontSize - 2); [d setInteger:_fontSize forKey:@"fy_font"]; }
         else if (b == 1) { _fontSize = MIN(30, _fontSize + 2); [d setInteger:_fontSize forKey:@"fy_font"]; }
         else if (b == 2) { _lineSpacing = _lineSpacing > 1.8 ? 1.4 : (_lineSpacing < 1.6 ? 1.9 : 1.7); [d setFloat:_lineSpacing forKey:@"fy_line"]; }
-        else if (b == 3) { _night = !_night; [d setBool:_night forKey:@"fy_night"]; }
+        else if (b == 3) {
+            if ([FYTheme powerSaveEnabled]) return;  // 省电模式禁用夜间切换
+            _night = !_night; [d setBool:_night forKey:@"fy_night"];
+        }
         else return;
         [d synchronize];
-        self.view.backgroundColor = _night ? [UIColor colorWithRed:0.11 green:0.10 blue:0.09 alpha:1] : [UIColor colorWithRed:0.957 green:0.953 blue:0.933 alpha:1];
+        self.view.backgroundColor = [self pageBackground];
         [self renderPage];
     } else if (s.tag == 2 && b == 0) {
         _progressAlert = [[UIAlertView alloc] initWithTitle:@"正在缓存" message:@"0/0 章" delegate:nil cancelButtonTitle:nil otherButtonTitles:nil];
