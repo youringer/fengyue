@@ -197,43 +197,62 @@ function showCached(bid,iid){var ch=getCached(bid)[iid];if(!ch)return;var box=do
 window.onload=function(){applyRead();var b=document.body;if(b.getAttribute('data-tab')){var el=document.getElementById('tab-'+b.getAttribute('data-tab'));if(el)el.className='on';}if(b.getAttribute('data-offline'))renderOffline();};
 '''
 
-# ===== PC 独立 CSS（宽屏专用，侧边栏布局）=====
+# ===== PC 独立 CSS（宽屏专用，桌面布局）=====
 PC_CSS = '''
 *{box-sizing:border-box;}
-body{background:#F4F3EF;font-family:"Helvetica Neue",Helvetica,Arial,"Microsoft YaHei",sans-serif;color:#262522;font-size:15px;}
-.pc-app{display:flex;min-height:100vh;}
-.pc-side{width:230px;background:#EF5038;color:#fff;flex-shrink:0;padding:24px 0;position:sticky;top:0;height:100vh;}
-.pc-side h1{font-size:24px;margin:0 0 4px 24px;letter-spacing:3px;}
-.pc-side .sub{font-size:11px;opacity:.8;margin:0 0 28px 25px;letter-spacing:2px;}
-.pc-side a{display:block;color:#fff;text-decoration:none;padding:13px 26px;font-size:15px;}
-.pc-side a:hover,.pc-side a.on{background:rgba(255,255,255,.18);}
-.pc-side .user{margin:24px 18px 0;padding:14px;border-top:1px solid rgba(255,255,255,.3);font-size:13px;}
-.pc-side .user a{display:inline;color:#ffe;padding:0 4px;text-decoration:underline;}
-.pc-main{flex:1;padding:28px 40px;max-width:1100px;}
-.pc-head{font-size:22px;color:#262522;margin:0 0 20px;border-bottom:2px solid #e0d3c6;padding-bottom:12px;}
-.pc-search{display:flex;margin-bottom:26px;}
-.pc-search input[type=text]{flex:1;padding:14px 18px;border:1px solid #d8cabc;border-radius:10px 0 0 10px;font-size:16px;border-right:0;}
-.pc-search input[type=submit]{width:110px;padding:14px;border:0;border-radius:0 10px 10px 0;background:#D9412A;color:#fff;font-size:16px;font-weight:bold;cursor:pointer;}
-.pc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:18px;}
-.pc-card{background:#fff;border:1px solid #E7E2D8;border-radius:12px;padding:18px;text-decoration:none;color:#262522;
- box-shadow:0 2px 8px rgba(90,58,38,.06);transition:transform .15s;}
-.pc-card:hover{transform:translateY(-3px);box-shadow:0 6px 18px rgba(90,58,38,.14);}
-.pc-card .t{font-size:16px;font-weight:bold;color:#262522;margin-bottom:8px;}
+body{background:#ece4db;font-family:"Helvetica Neue",Helvetica,Arial,"Microsoft YaHei",sans-serif;color:#262522;font-size:15px;}
+.wrap{max-width:1200px;margin:0 auto;padding:0;}
+header{position:sticky;top:0;z-index:20;background:#EF5038;box-shadow:0 2px 10px rgba(90,58,38,.12);}
+header h1{font-size:22px;text-align:center;letter-spacing:3px;margin:0 0 4px;}
+header .sub{font-size:11px;text-align:center;}
+form.search{max-width:520px;margin:0 auto;display:flex;}
+form.search input[type=text]{flex:1;padding:12px 16px;border:1px solid #d8cabc;border-radius:10px 0 0 10px;font-size:16px;}
+form.search input[type=submit]{width:110px;padding:12px 0;border:0;border-radius:0 10px 10px 0;background:#D9412A;color:#fff;font-size:16px;font-weight:bold;cursor:pointer;}
+.tabbar{display:none;}
+.pc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px;margin-top:26px;}
+.pc-card{background:#fff;border:1px solid #E7E2D8;border-radius:12px;padding:18px;text-decoration:none;color:#262522;box-shadow:0 1px 3px rgba(90,58,38,.06);transition:all .2s;}
+.pc-card:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(90,58,38,.14);border-color:#D9412A;}
+.pc-card .t{font-size:16px;font-weight:bold;color:#262522;margin-bottom:6px;word-break:break-all;}
 .pc-card .m{font-size:12px;color:#a08e80;}
-.pc-art{background:#fff;border:1px solid #E7E2D8;border-radius:12px;padding:28px 34px;max-width:820px;line-height:2;}
-.pc-art h2{font-size:24px;color:#262522;margin:0 0 16px;}
-.pc-art .body{font-size:18px;line-height:2.1;}
-.pc-art .body p{text-indent:2em;margin:0 0 1em;}
-.pc-btn{display:inline-block;background:#EF5038;color:#fff;text-decoration:none;padding:11px 22px;
- border-radius:8px;margin:10px 8px 0 0;font-size:15px;}
-.pc-btn.red{background:#D9412A;} .pc-btn.gray{background:#8A6A52;}
-.pc-form{max-width:420px;background:#fff;border:1px solid #E7E2D8;border-radius:12px;padding:28px;}
-.pc-form input{width:100%;padding:12px 14px;border:1px solid #d8cabc;border-radius:8px;font-size:15px;margin-bottom:14px;}
-.pc-set{background:#fff;border:1px solid #E7E2D8;border-radius:12px;padding:18px;margin:16px 0;max-width:820px;}
-.pc-set a{display:inline-block;padding:7px 16px;border:1px solid #d8cabc;border-radius:7px;
- text-decoration:none;color:#8A6A52;margin:0 4px;font-size:14px;}
-.pc-set a.sel{background:#D9412A;color:#fff;border-color:#D9412A;}
-@media(max-width:760px){.pc-side{width:100%;height:auto;position:static;} .pc-app{display:block;} .pc-main{padding:18px;}}
+ul.list li a{padding:16px 18px;}
+ul.list li a:active{background:#faf6f2;}
+.art{background:#fff;border:1px solid #E7E2D8;border-radius:12px;padding:28px 38px;max-width:820px;line-height:2;}
+.art h2{font-size:24px;color:#262522;margin:0 0 16px;line-height:1.4;}
+.art .body{font-size:18px;line-height:2.1;}
+.art .body p{text-indent:2em;margin:0 0 1em;}
+.nav{padding:14px 20px;font-size:16px;display:inline-block;min-width:140px;text-align:center;}
+.pc-btn{display:inline-block;background:#EF5038;color:#fff;text-decoration:none;padding:10px 20px;border-radius:8px;margin:8px 8px 0 0;font-size:15px;font-weight:500;cursor:pointer;}
+.pc-btn.red{background:#D9412A;}
+.pc-btn.gray{background:#8A6A52;}
+.pc-btn:hover{opacity:.92;}
+.section-title{font-size:13px;color:#8a7668;margin:26px 0 12px;font-weight:bold;letter-spacing:1px;}
+.empty{text-align:center;color:#a08e80;padding:60px 0;}
+.appitem a{padding:20px 8px;}
+.ico{font-size:34px;}
+.lbl{font-size:14px;}
+.readset{margin:24px 0;padding:20px;background:#fff;border:1px solid #E7E2D8;border-radius:12px;}
+.readset .row{margin-bottom:10px;}
+.readset .btns a{padding:6px 16px;font-size:14px;}
+.appgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;margin-top:20px;}
+.appitem{padding:10px;}
+.install{margin:26px 0;}
+ul.list{-webkit-column-count:2;-moz-column-count:2;column-count:2;-webkit-column-gap:16px;column-gap:16px;}
+ul.list li{-webkit-column-break-inside:avoid;page-break-inside:avoid;break-inside:avoid;}
+@media (max-width:860px){
+ .wrap{max-width:720px;margin:0 auto;padding:22px 20px 88px;}
+ .tabbar{display:block;}
+ header h1{font-size:19px;}
+ header .sub{font-size:11px;}
+ form.search{max-width:none;}
+ form.search input[type=text]{width:64%;border-radius:9px 0 0 9px;}
+ form.search input[type=submit]{width:32%;border-radius:0 9px 9px 0;}
+ .art{padding:15px;max-width:100%;}
+ .art .body{font-size:17px;line-height:1.9;}
+ .nav{padding:12px;width:100%;margin-top:12px;}
+ .pc-grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-top:16px;}
+ .pc-card{padding:14px;}
+ .install{margin:12px 0;}
+}
 '''
 
 
@@ -271,14 +290,12 @@ def pc_page(title, body, tab, user):
         ubar = f'<div class="user">👤 {html.escape(user)}<br><a href="/logout">退出登录</a></div>'
     else:
         ubar = '<div class="user"><a href="/login">登录</a> · <a href="/register">注册</a></div>'
+    nav_html = f'<div class="section-title" style="margin-top:0;padding-top:14px;">{links}{ubar}</div>'
     return f'''<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>{html.escape(title)} - 枫阅</title>
 <style>{PC_CSS}</style><script>{JS}</script></head>
-<body data-tab="{tab}"><div class="pc-app">
-<div class="pc-side"><h1>枫阅</h1><div class="sub">FENGYUE READER</div>
-{links}{ubar}</div>
-<div class="pc-main">{body}</div>
-</div></body></html>'''
+<body data-tab="{tab}"><header><a href="/"><h1>枫阅</h1><div class="sub">FENGYUE READER</div></a></header>
+<div class="wrap">{nav_html}{body}</div></body></html>'''
 
 
 def make_epub(title, chapters, path):
