@@ -808,16 +808,40 @@ class Handler(BaseHTTPRequestHandler):
                 self.resp(download_page(path.split('/')[2], user, pc))
             elif path.startswith('/dl/'):
                 name = urllib.parse.unquote(path[4:])
-                if '/' in name or '\\' in name or not name.lower().endswith(('.txt', '.epub')):
+                if '/' in name or '\\' in name or not name.lower().endswith(('.txt', '.epub', '.ipa')):
                     self.send_error(403)
                     return
                 fpath = os.path.join(DL_DIR, name)
                 if not os.path.isfile(fpath):
                     self.send_error(404)
                     return
-                mime = 'application/epub+zip' if name.lower().endswith('.epub') else 'application/octet-stream'
+                mime = 'application/octet-stream'
+                if name.lower().endswith('.ipa'):
+                    mime = 'application/octet-stream'
+                elif name.lower().endswith('.epub'):
+                    mime = 'application/epub+zip'
                 self.send_response(200)
                 self.send_header('Content-Type', mime)
+                self.send_header('Content-Disposition', 'attachment; filename*=UTF-8\'\'' + urllib.parse.quote(name))
+                self.send_header('Content-Length', str(os.path.getsize(fpath)))
+                self.end_headers()
+                with open(fpath, 'rb') as f:
+                    while True:
+                        c = f.read(65536)
+                        if not c:
+                            break
+                        self.wfile.write(c)
+            elif path.startswith('/ipa/'):
+                name = urllib.parse.unquote(path[5:])
+                if '/' in name or '\\' in name or not name.lower().endswith('.ipa'):
+                    self.send_error(403)
+                    return
+                fpath = os.path.join(DL_DIR, name)
+                if not os.path.isfile(fpath):
+                    self.send_error(404)
+                    return
+                self.send_response(200)
+                self.send_header('Content-Type', 'application/octet-stream')
                 self.send_header('Content-Disposition', 'attachment; filename*=UTF-8\'\'' + urllib.parse.quote(name))
                 self.send_header('Content-Length', str(os.path.getsize(fpath)))
                 self.end_headers()
@@ -856,6 +880,11 @@ class Handler(BaseHTTPRequestHandler):
                     '阅读页点「♪ 听这一章」即可语音朗读。',
                     '支持晓晓/云希/晓伊 3 种音色。',
                     '首次生成需几十秒，之后缓存秒开。'], user, pc))
+            elif path == '/install':
+                self.resp(install_page(user, pc))
+            elif path == '/manifest.plist':
+                ipa_url = qs.get('url', ['/ipa/Fengyue-v0.2.1.ipa'])[0]
+                self.resp(manifest_plist(ipa_url), ctype='application/xml; charset=utf-8')
             elif path == '/healthz':
                 self.resp('ok', 'text/plain; charset=utf-8')
             else:
@@ -865,6 +894,63 @@ class Handler(BaseHTTPRequestHandler):
 
     def log_message(self, fmt, *args):
         pass
+
+
+def install_page(user='', pc=False):
+    """IPA 安装页：类 88ipa 一键安装，iOS 通过 itms-services 协议下载安装。"""
+    ipa_url = '/ipa/Fengyue-v0.2.1.ipa'
+    plist_url = '/manifest.plist?url=' + urllib.parse.quote(ipa_url)
+    install_link = f'itms-services://?action=download-manifest&url={urllib.parse.quote(plist_url)}'
+    direct_link = ipa_url
+    body = ('<div class="art">'
+            '<h2>枫阅 iOS 安装</h2>'
+            '<div class="meta">枫阅 · v0.2.1 · armv7 · iOS 6.0+</div>'
+            f'<a class="nav pc-btn red" href="{install_link}" style="display:block;width:220px;margin:16px auto;text-align:center;">📱 一键安装 IPA（iPhone/iPad）</a>'
+            f'<a class="nav pc-btn gray" href="{direct_link}" style="display:block;width:220px;margin:0 auto;text-align:center;">⬇️ 直接下载 IPA 文件</a>'
+            '<div class="tip" style="margin-top:14px;">'
+            '<b>安装步骤：</b>'
+            '<ol style="text-align:left;display:inline-block;text-align:left;">'
+            '<li>点击「一键安装 IPA」，弹出时点「安装」。</li>'
+            '<li>如提示「不受信任的开发者」，进入「设置 → 通用 → 设备管理」信任该证书。</li>'
+            '<li>iPhone 4s（iOS 6/9）越狱后，用 AppSync + iFunBox/iTools 也可手动拖入安装。</li>'
+            '</ol>'
+            '<div style="margin-top:8px;">'
+            f'<a class="nav pc-btn gray" href="/">返回首页</a>'
+            '</div></div>')
+    if pc:
+        body = (f'<h2 class="pc-head">枫阅 iOS 安装</h2>'
+                f'<div class="pc-art">{body}</div>')
+        return pc_page('安装 IPA - 枫阅', body, 'app', user)
+    return page('安装 IPA - 枫阅', body, tab='app', user=user, pc=pc)
+
+
+def manifest_plist(ipa_url):
+    """itms-services manifest.plist，供 iOS 一键安装读取。"""
+    return f'''<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>items</key>
+	<array>
+		<dict>
+			<key>assets</key>
+			<array>
+				<dict>
+					<key>kind</key><string>software-package</string>
+					<key>url</key><string>{ipa_url}</string>
+				</dict>
+			</array>
+			<key>metadata</key>
+			<dict>
+				<key>bundle-identifier</key><string>com.fengyue.reader</string>
+				<key>bundle-version</key><string>0.2.1</string>
+				<key>kind</key><string>software</string>
+				<key>title</key><string>枫阅</string>
+			</dict>
+		</dict>
+	</array>
+</dict>
+</plist>'''
 
 
 def listen_page(bid, iid, voice='xiaoxiao', user='', pc=False):
