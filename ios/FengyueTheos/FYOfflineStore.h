@@ -41,6 +41,12 @@
 + (NSString *)toneId;
 + (void)setToneId:(NSString *)tid;
 
+// 账号（token + 用户名）
++ (NSString *)userName;
++ (NSString *)authToken;
++ (void)saveUser:(NSString *)uname token:(NSString *)token;
++ (void)logout;
+
 // 统计：总缓存章节数
 + (NSInteger)totalCachedChapters;
 

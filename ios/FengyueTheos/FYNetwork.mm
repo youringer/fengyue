@@ -224,6 +224,31 @@ static NSString *gBaseURL = @"http://novel.148368.xyz";
     } failure:failure];
 }
 
++ (void)authPath:(NSString *)path uname:(NSString *)uname password:(NSString *)pw
+         success:(void (^)(NSDictionary *))success failure:(void (^)(NSError *))failure
+{
+    [self get:path params:@{@"username": uname ?: @"", @"password": pw ?: @""} success:^(id json) {
+        if (![json isKindOfClass:[NSDictionary class]]) {
+            if (failure) failure([NSError errorWithDomain:@"FYNetwork" code:-1 userInfo:nil]);
+            return;
+        }
+        NSString *code = [NSString stringWithFormat:@"%@", [json objectForKey:@"code"] ?: @"-1"];
+        if ([code isEqualToString:@"0"] && success) success(json);
+        else if (failure) failure([NSError errorWithDomain:@"FYNetwork" code:[code intValue]
+                                                 userInfo:@{NSLocalizedDescriptionKey: [json objectForKey:@"msg"] ?: @"操作失败"}]);
+    } failure:failure];
+}
++ (void)registerUser:(NSString *)uname password:(NSString *)pw
+             success:(void (^)(NSDictionary *))success failure:(void (^)(NSError *))failure
+{
+    [self authPath:@"/api/auth/register" uname:uname password:pw success:success failure:failure];
+}
++ (void)loginUser:(NSString *)uname password:(NSString *)pw
+          success:(void (^)(NSDictionary *))success failure:(void (^)(NSError *))failure
+{
+    [self authPath:@"/api/auth/login" uname:uname password:pw success:success failure:failure];
+}
+
 + (void)tonesForBook:(NSString *)bid success:(void (^)(NSArray *))success failure:(void (^)(NSError *))failure
 {
     [self get:@"/api/tones" params:@{@"bid": bid} success:^(id json) {

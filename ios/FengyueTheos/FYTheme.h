@@ -15,6 +15,11 @@
 + (UIColor *)inkSub;        // 次要文字
 + (UIColor *)line;          // 分隔线
 + (UIColor *)coverColorForIndex:(NSInteger)i;
++ (UIColor *)coverShadeForIndex:(NSInteger)i;
++ (UIColor *)cardShadow;
++ (UIColor *)tagBackground;
++ (UIImage *)coverImageForName:(NSString *)name index:(NSInteger)i size:(CGSize)size;
++ (UIImage *)mastheadImage;
 
 // 转场动画时长：省电模式为 0
 + (NSTimeInterval)transitionDuration;

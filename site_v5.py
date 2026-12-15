@@ -644,7 +644,7 @@ def settings_page(user='', pc=False):
              '</div></div></div></div>'
              '<div class="set-group"><div class="set-title">关于</div>'
              '<div class="readset"><div class="row"><span>版本</span><div class="btns">'
-             '<a class="sel">枫阅 v0.2.1</a></div></div></div></div>'
+             '<a class="sel">枫阅 v0.3.0</a></div></div></div></div>'
              '<script>'
              'function togglePowerSave(){var b=document.getElementById("psbtn");'
              'var on=b.textContent==="开启";b.textContent=on?"关闭":"开启";'
@@ -780,7 +780,39 @@ class Handler(BaseHTTPRequestHandler):
         user = current_user(self)
         pc = self.is_pc()
         try:
-            if path == '/api/tones':
+            if path == '/api/auth/register':
+                # 原生 App 注册：?username=&password= -> {code,token,username}
+                uname = qs.get('username', [''])[0].strip()
+                pw = qs.get('password', [''])[0]
+                users = load_users()
+                if len(uname) < 2 or len(pw) < 4:
+                    self.resp(json.dumps({'code': -1, 'msg': '用户名至少2字，密码至少4位'}), ctype='application/json; charset=utf-8')
+                elif uname in users:
+                    self.resp(json.dumps({'code': -2, 'msg': '用户名已存在'}), ctype='application/json; charset=utf-8')
+                else:
+                    salt = secrets.token_hex(8)
+                    users[uname] = {'salt': salt, 'hash': pw_hash(pw, salt)}
+                    save_users(users)
+                    token = secrets.token_urlsafe(24)
+                    SESSIONS[token] = uname
+                    self.resp(json.dumps({'code': 0, 'token': token, 'username': uname}), ctype='application/json; charset=utf-8')
+            elif path == '/api/auth/login':
+                # 原生 App 登录：?username=&password= -> {code,token,username}
+                uname = qs.get('username', [''])[0].strip()
+                pw = qs.get('password', [''])[0]
+                rec = load_users().get(uname)
+                if rec and pw_hash(pw, rec['salt']) == rec['hash']:
+                    token = secrets.token_urlsafe(24)
+                    SESSIONS[token] = uname
+                    self.resp(json.dumps({'code': 0, 'token': token, 'username': uname}), ctype='application/json; charset=utf-8')
+                else:
+                    self.resp(json.dumps({'code': -1, 'msg': '用户名或密码错误'}), ctype='application/json; charset=utf-8')
+            elif path == '/api/auth/check':
+                # 校验 token 是否有效 -> {code,username}
+                token = qs.get('token', [''])[0]
+                uname = SESSIONS.get(token, '')
+                self.resp(json.dumps({'code': 0 if uname else -1, 'username': uname}), ctype='application/json; charset=utf-8')
+            elif path == '/api/tones':
                 # 原生 App 音色列表：番茄真人音色
                 bid = qs.get('bid', [''])[0]
                 try:
@@ -874,8 +906,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.resp(read_chapter(p[2], p[3], user, pc))
             elif path.startswith('/listen/'):
                 p = path.split('/')
-                voice = qs.get('v', ['xiaoxiao'])[0]
-                self.resp(listen_page(p[2], p[3], voice, user, pc))
+                tone = qs.get('tone', qs.get('v', ['4'])[0])[0]
+                self.resp(listen_page(p[2], p[3], tone, user, pc))
             elif path.startswith('/audio/'):
                 name = urllib.parse.unquote(path[7:])
                 if '/' in name or '\\' in name or not name.endswith('.mp3'):
@@ -1084,7 +1116,7 @@ def install_remote_page(user='', pc=False):
             '2. 点「生成一键安装链接」，将出现 itms-services 安装地址。<br>'
             '3. 在 iPhone/iPad Safari 点击该地址，即可一键下载安装该 IPA。<br>'
             '<b>内置 IPA 地址：</b><br>'
-            f'<a class="nav pc-btn gray" href="/ipa/Fengyue-v0.2.1.ipa" style="display:inline-block;margin:6px 6px 0 0;">枫阅 v0.2.1 IPA 直链</a>'
+            f'<a class="nav pc-btn gray" href="/ipa/Fengyue-v0.2.1.ipa" style="display:inline-block;margin:6px 6px 0 0;">枫阅 v0.3.0 IPA 直链</a>'
             '</div>'
             '<script>'
             'function installRemote(){'
@@ -1129,27 +1161,55 @@ def browsers_page(user='', pc=False):
     return page('iOS6 浏览器 - 枫阅', body, tab='app', user=user, pc=pc)
 
 
-def listen_page(bid, iid, voice='xiaoxiao', user='', pc=False):
+def listen_page(bid, iid, tone='4', user='', pc=False):
+    """番茄真人音色听书：走官方音频链路，不用本地合成。"""
+    title = '章节'
     d = api('/api/v1/chapters/full', book_id=bid, item_ids=iid) or {}
-    infos = d.get('item_infos') or {}
-    info = infos.get(str(iid)) or {}
-    content, title = info.get('content', ''), info.get('title', '章节')
-    if not content:
-        return page('听书 - 枫阅', f'<div class="empty">加载失败</div><a class="nav" href="/read/{bid}/{iid}">返回</a>', user=user, pc=pc)
-    key = re.sub(r'[^A-Za-z0-9]', '', bid + iid + voice)[:60]
-    if not tts_generate(content, key, voice):
-        return page('听书 - 枫阅', '<div class="empty">语音生成失败</div>', user=user, pc=pc)
-    qkey = urllib.parse.quote(key + '.mp3')
-    cur = {'xiaoxiao': '晓晓(女)', 'yunxi': '云希(男)', 'xiaoyi': '晓伊(女)'}
-    links = ''.join(f'<a{" class=sel" if vk == voice else ""} href="/listen/{bid}/{iid}?v={vk}">{vn}</a>' for vk, vn in cur.items())
-    voices = f'<div class="readset"><div class="row"><span>音色</span><div class="btns">{links}</div></div></div>'
+    info = (d.get('item_infos') or {}).get(str(iid)) or {}
+    title = info.get('title') or '章节'
+    # 番茄音色列表
+    tones = []
+    try:
+        t = api(f'/api/v1/books/{bid}/tones') or {}
+        tones = [{'id': str(x.get('id')), 'title': x.get('title', '音色')} for x in (t.get('tts_tones') or [])]
+    except Exception:
+        pass
+    if not tones:
+        tones = [{'id': '4', 'title': '成熟大叔音'}, {'id': '1', 'title': '甜美少女音'},
+                 {'id': '5', 'title': '开朗青年音'}]
+    if tone not in [x['id'] for x in tones]:
+        tone = tones[0]['id']
+    # 拿番茄音频直链
+    audio_url = ''
+    try:
+        pi = api(f'/api/v1/audio/books/{bid}/chapters/{iid}', tone_id=tone) or {}
+        arr = pi if isinstance(pi, list) else (pi.get('data') or [])
+        if arr:
+            audio_url = arr[0].get('backup_url') or arr[0].get('url') or ''
+    except Exception:
+        pass
+    source = '番茄真人音色'
+    if not audio_url:
+        # 回退 edge-tts
+        content = info.get('content', '')
+        key = re.sub(r'[^A-Za-z0-9]', '', bid + iid + 'xiaoxiao')[:60]
+        if tts_generate(content, key, 'xiaoxiao'):
+            audio_url = '/audio/' + urllib.parse.quote(key + '.mp3')
+            source = '合成语音（番茄音色暂不可用）'
+    if not audio_url:
+        return page('听书 - 枫阅', '<div class="empty">音频加载失败，请稍后重试</div>'
+                    f'<a class="nav" href="/read/{bid}/{iid}">返回阅读</a>', user=user, pc=pc)
+    links = ''.join(f'<a{" class=sel" if x["id"] == tone else ""} href="/listen/{bid}/{iid}?tone={x["id"]}">{html.escape(x["title"])}</a>'
+                    for x in tones[:8])
+    voices = f'<div class="readset"><div class="row"><span>番茄音色</span><div class="btns">{links}</div></div></div>'
+    hint = f'<div class="tip">{html.escape(source)} · 番茄官方真人朗读</div>'
     if pc:
         body = (f'<h2 class="pc-head">♪ {html.escape(str(title))}</h2>'
-                f'<div class="pc-art"><audio controls style="width:100%" src="/audio/{qkey}"></audio></div>'
+                f'<div class="pc-art">{hint}<audio controls autoplay style="width:100%" src="{html.escape(audio_url)}"></audio></div>'
                 f'{voices}<a class="pc-btn gray" href="/read/{bid}/{iid}">返回阅读</a>')
         return pc_page('听书 - 枫阅', body, '', user)
-    body = (f'<div class="art"><h2>♪ {html.escape(str(title))}</h2></div>'
-            f'<div class="art" style="margin-top:12px"><audio controls preload="none" style="width:100%" src="/audio/{qkey}">不支持</audio></div>'
+    body = (f'<div class="art"><h2>♪ {html.escape(str(title))}</h2>{hint}</div>'
+            f'<div class="art" style="margin-top:12px"><audio controls autoplay preload="none" style="width:100%" src="{html.escape(audio_url)}">不支持</audio></div>'
             f'{voices}<a class="nav" href="/read/{bid}/{iid}" style="background:#8A6A52">返回阅读</a>')
     return page('听书 - 枫阅', body, user=user)
 

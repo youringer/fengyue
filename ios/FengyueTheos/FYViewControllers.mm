@@ -37,24 +37,32 @@ static UIColor *FYPaper(void) { return [FYTheme canvas]; }
     self.tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
     self.tableView.rowHeight = 98;
     UIView *head = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, 320, 96)] autorelease];
-    head.backgroundColor = FYPaper();
+    UIImageView *headBg = [[[UIImageView alloc] initWithFrame:head.bounds] autorelease];
+    headBg.image = [FYTheme mastheadImage];
+    [head addSubview:headBg];
     UILabel *brand = [[[UILabel alloc] initWithFrame:CGRectMake(14, 10, 200, 30)] autorelease];
     brand.text = @"枫阅";
-    brand.font = [UIFont boldSystemFontOfSize:22];
-    brand.textColor = FYAccent();
+    brand.font = [UIFont boldSystemFontOfSize:24];
+    brand.textColor = [FYTheme powerSaveEnabled] ? [UIColor blackColor] : [UIColor whiteColor];
     brand.backgroundColor = [UIColor clearColor];
     [head addSubview:brand];
+    UILabel *slogan = [[[UILabel alloc] initWithFrame:CGRectMake(72, 18, 160, 18)] autorelease];
+    slogan.text = @"FENGYUE · 阅读";
+    slogan.font = [UIFont systemFontOfSize:10];
+    slogan.textColor = [FYTheme powerSaveEnabled] ? [UIColor darkGrayColor] : [UIColor colorWithWhite:1 alpha:0.75];
+    slogan.backgroundColor = [UIColor clearColor];
+    [head addSubview:slogan];
     UIButton *searchBox = [UIButton buttonWithType:UIButtonTypeCustom];
     searchBox.frame = CGRectMake(12, 48, 296, 36);
     [searchBox setTitle:@"🔍 搜索小说、作者" forState:UIControlStateNormal];
     searchBox.titleLabel.font = [UIFont systemFontOfSize:14];
-    [searchBox setTitleColor:[FYTheme inkSub] forState:UIControlStateNormal];
+    [searchBox setTitleColor:[FYTheme powerSaveEnabled] ? [UIColor blackColor] : [UIColor whiteColor] forState:UIControlStateNormal];
     searchBox.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeft;
     searchBox.titleEdgeInsets = UIEdgeInsetsMake(0, 12, 0, 0);
-    [searchBox setBackgroundImage:[self solidImage:[FYTheme surface]] forState:UIControlStateNormal];
+    [searchBox setBackgroundImage:[self solidImage:[FYTheme powerSaveEnabled] ? [UIColor whiteColor] : [UIColor colorWithWhite:1 alpha:0.22]] forState:UIControlStateNormal];
     searchBox.layer.cornerRadius = 18;
     searchBox.layer.borderWidth = 1;
-    searchBox.layer.borderColor = [[FYTheme line] CGColor];
+    searchBox.layer.borderColor = [[FYTheme powerSaveEnabled] ? [UIColor lightGrayColor] : [UIColor colorWithWhite:1 alpha:0.4] CGColor];
     [searchBox addTarget:self action:@selector(gotoSearch) forControlEvents:UIControlEventTouchUpInside];
     [head addSubview:searchBox];
     self.tableView.tableHeaderView = head;
@@ -422,19 +430,21 @@ static UIColor *FYPaper(void) { return [FYTheme canvas]; }
     }
     return self;
 }
-- (NSInteger)numberOfSectionsInTableView:(UITableView *)tv { return 4; }
+- (NSInteger)numberOfSectionsInTableView:(UITableView *)tv { return 5; }
 - (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s
 {
-    if (s == 0) return 2;   // 省电 + 服务器
-    if (s == 1) return 1;   // 阅读历史
-    if (s == 2) return 3;   // 听书音色 + 离线书籍 + 清除
+    if (s == 0) return 2;   // 账号：登录/注册（已登录则 用户名+退出）
+    if (s == 1) return 2;   // 省电 + 服务器
+    if (s == 2) return 1;   // 阅读历史
+    if (s == 3) return 3;   // 听书音色 + 离线书籍 + 清除
     return 1;               // 关于
 }
 - (NSString *)tableView:(UITableView *)tv titleForHeaderInSection:(NSInteger)s
 {
-    if (s == 0) return @"阅读偏好";
-    if (s == 1) return @"阅读";
-    if (s == 2) return @"听书与离线";
+    if (s == 0) return @"账号";
+    if (s == 1) return @"阅读偏好";
+    if (s == 2) return @"阅读";
+    if (s == 3) return @"听书与离线";
     return @"";
 }
 - (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip
@@ -446,6 +456,18 @@ static UIColor *FYPaper(void) { return [FYTheme canvas]; }
     c.selectionStyle = UITableViewCellSelectionStyleNone;
     [[c.contentView viewWithTag:777] removeFromSuperview];
     if (ip.section == 0) {
+        NSString *uname = [FYOfflineStore userName];
+        if (uname.length) {
+            c.textLabel.text = uname;
+            c.detailTextLabel.text = @"已登录 · 点击退出";
+        } else {
+            c.textLabel.text = ip.row == 0 ? @"登录" : @"注册";
+            c.detailTextLabel.text = ip.row == 0 ? @"已有账号" : @"创建新账号";
+        }
+        c.textLabel.textColor = [FYTheme ink];
+        c.selectionStyle = UITableViewCellSelectionStyleDefault;
+        c.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
+    } else if (ip.section == 1) {
         if (ip.row == 0) {
             c.textLabel.text = @"省电模式";
             c.detailTextLabel.text = [FYTheme powerSaveEnabled] ? @"黑白界面·无动画·省电" : @"关闭";
@@ -459,12 +481,12 @@ static UIColor *FYPaper(void) { return [FYTheme canvas]; }
             c.detailTextLabel.text = [FYNetwork baseURL];
             c.selectionStyle = UITableViewCellSelectionStyleDefault;
         }
-    } else if (ip.section == 1) {
+    } else if (ip.section == 2) {
         c.textLabel.text = @"阅读历史";
         c.detailTextLabel.text = [NSString stringWithFormat:@"%lu 条", (unsigned long)[FYOfflineStore history].count];
         c.selectionStyle = UITableViewCellSelectionStyleDefault;
         c.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
-    } else if (ip.section == 2) {
+    } else if (ip.section == 3) {
         if (ip.row == 0) {
             c.textLabel.text = @"听书音色";
             c.detailTextLabel.text = [NSString stringWithFormat:@"番茄音色 ID %@", [FYOfflineStore toneId]];
@@ -498,23 +520,36 @@ static UIColor *FYPaper(void) { return [FYTheme canvas]; }
 - (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip
 {
     [tv deselectRowAtIndexPath:ip animated:NO];
-    if (ip.section == 0 && ip.row == 1) {
+    if (ip.section == 0) {
+        if ([FYOfflineStore userName].length) {
+            [FYOfflineStore logout];
+            [tv reloadData];
+        } else {
+            UIAlertView *a = [[UIAlertView alloc] initWithTitle:(ip.row == 0 ? @"登录" : @"注册")
+                                                        message:(ip.row == 0 ? @"输入用户名和密码" : @"用户名至少2字，密码至少4位")
+                                                       delegate:self cancelButtonTitle:@"取消"
+                                              otherButtonTitles:(ip.row == 0 ? @"登录" : @"注册"), nil];
+            a.alertViewStyle = UIAlertViewStyleLoginAndPasswordInput;
+            a.tag = ip.row == 0 ? 100 : 101;
+            [a show]; [a release];
+        }
+    } else if (ip.section == 1 && ip.row == 1) {
         UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"服务器地址" message:@"输入枫阅服务器地址\n例如 http://192.168.1.5:8091" delegate:self cancelButtonTitle:@"取消" otherButtonTitles:@"保存", nil];
         a.alertViewStyle = UIAlertViewStylePlainTextInput;
         [[a textFieldAtIndex:0] setText:[FYNetwork baseURL]];
         a.tag = 1;
         [a show]; [a release];
-    } else if (ip.section == 1) {
+    } else if (ip.section == 2) {
         FYHistoryVC *h = [[FYHistoryVC alloc] init];
         [self.navigationController pushViewController:h animated:YES];
         [h release];
-    } else if (ip.section == 2 && ip.row == 0) {
+    } else if (ip.section == 3 && ip.row == 0) {
         // 听书音色选择（用默认书 id 拉音色列表；这里允许用户输入书号）
         UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"听书音色" message:@"输入任意小说ID查看番茄音色\n留空用通用音色" delegate:self cancelButtonTitle:@"取消" otherButtonTitles:@"查看", nil];
         a.alertViewStyle = UIAlertViewStylePlainTextInput;
         a.tag = 3;
         [a show]; [a release];
-    } else if (ip.section == 2 && ip.row == 2) {
+    } else if (ip.section == 3 && ip.row == 2) {
         UIActionSheet *s = [[UIActionSheet alloc] initWithTitle:@"确定清除所有离线缓存？" delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:@"清除" otherButtonTitles:nil];
         s.tag = 2; [s showInView:self.view]; [s release];
     }
@@ -530,6 +565,23 @@ static UIColor *FYPaper(void) { return [FYTheme canvas]; }
         FYToneVC *t = [[FYToneVC alloc] initWithBookId:bid chapter:@""];
         [self.navigationController pushViewController:t animated:YES];
         [t release];
+    } else if ((a.tag == 100 || a.tag == 101) && b == 1) {
+        NSString *u = [[a textFieldAtIndex:0] text];
+        NSString *p = [[a textFieldAtIndex:1] text];
+        void (^ok)(NSDictionary *) = ^(NSDictionary *user) {
+            [FYOfflineStore saveUser:[user objectForKey:@"username"] token:[user objectForKey:@"token"]];
+            [self.tableView reloadData];
+            UIAlertView *s = [[UIAlertView alloc] initWithTitle:@"成功" message:@"登录成功" delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
+            [s show]; [s release];
+        };
+        void (^bad)(NSError *) = ^(NSError *e) {
+            UIAlertView *s = [[UIAlertView alloc] initWithTitle:@"失败"
+                                                        message:[[e userInfo] objectForKey:NSLocalizedDescriptionKey] ?: @"网络错误"
+                                                       delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
+            [s show]; [s release];
+        };
+        if (a.tag == 100) [FYNetwork loginUser:u password:p success:ok failure:bad];
+        else [FYNetwork registerUser:u password:p success:ok failure:bad];
     }
 }
 - (void)actionSheet:(UIActionSheet *)s clickedButtonAtIndex:(NSInteger)b

@@ -231,6 +231,30 @@
     [[NSUserDefaults standardUserDefaults] synchronize];
 }
 
+#pragma mark - 账号
++ (NSString *)userName
+{
+    return [[NSUserDefaults standardUserDefaults] stringForKey:@"fy_user"] ?: @"";
+}
++ (NSString *)authToken
+{
+    return [[NSUserDefaults standardUserDefaults] stringForKey:@"fy_token"] ?: @"";
+}
++ (void)saveUser:(NSString *)uname token:(NSString *)token
+{
+    NSUserDefaults *d = [NSUserDefaults standardUserDefaults];
+    if (uname.length) [d setObject:uname forKey:@"fy_user"];
+    if (token.length) [d setObject:token forKey:@"fy_token"];
+    [d synchronize];
+}
++ (void)logout
+{
+    NSUserDefaults *d = [NSUserDefaults standardUserDefaults];
+    [d removeObjectForKey:@"fy_user"];
+    [d removeObjectForKey:@"fy_token"];
+    [d synchronize];
+}
+
 + (NSInteger)totalCachedChapters
 {
     NSInteger n = 0;

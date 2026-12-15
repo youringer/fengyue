@@ -37,6 +37,12 @@
 // 相关推荐书籍
 + (void)relatedBooks:(NSString *)bid success:(void (^)(NSArray *books))success failure:(void (^)(NSError *error))failure;
 
+// 账号：注册/登录 -> @{@"token":..., @"username":...}
++ (void)registerUser:(NSString *)uname password:(NSString *)pw
+             success:(void (^)(NSDictionary *user))success failure:(void (^)(NSError *error))failure;
++ (void)loginUser:(NSString *)uname password:(NSString *)pw
+          success:(void (^)(NSDictionary *user))success failure:(void (^)(NSError *error))failure;
+
 // 番茄真人音色列表 -> @{@"id":..., @"title":...} 数组
 + (void)tonesForBook:(NSString *)bid success:(void (^)(NSArray *tones))success failure:(void (^)(NSError *error))failure;
 

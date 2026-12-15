@@ -18,6 +18,7 @@
 - (id)initWithBookId:(NSString *)bid name:(NSString *)name info:(NSDictionary *)info;
 @end
 
+// 账号登录/注册（我的页用 AlertView 弹窗触发，无需单独 VC）
 // 阅读历史
 @interface FYHistoryVC : UITableViewController
 @end
