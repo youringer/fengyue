@@ -51,10 +51,13 @@ else
   git commit -m "deploy: $(date '+%Y-%m-%d %H:%M') 枫阅网页更新" && echo "已提交"
 fi
 if [ "${1:-}" = "--push" ]; then
-  echo "推送到 GitHub（直连 github.com，不用代理）..."
+  echo "推送到 GitHub（直连 github.com，不用 gh-proxy 加速域名）..."
+  echo "提示: 凭据在 Windows 凭据管理器 git:https://github.com，有效；"
+  echo "      若报 502/Empty reply，是环境变量 HTTPS_PROXY=$HTTPS_PROXY 的本地代理挂了，"
+  echo "      属网络问题，等代理恢复重试即可，不要误判为没权限/没仓库。"
   for i in 1 2 3; do
     git push fread main && { echo "推送成功"; break; }
-    echo "推送失败，重试 $i/3"; sleep 3
+    echo "推送失败，重试 $i/3（检查代理软件是否在运行）"; sleep 3
   done
 else
   echo "（未加 --push，跳过推送）"
