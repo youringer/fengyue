@@ -115,10 +115,14 @@
     }
     _paragraphs = [ps copy];
 
-    // 记录进度
+    // 记录进度 + 阅读历史
+    NSString *ct = [[_chapters objectAtIndex:_idx] objectForKey:@"title"] ?: @"正文";
     [FYOfflineStore setProgress:[[_chapters objectAtIndex:_idx] objectForKey:@"iid"]
                         forBook:_bid
-                   chapterTitle:[[_chapters objectAtIndex:_idx] objectForKey:@"title"]];
+                   chapterTitle:ct];
+    NSString *bname = [FYOfflineStore favoriteInfo:_bid] ? [[FYOfflineStore favoriteInfo:_bid] objectForKey:@"name"] : nil;
+    if (!bname.length) bname = [FYOfflineStore titleOfBook:_bid];
+    [FYOfflineStore addHistory:_bid name:bname ?: @"未知书" chapter:ct];
 
     [self renderPage];
 }

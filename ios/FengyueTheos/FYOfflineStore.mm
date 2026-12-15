@@ -147,4 +147,98 @@
     return NO;
 }
 
++ (void)addFavorite:(NSString *)bid info:(NSDictionary *)info
+{
+    NSMutableArray *f = [NSMutableArray arrayWithArray:[self favorites]];
+    NSMutableArray *clean = [NSMutableArray array];
+    for (NSDictionary *d in f) {
+        if (![[d objectForKey:@"bid"] isEqualToString:bid]) [clean addObject:d];
+    }
+    NSMutableDictionary *e = [NSMutableDictionary dictionaryWithDictionary:info ?: @{}];
+    [e setObject:bid ?: @"" forKey:@"bid"];
+    if (![e objectForKey:@"name"]) [e setObject:@"未知" forKey:@"name"];
+    [clean addObject:e];
+    [[NSUserDefaults standardUserDefaults] setObject:clean forKey:[self favKey]];
+    [[NSUserDefaults standardUserDefaults] synchronize];
+}
+
++ (NSDictionary *)favoriteInfo:(NSString *)bid
+{
+    for (NSDictionary *d in [self favorites]) {
+        if ([[d objectForKey:@"bid"] isEqualToString:bid]) return d;
+    }
+    return nil;
+}
+
+#pragma mark - 阅读历史
++ (NSString *)historyKey { return @"fy_history_v1"; }
++ (NSArray *)history
+{
+    return [[NSUserDefaults standardUserDefaults] arrayForKey:[self historyKey]] ?: @[];
+}
++ (void)addHistory:(NSString *)bid name:(NSString *)name chapter:(NSString *)chapterTitle
+{
+    if (!bid.length) return;
+    NSMutableArray *h = [NSMutableArray arrayWithArray:[self history]];
+    NSMutableArray *clean = [NSMutableArray array];
+    for (NSDictionary *d in h) {
+        if (![[d objectForKey:@"bid"] isEqualToString:bid]) [clean addObject:d];
+    }
+    [clean insertObject:@{@"bid": bid, @"name": name ?: @"未知",
+                          @"chapter": chapterTitle ?: @"",
+                          @"at": [NSNumber numberWithDouble:[[NSDate date] timeIntervalSince1970]]} atIndex:0];
+    while (clean.count > 50) [clean removeLastObject];
+    [[NSUserDefaults standardUserDefaults] setObject:clean forKey:[self historyKey]];
+    [[NSUserDefaults standardUserDefaults] synchronize];
+}
++ (void)clearHistory
+{
+    [[NSUserDefaults standardUserDefaults] removeObjectForKey:[self historyKey]];
+    [[NSUserDefaults standardUserDefaults] synchronize];
+}
+
+#pragma mark - 搜索历史
++ (NSString *)searchHistoryKey { return @"fy_search_history_v1"; }
++ (NSArray *)searchHistory
+{
+    return [[NSUserDefaults standardUserDefaults] arrayForKey:[self searchHistoryKey]] ?: @[];
+}
++ (void)addSearchHistory:(NSString *)keyword
+{
+    if (!keyword.length) return;
+    NSMutableArray *h = [NSMutableArray arrayWithArray:[self searchHistory]];
+    [h removeObject:keyword];
+    [h insertObject:keyword atIndex:0];
+    while (h.count > 20) [h removeLastObject];
+    [[NSUserDefaults standardUserDefaults] setObject:h forKey:[self searchHistoryKey]];
+    [[NSUserDefaults standardUserDefaults] synchronize];
+}
++ (void)clearSearchHistory
+{
+    [[NSUserDefaults standardUserDefaults] removeObjectForKey:[self searchHistoryKey]];
+    [[NSUserDefaults standardUserDefaults] synchronize];
+}
+
+#pragma mark - 音色
++ (NSString *)toneId
+{
+    NSString *t = [[NSUserDefaults standardUserDefaults] stringForKey:@"fy_tone_id"];
+    return t.length ? t : @"4";
+}
++ (void)setToneId:(NSString *)tid
+{
+    [[NSUserDefaults standardUserDefaults] setObject:tid ?: @"4" forKey:@"fy_tone_id"];
+    [[NSUserDefaults standardUserDefaults] synchronize];
+}
+
++ (NSInteger)totalCachedChapters
+{
+    NSInteger n = 0;
+    for (NSString *bid in [self offlineBookIds]) {
+        NSDictionary *meta = [NSDictionary dictionaryWithContentsOfFile:[self metaPathForBook:bid]];
+        n += ((NSArray *)[meta objectForKey:@"chapters"] ?: @[]).count;
+    }
+    return n;
+}
+
 @end

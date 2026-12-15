@@ -780,7 +780,70 @@ class Handler(BaseHTTPRequestHandler):
         user = current_user(self)
         pc = self.is_pc()
         try:
-            if path.startswith('/api/'):
+            if path == '/api/tones':
+                # 原生 App 音色列表：番茄真人音色
+                bid = qs.get('bid', [''])[0]
+                try:
+                    t = api(f'/api/v1/books/{bid}/tones') or {}
+                    tones = t.get('tts_tones') or []
+                    out = [{'id': x.get('id'), 'title': x.get('title', ''),
+                            'desc': x.get('description', ''), 'badge': x.get('badge', ''),
+                            'gender': x.get('tone_gender', 0)} for x in tones]
+                    self.resp(json.dumps({'code': 0, 'tones': out, 'default': 4}), ctype='application/json; charset=utf-8')
+                except Exception as ex:
+                    self.resp(json.dumps({'code': -1, 'tones': [{'id': 4, 'title': '成熟大叔音'},
+                                                                 {'id': 1, 'title': '甜美少女音'},
+                                                                 {'id': 5, 'title': '开朗青年音'}], 'default': 4}),
+                              ctype='application/json; charset=utf-8')
+            elif path == '/api/tts':
+                # 原生 App 听书：优先番茄真人音色，拿不到再回退 edge-tts
+                bid = qs.get('bid', [''])[0]
+                iid = qs.get('iid', [''])[0]
+                tone = qs.get('tone', ['4'])[0]   # 番茄音色 id：4/1/74/5/2/6...
+                voice = qs.get('v', ['xiaoxiao'])[0]
+                title = ''
+                # 1) 番茄原生音色：audio/books/{bid}/chapters/{iid}?tone_id=X
+                try:
+                    pi = api(f'/api/v1/audio/books/{bid}/chapters/{iid}', tone_id=tone) or {}
+                    # 网页 api() 已剥离 data：pi 可能直接是数组，也可能带 data 字段
+                    if isinstance(pi, list):
+                        arr = pi
+                    elif isinstance(pi, dict):
+                        arr = pi.get('data') or (pi.get('item_list') or [])
+                    else:
+                        arr = []
+                    if isinstance(arr, list) and arr:
+                        item = arr[0]
+                        url = item.get('backup_url') or item.get('url') or ''
+                        if not url and isinstance(item.get('play_url'), dict):
+                            url = item['play_url'].get('url', '')
+                        if url:
+                            self.resp(json.dumps({'code': 0, 'url': url, 'tone': tone,
+                                                  'title': item.get('title', '章节'), 'source': 'fanqie'}),
+                                      ctype='application/json; charset=utf-8')
+                            return
+                except Exception:
+                    pass
+                # 2) 回退：edge-tts 合成
+                d = api('/api/v1/chapters/full', book_id=bid, item_ids=iid) or {}
+                infos = d.get('item_infos') or {}
+                info = infos.get(str(iid)) or {}
+                content = info.get('content', '')
+                title = info.get('title', '章节')
+                if not content:
+                    self.resp(json.dumps({'code': -1, 'msg': '章节内容为空'}), ctype='application/json; charset=utf-8')
+                else:
+                    key = re.sub(r'[^A-Za-z0-9]', '', bid + iid + voice)[:60]
+                    ok = tts_generate(content, key, voice)
+                    if ok:
+                        host = self.headers.get('Host', '')
+                        scheme = 'https' if '148368' in host else 'http'
+                        url = f'{scheme}://{host}/audio/{urllib.parse.quote(key + ".mp3")}'
+                        self.resp(json.dumps({'code': 0, 'url': url, 'title': title, 'source': 'edge-tts'}),
+                                  ctype='application/json; charset=utf-8')
+                    else:
+                        self.resp(json.dumps({'code': -2, 'msg': '语音生成失败'}), ctype='application/json; charset=utf-8')
+            elif path.startswith('/api/'):
                 # 原生 App API 网关：转发到本地后端并原样返回 JSON
                 target = API + path  # /api/v1/... 原样转发到后端
                 if u.query:

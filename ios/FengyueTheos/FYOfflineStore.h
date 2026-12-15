@@ -19,10 +19,29 @@
 + (NSString *)lastChapterOfBook:(NSString *)bid;
 + (NSString *)lastChapterTitleOfBook:(NSString *)bid;
 
-// 书架收藏
+// 书架收藏（带封面/作者等元信息）
 + (NSArray *)favorites;
 + (void)addFavorite:(NSString *)bid name:(NSString *)name;
++ (void)addFavorite:(NSString *)bid info:(NSDictionary *)info;
 + (void)removeFavorite:(NSString *)bid;
 + (BOOL)isFavorite:(NSString *)bid;
++ (NSDictionary *)favoriteInfo:(NSString *)bid;
+
+// 阅读历史（最近 50 本，按时间倒序）
++ (NSArray *)history;
++ (void)addHistory:(NSString *)bid name:(NSString *)name chapter:(NSString *)chapterTitle;
++ (void)clearHistory;
+
+// 搜索历史
++ (NSArray *)searchHistory;
++ (void)addSearchHistory:(NSString *)keyword;
++ (void)clearSearchHistory;
+
+// 听书音色（记住用户上次选的番茄音色 id）
++ (NSString *)toneId;
++ (void)setToneId:(NSString *)tid;
+
+// 统计：总缓存章节数
++ (NSInteger)totalCachedChapters;
 
 @end
