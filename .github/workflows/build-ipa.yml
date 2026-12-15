@@ -78,10 +78,10 @@ jobs:
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.2.1
-          name: 枫阅 IPA 原生版 v0.2.1
+          tag_name: v0.3.0
+          name: 枫阅 IPA 原生版 v0.3.0
           body: |
-            枫阅 iOS 原生版 v0.2.1（Objective-C UIKit，非套壳），兼容 iPhone 4s（iOS 6/9，ARMv7）。
+            枫阅 iOS 原生版 v0.3.0（Objective-C UIKit，非套壳），兼容 iPhone 4s（iOS 6/9，ARMv7）。
             - 四 Tab：书城/搜索/书架/我的，fqapp 风格 Masthead + 彩色封面书卡片
             - 原生分页阅读：字号/行距/夜间、进度记忆自动跳已读
             - 离线缓存整本书，断网可读

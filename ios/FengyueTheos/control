@@ -1,8 +1,8 @@
 Package: com.fengyue.reader
 Name: Fengyue
-Version: 0.2.1
+Version: 0.3.0
 Architecture: iphoneos-arm
-Description: 枫阅 - 原生小说阅读器，支持离线缓存、进度记忆、分章阅读
+Description: 枫阅 - 原生小说阅读器，支持番茄音色听书、排行榜、搜索历史、离线缓存、进度记忆
 Maintainer: youringer
 Author: youringer
 Section: Applications
