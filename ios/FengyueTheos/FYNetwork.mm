@@ -178,7 +178,7 @@ static NSString *gBaseURL = @"http://novel.148368.xyz";
             }
             if ([name rangeOfString:@"排行"].location != NSNotFound) [rank addObjectsFromArray:books];
             else if ([name rangeOfString:@"猜你喜欢"].location != NSNotFound ||
-                     [name rangeOfString":"].location != NSNotFound) [rec addObjectsFromArray:books];
+                     [name rangeOfString:@":"].location != NSNotFound) [rec addObjectsFromArray:books];
             else [rec addObjectsFromArray:books];
         }
         if (success) success(@{@"rank": rank, @"recommend": rec});
