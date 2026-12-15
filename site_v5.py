@@ -383,8 +383,19 @@ def build_download(bid):
         chapters = []
         for i in range(0, total, 80):
             batch = ids[i:i + 80]
+            # 分批获取章节，单批失败不中断整个任务
             full = api('/api/v1/chapters/full', book_id=bid, item_ids=','.join(batch)) or {}
             infos = full.get('item_infos') or {}
+            if not infos:
+                # 尝试单章获取作为回退
+                for cid in batch:
+                    one = api('/api/v1/chapters/full', book_id=bid, item_ids=cid) or {}
+                    oi = one.get('item_infos') or {}
+                    c = oi.get(cid) or {}
+                    chapters.append((c.get('title') or '未命名', (c.get('content') or '').replace('\r', '')))
+                    with JLOCK:
+                        job['done'] = min(len(chapters), total)
+                continue
             for cid in batch:
                 c = infos.get(cid) or {}
                 chapters.append((c.get('title') or '未命名', (c.get('content') or '').replace('\r', '')))
@@ -400,7 +411,7 @@ def build_download(bid):
             job.update(status='done', file=fname, epub=ename, size=os.path.getsize(os.path.join(DL_DIR, fname)))
     except Exception as e:
         with JLOCK:
-            job.update(status='error', error=str(e)[:100])
+            job.update(status='error', error=str(e)[:200])
 
 
 def download_page(bid, user='', pc=False):
