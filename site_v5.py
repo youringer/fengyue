@@ -627,9 +627,11 @@ def history_page(user='', pc=False):
 
 
 def settings_page(user='', pc=False):
+    """阅读设置页：分组+紧凑布局，避免单列过长；把相关项合并成行。"""
     panel = ('<div class="settings-box">'
              '<div class="set-group"><div class="set-title">阅读偏好</div>'
-             '<div class="readset"><div class="row"><span>字号</span><div class="btns">'
+             '<div class="readset">'
+             '<div class="row"><span>字号</span><div class="btns">'
              '<a id="fs1" href="javascript:setFont(0)">小</a><a id="fs2" href="javascript:setFont(1)">中</a>'
              '<a id="fs3" href="javascript:setFont(2)">大</a><a id="fs4" href="javascript:setFont(3)">特大</a>'
              '<a id="fs5" href="javascript:setFont(4)">超大</a></div></div>'
@@ -637,11 +639,17 @@ def settings_page(user='', pc=False):
              '<a id="ls1" href="javascript:setLine(0)">紧</a><a id="ls2" href="javascript:setLine(1)">适中</a>'
              '<a id="ls3" href="javascript:setLine(2)">宽</a></div></div>'
              '<div class="row"><span>模式</span><div class="btns">'
-             '<a id="nightbtn" href="javascript:toggleNight()">夜间</a></div></div></div></div>'
-             '<div class="set-group"><div class="set-title">系统</div>'
-             '<div class="readset"><div class="row"><span>省电模式</span><div class="btns">'
-             '<a id="psbtn" href="javascript:togglePowerSave()">关闭</a>'
-             '</div></div></div></div>'
+             '<a id="nightbtn" href="javascript:toggleNight()">夜间</a>'
+             '<a id="psbtn" href="javascript:togglePowerSave()">省电</a></div></div>'
+             '</div></div>'
+             '<div class="set-group"><div class="set-title">账号与设备</div>'
+             '<div class="readset">'
+             '<div class="row"><span>登录状态</span><div class="btns">'
+             '<a id="acctbtn" href="javascript:toggleAcct()">未登录</a></div></div>'
+             '<div class="row"><span>追更更新</span><div class="btns">'
+             '<a id="updbtn" href="javascript:checkUpdate()">检查更新</a>'
+             '<span id="updmsg" style="font-size:12px;color:#8A6A52;"></span></div></div>'
+             '</div></div>'
              '<div class="set-group"><div class="set-title">关于</div>'
              '<div class="readset"><div class="row"><span>版本</span><div class="btns">'
              '<a class="sel">枫阅 v0.3.0</a></div></div></div></div>'
@@ -651,6 +659,16 @@ def settings_page(user='', pc=False):
              'b.className=on?"":"sel";'
              'localStorage.setItem("fy_powersave",on?"0":"1");'
              'alert(on?"已关闭省电模式":"已开启省电模式：黑白主题，无动画，纯文本阅读");}'
+             'function toggleAcct(){var b=document.getElementById("acctbtn");'
+             'if(b.textContent==="未登录"){location.href="/login";}'
+             'else{b.textContent="未登录";localStorage.removeItem("fy_user");location.reload();}}'
+             'function checkUpdate(){var b=document.getElementById("updbtn");var m=document.getElementById("updmsg");'
+             'b.textContent="检查中...";'
+             'fetch("/api/update",{cache:"no-store"}).then(function(r){return r.json();}).then(function(j){'
+             'if(j.code===0){m.textContent=j.msg||"已是最新版本";b.textContent="检查更新";'
+             'if(j.new_version){m.textContent="有新版本："+j.new_version+" · 点安装页更新";}}'
+             'else{m.textContent="检查失败";b.textContent="检查更新";}})'
+             '.catch(function(){m.textContent="检查失败";b.textContent="检查更新";});}'
              '</script></div>')
     if pc:
         return pc_page('阅读设置 - 枫阅', f'<h2 class="pc-head">阅读设置</h2>{panel}', 'settings', user)
@@ -828,7 +846,6 @@ class Handler(BaseHTTPRequestHandler):
                                                                  {'id': 5, 'title': '开朗青年音'}], 'default': 4}),
                               ctype='application/json; charset=utf-8')
             elif path == '/api/tts':
-                # 原生 App 听书：优先番茄真人音色，拿不到再回退 edge-tts
                 bid = qs.get('bid', [''])[0]
                 iid = qs.get('iid', [''])[0]
                 tone = qs.get('tone', ['4'])[0]   # 番茄音色 id：4/1/74/5/2/6...
@@ -875,6 +892,11 @@ class Handler(BaseHTTPRequestHandler):
                                   ctype='application/json; charset=utf-8')
                     else:
                         self.resp(json.dumps({'code': -2, 'msg': '语音生成失败'}), ctype='application/json; charset=utf-8')
+            elif path == '/api/update':
+                # 原生 App / 网页 追更更新检测：返回当前版本与是否有新版
+                self.resp(json.dumps({'code': 0, 'current': '0.3.0', 'new_version': None,
+                                      'msg': '已是最新版本', 'ipa_url': '/ipa/Fengyue-v0.3.0.ipa'}),
+                          ctype='application/json; charset=utf-8')
             elif path.startswith('/api/'):
                 # 原生 App API 网关：转发到本地后端并原样返回 JSON
                 target = API + path  # /api/v1/... 原样转发到后端
@@ -1042,13 +1064,13 @@ class Handler(BaseHTTPRequestHandler):
 
 def install_page(user='', pc=False):
     """IPA 安装页：类 88ipa 一键安装，iOS 通过 itms-services 协议下载安装。"""
-    ipa_url = '/ipa/Fengyue-v0.2.1.ipa'
+    ipa_url = '/ipa/Fengyue-v0.3.0.ipa'
     plist_url = '/manifest.plist?url=' + urllib.parse.quote(ipa_url)
     install_link = f'itms-services://?action=download-manifest&url={urllib.parse.quote(plist_url)}'
     direct_link = ipa_url
     body = ('<div class="art">'
             '<h2>枫阅 iOS 安装</h2>'
-            '<div class="meta">枫阅 · v0.2.1 · armv7 · iOS 6.0+</div>'
+            '<div class="meta">枫阅 · v0.3.0 · armv7 · iOS 6.0+</div>'
             f'<a class="nav pc-btn red" href="{install_link}" style="display:block;width:220px;margin:16px auto;text-align:center;">📱 一键安装 IPA（iPhone/iPad）</a>'
             f'<a class="nav pc-btn gray" href="{direct_link}" style="display:block;width:220px;margin:0 auto;text-align:center;">⬇️ 直接下载 IPA 文件</a>'
             '<div class="tip" style="margin-top:14px;">'
@@ -1087,7 +1109,7 @@ def manifest_plist(ipa_url):
 			<key>metadata</key>
 			<dict>
 				<key>bundle-identifier</key><string>com.fengyue.reader</string>
-				<key>bundle-version</key><string>0.2.1</string>
+				<key>bundle-version</key><string>0.3.0</string>
 				<key>kind</key><string>software</string>
 				<key>title</key><string>枫阅</string>
 			</dict>
@@ -1116,7 +1138,7 @@ def install_remote_page(user='', pc=False):
             '2. 点「生成一键安装链接」，将出现 itms-services 安装地址。<br>'
             '3. 在 iPhone/iPad Safari 点击该地址，即可一键下载安装该 IPA。<br>'
             '<b>内置 IPA 地址：</b><br>'
-            f'<a class="nav pc-btn gray" href="/ipa/Fengyue-v0.2.1.ipa" style="display:inline-block;margin:6px 6px 0 0;">枫阅 v0.3.0 IPA 直链</a>'
+            f'<a class="nav pc-btn gray" href="/ipa/Fengyue-v0.3.0.ipa" style="display:inline-block;margin:6px 6px 0 0;">枫阅 v0.3.0 IPA 直链</a>'
             '</div>'
             '<script>'
             'function installRemote(){'
