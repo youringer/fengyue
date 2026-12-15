@@ -227,6 +227,11 @@ form.search{max-width:520px;margin:0 auto;display:flex;}
 form.search input[type=text]{flex:1;padding:12px 16px;border:1px solid #d8cabc;border-radius:10px 0 0 10px;font-size:16px;}
 form.search input[type=submit]{width:110px;padding:12px 0;border:0;border-radius:0 10px 10px 0;background:#D9412A;color:#fff;font-size:16px;font-weight:bold;cursor:pointer;}
 .tabbar{display:none;}
+.pc-nav{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:18px auto 8px;max-width:1100px;}
+.pc-nav a{display:inline-block;padding:9px 16px;background:#fff;border:1px solid #E7E2D8;border-radius:9px;
+ color:#8A6A52;text-decoration:none;font-size:14px;box-shadow:0 1px 2px rgba(90,58,38,.04);}
+.pc-nav a:hover{border-color:#D9412A;color:#D9412A;}
+.pc-nav a.on{background:#EF5038;color:#fff;border-color:#EF5038;}
 .pc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px;margin-top:26px;}
 .pc-card{background:#fff;border:1px solid #E7E2D8;border-radius:12px;padding:18px;text-decoration:none;color:#262522;box-shadow:0 1px 3px rgba(90,58,38,.06);transition:all .2s;}
 .pc-card:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(90,58,38,.14);border-color:#D9412A;}
@@ -298,17 +303,20 @@ def page(title, body, tab='', user='', pc=False):
 
 
 def pc_page(title, body, tab, user):
-    nav = [('', '首页'), ('/search?q=%E5%B0%8F%E8%AF%B4', '书城'),
-           ('/shelf', '我的书架'), ('/history', '阅读历史'), ('/settings', '阅读设置')]
+    nav = [('/', '首页', 'search'), ('/search?q=%E5%B0%8F%E8%AF%B4', '书城', ''),
+           ('/shelf', '书架', 'shelf'), ('/history', '历史', 'history'),
+           ('/settings', '设置', 'settings'), ('/install', '📱 安装 IPA', 'install'),
+           ('/installremote', '🔗 远程安装', 'installremote'), ('/browsers', '🌐 iOS6浏览器', 'browsers')]
     links = ''
-    for href, name in nav:
-        cls = ' class="on"' if (href == '' and tab == 'search') or (href and tab and href.startswith('/' + tab)) else ''
-        links += f'<a{href and " href=" + chr(34) + href + chr(34) or ""}{cls}>{name}</a>'
+    for href, name, key in nav:
+        cls = ' class="on"' if key and tab == key else ''
+        links += f'<a href="{href}"{cls}>{name}</a>'
     if user:
-        ubar = f'<div class="user">👤 {html.escape(user)}<br><a href="/logout">退出登录</a></div>'
+        ubar = f'<a href="/logout">👤 {html.escape(user)} · 退出</a>'
     else:
-        ubar = '<div class="user"><a href="/login">登录</a> · <a href="/register">注册</a></div>'
-    nav_html = f'<div class="section-title" style="margin-top:0;padding-top:14px;">{links}{ubar}</div>'
+        ubar = '<a href="/login">登录</a><a href="/register">注册</a>'
+    links += ubar
+    nav_html = f'<div class="pc-nav">{links}</div>'
     return f'''<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>{html.escape(title)} - 枫阅</title>
 <style>{PC_CSS}</style><script>{JS}</script></head>
