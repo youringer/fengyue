@@ -118,9 +118,9 @@ ul.list li a:active{background:#faf6f2;}
 .tabbar{position:fixed;bottom:0;left:0;right:0;height:56px;background:#fff;
  border-top:1px solid #ece2d8;display:-webkit-box;-webkit-box-orient:horizontal;z-index:10;}
 .tabbar a{-webkit-box-flex:1;display:block;text-align:center;text-decoration:none;color:#a08e80;
- padding:8px 0 4px;font-size:11px;-webkit-tap-highlight-color:transparent;}
+ padding:7px 0 3px;font-size:11px;-webkit-tap-highlight-color:transparent;}
 .tabbar a.on{color:#c65f3c;}
-.tabbar .ti{font-size:22px;line-height:1.1;display:block;font-weight:bold;}
+.tabbar .ti{font-size:24px;line-height:1.1;display:block;font-weight:bold;}
 /* 书架卡片 */
 .bookcard{display:-webkit-box;-webkit-box-align:center;padding:12px;}
 .cover{width:52px;height:70px;border-radius:5px;margin-right:12px;
@@ -141,6 +141,13 @@ body.night .art,body.night .readset,body.night .tabbar{background:#2b2723;border
 body.night .art .body,body.night .ttl,body.night .art h2{color:#d9cfc4;}
 body.night ul.list li a{background:#2b2723;border-color:#3d362e;}
 body.night .nav{background:#7a5a48;}
+body.powersave{background:#000!important;color:#fff!important;}
+body.powersave header{background:#111!important;}
+body.powersave .art,body.powersave .readset,body.powersave .tabbar,body.powersave .userbar{background:#111!important;border-color:#333!important;}
+body.powersave .art .body,body.powersave .ttl,body.powersave .art h2,body.powersave .meta,
+body.powersave .section-title{color:#ccc!important;}
+body.powersave ul.list li a{background:#111!important;border-color:#333!important;color:#fff!important;}
+body.powersave .readset .btns a{background:#333!important;color:#fff!important;border-color:#555!important;}
 @media (max-width:320px){header h1{font-size:17px;} .art .body{font-size:16px;} .wrap{padding-bottom:64px;}}
 /* 电脑 / 平板宽屏适配：居中限宽、放大字号、工具栏居中 */
 /* ==================== PC 端桌面布局 ==================== */
@@ -172,10 +179,16 @@ body.night .nav{background:#7a5a48;}
  .empty{text-align:center;color:#a08e80;padding:60px 0;}
  .appitem a{padding:20px 8px;}
  .ico{font-size:34px;}
- .lbl{font-size:14px;}
- .readset{margin:24px 0;padding:20px;}
- .readset .row{margin-bottom:10px;}
- .readset .btns a{padding:6px 16px;font-size:14px;}
+.lbl{font-size:14px;}
+.readset{margin:24px 0;padding:20px;}
+.readset .row{margin-bottom:10px;}
+.readset .btns a{padding:6px 16px;font-size:14px;}
+/* 设置页分组 */
+.settings-box{margin-bottom:16px;}
+.set-group{background:#fff;border:1px solid #ece2d8;border-radius:11px;margin-bottom:10px;overflow:hidden;}
+.set-title{background:#f4f1ee;padding:10px 14px;font-size:13px;font-weight:bold;color:#8a7668;border-bottom:1px solid #ece2d8;}
+.settings-box .readset{margin:0;border:none;}
+.settings-box .readset .row{padding:10px 14px;}
  .appgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;margin-top:20px;}
  .appitem{padding:10px;}
  .install{margin:26px 0;}
@@ -225,6 +238,8 @@ function applyRead(){
  var o=getRead(),b=document.getElementById('rbody');
  if(b){b.style.fontSize=FONTS[o.font]+'px';b.style.lineHeight=LINES[o.line];}
  if(o.night){document.body.className='night';}else{document.body.className='';}
+ var ps=localStorage.getItem('fy_powersave');
+ if(ps==='1'){document.body.className='powersave';}
  var fs=document.getElementById('fs'+(o.font+1));
  if(fs)fs.className='sel';
  var ls=document.getElementById('ls'+(o.line+1));
@@ -236,7 +251,8 @@ function setFont(n){var o=getRead();o.font=n;saveRead(o);applyRead();}
 function setLine(n){var o=getRead();o.line=n;saveRead(o);applyRead();}
 function toggleNight(){var o=getRead();o.night=o.night?0:1;saveRead(o);applyRead();}
 window.onload=function(){applyRead();var b=document.body;if(b.getAttribute('data-tab')){
- var el=document.getElementById('tab-'+b.getAttribute('data-tab'));if(el)el.className='on';}};
+ var el=document.getElementById('tab-'+b.getAttribute('data-tab'));if(el)el.className='on';}
+ var psb=document.getElementById('psbtn');if(psb){psb.textContent=localStorage.getItem('fy_powersave')==='1'?'开启':'关闭';psb.className=localStorage.getItem('fy_powersave')==='1'?'sel':'';}};
 '''
 
 
@@ -250,9 +266,9 @@ def page(title, body, tab=''):
 <header><a href="/app"><h1>枫阅</h1><div class="sub">FENGYUE · 阅读</div></a></header>
 <div class="wrap">{body}</div>
 <div class="tabbar">
-<a id="tab-shelf" href="/shelf"><span class="ti">架</span>书架</a>
-<a id="tab-search" href="/"><span class="ti">搜</span>搜索</a>
-<a id="tab-app" href="/app"><span class="ti">我</span>更多</a>
+<a id="tab-shelf" href="/shelf"><span class="ti">📚</span>书架</a>
+<a id="tab-search" href="/"><span class="ti">🔍</span>搜索</a>
+<a id="tab-app" href="/app"><span class="ti">⚙️</span>更多</a>
 </div></body></html>'''
 
 
@@ -520,9 +536,10 @@ def shelf_page():
 
 
 def settings_page():
-    body = ('<div class="section-title">阅读偏好（全局生效）</div>'
-            '<div class="readset">'
-            '<div class="row"><span>字号</span><div class="btns">'
+    body = ('<div class="section-title">阅读偏好</div>'
+            '<div class="settings-box">'
+            '<div class="set-group"><div class="set-title">字号/行距</div>'
+            '<div class="readset"><div class="row"><span>字号</span><div class="btns">'
             '<a id="fs1" href="javascript:setFont(0)">小</a><a id="fs2" href="javascript:setFont(1)">中</a>'
             '<a id="fs3" href="javascript:setFont(2)">大</a><a id="fs4" href="javascript:setFont(3)">特大</a>'
             '<a id="fs5" href="javascript:setFont(4)">超大</a></div></div>'
@@ -530,8 +547,20 @@ def settings_page():
             '<a id="ls1" href="javascript:setLine(0)">紧</a><a id="ls2" href="javascript:setLine(1)">适中</a>'
             '<a id="ls3" href="javascript:setLine(2)">宽</a></div></div>'
             '<div class="row"><span>模式</span><div class="btns">'
-            '<a id="nightbtn" href="javascript:toggleNight()">夜间</a></div></div></div>'
-            '<div class="tip">设置在阅读页顶部也能随时调整</div>')
+            '<a id="nightbtn" href="javascript:toggleNight()">夜间</a></div></div></div></div>'
+            '<div class="set-group"><div class="set-title">系统</div>'
+            '<div class="readset"><div class="row"><span>省电模式</span><div class="btns">'
+            '<a id="psbtn" href="javascript:togglePowerSave()">关闭</a></div></div></div></div>'
+            '<div class="set-group"><div class="set-title">关于</div>'
+            '<div class="readset"><div class="row"><span>版本</span><div class="btns">'
+            '<a class="sel">枫阅 v0.2.1</a></div></div></div></div>'
+            '<script>'
+            'function togglePowerSave(){var b=document.getElementById("psbtn");'
+            'var on=b.textContent==="开启";b.textContent=on?"关闭":"开启";'
+            'b.className=on?"":"sel";'
+            'localStorage.setItem("fy_powersave",on?"0":"1");'
+            'alert(on?"已关闭省电模式":"已开启省电模式：黑白主题，无动画，纯文本阅读");}'
+            '</script></div>')
     return page('阅读设置 - 枫阅', body, tab='app')
 
 
@@ -623,13 +652,15 @@ def app_page():
 </style>
 <div class="section-title">阅读</div>
 <div class="appgrid">
- <div class="appitem"><a href="/"><div class="ico">搜</div><div class="lbl">搜索小说</div></a></div>
- <div class="appitem"><a href="/shelf"><div class="ico">架</div><div class="lbl">我的书架</div></a></div>
- <div class="appitem"><a href="/history"><div class="ico">史</div><div class="lbl">阅读历史</div></a></div>
- <div class="appitem"><a href="/search?q=%E5%B0%8F%E8%AF%B4"><div class="ico">览</div><div class="lbl">随便看看</div></a></div>
- <div class="appitem"><a href="/settings"><div class="ico">设</div><div class="lbl">阅读设置</div></a></div>
- <div class="appitem"><a href="/listenhelp"><div class="ico">听</div><div class="lbl">听书说明</div></a></div>
- <div class="appitem"><a href="/dlhelp"><div class="ico">存</div><div class="lbl">下载说明</div></a></div>
+ <div class="appitem"><a href="/"><div class="ico">🔍</div><div class="lbl">搜索小说</div></a></div>
+ <div class="appitem"><a href="/shelf"><div class="ico">📚</div><div class="lbl">我的书架</div></a></div>
+ <div class="appitem"><a href="/history"><div class="ico">🕒</div><div class="lbl">阅读历史</div></a></div>
+ <div class="appitem"><a href="/settings"><div class="ico">⚙️</div><div class="lbl">阅读设置</div></a></div>
+ <div class="appitem"><a href="/install"><div class="ico">📱</div><div class="lbl">安装 IPA</div></a></div>
+ <div class="appitem"><a href="/installremote"><div class="ico">🔗</div><div class="lbl">远程安装</div></a></div>
+ <div class="appitem"><a href="/browsers"><div class="ico">🌐</div><div class="lbl">iOS6 浏览器</div></a></div>
+ <div class="appitem"><a href="/listenhelp"><div class="ico">🎧</div><div class="lbl">听书说明</div></a></div>
+ <div class="appitem"><a href="/dlhelp"><div class="ico">💾</div><div class="lbl">下载说明</div></a></div>
 </div>
 <div class="install"><b>安装到主屏幕</b><br>iPhone4s 请用 Safari 打开本页 → 点底部「分享」→「添加到主屏幕」，即可像 App 一样全屏使用枫阅。</div>
 '''

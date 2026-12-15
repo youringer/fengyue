@@ -136,9 +136,9 @@ ul.list li a{display:block;background:#fff;border:1px solid #E7E2D8;border-radiu
 .tabbar{position:fixed;bottom:0;left:0;right:0;height:56px;background:#fff;
  border-top:1px solid #E7E2D8;display:-webkit-box;-webkit-box-orient:horizontal;z-index:10;}
 .tabbar a{-webkit-box-flex:1;display:block;text-align:center;text-decoration:none;color:#a08e80;
- padding:8px 0 4px;font-size:11px;}
+ padding:7px 0 3px;font-size:11px;}
 .tabbar a.on{color:#D9412A;}
-.tabbar .ti{font-size:22px;line-height:1.1;display:block;font-weight:bold;}
+.tabbar .ti{font-size:24px;line-height:1.1;display:block;font-weight:bold;}
 .bookcard{display:-webkit-box;-webkit-box-align:center;padding:12px;}
 .cover{width:52px;height:70px;border-radius:5px;margin-right:12px;display:-webkit-box;
  -webkit-box-align:center;-webkit-box-pack:center;color:#fff;font-size:20px;font-weight:bold;
@@ -156,6 +156,13 @@ ul.list li a{display:block;background:#fff;border:1px solid #E7E2D8;border-radiu
 input.field{width:92%;padding:11px;border:1px solid #d8cabc;border-radius:8px;font-size:15px;
  margin-bottom:10px;-webkit-appearance:none;box-sizing:border-box;}
 
+/* 设置页分组 */
+.settings-box{margin-bottom:16px;}
+.set-group{background:#fff;border:1px solid #E7E2D8;border-radius:11px;margin-bottom:10px;overflow:hidden;}
+.set-title{background:#f4f1ee;padding:10px 14px;font-size:13px;font-weight:bold;color:#8a7668;border-bottom:1px solid #E7E2D8;}
+.settings-box .readset{margin:0;border:none;}
+.settings-box .readset .row{padding:10px 14px;}
+
 /* fqapp style */
 .chips{white-space:nowrap;overflow-x:auto;margin:6px 0 16px;padding-bottom:4px;}
 .chips .chip{display:inline-block;padding:7px 15px;margin:0 6px 0 0;background:#fff;
@@ -172,6 +179,17 @@ body.night header{background:#2e2822;}
 body.night .art,body.night .readset,body.night .tabbar,body.night .rec-card,body.night .userbar{background:#2b2723;border-color:#3d362e;}
 body.night .art .body,body.night .ttl,body.night .art h2{color:#d9cfc4;}
 body.night ul.list li a{background:#2b2723;border-color:#3d362e;}
+body.powersave{background:#000!important;color:#fff!important;}
+body.powersave header{background:#111!important;}
+body.powersave .art,body.powersave .readset,body.powersave .tabbar,body.powersave .rec-card,
+body.powersave .userbar,body.powersave .set-group{background:#111!important;border-color:#333!important;}
+body.powersave .art .body,body.powersave .ttl,body.powersave .art h2,body.powersave .meta,
+body.powersave .section-title{color:#ccc!important;}
+body.powersave ul.list li a{background:#111!important;border-color:#333!important;color:#fff!important;}
+body.powersave .pc-card{background:#111!important;border-color:#333!important;color:#fff!important;}
+body.powersave .pc-card .t{color:#fff!important;} body.powersave .pc-card .m{color:#aaa!important;}
+body.powersave .readset .btns a{background:#333!important;color:#fff!important;border-color:#555!important;}
+body.powersave .set-title{background:#1a1a1a!important;color:#ccc!important;border-color:#333!important;}
 @media (max-width:320px){header h1{font-size:17px;} .art .body{font-size:16px;}}
 '''
 
@@ -184,7 +202,7 @@ function loadShelf(){var a=getFavs(),box=document.getElementById('shelf');if(!bo
 var FONTS=[15,17,19,21,23],LINES=[1.6,1.9,2.2];
 function getRead(){try{var o=JSON.parse(localStorage.getItem('fy_read')||'{}');return {font:o.font||1,line:o.line||1,night:o.night||0};}catch(e){return {font:1,line:1,night:0};}}
 function saveRead(o){try{localStorage.setItem('fy_read',JSON.stringify(o));}catch(e){}}
-function applyRead(){var o=getRead(),b=document.getElementById('rbody');if(b){b.style.fontSize=FONTS[o.font]+'px';b.style.lineHeight=LINES[o.line];}if(o.night){document.body.className='night';}else{document.body.className='';}var fs=document.getElementById('fs'+(o.font+1));if(fs)fs.className='sel';var ls=document.getElementById('ls'+(o.line+1));if(ls)ls.className='sel';var nb=document.getElementById('nightbtn');if(nb)nb.className=o.night?'sel':'';}
+function applyRead(){var o=getRead(),b=document.getElementById('rbody');if(b){b.style.fontSize=FONTS[o.font]+'px';b.style.lineHeight=LINES[o.line];}if(o.night){document.body.className='night';}else{document.body.className='';}var ps=localStorage.getItem('fy_powersave');if(ps==='1'){document.body.className='powersave';var nb=document.getElementById('nightbtn');if(nb)nb.style.display='none';}var fs=document.getElementById('fs'+(o.font+1));if(fs)fs.className='sel';var ls=document.getElementById('ls'+(o.line+1));if(ls)ls.className='sel';var nb=document.getElementById('nightbtn');if(nb)nb.className=o.night?'sel':'';}
 function setFont(n){var o=getRead();o.font=n;saveRead(o);applyRead();}
 function setLine(n){var o=getRead();o.line=n;saveRead(o);applyRead();}
 function toggleNight(){var o=getRead();o.night=o.night?0:1;saveRead(o);applyRead();}
@@ -194,7 +212,7 @@ function getCached(bid){try{return (JSON.parse(localStorage.getItem('fy_offline'
 function delCached(bid,iid){try{var o=JSON.parse(localStorage.getItem('fy_offline')||'{}');if(o[bid]){delete o[bid][iid];localStorage.setItem('fy_offline',JSON.stringify(o));}}catch(e){}}
 function renderOffline(){var box=document.getElementById('offlinebox');if(!box)return;var books=JSON.parse(localStorage.getItem('fy_offline')||'{}');var keys=Object.keys(books);if(!keys.length){box.innerHTML='<div class="empty">还没有缓存章节<br>阅读时点「缓存本章」即可离线阅读</div>';return;}var h='';for(var b=0;b<keys.length;b++){var bid=keys[b],chs=books[bid],cs=Object.keys(chs);h+='<div class="section-title">书 '+bid+' · '+cs.length+' 章已缓存</div><ul class="list">';for(var c=0;c<cs.length;c++){var ch=chs[cs[c]];h+='<li><a href="javascript:showCached(\''+bid+'\',\''+cs[c]+'\')"><div class="ttl">'+ch.t+'</div><div class="meta">点击离线阅读</div></a></li>';}h+='</ul>';}box.innerHTML=h;}
 function showCached(bid,iid){var ch=getCached(bid)[iid];if(!ch)return;var box=document.getElementById('offlinebox');box.innerHTML='<div class="art"><h2>'+ch.t+'</h2><div class="body" id="rbody">'+ch.b+'</div></div><a class="nav" href="javascript:renderOffline()">← 返回缓存列表</a>';applyRead();}
-window.onload=function(){applyRead();var b=document.body;if(b.getAttribute('data-tab')){var el=document.getElementById('tab-'+b.getAttribute('data-tab'));if(el)el.className='on';}if(b.getAttribute('data-offline'))renderOffline();};
+window.onload=function(){applyRead();var b=document.body;if(b.getAttribute('data-tab')){var el=document.getElementById('tab-'+b.getAttribute('data-tab'));if(el)el.className='on';}if(b.getAttribute('data-offline'))renderOffline();var psb=document.getElementById('psbtn');if(psb){psb.textContent=localStorage.getItem('fy_powersave')==='1'?'开启':'关闭';psb.className=localStorage.getItem('fy_powersave')==='1'?'sel':'';}};
 '''
 
 # ===== PC 独立 CSS（宽屏专用，桌面布局）=====
@@ -273,9 +291,9 @@ def page(title, body, tab='', user='', pc=False):
 <body data-tab="{tab}"><header><a href="/"><h1>枫阅</h1><div class="sub">FENGYUE · 阅读</div></a></header>
 <div class="wrap">{userbar}{body}</div>
 <div class="tabbar">
-<a id="tab-shelf" href="/shelf"><span class="ti">架</span>书架</a>
-<a id="tab-search" href="/"><span class="ti">搜</span>搜索</a>
-<a id="tab-app" href="/app"><span class="ti">我</span>更多</a>
+<a id="tab-shelf" href="/shelf"><span class="ti">📚</span>书架</a>
+<a id="tab-search" href="/"><span class="ti">🔍</span>搜索</a>
+<a id="tab-app" href="/app"><span class="ti">⚙️</span>更多</a>
 </div></body></html>'''
 
 
@@ -601,7 +619,9 @@ def history_page(user='', pc=False):
 
 
 def settings_page(user='', pc=False):
-    panel = ('<div class="readset"><div class="row"><span>字号</span><div class="btns">'
+    panel = ('<div class="settings-box">'
+             '<div class="set-group"><div class="set-title">阅读偏好</div>'
+             '<div class="readset"><div class="row"><span>字号</span><div class="btns">'
              '<a id="fs1" href="javascript:setFont(0)">小</a><a id="fs2" href="javascript:setFont(1)">中</a>'
              '<a id="fs3" href="javascript:setFont(2)">大</a><a id="fs4" href="javascript:setFont(3)">特大</a>'
              '<a id="fs5" href="javascript:setFont(4)">超大</a></div></div>'
@@ -609,7 +629,21 @@ def settings_page(user='', pc=False):
              '<a id="ls1" href="javascript:setLine(0)">紧</a><a id="ls2" href="javascript:setLine(1)">适中</a>'
              '<a id="ls3" href="javascript:setLine(2)">宽</a></div></div>'
              '<div class="row"><span>模式</span><div class="btns">'
-             '<a id="nightbtn" href="javascript:toggleNight()">夜间</a></div></div></div>')
+             '<a id="nightbtn" href="javascript:toggleNight()">夜间</a></div></div></div></div>'
+             '<div class="set-group"><div class="set-title">系统</div>'
+             '<div class="readset"><div class="row"><span>省电模式</span><div class="btns">'
+             '<a id="psbtn" href="javascript:togglePowerSave()">关闭</a>'
+             '</div></div></div></div>'
+             '<div class="set-group"><div class="set-title">关于</div>'
+             '<div class="readset"><div class="row"><span>版本</span><div class="btns">'
+             '<a class="sel">枫阅 v0.2.1</a></div></div></div></div>'
+             '<script>'
+             'function togglePowerSave(){var b=document.getElementById("psbtn");'
+             'var on=b.textContent==="开启";b.textContent=on?"关闭":"开启";'
+             'b.className=on?"":"sel";'
+             'localStorage.setItem("fy_powersave",on?"0":"1");'
+             'alert(on?"已关闭省电模式":"已开启省电模式：黑白主题，无动画，纯文本阅读");}'
+             '</script></div>')
     if pc:
         return pc_page('阅读设置 - 枫阅', f'<h2 class="pc-head">阅读设置</h2>{panel}', 'settings', user)
     return page('阅读设置 - 枫阅', '<div class="section-title">阅读偏好</div>' + panel, tab='app', user=user)
@@ -617,13 +651,16 @@ def settings_page(user='', pc=False):
 
 def app_page(user=''):
     body = '''<div class="section-title">阅读</div><div class="appgrid">
- <div class="appitem"><a href="/"><div class="ico">搜</div><div class="lbl">搜索小说</div></a></div>
- <div class="appitem"><a href="/shelf"><div class="ico">架</div><div class="lbl">我的书架</div></a></div>
- <div class="appitem"><a href="/history"><div class="ico">史</div><div class="lbl">阅读历史</div></a></div>
- <div class="appitem"><a href="/offline"><div class="ico">离</div><div class="lbl">离线缓存</div></a></div>
- <div class="appitem"><a href="/settings"><div class="ico">设</div><div class="lbl">阅读设置</div></a></div>
- <div class="appitem"><a href="/listenhelp"><div class="ico">听</div><div class="lbl">听书说明</div></a></div>
- <div class="appitem"><a href="/dlhelp"><div class="ico">存</div><div class="lbl">下载说明</div></a></div>
+ <div class="appitem"><a href="/"><div class="ico">🔍</div><div class="lbl">搜索小说</div></a></div>
+ <div class="appitem"><a href="/shelf"><div class="ico">📚</div><div class="lbl">我的书架</div></a></div>
+ <div class="appitem"><a href="/history"><div class="ico">🕒</div><div class="lbl">阅读历史</div></a></div>
+ <div class="appitem"><a href="/offline"><div class="ico">💾</div><div class="lbl">离线缓存</div></a></div>
+ <div class="appitem"><a href="/settings"><div class="ico">⚙️</div><div class="lbl">阅读设置</div></a></div>
+ <div class="appitem"><a href="/install"><div class="ico">📱</div><div class="lbl">安装 IPA</div></a></div>
+ <div class="appitem"><a href="/installremote"><div class="ico">🔗</div><div class="lbl">远程安装</div></a></div>
+ <div class="appitem"><a href="/browsers"><div class="ico">🌐</div><div class="lbl">iOS6 浏览器</div></a></div>
+ <div class="appitem"><a href="/listenhelp"><div class="ico">🎧</div><div class="lbl">听书说明</div></a></div>
+ <div class="appitem"><a href="/dlhelp"><div class="ico">💾</div><div class="lbl">下载说明</div></a></div>
 </div><div class="install"><b>安装到主屏幕</b><br>iPhone4s 用 Safari 打开 →「分享」→「添加到主屏幕」，即可全屏使用。</div>
 <style>.appgrid{display:-webkit-box;-webkit-box-lines:multiple;-webkit-box-wrap:wrap;}
 .appitem{width:33%;padding:8px;text-align:center;}
@@ -882,6 +919,10 @@ class Handler(BaseHTTPRequestHandler):
                     '首次生成需几十秒，之后缓存秒开。'], user, pc))
             elif path == '/install':
                 self.resp(install_page(user, pc))
+            elif path == '/installremote':
+                self.resp(install_remote_page(user, pc))
+            elif path == '/browsers':
+                self.resp(browsers_page(user, pc))
             elif path == '/manifest.plist':
                 ipa_url = qs.get('url', ['/ipa/Fengyue-v0.2.1.ipa'])[0]
                 self.resp(manifest_plist(ipa_url), ctype='application/xml; charset=utf-8')
@@ -951,6 +992,70 @@ def manifest_plist(ipa_url):
 	</array>
 </dict>
 </plist>'''
+
+
+def install_remote_page(user='', pc=False):
+    """远程安装 IPA：给出任意 IPA 安装地址即可快捷安装。"""
+    body = ('<div class="art">'
+            '<h2>远程安装 IPA</h2>'
+            '<div class="meta">输入任意 IPA 直链，生成 itms-services 安装入口（iOS 6+）</div>'
+            '<div class="readset" style="padding:14px;">'
+            '<div class="row"><span>IPA 安装地址</span></div>'
+            '<div class="row" style="-webkit-box-orient:vertical;-webkit-box-align:start;">'
+            '<input type="text" id="remoteUrl" placeholder="例如 https://你的域名/ipa/Fengyue-v0.2.1.ipa" '
+            'style="width:92%;padding:10px;border:1px solid #d8cabc;border-radius:8px;font-size:15px;margin-bottom:10px;">'
+            '<a class="nav pc-btn red" href="javascript:installRemote()" style="width:100%;margin-top:6px;">📱 生成一键安装链接</a>'
+            '</div></div>'
+            '<div id="remoteResult" style="margin-top:12px;padding:12px;background:#f4f1ee;border-radius:8px;display:none;word-break:break-all;"></div>'
+            '<div class="tip" style="margin-top:14px;">'
+            '<b>使用方法：</b><br>'
+            '1. 把任意已上传的 IPA 直链粘贴到上方输入框。<br>'
+            '2. 点「生成一键安装链接」，将出现 itms-services 安装地址。<br>'
+            '3. 在 iPhone/iPad Safari 点击该地址，即可一键下载安装该 IPA。<br>'
+            '<b>内置 IPA 地址：</b><br>'
+            f'<a class="nav pc-btn gray" href="/ipa/Fengyue-v0.2.1.ipa" style="display:inline-block;margin:6px 6px 0 0;">枫阅 v0.2.1 IPA 直链</a>'
+            '</div>'
+            '<script>'
+            'function installRemote(){'
+            'var u=document.getElementById("remoteUrl").value.trim();'
+            'if(!u){alert("请先输入 IPA 地址");return;}'
+            'var plist="/manifest.plist?url="+encodeURIComponent(u);'
+            'var itms="itms-services://?action=download-manifest&url="+encodeURIComponent(plist);'
+            'var box=document.getElementById("remoteResult");'
+            'box.style.display="block";'
+            'box.innerHTML="<b>一键安装链接：</b><br><a href=\'"+itms+"\' style=\'color:#D9412A;text-decoration:underline;\'>点击安装该 IPA</a>"'
+            '+ "<br><div style=\'margin-top:8px;\'><a class=nav style=\'color:#8A6A52;\' href=\'"+plist+"\'>查看 manifest.plist</a></div>";'
+            '}'
+            '</script></div>')
+    if pc:
+        body = (f'<h2 class="pc-head">远程安装 IPA</h2><div class="pc-art">{body}</div>')
+        return pc_page('远程安装 IPA - 枫阅', body, 'app', user)
+    return page('远程安装 IPA - 枫阅', body, tab='app', user=user, pc=pc)
+
+
+def browsers_page(user='', pc=False):
+    """iOS 6 版本浏览器下载（内置 pp浏览器、mercury浏览器）。"""
+    body = ('<div class="art">'
+            '<h2>iOS 6 浏览器</h2>'
+            '<div class="meta">适用于 iPhone 4s（iOS 6/9）的经典浏览器</div>'
+            '<div class="list">'
+            '<div class="bookrow"><a href="https://itunes.apple.com/cn/app/pp-browser/id475637696?mt=8" '
+            'style="text-decoration:none;color:#262522;">'
+            '<div class="cover" style="background:#EF5038">P</div>'
+            '<div class="binfo"><div class="ttl">PP 浏览器</div>'
+            '<div class="meta">iOS 6 兼容 · 极速轻量</div></div></a></div>'
+            '<div class="bookrow"><a href="https://itunes.apple.com/cn/app/mercury-browser/id337382778?mt=8" '
+            'style="text-decoration:none;color:#262522;">'
+            '<div class="cover" style="background:#3E6A72">M</div>'
+            '<div class="binfo"><div class="ttl">Mercury 浏览器</div>'
+            '<div class="meta">iOS 6 兼容 · 支持夜间模式</div></div></a></div>'
+            '</div>'
+            '<div class="tip">以上为 App Store 老版本链接，iPhone 4s 打开后可下载对应 iOS 6 版本。</div>'
+            '</div>')
+    if pc:
+        body = (f'<h2 class="pc-head">iOS 6 浏览器</h2><div class="pc-art">{body}</div>')
+        return pc_page('iOS6 浏览器 - 枫阅', body, 'app', user)
+    return page('iOS6 浏览器 - 枫阅', body, tab='app', user=user, pc=pc)
 
 
 def listen_page(bid, iid, voice='xiaoxiao', user='', pc=False):
