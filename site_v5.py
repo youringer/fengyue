@@ -266,6 +266,32 @@ body.night .feed .ftag{background:#3d362e;color:#c9bfb5;}
 body.powersave .topbar,body.powersave .feed,body.powersave .searchbox,body.powersave .channels a{background:#111!important;border-color:#333!important;}
 body.powersave .feed .fname,body.powersave .subhead{color:#fff!important;}
 body.powersave .feed .fauthor,body.powersave .feed .fabs{color:#aaa!important;}
+/* ===== 我的页：fqapp 风格用户卡 + 分组列表 ===== */
+.m-user{position:relative;background:#fff;border:1px solid #EFEBE4;
+ border-radius:12px;padding:16px 16px 16px 82px;margin:12px 0 16px;min-height:54px;}
+.m-avatar{position:absolute;left:16px;top:50%;margin-top:-26px;width:52px;height:52px;
+ border-radius:50%;background:#EF5038;color:#fff;font-size:24px;font-weight:800;
+ display:-webkit-box;-webkit-box-align:center;-webkit-box-pack:center;}
+.m-uname{font-size:17px;font-weight:bold;color:#262522;line-height:2.2;}
+.m-login,.m-logout{position:absolute;right:14px;top:50%;margin-top:-14px;
+ font-size:13px;color:#fff;background:#EF5038;padding:7px 12px;border-radius:15px;white-space:nowrap;}
+.m-logout{background:#F5F2ED;color:#8A7E72;}
+.mgroup{background:#fff;border:1px solid #EFEBE4;border-radius:12px;margin-bottom:12px;overflow:hidden;}
+.mgt{font-size:12px;color:#A09589;font-weight:bold;padding:9px 14px;background:#FAF8F4;
+ border-bottom:1px solid #EFEBE4;letter-spacing:1px;}
+.mrow{display:block;position:relative;padding:11px 30px 11px 54px;border-bottom:1px solid #F0EDE7;min-height:44px;}
+.mrow:last-child{border-bottom:0;}
+.mr-ico{position:absolute;left:14px;top:50%;margin-top:-13px;font-size:20px;width:30px;text-align:center;}
+.mr-txt{display:block;}
+.mr-name{display:block;font-size:15px;color:#262522;line-height:1.4;}
+.mr-sub{display:block;font-size:12px;color:#A09589;margin-top:2px;}
+.mr-arrow{position:absolute;right:12px;top:50%;margin-top:-13px;font-size:22px;color:#C9BFB4;}
+.mtip{font-size:12px;color:#A09589;text-align:center;padding:8px 14px 24px;line-height:1.6;}
+body.night .m-user,body.night .mgroup,body.night .mgt,body.night .mrow{background:#2b2723;border-color:#3d362e;}
+body.night .mgt{border-color:#3d362e;} body.night .mrow{border-color:#3d362e;}
+body.night .m-uname,body.night .mr-name{color:#d9cfc4;}
+body.powersave .m-user,body.powersave .mgroup,body.powersave .mgt,body.powersave .mrow{background:#111!important;border-color:#333!important;}
+body.powersave .m-uname,body.powersave .mr-name{color:#fff!important;}
 '''
 
 JS = '''
@@ -969,32 +995,48 @@ def settings_page(user='', pc=False):
     return page('阅读设置 - 枫阅', '<div class="section-title">阅读偏好</div>' + panel, tab='app', user=user)
 
 
+def _mrow(href, icon, name, sub=''):
+    """fqapp 风格我的页：一行功能项（图标 + 名称 + 副说明 + 箭头）。"""
+    sub_html = f'<div class="mr-sub">{html.escape(sub)}</div>' if sub else ''
+    return (f'<a class="mrow" href="{href}">'
+            f'<span class="mr-ico">{icon}</span>'
+            f'<span class="mr-txt"><span class="mr-name">{html.escape(name)}</span>{sub_html}</span>'
+            f'<span class="mr-arrow">›</span></a>')
+
+
 def app_page(user=''):
+    # fqapp 风格 MinePage：用户卡 + 纵向分组列表，所有项都能看到
     if user:
-        acct = (f'<div class="userbar">👤 {html.escape(user)}'
-                f'<a href="/logout">退出登录</a></div>')
+        acct = (f'<div class="m-user"><div class="m-avatar">{html.escape(user[:1])}</div>'
+                f'<div class="m-uname">{html.escape(user)}</div>'
+                f'<a class="m-logout" href="/logout">退出登录</a></div>')
     else:
-        acct = ('<div class="userbar">未登录 · 登录后跨设备同步书架'
-                '<a href="/login">登录</a><a href="/register">注册</a></div>')
-    body = acct + '''<div class="section-title">阅读</div><div class="appgrid">
- <div class="appitem"><a href="/"><div class="ico">🔍</div><div class="lbl">搜索小说</div></a></div>
- <div class="appitem"><a href="/shelf"><div class="ico">📚</div><div class="lbl">我的书架</div></a></div>
- <div class="appitem"><a href="/history"><div class="ico">🕒</div><div class="lbl">阅读历史</div></a></div>
- <div class="appitem"><a href="/offline"><div class="ico">💾</div><div class="lbl">离线缓存</div></a></div>
- <div class="appitem"><a href="/settings"><div class="ico">⚙️</div><div class="lbl">阅读设置</div></a></div>
- <div class="appitem"><a href="/install"><div class="ico">📱</div><div class="lbl">安装 IPA</div></a></div>
- <div class="appitem"><a href="/installremote"><div class="ico">🔗</div><div class="lbl">远程安装</div></a></div>
- <div class="appitem"><a href="/browsers"><div class="ico">🌐</div><div class="lbl">iOS6 浏览器</div></a></div>
- <div class="appitem"><a href="/listenhelp"><div class="ico">🎧</div><div class="lbl">听书说明</div></a></div>
- <div class="appitem"><a href="/dlhelp"><div class="ico">💾</div><div class="lbl">下载说明</div></a></div>
-</div><div class="install"><b>安装到主屏幕</b><br>iPhone4s 用 Safari 打开 →「分享」→「添加到主屏幕」，即可全屏使用。</div>
-<style>.appgrid{display:-webkit-box;-webkit-box-lines:multiple;-webkit-box-wrap:wrap;}
-.appitem{width:33%;padding:8px;text-align:center;}
-.appitem a{display:block;background:#fff;border:1px solid #e2d9d0;border-radius:12px;padding:16px 6px;text-decoration:none;color:#8A6A52;}
-.ico{font-size:30px;line-height:1.2;color:#D9412A;font-weight:bold;}
-.lbl{font-size:13px;margin-top:6px;}
-.install{background:#fff;border:1px solid #d8cabc;border-radius:8px;padding:12px;margin:12px 0;font-size:13px;color:#8A6A52;line-height:1.6;}</style>'''
-    return page('枫阅 · 应用', body, tab='app', user=user)
+        acct = ('<div class="m-user"><div class="m-avatar">阅</div>'
+                '<div class="m-uname">未登录</div>'
+                '<a class="m-login" href="/login">登录 / 注册</a></div>')
+
+    g_read = ''.join([
+        _mrow('/shelf', '📚', '我的书架', '已收藏的小说'),
+        _mrow('/history', '🕒', '阅读历史', '最近读过'),
+        _mrow('/offline', '💾', '离线缓存', '断网也能读'),
+        _mrow('/settings', '⚙️', '阅读设置', '字号 / 行距 / 夜间 / 省电'),
+    ])
+    g_install = ''.join([
+        _mrow('/install', '📱', '安装枫阅 IPA', 'iPhone / iPad 原生版'),
+        _mrow('/installremote', '🔗', '远程安装 IPA', '粘贴直链一键装'),
+        _mrow('/browsers', '🌐', 'iOS6 浏览器', 'PP 浏览器 / Mercury'),
+    ])
+    g_about = ''.join([
+        _mrow('/listenhelp', '🎧', '听书说明', '番茄真人音色'),
+        _mrow('/dlhelp', '💾', '下载说明', 'EPUB / TXT 导出'),
+        _mrow('/about', 'ℹ️', '关于枫阅', '版本与合规说明'),
+    ])
+    body = (acct
+            + f'<div class="mgroup"><div class="mgt">阅读</div>{g_read}</div>'
+            + f'<div class="mgroup"><div class="mgt">设备安装</div>{g_install}</div>'
+            + f'<div class="mgroup"><div class="mgt">其他</div>{g_about}</div>'
+            + '<div class="mtip">iPhone4s 用 Safari 打开 →「分享」→「添加到主屏幕」，即可全屏使用。</div>')
+    return page('枫阅 · 我的', body, tab='app', user=user, show_userbar=False)
 
 
 def simple_page(title, heading, paras, user='', pc=False, tab='app'):
@@ -1356,6 +1398,12 @@ class Handler(BaseHTTPRequestHandler):
                     '阅读页点「♪ 听这一章」即可语音朗读。',
                     '支持晓晓/云希/晓伊 3 种音色。',
                     '首次生成需几十秒，之后缓存秒开。'], user, pc))
+            elif path == '/about':
+                self.resp(simple_page('关于 - 枫阅', '关于枫阅', [
+                    '<b>枫阅 Fengyue</b> · v0.3.0 · 原生小说阅读器。',
+                    '网页版 + 原生 iOS App + 桌面端三端，兼容 iPhone 4s。',
+                    '小说数据后端基于开源项目 fanqie-lite-api 搭建，前端与客户端为原生开发。',
+                    '仅供个人学习阅读使用。'], user, pc))
             elif path == '/install':
                 self.resp(install_page(user, pc))
             elif path == '/installremote':
