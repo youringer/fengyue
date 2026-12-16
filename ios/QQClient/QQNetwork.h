@@ -35,3 +35,19 @@ typedef void(^QQMsgBlock)(NSDictionary *event);
 + (instancetype)shared;
 
 @end
+
+// 连接状态回调 block
+typedef void(^QQStatusBlock)(BOOL connected);
+
+@interface QQNetwork ()
+
+// 内部：发送心跳帧
+- (void)sendPing;
+// 内部：启动心跳定时器
+- (void)startHeartbeat;
+// 内部：停止心跳定时器
+- (void)stopHeartbeat;
+// 内部：延时重连
+- (void)scheduleReconnect;
+
+@end

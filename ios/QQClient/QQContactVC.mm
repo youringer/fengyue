@@ -22,6 +22,12 @@
     [refresh addTarget:self action:@selector(loadData) forControlEvents:UIControlEventTouchUpInside];
     self.navigationItem.rightBarButtonItem = [[[UIBarButtonItem alloc] initWithCustomView:refresh] autorelease];
 
+    // 登录成功后自动加载好友列表
+    [[NSNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(onLoginSucceeded)
+                                                 name:@"QQLoginSucceeded"
+                                               object:nil];
+
     [self loadData];
 }
 
@@ -63,6 +69,14 @@
     return section == 0 ? @"好友" : @"群聊";
 }
 
+- (void)dealloc
+{
+    [[NSNotificationCenter defaultCenter] removeObserver:self];
+    self.friends = nil;
+    self.groups = nil;
+    [super dealloc];
+}
+
 - (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)section
 {
     return section == 0 ? self.friends.count : self.groups.count;
@@ -92,6 +106,12 @@
     cell.detailTextLabel.font = [UIFont systemFontOfSize:12];
     cell.detailTextLabel.textColor = [UIColor grayColor];
     return cell;
+}
+
+- (void)onLoginSucceeded
+{
+    // 登录成功后刷新好友/群聊列表
+    [self loadData];
 }
 
 - (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip

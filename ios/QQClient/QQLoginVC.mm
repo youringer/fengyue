@@ -98,7 +98,7 @@
     // OneBot 正向 WebSocket：连接建立后即可发送动作请求
     // 先调用 get_login_info 确认登录态，同时保存 QQ 帐号到 AppDelegate
     AppDelegate *ad = (AppDelegate *)[[UIApplication sharedApplication] delegate];
-    ad->qqNumber = _qqField.text;
+    ad.qqNumber = _qqField.text;
 
     __block typeof(self) weakSelf = self;
     dispatch_time_t t = dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.5 * NSEC_PER_SEC));

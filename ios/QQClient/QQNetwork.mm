@@ -16,6 +16,9 @@ static void * const kQQNetworkContext = (void *)@"QQNetworkContext";
     NSMutableData   _writeQueue;
     BOOL            _handshakeDone;
     QQMsgBlock      _msgBlock;
+    NSTimer        _heartbeatTimer;
+    NSTimer        _reconnectTimer;
+    NSInteger       _reconnectAttempts;
 }
 
 @synthesize host = _host;
@@ -46,16 +49,46 @@ static void * const kQQNetworkContext = (void *)@"QQNetworkContext";
         _writeQueue = [NSMutableData data];
         _handshakeDone = NO;
         _connected = NO;
+        _reconnectAttempts = 0;
     }
     return self;
 }
 
 - (void)dealloc
 {
+    [self stopHeartbeat];
+    [self stopReconnectTimer];
     [self disconnect];
     [_buffer release];
     [_writeQueue release];
     [super dealloc];
+}
+
+- (void)stopReconnectTimer
+{
+    if (_reconnectTimer) {
+        [_reconnectTimer invalidate];
+        _reconnectTimer = nil;
+    }
+}
+
+- (void)scheduleReconnect
+{
+    [self stopReconnectTimer];
+    _reconnectAttempts++;
+    NSInteger delay = MIN(5 * _reconnectAttempts, 30); // 最多等30秒
+    _reconnectTimer = [NSTimer scheduledTimerWithTimeInterval:delay
+                                                       target:self
+                                                     selector:@selector(_reconnectTimerFired:)
+                                                     userInfo:nil
+                                                      repeats:NO];
+    NSLog(@"QQNetwork: 将在 %ld 秒后尝试重连（第%ld次）", (long)delay, (long)_reconnectAttempts);
+}
+
+- (void)_reconnectTimerFired:(NSTimer *)timer
+{
+    _reconnectTimer = nil;
+    [self connect];
 }
 
 - (void)connect
@@ -81,10 +114,12 @@ static void * const kQQNetworkContext = (void *)@"QQNetworkContext";
 
     CFReadStreamOpen(_readStream);
     CFWriteStreamOpen(_writeStream);
+    [self startHeartbeat];
 }
 
 - (void)disconnect
 {
+    [self stopHeartbeat];
     if (_readStream) {
         CFReadStreamSetClient(_readStream, 0, NULL, NULL);
         CFReadStreamUnscheduleFromRunLoop(_readStream, CFRunLoopGetCurrent(), kCFRunLoopCommonModes);
@@ -204,6 +239,7 @@ static void QQReadStreamCallback(CFReadStreamRef stream, CFStreamEventType type,
         case kCFStreamEventEndEncountered:
             self->_connected = NO;
             self->_handshakeDone = NO;
+            [self scheduleReconnect];
             break;
         default:
             break;
@@ -290,6 +326,42 @@ static void QQWriteStreamCallback(CFWriteStreamRef stream, CFStreamEventType typ
             return;
         }
     }
+}
+
+- (void)sendPing
+{
+    if (!_connected || !_writeStream) return;
+    // WebSocket Ping 帧：0x89 + 长度 0
+    Byte ping[] = {0x89, 0x00};
+    [_writeQueue appendBytes:ping length:2];
+    [self _flushWriteQueue];
+}
+
+- (void)startHeartbeat
+{
+    [self stopHeartbeat];
+    _heartbeatTimer = [NSTimer scheduledTimerWithTimeInterval:20
+                                                       target:self
+                                                     selector:@selector(_heartbeatFired:)
+                                                     userInfo:nil
+                                                      repeats:YES];
+}
+
+- (void)stopHeartbeat
+{
+    if (_heartbeatTimer) {
+        [_heartbeatTimer invalidate];
+        _heartbeatTimer = nil;
+    }
+}
+
+- (void)_heartbeatFired:(NSTimer *)timer
+{
+    if (!_connected) {
+        [self scheduleReconnect];
+        return;
+    }
+    [self sendPing];
 }
 
 @end
