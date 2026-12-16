@@ -306,7 +306,7 @@ def pc_page(title, body, tab, user):
     nav = [('/', '首页', 'search'), ('/search?q=%E5%B0%8F%E8%AF%B4', '书城', ''),
            ('/shelf', '书架', 'shelf'), ('/history', '历史', 'history'),
            ('/settings', '设置', 'settings'), ('/install', '📱 安装 IPA', 'install'),
-           ('/installremote', '🔗 远程安装', 'installremote'), ('/browsers', '🌐 iOS6浏览器', 'browsers')]
+           ('/installremote', '🔗 远程安装', 'installremote'), ('/browsers', '🌐 iOS6浏览器', 'browsers'), ('/dl/FinkReader-1.0.1-x64.Setup.exe', '💻 桌面端', 'desktop')]
     links = ''
     for href, name, key in nav:
         cls = ' class="on"' if key and tab == key else ''
@@ -1060,7 +1060,7 @@ class Handler(BaseHTTPRequestHandler):
             elif path == '/browsers':
                 self.resp(browsers_page(user, pc))
             elif path == '/manifest.plist':
-                ipa_url = qs.get('url', ['/ipa/Fengyue-v0.2.1.ipa'])[0]
+                ipa_url = qs.get('url', ['/ipa/Fengyue-v0.3.0.ipa'])[0]
                 self.resp(manifest_plist(ipa_url), ctype='application/xml; charset=utf-8')
             elif path == '/healthz':
                 self.resp('ok', 'text/plain; charset=utf-8')
@@ -1079,6 +1079,7 @@ def install_page(user='', pc=False):
     plist_url = '/manifest.plist?url=' + urllib.parse.quote(ipa_url)
     install_link = f'itms-services://?action=download-manifest&url={urllib.parse.quote(plist_url)}'
     direct_link = ipa_url
+    desktop_link = '/dl/FinkReader-1.0.1-x64.Setup.exe'
     body = ('<div class="art">'
             '<h2>枫阅 iOS 安装</h2>'
             '<div class="meta">枫阅 · v0.3.0 · armv7 · iOS 6.0+</div>'
@@ -1093,7 +1094,12 @@ def install_page(user='', pc=False):
             '</ol>'
             '<div style="margin-top:8px;">'
             f'<a class="nav pc-btn gray" href="/">返回首页</a>'
-            '</div></div>')
+            '</div></div>'
+            '<div style="margin-top:16px;padding:14px;background:#f4f1ee;border-radius:8px;">'
+            '<h3 style="font-size:15px;margin-bottom:8px;">💻 桌面端（Windows）</h3>'
+            '<div class="meta">无需 .NET，Rust + GPUI 原生窗口，Win7 Aero / Win10 Fluent 双主题</div>'
+            f'<a class="nav pc-btn red" href="{desktop_link}" style="display:inline-block;margin:8px 8px 0 0;">⬇️ 下载 FinkReader-1.0.1-x64.Setup.exe</a>'
+            '</div>')
     if pc:
         body = (f'<h2 class="pc-head">枫阅 iOS 安装</h2>'
                 f'<div class="pc-art">{body}</div>')
