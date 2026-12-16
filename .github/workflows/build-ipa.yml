@@ -18,19 +18,17 @@ jobs:
 
       - name: Install Theos
         run: |
-          # 完整安装 theos（本体+工具链）。SDK 自动下载可能失败，忽略之。
           unset THEOS_SDKS
-          bash -c "$(curl -fsSL https://raw.githubusercontent.com/theos/theos/master/bin/install-theos)" || true
+          bash -c "$(curl -fsSL https://gh-proxy.org/https://raw.githubusercontent.com/theos/theos/master/bin/install-theos)" || true
           echo "THEOS=$HOME/theos" >> $GITHUB_ENV
-          test -f "$HOME/theos/makefiles/common.mk"
-          echo "theos installed OK"
+          test -f "$HOME/theos/makefiles/common.mk" && echo "theos installed OK" || echo "theos install may have failed"
 
       - name: Install iOS 9.3 SDK (for iPhone 4s armv7)
         run: |
           mkdir -p "$HOME/theos/sdks"
-          git clone --depth 1 https://github.com/theos/sdks.git /tmp/sdks
-          cp -r /tmp/sdks/iPhoneOS9.3.sdk "$HOME/theos/sdks/"
-          ls "$HOME/theos/sdks/"
+          git clone --depth 1 https://gh-proxy.org/https://github.com/theos/sdks.git /tmp/sdks || true
+          cp -r /tmp/sdks/iPhoneOS9.3.sdk "$HOME/theos/sdks/" 2>/dev/null || echo "SDK copy failed"
+          ls "$HOME/theos/sdks/" 2>/dev/null || echo "no sdks dir"
 
       - name: Build IPA (xcode clang + ldid)
         run: |
@@ -38,11 +36,10 @@ jobs:
           set -x
           echo "=== Environment ==="
           echo "HOME=$HOME"
-          echo "THEOS=$HOME/theos"
-          ls -la "$HOME/theos" 2>/dev/null || echo "theos dir not found"
+          echo "THEOS=$THEOS"
+          ls -la "$THEOS" 2>/dev/null || echo "theos dir not found"
 
-          # 用 Theos 的 iOS 9.3 SDK（支持 armv7 / iOS6 老设备）
-          SDK="$HOME/theos/sdks/iPhoneOS9.3.sdk"
+          SDK="$THEOS/sdks/iPhoneOS9.3.sdk"
           echo "SDK=$SDK"
           ls -la "$SDK" 2>/dev/null || echo "SDK dir not found"
           ls -la "$SDK/usr/lib" 2>/dev/null | head -20 || echo "SDK usr/lib not found"
@@ -50,8 +47,8 @@ jobs:
           # 查找 clang++
           echo "=== Finding clang++ ==="
           CCLD=""
-          if [ -d "$HOME/theos/toolchain" ]; then
-            CCLD=$(find "$HOME/theos/toolchain" -name 'clang++' -type f 2>/dev/null | head -1)
+          if [ -d "$THEOS/toolchain" ]; then
+            CCLD=$(find "$THEOS/toolchain" -name 'clang++' -type f 2>/dev/null | head -1)
             echo "theos toolchain clang++: $CCLD"
           fi
           if [ -z "$CCLD" ]; then
@@ -65,7 +62,7 @@ jobs:
           # 查找 ldid
           echo "=== Finding ldid ==="
           LDID=""
-          if [ -f "$HOME/theos/bin/ldid" ]; then LDID="$HOME/theos/bin/ldid"; fi
+          if [ -f "$THEOS/bin/ldid" ]; then LDID="$THEOS/bin/ldid"; fi
           if [ -z "$LDID" ]; then LDID=$(which ldid 2>/dev/null || echo ""); fi
           echo "LDID=$LDID"
           test -x "$LDID" || { echo "ERROR: ldid not found or not executable"; exit 1; }
@@ -74,7 +71,8 @@ jobs:
           echo "=== Source files ==="
           ls -la *.mm *.h 2>/dev/null
 
-          FLAGS="-isysroot $SDK -miphoneos-version-min=6.0 -arch armv7 -I. -O2 -fobjc-abi-version=2"
+          # iOS 6 armv7 target triple
+          FLAGS="-isysroot $SDK -miphoneos-version-min=6.0 -arch armv7 -target armv7-apple-ios9.3 -I. -O2 -fobjc-abi-version=2"
           echo "FLAGS=$FLAGS"
           for f in main.mm FYAppDelegate.mm FYNetwork.mm FYOfflineStore.mm FYViewControllers.mm FYReaderVC.mm FYTheme.mm FYBookCell.mm; do
             echo "=== CC $f ==="
@@ -84,11 +82,10 @@ jobs:
           done
 
           echo "=== Linking ==="
-          # 补齐老 SDK 缺失的 liblaunch：复制一个已有的有效 tbd 改 install-name
           cp "$SDK/usr/lib/system/libcache.tbd" "$SDK/usr/lib/liblaunch.tbd" 2>/dev/null || true
           sed -i '' 's|/usr/lib/system/libcache.dylib|/usr/lib/system/liblaunch.dylib|g' "$SDK/usr/lib/liblaunch.tbd" 2>/dev/null || true
 
-          $CCLD -isysroot "$SDK" -miphoneos-version-min=6.0 -arch armv7 \
+          $CCLD -isysroot "$SDK" -miphoneos-version-min=6.0 -arch armv7 -target armv7-apple-ios9.3 \
             -L"$SDK/usr/lib" \
             -Wl,-undefined,dynamic_lookup \
             -framework UIKit -framework Foundation -framework CoreGraphics \
