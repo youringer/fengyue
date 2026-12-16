@@ -1,0 +1,7 @@
+Package: com.fengyue.qqclient
+Name: Fengyue QQ
+Depends: firmware (>= 6.0)
+Section: Applications
+Maintainer: fengyue
+Author: fengyue
+Description: 基于 OneBot / neronet 的第三方 QQ iOS 客户端，兼容 iPhone 4s (iOS 6/9)
