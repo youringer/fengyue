@@ -32,8 +32,12 @@ JOBS = {}
 JLOCK = threading.Lock()
 SESSIONS = {}  # token -> username
 
-TOKEN = open(os.path.join(BASE, 'token.txt'), encoding='utf-8').read().strip() \
-    if os.path.exists(os.path.join(BASE, 'token.txt')) else 'fengyue2026'
+TOKEN = os.environ.get('FENGYUE_API_TOKEN', '')
+if not TOKEN:
+    # 兼容本地 token.txt（不提交到 GitHub）
+    _tok_path = os.path.join(BASE, 'token.txt')
+    if os.path.exists(_tok_path):
+        TOKEN = open(_tok_path, encoding='utf-8').read().strip()
 
 
 def api(path, **params):

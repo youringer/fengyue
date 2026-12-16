@@ -17,3 +17,40 @@ _wtest.txt
 theos/.git/
 theos/target/
 workbuddy-sessions*/
+
+# 旧版本服务文件（仅保留 site_v5.py）
+site.py
+site.py.bak
+site_v2.py
+site_v3.py
+site_v4.py
+
+# 旧版本守护进程
+watchdog.py
+watchdog_v2.py
+watchdog_v4.py
+watchdog_v5.log
+
+# 旧版本构建产物和日志
+*.zip
+runlog*.zip
+buildlog.txt
+
+# 测试/探针文件
+dispatch.json
+ghrepo.json
+probe3.txt
+_dled.txt
+dlhdr.txt
+
+# lite-api 嵌套 git（单独仓库，不在此仓库中跟踪）
+lite-api/.git/
+lite-api/target/
+lite-api/Cargo.lock
+
+# 旧版本构建产物
+*.exe
+
+# 系统文件
+Thumbs.db
+.DS_Store

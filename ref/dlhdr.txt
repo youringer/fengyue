@@ -1,7 +1,0 @@
-HTTP/1.0 200 OK
-Server: BaseHTTP/0.6 Python/3.13.14
-Date: Sat, 12 Dec 2026 15:56:39 GMT
-Content-Type: application/octet-stream
-Content-Disposition: attachment; filename*=UTF-8''%E9%BE%99%E6%97%8F.txt
-Content-Length: 400744
-
