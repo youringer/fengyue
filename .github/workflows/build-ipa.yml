@@ -35,34 +35,76 @@ jobs:
       - name: Build IPA (xcode clang + ldid)
         run: |
           set -e
+          set -x
+          echo "=== Environment ==="
+          echo "HOME=$HOME"
+          echo "THEOS=$HOME/theos"
+          ls -la "$HOME/theos" 2>/dev/null || echo "theos dir not found"
+
           # 用 Theos 的 iOS 9.3 SDK（支持 armv7 / iOS6 老设备）
           SDK="$HOME/theos/sdks/iPhoneOS9.3.sdk"
           echo "SDK=$SDK"
-          # 优先用 theos 自带 clang，否则 xcode clang
-          CCLD=$(find $HOME/theos/toolchain -name 'clang++' -type f 2>/dev/null | head -1)
-          if [ -z "$CCLD" ]; then CCLD=$(xcrun -sdk iphoneos -find clang++); fi
-          echo "clang=$CCLD"
+          ls -la "$SDK" 2>/dev/null || echo "SDK dir not found"
+          ls -la "$SDK/usr/lib" 2>/dev/null | head -20 || echo "SDK usr/lib not found"
+
+          # 查找 clang++
+          echo "=== Finding clang++ ==="
+          CCLD=""
+          if [ -d "$HOME/theos/toolchain" ]; then
+            CCLD=$(find "$HOME/theos/toolchain" -name 'clang++' -type f 2>/dev/null | head -1)
+            echo "theos toolchain clang++: $CCLD"
+          fi
+          if [ -z "$CCLD" ]; then
+            CCLD=$(xcrun -sdk iphoneos -find clang++ 2>/dev/null || echo "")
+            echo "xcode clang++: $CCLD"
+          fi
+          echo "CCLD=$CCLD"
+          test -x "$CCLD" || { echo "ERROR: clang++ not found or not executable"; exit 1; }
+          "$CCLD" --version 2>&1 | head -5
+
+          # 查找 ldid
+          echo "=== Finding ldid ==="
+          LDID=""
+          if [ -f "$HOME/theos/bin/ldid" ]; then LDID="$HOME/theos/bin/ldid"; fi
+          if [ -z "$LDID" ]; then LDID=$(which ldid 2>/dev/null || echo ""); fi
+          echo "LDID=$LDID"
+          test -x "$LDID" || { echo "ERROR: ldid not found or not executable"; exit 1; }
+
           cd ios/FengyueTheos
+          echo "=== Source files ==="
+          ls -la *.mm *.h 2>/dev/null
+
           FLAGS="-isysroot $SDK -miphoneos-version-min=6.0 -arch armv7 -I. -O2 -fobjc-abi-version=2"
+          echo "FLAGS=$FLAGS"
           for f in main.mm FYAppDelegate.mm FYNetwork.mm FYOfflineStore.mm FYViewControllers.mm FYReaderVC.mm FYTheme.mm FYBookCell.mm; do
-            echo "CC $f"
-            $CCLD $FLAGS -c "$f" -o "${f%.mm}.o"
+            echo "=== CC $f ==="
+            test -f "$f" || { echo "ERROR: source file $f not found"; exit 1; }
+            $CCLD $FLAGS -c "$f" -o "${f%.mm}.o" || { echo "ERROR: compile $f failed"; exit 1; }
+            ls -la "${f%.mm}.o"
           done
+
+          echo "=== Linking ==="
           # 补齐老 SDK 缺失的 liblaunch：复制一个已有的有效 tbd 改 install-name
-          cp $SDK/usr/lib/system/libcache.tbd $SDK/usr/lib/liblaunch.tbd
-          sed -i '' 's|/usr/lib/system/libcache.dylib|/usr/lib/system/liblaunch.dylib|g' $SDK/usr/lib/liblaunch.tbd 2>/dev/null || true
-          # 用老 SDK 自身库链接（Xcode 新 SDK 已移除 armv7）
-          $CCLD -isysroot $SDK -miphoneos-version-min=6.0 -arch armv7 \
-            -L$SDK/usr/lib \
+          cp "$SDK/usr/lib/system/libcache.tbd" "$SDK/usr/lib/liblaunch.tbd" 2>/dev/null || true
+          sed -i '' 's|/usr/lib/system/libcache.dylib|/usr/lib/system/liblaunch.dylib|g' "$SDK/usr/lib/liblaunch.tbd" 2>/dev/null || true
+
+          $CCLD -isysroot "$SDK" -miphoneos-version-min=6.0 -arch armv7 \
+            -L"$SDK/usr/lib" \
             -Wl,-undefined,dynamic_lookup \
             -framework UIKit -framework Foundation -framework CoreGraphics \
-            *.o -o Fengyue -lc++
-          # 假签名（Theos 附带的 ldid）
-          $HOME/theos/bin/ldid -S Fengyue || ldid -S Fengyue || true
-          # 打包 IPA
+            *.o -o Fengyue -lc++ || { echo "ERROR: link failed"; exit 1; }
+          ls -la Fengyue
+          file Fengyue 2>/dev/null || true
+
+          echo "=== ldid signing ==="
+          "$LDID" -S Fengyue || { echo "ERROR: ldid signing failed"; exit 1; }
+          ls -la Fengyue
+
+          echo "=== Packaging IPA ==="
           rm -rf Payload && mkdir -p Payload/Fengyue.app
           cp Fengyue Payload/Fengyue.app/Fengyue
           cp Resources/Info.plist Payload/Fengyue.app/Info.plist
+          ls -la Payload/Fengyue.app/
           zip -qr Fengyue.ipa Payload
           mkdir -p ../out && cp Fengyue.ipa ../out/
           ls -la ../out/
