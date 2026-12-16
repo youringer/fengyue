@@ -1169,25 +1169,39 @@ def install_remote_page(user='', pc=False):
     return page('远程安装 IPA - 枫阅', body, tab='app', user=user, pc=pc)
 
 
+def itms_link(ipa_url):
+    """把 IPA 直链转为 itms-services 一键安装链接。"""
+    plist_url = '/manifest.plist?url=' + urllib.parse.quote(ipa_url)
+    return 'itms-services://?action=download-manifest&url=' + urllib.parse.quote(plist_url)
+
+
 def browsers_page(user='', pc=False):
-    """iOS 6 版本浏览器下载（内置 pp浏览器、mercury浏览器）。"""
+    """iOS 6 版本浏览器下载（内置 pp浏览器、mercury浏览器 IPA 在线安装）。"""
+    pp_ipa = 'http://apt.25pp.com/ppbrowser/ppbrowser.ipa'
+    mercury_ipa = 'https://archive.org/download/Mercury_Web_Browser_Pro___The_most_advanced_browser_for_iPad_and_iPhone_5.0.3_ios_3.0/Mercury_Web_Browser_Pro___The_most_advanced_browser_for_iPad_and_iPhone_5.0.3_ios_3.0.ipa'
+    pp_install = itms_link(pp_ipa)
+    mercury_install = itms_link(mercury_ipa)
     body = ('<div class="art">'
             '<h2>iOS 6 浏览器</h2>'
-            '<div class="meta">适用于 iPhone 4s（iOS 6/9）的经典浏览器</div>'
+            '<div class="meta">适用于 iPhone 4s（iOS 6/9）的经典浏览器 · 支持 itms-services 一键安装</div>'
             '<div class="list">'
-            '<div class="bookrow"><a href="https://itunes.apple.com/cn/app/pp-browser/id475637696?mt=8" '
-            'style="text-decoration:none;color:#262522;">'
+            '<div class="bookrow"><a href="%s" style="text-decoration:none;color:#262522;">'
             '<div class="cover" style="background:#EF5038">P</div>'
             '<div class="binfo"><div class="ttl">PP 浏览器</div>'
-            '<div class="meta">iOS 6 兼容 · 极速轻量</div></div></a></div>'
-            '<div class="bookrow"><a href="https://itunes.apple.com/cn/app/mercury-browser/id337382778?mt=8" '
-            'style="text-decoration:none;color:#262522;">'
+            '<div class="meta">iOS 4.3+ · armv7 · 12.72MB · 越狱版</div></div></a></div>'
+            '<div class="bookrow"><a href="%s" style="text-decoration:none;color:#262522;">'
             '<div class="cover" style="background:#3E6A72">M</div>'
             '<div class="binfo"><div class="ttl">Mercury 浏览器</div>'
-            '<div class="meta">iOS 6 兼容 · 支持夜间模式</div></div></a></div>'
+            '<div class="meta">iOS 3.0+ · 非64位 · 31.7MB</div></div></a></div>'
             '</div>'
-            '<div class="tip">以上为 App Store 老版本链接，iPhone 4s 打开后可下载对应 iOS 6 版本。</div>'
+            '<div class="tip" style="margin-top:14px;">'
+            '<b>安装方法：</b>在 iPhone/iPad Safari 点击上方浏览器图标，系统会弹出「要安装「XX 浏览器」吗？」，点「安装」即可。<br>'
+            '如安装失败，可先用「远程安装 IPA」页粘贴直链，再生成安装链接。<br>'
+            f'<a class="nav pc-btn gray" href="{pp_ipa}" style="display:inline-block;margin:6px 6px 0 0;">PP 浏览器 IPA 直链</a>'
+            f'<a class="nav pc-btn gray" href="{mercury_ipa}" style="display:inline-block;margin:6px 6px 0 0;">Mercury 浏览器 IPA 直链</a>'
+            '</div>'
             '</div>')
+    body = body % (pp_install, mercury_install)
     if pc:
         body = (f'<h2 class="pc-head">iOS 6 浏览器</h2><div class="pc-art">{body}</div>')
         return pc_page('iOS6 浏览器 - 枫阅', body, 'app', user)
