@@ -1,0 +1,128 @@
+name: Build QQ Client IPA
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'ios/QQClient/**'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Theos
+        run: |
+          unset THEOS_SDKS
+          bash -c "$(curl -fsSL https://gh-proxy.org/https://raw.githubusercontent.com/theos/theos/master/bin/install-theos)" || true
+          echo "THEOS=$HOME/theos" >> $GITHUB_ENV
+          test -f "$HOME/theos/makefiles/common.mk" && echo "theos installed OK" || echo "theos install may have failed"
+
+      - name: Install iOS 9.3 SDK (for iPhone 4s armv7)
+        run: |
+          mkdir -p "$HOME/theos/sdks"
+          git clone --depth 1 https://gh-proxy.org/https://github.com/theos/sdks.git /tmp/sdks || true
+          cp -r /tmp/sdks/iPhoneOS9.3.sdk "$HOME/theos/sdks/" 2>/dev/null || echo "SDK copy failed"
+          ls "$HOME/theos/sdks/" 2>/dev/null || echo "no sdks dir"
+
+      - name: Build QQClient IPA
+        run: |
+          set -e
+          set -x
+          echo "=== Environment ==="
+          echo "HOME=$HOME"
+          echo "THEOS=$THEOS"
+          ls -la "$THEOS" 2>/dev/null || echo "theos dir not found"
+
+          SDK="$THEOS/sdks/iPhoneOS9.3.sdk"
+          echo "SDK=$SDK"
+          ls -la "$SDK" 2>/dev/null || echo "SDK dir not found"
+
+          # 查找 clang++
+          echo "=== Finding clang++ ==="
+          CCLD=""
+          if [ -d "$THEOS/toolchain" ]; then
+            CCLD=$(find "$THEOS/toolchain" -name 'clang++' -type f 2>/dev/null | head -1)
+            echo "theos toolchain clang++: $CCLD"
+          fi
+          if [ -z "$CCLD" ]; then
+            CCLD=$(xcrun -sdk iphoneos -find clang++ 2>/dev/null || echo "")
+            echo "xcode clang++: $CCLD"
+          fi
+          echo "CCLD=$CCLD"
+          test -x "$CCLD" || { echo "ERROR: clang++ not found or not executable"; exit 1; }
+          "$CCLD" --version 2>&1 | head -5
+
+          # 查找 ldid
+          echo "=== Finding ldid ==="
+          LDID=""
+          if [ -f "$THEOS/bin/ldid" ]; then LDID="$THEOS/bin/ldid"; fi
+          if [ -z "$LDID" ]; then LDID=$(which ldid 2>/dev/null || echo ""); fi
+          echo "LDID=$LDID"
+          test -x "$LDID" || { echo "ERROR: ldid not found or not executable"; exit 1; }
+
+          cd ios/QQClient
+          echo "=== Source files ==="
+          ls -la *.mm *.h 2>/dev/null
+
+          FLAGS="-isysroot $SDK -miphoneos-version-min=6.0 -arch armv7 -target armv7-apple-ios9.3 -I. -O2 -fobjc-abi-version=2"
+          echo "FLAGS=$FLAGS"
+          for f in main.mm AppDelegate.mm QQNetwork.mm QQContactVC.mm QQChatVC.mm QQMessage.mm; do
+            echo "=== CC $f ==="
+            test -f "$f" || { echo "ERROR: source file $f not found"; exit 1; }
+            $CCLD $FLAGS -c "$f" -o "${f%.mm}.o" || { echo "ERROR: compile $f failed"; exit 1; }
+            ls -la "${f%.mm}.o"
+          done
+
+          echo "=== Linking ==="
+          $CCLD -isysroot "$SDK" -miphoneos-version-min=6.0 -arch armv7 -target armv7-apple-ios9.3 \
+            -L"$SDK/usr/lib" \
+            -Wl,-undefined,dynamic_lookup \
+            -framework UIKit -framework Foundation -framework CoreGraphics -framework CFNetwork -framework Security \
+            *.o -o QQClient -lc++ || { echo "ERROR: link failed"; exit 1; }
+          ls -la QQClient
+          file QQClient 2>/dev/null || true
+
+          echo "=== ldid signing ==="
+          "$LDID" -S QQClient || { echo "ERROR: ldid signing failed"; exit 1; }
+          ls -la QQClient
+
+          echo "=== Packaging IPA ==="
+          rm -rf Payload && mkdir -p Payload/QQClient.app
+          cp QQClient Payload/QQClient.app/QQClient
+          cp Resources/Info.plist Payload/QQClient.app/Info.plist
+          ls -la Payload/QQClient.app/
+          zip -qr QQClient.ipa Payload
+          mkdir -p ../out && cp QQClient.ipa ../out/
+          ls -la ../out/
+
+      - name: Upload QQClient IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: QQClient-IPA
+          path: ios/QQClient/out/*.ipa
+          if-no-files-found: error
+
+      - name: Create Release
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v0.1.0
+          name: Fengyue QQ 第三方客户端 v0.1.0
+          body: |
+            基于 OneBot / neronet 的第三方 QQ iOS 客户端，兼容 iPhone 4s (iOS 6/9, ARMv7)。
+            - 联系人列表：好友 + 群聊
+            - 聊天页面：收发消息，支持 CQ 码
+            - 正向 WebSocket 连接本地 neronet (ws://localhost:3001)
+            - HTTP API 发送消息
+            - 需要越狱机 + AppSync 安装
+          files: ios/QQClient/out/*.ipa
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
