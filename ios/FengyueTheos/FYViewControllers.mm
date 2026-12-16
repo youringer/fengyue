@@ -68,7 +68,12 @@ static UIColor *FYPaper(void) { return [FYTheme canvas]; }
     self.tableView.tableHeaderView = head;
     [self loadData];
 }
-- (void)gotoSearch { self.tabBarController.selectedIndex = 1; }
+- (void)gotoSearch
+{
+    // fqapp 风格：搜索是书城内的入口，不单独占底部主 tab
+    FYSearchVC *svc = [[[FYSearchVC alloc] init] autorelease];
+    [self.navigationController pushViewController:svc animated:YES];
+}
 - (void)viewWillAppear:(BOOL)animated
 {
     [super viewWillAppear:animated];
@@ -223,7 +228,7 @@ static UIColor *FYPaper(void) { return [FYTheme canvas]; }
     self = [super initWithStyle:UITableViewStylePlain];
     if (self) {
         self.title = @"搜索";
-        self.tabBarItem = [[[UITabBarItem alloc] initWithTabBarSystemItem:UITabBarSystemItemSearch tag:1] autorelease];
+        // 搜索作为书城内 push 页面，不占底部 tab
         _results = [[NSArray alloc] init];
         _hotWords = [[NSArray alloc] init];
     }
@@ -1023,7 +1028,10 @@ static UIColor *FYPaper(void) { return [FYTheme canvas]; }
 - (id)init
 {
     self = [super initWithStyle:UITableViewStylePlain];
-    if (self) { self.title = @"排行榜"; }
+    if (self) {
+        self.title = @"排行榜";
+        self.tabBarItem = [[[UITabBarItem alloc] initWithTabBarSystemItem:UITabBarSystemItemTopRated tag:1] autorelease];
+    }
     return self;
 }
 - (void)viewDidLoad

@@ -195,6 +195,77 @@ body.powersave .pc-card .t{color:#fff!important;} body.powersave .pc-card .m{col
 body.powersave .readset .btns a{background:#333!important;color:#fff!important;border-color:#555!important;}
 body.powersave .set-title{background:#1a1a1a!important;color:#ccc!important;border-color:#333!important;}
 @media (max-width:320px){header h1{font-size:17px;} .art .body{font-size:16px;}}
+
+/* ===== v0.4 视觉重构：去除原生控件 + 一级Tab + 二级频道 + 信息流 ===== */
+*{box-sizing:border-box;}
+html,body{overflow-x:hidden;}
+body{background:#F5F4F0;}
+a{color:inherit;text-decoration:none;-webkit-tap-highlight-color:transparent;}
+.tabbar a{-webkit-box-flex:1;width:25%;min-width:0;}
+header{background:#EF5038;background:-webkit-gradient(linear,left top,right top,from(#F56245),to(#DC3B26));
+ padding:13px 14px 11px;box-shadow:0 2px 8px rgba(190,61,38,.22);}
+header a,header a h1,header a .sub{color:#fff!important;}
+header h1{font-size:20px;font-weight:800;letter-spacing:3px;}
+/* 一级 Tab：吸顶 + 下划线指示 */
+.topbar{background:#fff;border-bottom:1px solid #EDE9E2;display:-webkit-box;-webkit-box-align:center;
+ height:44px;position:relative;}
+.topbar .tb-inner{display:-webkit-box;width:100%;height:100%;}
+.topbar a{-webkit-box-flex:1;display:-webkit-box;-webkit-box-align:center;-webkit-box-pack:center;
+ font-size:15px;color:#9A8E82;position:relative;}
+.topbar a.on{color:#EF5038;font-weight:bold;}
+.topbar a.on:after{content:"";position:absolute;bottom:0;left:28%;right:28%;height:3px;
+ background:#EF5038;border-radius:2px;}
+/* 自定义搜索：去掉原生 input[type=submit]，用 a 当按钮 */
+.searchbox{display:-webkit-box;-webkit-box-align:center;background:#fff;border-radius:20px;
+ padding:4px 4px 4px 14px;margin:11px 0 8px;border:1px solid #EDE9E2;}
+.searchbox .s-ico{font-size:14px;color:#C4B8AC;margin-right:8px;}
+.searchbox input{-webkit-box-flex:1;min-width:0;border:0;outline:none;background:transparent;
+ font-size:15px;padding:7px 0;color:#262522;-webkit-appearance:none;border-radius:0;}
+.searchbox input::-webkit-input-placeholder{color:#BDB2A7;}
+.searchbox .s-go{-webkit-appearance:none;border:0;background:#EF5038;color:#fff;font-size:14px;
+ font-weight:bold;padding:8px 17px;border-radius:16px;}
+/* 二级频道横滑 */
+.channels{white-space:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;margin:4px 0 6px;
+ padding-bottom:4px;font-size:0;}
+.channels::-webkit-scrollbar{display:none;}
+.channels a{display:inline-block;font-size:13px;padding:6px 14px;margin:0 6px 0 0;
+ border-radius:16px;background:#fff;color:#8A7E72;border:1px solid #EDE9E2;}
+.channels a.on{background:#EF5038;color:#fff;border-color:#EF5038;font-weight:bold;}
+/* 信息流书卡：封面 + 书名评分 + 作者 + 简介 + 标签 */
+.feed{display:-webkit-box;-webkit-box-align:flex-start;background:#fff;border:1px solid #EFEBE4;
+ border-radius:12px;padding:12px;margin-bottom:10px;box-shadow:0 1px 4px rgba(120,90,60,.05);}
+.feed .fcov{width:66px;height:92px;border-radius:6px;-webkit-box-flex:0;display:-webkit-box;
+ -webkit-box-align:center;-webkit-box-pack:center;color:#fff;font-size:26px;font-weight:800;
+ position:relative;overflow:hidden;text-shadow:0 1px 3px rgba(0,0,0,.25);}
+.feed .fcov:after{content:"";position:absolute;left:0;right:0;bottom:0;height:26px;
+ background:-webkit-gradient(linear,left bottom,left top,from(rgba(0,0,0,.28)),to(rgba(0,0,0,0)));}
+.feed .fbody{-webkit-box-flex:1;margin-left:12px;min-width:0;overflow:hidden;}
+.feed .frow1,.feed .fauthor,.feed .fabs,.feed .ftags{overflow:hidden;}
+.feed .frow1{display:-webkit-box;-webkit-box-align:center;}
+.feed .fname{font-size:16px;font-weight:bold;color:#262522;overflow:hidden;
+ text-overflow:ellipsis;white-space:nowrap;-webkit-box-flex:1;}
+.feed .fscore{font-size:12px;color:#EF5038;font-weight:bold;margin-left:6px;-webkit-box-flex:0;}
+.feed .fauthor{font-size:12px;color:#A09589;margin-top:6px;}
+.feed .fabs{font-size:12px;color:#8D8276;line-height:1.55;margin-top:7px;
+ display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;max-height:38px;}
+.feed .ftags{margin-top:8px;}
+.feed .ftag{display:inline-block;font-size:11px;color:#9A8E82;background:#F5F2ED;
+ padding:2px 8px;border-radius:9px;margin:0 5px 0 0;}
+.feed .ftag.score{color:#EF5038;background:#FFF1ED;}
+/* 无限滚动提示 */
+.loadmore{text-align:center;color:#A09589;font-size:13px;padding:16px 0 30px;}
+.loadmore .spin{display:inline-block;width:14px;height:14px;border:2px solid #EAD5CC;
+ border-top-color:#EF5038;border-radius:50%;vertical-align:-2px;margin-right:6px;
+ -webkit-animation:sp .7s linear infinite;}
+@-webkit-keyframes sp{to{-webkit-transform:rotate(360deg);}}
+/* 通用 topbar 内标题（非首页） */
+.subhead{font-size:18px;font-weight:bold;color:#262522;margin:4px 2px 12px;}
+body.night .topbar,body.night .feed,body.night .searchbox,body.night .channels a{background:#2b2723;border-color:#3d362e;}
+body.night .feed .fname,body.night .subhead{color:#d9cfc4;}
+body.night .feed .ftag{background:#3d362e;color:#c9bfb5;}
+body.powersave .topbar,body.powersave .feed,body.powersave .searchbox,body.powersave .channels a{background:#111!important;border-color:#333!important;}
+body.powersave .feed .fname,body.powersave .subhead{color:#fff!important;}
+body.powersave .feed .fauthor,body.powersave .feed .fabs{color:#aaa!important;}
 '''
 
 JS = '''
@@ -216,20 +287,93 @@ function getCached(bid){try{return (JSON.parse(localStorage.getItem('fy_offline'
 function delCached(bid,iid){try{var o=JSON.parse(localStorage.getItem('fy_offline')||'{}');if(o[bid]){delete o[bid][iid];localStorage.setItem('fy_offline',JSON.stringify(o));}}catch(e){}}
 function renderOffline(){var box=document.getElementById('offlinebox');if(!box)return;var books=JSON.parse(localStorage.getItem('fy_offline')||'{}');var keys=Object.keys(books);if(!keys.length){box.innerHTML='<div class="empty">还没有缓存章节<br>阅读时点「缓存本章」即可离线阅读</div>';return;}var h='';for(var b=0;b<keys.length;b++){var bid=keys[b],chs=books[bid],cs=Object.keys(chs);h+='<div class="section-title">书 '+bid+' · '+cs.length+' 章已缓存</div><ul class="list">';for(var c=0;c<cs.length;c++){var ch=chs[cs[c]];h+='<li><a href="javascript:showCached(\''+bid+'\',\''+cs[c]+'\')"><div class="ttl">'+ch.t+'</div><div class="meta">点击离线阅读</div></a></li>';}h+='</ul>';}box.innerHTML=h;}
 function showCached(bid,iid){var ch=getCached(bid)[iid];if(!ch)return;var box=document.getElementById('offlinebox');box.innerHTML='<div class="art"><h2>'+ch.t+'</h2><div class="body" id="rbody">'+ch.b+'</div></div><a class="nav" href="javascript:renderOffline()">← 返回缓存列表</a>';applyRead();}
-window.onload=function(){applyRead();var b=document.body;if(b.getAttribute('data-tab')){var el=document.getElementById('tab-'+b.getAttribute('data-tab'));if(el)el.className='on';}if(b.getAttribute('data-offline'))renderOffline();var psb=document.getElementById('psbtn');if(psb){psb.textContent=localStorage.getItem('fy_powersave')==='1'?'开启':'关闭';psb.className=localStorage.getItem('fy_powersave')==='1'?'sel':'';}};
+// ===== 信息流无限滚动（ES5，兼容 iOS6）=====
+var feedLoading=false, feedDone=false, feedCh='推荐', feedOff=0;
+function esc(s){s=String(s==null?'':s);return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\"/g,'&quot;');}
+function feedCardHTML(b){
+  var c=b.color||'#EF5038', first=esc(String(b.name||'书').charAt(0));
+  var score=b.score?('<span class="fscore">'+esc(b.score)+'分</span>'):'';
+  var tags='';
+  if(b.score)tags+='<span class="ftag score">★ '+esc(b.score)+'</span>';
+  if(b.category)tags+='<span class="ftag">'+esc(b.category)+'</span>';
+  if(b.chapters)tags+='<span class="ftag">'+esc(b.chapters)+'章</span>';
+  if(b.shelf&&b.shelf!=='0')tags+='<span class="ftag">'+esc(b.shelf)+'人在读</span>';
+  return '<a class="feed" href="/book/'+esc(b.id)+'"><div class="fcov" style="background:'+esc(c)+'">'+first+'</div>'+
+   '<div class="fbody"><div class="frow1"><span class="fname">'+esc(b.name)+'</span>'+score+'</div>'+
+   '<div class="fauthor">'+esc(b.author)+'</div><div class="fabs">'+esc(b.abstract)+'</div>'+
+   '<div class="ftags">'+tags+'</div></div></a>';
+}
+function setMore(html){var m=document.getElementById('feedMore');if(m)m.innerHTML=html;}
+function loadFeed(){
+  if(feedLoading||feedDone)return;
+  var list=document.getElementById('feedList');if(!list)return;
+  feedLoading=true;
+  setMore('<span class="spin"></span>加载中…');
+  var xhr=new XMLHttpRequest();
+  xhr.onreadystatechange=function(){
+    if(xhr.readyState!==4)return;
+    feedLoading=false;
+    if(xhr.status!==200){setMore('<a href="javascript:;" onclick="loadFeed()">加载失败，点此重试</a>');return;}
+    try{
+      var j=JSON.parse(xhr.responseText);
+      var books=j.books||[];
+      for(var i=0;i<books.length;i++)list.innerHTML+=feedCardHTML(books[i]);
+      feedOff=j.next_offset;
+      feedDone=!j.has_more||books.length===0;
+      setMore(feedDone?'— 已经到底啦 —':'<a href="javascript:;" onclick="loadFeed()">上拉加载更多</a>');
+    }catch(e){setMore('<a href="javascript:;" onclick="loadFeed()">加载失败，点此重试</a>');}
+  };
+  xhr.open('GET','/api/feed?channel='+encodeURIComponent(feedCh)+'&offset='+feedOff,true);
+  xhr.send();
+}
+function switchChannel(ch,el){
+  var wrap=document.getElementById('channels');
+  if(wrap){var as=wrap.getElementsByTagName('a');for(var i=0;i<as.length;i++)as[i].className='';}
+  if(el)el.className='on';
+  feedCh=ch;feedOff=0;feedDone=false;feedLoading=false;
+  var list=document.getElementById('feedList');if(list)list.innerHTML='';
+  loadFeed();
+}
+function doFeedSearch(){
+  var el=document.getElementById('fq');if(!el)return;
+  var v=el.value.replace(/^\\s+|\\s+$/g,'');
+  if(v)location.href='/search?q='+encodeURIComponent(v);
+}
+function feedScrollCheck(){
+  if(feedLoading||feedDone)return;
+  var m=document.getElementById('feedMore');if(!m)return;
+  var top=document.documentElement.scrollTop||document.body.scrollTop;
+  if(top+window.innerHeight>=m.offsetTop-200)loadFeed();
+}
+window.onload=function(){
+  applyRead();var b=document.body;
+  if(b.getAttribute('data-tab')){var el=document.getElementById('tab-'+b.getAttribute('data-tab'));if(el)el.className='on';}
+  if(b.getAttribute('data-offline'))renderOffline();
+  var psb=document.getElementById('psbtn');if(psb){psb.textContent=localStorage.getItem('fy_powersave')==='1'?'开启':'关闭';psb.className=localStorage.getItem('fy_powersave')==='1'?'sel':'';}
+  var list=document.getElementById('feedList');
+  if(list){
+    feedCh=list.getAttribute('data-ch')||'推荐';
+    feedOff=parseInt(list.getAttribute('data-off')||'0',10)||0;
+    var m=document.getElementById('feedMore');
+    feedDone=m?(m.getAttribute('data-more')==='0'):false;
+    window.onscroll=feedScrollCheck;
+  }
+};
 '''
 
 # ===== PC 独立 CSS（宽屏专用，桌面布局）=====
 PC_CSS = '''
 *{box-sizing:border-box;}
-body{background:#ece4db;font-family:"Helvetica Neue",Helvetica,Arial,"Microsoft YaHei",sans-serif;color:#262522;font-size:15px;}
+a{color:inherit;text-decoration:none;}
+body{background:#f5f3ef;font-family:"Helvetica Neue",Helvetica,Arial,"Microsoft YaHei",sans-serif;color:#262522;font-size:15px;}
 .wrap{max-width:1200px;margin:0 auto;padding:0;}
 header{position:sticky;top:0;z-index:20;background:#EF5038;box-shadow:0 2px 10px rgba(90,58,38,.12);}
-header h1{font-size:22px;text-align:center;letter-spacing:3px;margin:0 0 4px;}
-header .sub{font-size:11px;text-align:center;}
-form.search{max-width:520px;margin:0 auto;display:flex;}
-form.search input[type=text]{flex:1;padding:12px 16px;border:1px solid #d8cabc;border-radius:10px 0 0 10px;font-size:16px;}
-form.search input[type=submit]{width:110px;padding:12px 0;border:0;border-radius:0 10px 10px 0;background:#D9412A;color:#fff;font-size:16px;font-weight:bold;cursor:pointer;}
+header a{color:#fff!important;}
+header h1{font-size:22px;text-align:center;letter-spacing:3px;margin:0 0 4px;color:#fff!important;}
+header .sub{font-size:11px;text-align:center;color:rgba(255,255,255,.85);}
+form.search{max-width:520px;margin:0 auto 8px;display:flex;}
+form.search input[type=text]{flex:1;padding:12px 16px;border:1px solid #EDE9E2;border-radius:10px 0 0 10px;font-size:16px;outline:none;-webkit-appearance:none;}
+form.search input[type=submit]{width:110px;padding:12px 0;border:0;border-radius:0 10px 10px 0;background:#DC3B26;color:#fff;font-size:16px;font-weight:bold;cursor:pointer;-webkit-appearance:none;}
 .tabbar{display:none;}
 .pc-nav{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:18px auto 8px;max-width:1100px;}
 .pc-nav a{display:inline-block;padding:9px 16px;background:#fff;border:1px solid #E7E2D8;border-radius:9px;
@@ -237,9 +381,12 @@ form.search input[type=submit]{width:110px;padding:12px 0;border:0;border-radius
 .pc-nav a:hover{border-color:#D9412A;color:#D9412A;}
 .pc-nav a.on{background:#EF5038;color:#fff;border-color:#EF5038;}
 .pc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px;margin-top:26px;}
-.pc-card{background:#fff;border:1px solid #E7E2D8;border-radius:12px;padding:18px;text-decoration:none;color:#262522;box-shadow:0 1px 3px rgba(90,58,38,.06);transition:all .2s;}
-.pc-card:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(90,58,38,.14);border-color:#D9412A;}
-.pc-card .t{font-size:16px;font-weight:bold;color:#262522;margin-bottom:6px;word-break:break-all;}
+.pc-card{background:#fff;border:1px solid #EDE9E2;border-radius:14px;padding:14px;text-decoration:none;color:#262522;box-shadow:0 1px 3px rgba(90,58,38,.06);transition:all .2s;overflow:hidden;}
+.pc-card:hover{transform:translateY(-3px);box-shadow:0 8px 20px rgba(90,58,38,.14);border-color:#EF5038;}
+.pc-card .pc-cover{width:100%;height:150px;border-radius:8px;display:-webkit-box;-webkit-box-align:center;-webkit-box-pack:center;
+ color:#fff;font-size:44px;font-weight:800;text-shadow:0 2px 6px rgba(0,0,0,.25);margin-bottom:12px;}
+.pc-card .t{font-size:15px;font-weight:bold;color:#262522;margin-bottom:6px;word-break:break-all;
+ white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .pc-card .m{font-size:12px;color:#a08e80;}
 ul.list li a{padding:16px 18px;}
 ul.list li a:active{background:#faf6f2;}
@@ -283,16 +430,17 @@ ul.list li{-webkit-column-break-inside:avoid;page-break-inside:avoid;break-insid
 '''
 
 
-def page(title, body, tab='', user='', pc=False):
+def page(title, body, tab='', user='', pc=False, show_userbar=True):
     if pc:
         return pc_page(title, body, tab, user)
     userbar = ''
-    if user:
-        userbar = (f'<div class="userbar">👤 {html.escape(user)}'
-                   f'<a href="/logout">退出</a></div>')
-    else:
-        userbar = ('<div class="userbar">游客模式 · '
-                   f'<a href="/login">登录</a><a href="/register">注册</a></div>')
+    if show_userbar:
+        if user:
+            userbar = (f'<div class="userbar">👤 {html.escape(user)}'
+                       f'<a href="/logout">退出</a></div>')
+        else:
+            userbar = ('<div class="userbar">游客模式 · '
+                       f'<a href="/login">登录</a><a href="/register">注册</a></div>')
     return f'''<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -300,9 +448,10 @@ def page(title, body, tab='', user='', pc=False):
 <body data-tab="{tab}"><header><a href="/"><h1>枫阅</h1><div class="sub">FENGYUE · 阅读</div></a></header>
 <div class="wrap">{userbar}{body}</div>
 <div class="tabbar">
+<a id="tab-store" href="/"><span class="ti">🏠</span>书城</a>
+<a id="tab-rank" href="/rank"><span class="ti">🔥</span>排行</a>
 <a id="tab-shelf" href="/shelf"><span class="ti">📚</span>书架</a>
-<a id="tab-search" href="/"><span class="ti">🔍</span>搜索</a>
-<a id="tab-app" href="/app"><span class="ti">⚙️</span>更多</a>
+<a id="tab-app" href="/app"><span class="ti">👤</span>我的</a>
 </div></body></html>'''
 
 
@@ -463,6 +612,40 @@ RECOMMEND = [
 ]
 
 
+def feed_card_html(b):
+    """服务端首屏渲染一条信息流书卡（结构与前端 JS 一致）。"""
+    c = b.get('color') or COVER_COLORS[0]
+    name = html.escape(str(b.get('name', '未知')))
+    first = html.escape(str(b.get('name', '书'))[:1])
+    score = f'<span class="fscore">{html.escape(str(b.get("score")))}分</span>' if b.get('score') else ''
+    author = html.escape(str(b.get('author', '')))
+    abstract = html.escape(str(b.get('abstract', '')))
+    tags = ''
+    if b.get('score'):
+        tags += f'<span class="ftag score">★ {html.escape(str(b.get("score")))}</span>'
+    if b.get('category'):
+        tags += f'<span class="ftag">{html.escape(str(b.get("category")))}</span>'
+    if b.get('chapters'):
+        tags += f'<span class="ftag">{b.get("chapters")}章</span>'
+    if b.get('shelf'):
+        tags += f'<span class="ftag">{b.get("shelf")}人在读</span>'
+    return (f'<a class="feed" href="/book/{b.get("id","")}">'
+            f'<div class="fcov" style="background:{c}">{first}</div>'
+            f'<div class="fbody"><div class="frow1"><span class="fname">{name}</span>{score}</div>'
+            f'<div class="fauthor">{author}</div>'
+            f'<div class="fabs">{abstract}</div>'
+            f'<div class="ftags">{tags}</div></div></a>')
+
+
+def topbar_html(active='store'):
+    """一级导航 Tab（吸顶）。"""
+    tabs = [('store', '/', '书城'), ('rank', '/rank', '排行'),
+            ('shelf', '/shelf', '书架'), ('app', '/app', '更多')]
+    links = ''.join(f'<a href="{href}"{" class=\"on\"" if key == active else ""}>{name}</a>'
+                    for key, href, name in tabs)
+    return f'<div class="topbar"><div class="tb-inner">{links}</div></div>'
+
+
 def home(user='', pc=False):
     search = ('<form class="search" action="/search" method="get">'
               '<input type="text" name="q" placeholder="输入书名或作者" autocapitalize="off">'
@@ -476,19 +659,58 @@ def home(user='', pc=False):
             recs.append(f'<div class="rec-card"><a href="/search?q={q}" style="text-decoration:none;color:#262522">'
                         f'<div class="ttl">《{name}》</div><div class="meta">{author}</div></a></div>')
     if pc:
-        body = f'<h2 class="pc-head">枫阅 · 阅读</h2><div class="pc-search"><input type="text" id="pq" placeholder="输入书名或作者"><input type="submit" value="搜索" onclick="location.href=\'/search?q=\'+encodeURIComponent(document.getElementById(\'pq\').value)"></div><div class="pc-grid">{"".join(recs[1:])}</div>'
+        fd = feed_data('推荐', 0)
+        pc_cards = ''.join(
+            f'<a class="pc-card" href="/book/{b["id"]}">'
+            f'<div class="pc-cover" style="background:{html.escape(b.get("color") or COVER_COLORS[0])}">{html.escape(str(b["name"])[:1])}</div>'
+            f'<div class="t">{html.escape(b["name"])}</div>'
+            f'<div class="m">{html.escape(b["author"])} · ★{html.escape(str(b.get("score","")))}</div></a>'
+            for b in fd['books'])
+        body = (f'<h2 class="pc-head">枫阅 · 发现好书</h2>'
+                f'<form class="search" action="/search" method="get">'
+                f'<input type="text" name="q" placeholder="搜索书名 / 作者">'
+                f'<input type="submit" value="搜索"></form>'
+                f'<div class="pc-grid">{pc_cards}</div>')
         return pc_page('枫阅', body, 'search', user)
-    cats = ['玄幻','都市','仙侠','历史','科幻','游戏','悬疑','言情']
-    chips = ''.join('<a class="chip" href="/search?q=' + urllib.parse.quote(c) + '">' + c + '</a>' for c in cats)
-    colors = ['#EF5038','#3E6A72','#8A6A52','#6B7A9A','#A06A8A','#A08A4A']
-    card_html = ''.join(
-        '<a class="bcard" href="/search?q=' + urllib.parse.quote(nm) + '"><span class="bcov" style="background:' + colors[i % 6] + '">' + nm[:1] + '</span><span class="bmeta"><b>' + nm + '</b><small>' + au + '</small></span></a>'
-        for i, (nm, au) in enumerate(RECOMMEND))
-    body = (f'<p class="tip">搜索番茄小说，在线阅读</p>{search}'
-            f'<div class="chips">{chips}</div>'
-            f'<div class="section-title">热门推荐</div>{card_html}'
-            f'<p class="tip">枫阅 · FENGYUE</p>')
-    return page('枫阅', body, tab='search', user=user)
+
+    channels = list(CHANNEL_QUERY.keys())
+    chips = ''.join(f'<a href="javascript:;" data-ch="{html.escape(c)}"'
+                    f'{" class=\"on\"" if i == 0 else ""}'
+                    f' onclick="switchChannel(\'{html.escape(c)}\',this)">{html.escape(c)}</a>'
+                    for i, c in enumerate(channels))
+    # 首屏服务端渲染第一批（channel=推荐, offset=0），后续 JS 续载
+    first = feed_data('推荐', 0)
+    cards = ''.join(feed_card_html(b) for b in first['books'])
+    off = first['next_offset']
+    more = first['has_more']
+    search_box = ('<div class="searchbox"><span class="s-ico">🔍</span>'
+                  '<input type="text" id="fq" placeholder="搜索书名 / 作者" autocapitalize="off">'
+                  '<a class="s-go" href="javascript:;" onclick="doFeedSearch()">搜索</a></div>')
+    body = (search_box
+            + f'<div class="channels" id="channels">{chips}</div>'
+            + f'<div id="feedList" data-ch="推荐" data-off="{off}">{cards}</div>'
+            + f'<div class="loadmore" id="feedMore" data-more="{1 if more else 0}">'
+            + ('<span class="spin"></span>加载中…' if more else '— 已经到底啦 —') + '</div>')
+    return page('枫阅', body, tab='store', user=user, show_userbar=False)
+
+
+def rank_page(user='', pc=False):
+    """排行榜页：一级Tab + 榜单信息流（复用 feed 无限滚动）。"""
+    if pc:
+        fd = feed_data('推荐', 0)
+        cards = ''.join(f'<a class="pc-card" href="/book/{b["id"]}"><div class="t">{html.escape(b["name"])}</div>'
+                        f'<div class="m">{html.escape(b["author"])} · ★{html.escape(str(b.get("score","")))}</div></a>'
+                        for b in fd['books'])
+        body = f'<h2 class="pc-head">排行榜</h2><div class="pc-grid">{cards}</div>'
+        return pc_page('排行榜 - 枫阅', body, 'rank', user)
+    # 榜单用几个频道分组展示，取推荐/经典/玄幻首批
+    sections = []
+    for ch in ['推荐', '玄幻', '都市']:
+        fd = feed_data(ch, 0)
+        cards = ''.join(feed_card_html(b) for b in fd['books'][:5])
+        sections.append(f'<div class="subhead">{ch} · 热门榜</div>{cards}')
+    body = '<div class="subhead">排行榜</div>' + ''.join(sections) + '<div class="loadmore">— 榜单每日更新 —</div>'
+    return page('排行榜 - 枫阅', body, tab='rank', user=user, show_userbar=False)
 
 
 def do_search(q, offset=0, user='', pc=False):
@@ -533,6 +755,63 @@ def do_search(q, offset=0, user='', pc=False):
               f'<input type="text" name="q" value="{html.escape(q)}"><input type="submit" value="搜索"></form>')
     body = search + (f'<ul class="list">{"".join(rows)}</ul>' if rows else '<div class="empty">没有找到相关小说</div>') + nav
     return page('搜索 - 枫阅', body, tab='search', user=user)
+
+
+# ===== 信息流数据（供前端无限滚动 /api/feed 调用）=====
+COVER_COLORS = ['#EF5038', '#3E6A72', '#8A6A52', '#6B7A9A', '#A06A8A', '#A08A4A',
+                '#C05B4A', '#4A7A6A', '#7A5A8A', '#8A7A3A', '#5A6A8A', '#A0524A']
+
+# 二级频道 -> 搜索关键词（番茄搜索 tab_type=3 稳定分页）
+CHANNEL_QUERY = {
+    '推荐': '小说', '玄幻': '玄幻', '都市': '都市', '仙侠': '仙侠',
+    '历史': '历史', '科幻': '科幻', '游戏': '游戏', '悬疑': '悬疑',
+    '言情': '言情', '经典': '经典', '完本': '完结', '新书': '新书',
+}
+
+
+def _book_card_data(b, color=None):
+    """把后端 book_data 统一抽成前端信息流书卡结构。"""
+    bid = str(b.get('book_id', '') or '')
+    name = str(b.get('book_name', '') or '未知')
+    abstract = str(b.get('abstract') or b.get('book_abstract_v2') or '')
+    if len(abstract) > 46:
+        abstract = abstract[:46] + '…'
+    return {
+        'id': bid,
+        'name': name,
+        'author': str(b.get('author', '') or ''),
+        'score': str(b.get('score', '') or ''),
+        'category': str(b.get('category', '') or ''),
+        'abstract': abstract,
+        'shelf': b.get('all_bookshelf_count', 0),
+        'chapters': b.get('chapter_number', 0),
+        'color': color or '',
+    }
+
+
+def feed_data(channel='推荐', offset=0, count=12, query=None):
+    """返回统一书卡流 + 分页信息。用搜索接口（tab_type=3），分页最可靠。"""
+    q = query if query else CHANNEL_QUERY.get(channel, channel)
+    q = urllib.parse.quote(q or '小说')
+    try:
+        d = api(f'/api/v1/search?query={q}&offset={offset}&tab_type=3&count={count}') or {}
+    except Exception:
+        return {'books': [], 'next_offset': offset, 'has_more': False}
+    data = d.get('data', d)
+    tabs = (data.get('data') or data).get('search_tabs', []) or []
+    books, has_more, next_offset = [], False, offset
+    for t in tabs:
+        if str(t.get('tab_type')) == '3':
+            has_more = bool(t.get('has_more'))
+            next_offset = int(t.get('next_offset') or (offset + count))
+            for i, item in enumerate(t.get('data') or []):
+                bd = (item.get('book_data') or [{}])[0]
+                if not bd or not bd.get('book_id'):
+                    continue
+                color = bd.get('color_dominate') or COVER_COLORS[(offset + i) % len(COVER_COLORS)]
+                books.append(_book_card_data(bd, color))
+            break
+    return {'books': books, 'next_offset': next_offset, 'has_more': has_more}
 
 
 def show_book(bid, user='', pc=False):
@@ -691,7 +970,13 @@ def settings_page(user='', pc=False):
 
 
 def app_page(user=''):
-    body = '''<div class="section-title">阅读</div><div class="appgrid">
+    if user:
+        acct = (f'<div class="userbar">👤 {html.escape(user)}'
+                f'<a href="/logout">退出登录</a></div>')
+    else:
+        acct = ('<div class="userbar">未登录 · 登录后跨设备同步书架'
+                '<a href="/login">登录</a><a href="/register">注册</a></div>')
+    body = acct + '''<div class="section-title">阅读</div><div class="appgrid">
  <div class="appitem"><a href="/"><div class="ico">🔍</div><div class="lbl">搜索小说</div></a></div>
  <div class="appitem"><a href="/shelf"><div class="ico">📚</div><div class="lbl">我的书架</div></a></div>
  <div class="appitem"><a href="/history"><div class="ico">🕒</div><div class="lbl">阅读历史</div></a></div>
@@ -912,6 +1197,18 @@ class Handler(BaseHTTPRequestHandler):
                 self.resp(json.dumps({'code': 0, 'current': '0.3.0', 'new_version': None,
                                       'msg': '已是最新版本', 'ipa_url': '/ipa/Fengyue-v0.3.0.ipa'}),
                           ctype='application/json; charset=utf-8')
+            elif path == '/api/feed':
+                # 信息流无限滚动：?channel=推荐&offset=0 或 ?q=关键词&offset=0
+                # -> {code,books,next_offset,has_more}
+                channel = qs.get('channel', ['推荐'])[0]
+                query = qs.get('q', [''])[0] or None
+                try:
+                    offset = max(0, int(qs.get('offset', ['0'])[0]))
+                except Exception:
+                    offset = 0
+                fd = feed_data(channel, offset, query=query)
+                fd['code'] = 0
+                self.resp(json.dumps(fd, ensure_ascii=False), ctype='application/json; charset=utf-8')
             elif path.startswith('/api/'):
                 # 原生 App API 网关：转发到本地后端并原样返回 JSON
                 target = API + path  # /api/v1/... 原样转发到后端
@@ -926,6 +1223,8 @@ class Handler(BaseHTTPRequestHandler):
                     self.resp(json.dumps({'code': -1, 'msg': str(ex)}), ctype='application/json; charset=utf-8', code=502)
             elif path == '/':
                 self.resp(home(user, pc))
+            elif path == '/rank':
+                self.resp(rank_page(user, pc))
             elif path == '/search':
                 q = qs.get('q', [''])[0].strip()
                 if not q:
