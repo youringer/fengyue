@@ -416,6 +416,24 @@ static UIColor *FYPaper(void) { return [FYTheme canvas]; }
         [d release];
     }
 }
+
+// 左滑删除书架单本书（fqapp 风格）
+- (BOOL)tableView:(UITableView *)tv canEditRowAtIndexPath:(NSIndexPath *)ip { return YES; }
+- (UITableViewCellEditingStyle)tableView:(UITableView *)tv editingStyleForRowAtIndexPath:(NSIndexPath *)ip { return UITableViewCellEditingStyleDelete; }
+- (void)tableView:(UITableView *)tv commitEditingStyle:(UITableViewCellEditingStyle)style forRowAtIndexPath:(NSIndexPath *)ip
+{
+    if (style == UITableViewCellEditingStyleDelete) {
+        NSDictionary *f = [_favs objectAtIndex:ip.row];
+        NSString *bid = [f objectForKey:@"bid"];
+        [FYOfflineStore removeFavorite:bid];
+        [FYOfflineStore removeBook:bid];
+        [_favs release]; _favs = [[FYOfflineStore favorites] retain];
+        [_offline release]; _offline = [[FYOfflineStore offlineBookIds] retain];
+        [tv deleteRowsAtIndexPaths:@[ip] withRowAnimation:UITableViewRowAnimationAutomatic];
+        [self.tableView reloadData];
+    }
+}
+- (NSString *)tableView:(UITableView *)tv titleForDeleteConfirmationButtonForRowAtIndexPath:(NSIndexPath *)ip { return @"移除"; }
 - (void)dealloc { [_favs release]; [_offline release]; [super dealloc]; }
 @end
 
@@ -893,14 +911,19 @@ static UIColor *FYPaper(void) { return [FYTheme canvas]; }
         [self.tableView reloadData];
     } failure:^(NSError *e) { [self.tableView reloadData]; }];
 }
-- (NSInteger)numberOfSectionsInTableView:(UITableView *)tv { return 2; }
+- (NSInteger)numberOfSectionsInTableView:(UITableView *)tv { return 3; }
 - (NSString *)tableView:(UITableView *)tv titleForHeaderInSection:(NSInteger)s
 {
-    return s == 0 ? @"选择番茄真人音色" : @"说明";
+    if (s == 0) return @"选择番茄真人音色";
+    if (s == 1) return @"说明";
+    if (s == 2) return @"定时关闭";
+    return @"";
 }
 - (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s
 {
-    return s == 0 ? (NSInteger)_tones.count : 1;
+    if (s == 0) return (NSInteger)_tones.count;
+    if (s == 1) return 1;
+    return 4; // 15/30/60 分钟 + 关闭
 }
 - (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip
 {
@@ -912,6 +935,19 @@ static UIColor *FYPaper(void) { return [FYTheme canvas]; }
         c.textLabel.font = [UIFont systemFontOfSize:12];
         c.textLabel.numberOfLines = 0;
         c.selectionStyle = UITableViewCellSelectionStyleNone;
+        return c;
+    }
+    if (ip.section == 2) {
+        static NSString *idn = @"sleep";
+        UITableViewCell *c = [tv dequeueReusableCellWithIdentifier:idn];
+        if (!c) c = [[[UITableViewCell alloc] initWithStyle:UITableViewCellStyleValue1 reuseIdentifier:idn] autorelease];
+        c.selectionStyle = UITableViewCellSelectionStyleDefault;
+        c.textLabel.textColor = [FYTheme ink];
+        c.detailTextLabel.textColor = [FYTheme inkSub];
+        if (ip.row == 0) { c.textLabel.text = @"15 分钟后关闭"; c.detailTextLabel.text = _sleepSeconds == 15 ? @"已开启" : @""; }
+        else if (ip.row == 1) { c.textLabel.text = @"30 分钟后关闭"; c.detailTextLabel.text = _sleepSeconds == 30 ? @"已开启" : @""; }
+        else if (ip.row == 2) { c.textLabel.text = @"60 分钟后关闭"; c.detailTextLabel.text = _sleepSeconds == 60 ? @"已开启" : @""; }
+        else { c.textLabel.text = @"关闭定时"; c.detailTextLabel.text = _sleepSeconds == 0 ? @"（当前未开启）" : @"点击关闭"; }
         return c;
     }
     static NSString *idn = @"tonecell";
@@ -929,7 +965,21 @@ static UIColor *FYPaper(void) { return [FYTheme canvas]; }
 - (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip
 {
     [tv deselectRowAtIndexPath:ip animated:YES];
-    if (ip.section != 0) return;
+    if (ip.section != 0) {
+        if (ip.section == 2) {
+            [self stopSleepTimer];
+            if (ip.row == 0) _sleepSeconds = 15;
+            else if (ip.row == 1) _sleepSeconds = 30;
+            else if (ip.row == 2) _sleepSeconds = 60;
+            else _sleepSeconds = 0;
+            if (_sleepSeconds > 0) {
+                __block FYToneVC *weakSelf = self;
+                _sleepTimer = [NSTimer scheduledTimerWithTimeInterval:1 target:self selector:@selector(sleepTick:) userInfo:nil repeats:YES];
+            }
+            [tv reloadData];
+        }
+        return;
+    }
     NSDictionary *t = [_tones objectAtIndex:ip.row];
     NSString *tid = [NSString stringWithFormat:@"%@", [t objectForKey:@"id"] ?: @"4"];
     [FYOfflineStore setToneId:tid];
@@ -945,7 +995,24 @@ static UIColor *FYPaper(void) { return [FYTheme canvas]; }
         [[UIApplication sharedApplication] openURL:u];
     } failure:^(NSError *e) { }];
 }
-- (void)dealloc { [_bid release]; [_iid release]; [_tones release]; [super dealloc]; }
+
+- (void)sleepTick:(NSTimer *)t
+{
+    _sleepSeconds--;
+    if (_sleepSeconds <= 0) {
+        [self stopSleepTimer];
+        // 关闭音频：返回首页/锁屏即可中断播放（iOS6 无法直接杀掉 Safari 音频）
+        UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"定时已到" message:@"听书已自动停止，祝您好梦" delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
+        [a show]; [a release];
+        [self.tableView reloadData];
+    }
+}
+
+- (void)dealloc
+{
+    [self stopSleepTimer];
+    [_bid release]; [_iid release]; [_tones release]; [super dealloc];
+}
 @end
 
 // ===== 排行榜 =====

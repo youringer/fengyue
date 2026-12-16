@@ -1,6 +1,10 @@
 #import "FYTheme.h"
 
 static NSString *kPowerSaveKey = @"fy_power_save_v1";
+static NSString *kFontSizeKey = @"fy_font_v1";
+static NSString *kLineKey = @"fy_line_v1";
+static NSString *kAlignKey = @"fy_align_v1";
+static NSString *kNightKey = @"fy_night_v1";
 
 @implementation FYTheme
 
@@ -14,6 +18,15 @@ static NSString *kPowerSaveKey = @"fy_power_save_v1";
     [[NSUserDefaults standardUserDefaults] setBool:on forKey:kPowerSaveKey];
     [[NSUserDefaults standardUserDefaults] synchronize];
 }
+
++ (NSInteger)fontSize { return [[NSUserDefaults standardUserDefaults] integerForKey:kFontSizeKey] ?: 18; }
++ (void)setFontSize:(NSInteger)s { [[NSUserDefaults standardUserDefaults] setInteger:MAX(12, MIN(40,s)) forKey:kFontSizeKey]; [[NSUserDefaults standardUserDefaults] synchronize]; }
++ (CGFloat)lineSpacing { return [[NSUserDefaults standardUserDefaults] floatForKey:kLineKey] ?: 1.7; }
++ (void)setLineSpacing:(CGFloat)s { [[NSUserDefaults standardUserDefaults] setFloat:MAX(1.2, MIN(3.0,s)) forKey:kLineKey]; [[NSUserDefaults standardUserDefaults] synchronize]; }
++ (NSUInteger)textAlignment { return [[NSUserDefaults standardUserDefaults] integerForKey:kAlignKey] ?: 1; }
++ (void)setTextAlignment:(NSUInteger)a { [[NSUserDefaults standardUserDefaults] setInteger:a forKey:kAlignKey]; [[NSUserDefaults standardUserDefaults] synchronize]; }
++ (BOOL)nightMode { return [[NSUserDefaults standardUserDefaults] boolForKey:kNightKey]; }
++ (void)setNightMode:(BOOL)on { [[NSUserDefaults standardUserDefaults] setBool:on forKey:kNightKey]; [[NSUserDefaults standardUserDefaults] synchronize]; }
 
 + (UIColor *)accent
 {

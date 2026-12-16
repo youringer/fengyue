@@ -45,11 +45,9 @@
         _chapters = [chapters retain];
         _idx = idx;
         _offline = offline;
-        NSUserDefaults *d = [NSUserDefaults standardUserDefaults];
-        _fontSize = [d integerForKey:@"fy_font"] ?: 18;
-        _lineSpacing = [d floatForKey:@"fy_line"] ?: 1.7;
-        if (_lineSpacing < 1.0) _lineSpacing = 1.7;
-        _night = [d boolForKey:@"fy_night"];
+        _fontSize = [FYTheme fontSize];
+        _lineSpacing = [FYTheme lineSpacing];
+        _night = [FYTheme nightMode];
         _page = 0;
     }
     return self;
@@ -147,12 +145,13 @@
     NSInteger end = MIN(start + cpp, len);
     NSString *seg = @"";
     if (start < len) seg = [all substringWithRange:NSMakeRange(start, end - start)];
-    // 首行缩进
-    seg = [@"\u3000\u3000" stringByAppendingString:seg];
+    // 首行缩进（仅首行对齐方式为 1 时缩进，左对齐不缩进）
+    if ([FYTheme textAlignment] == 1) seg = [@"\u3000\u3000" stringByAppendingString:seg];
 
     NSMutableParagraphStyle *ps = [[[NSMutableParagraphStyle alloc] init] autorelease];
     ps.lineSpacing = (_lineSpacing - 1.0) * _fontSize;
-    ps.firstLineHeadIndent = 0;
+    ps.firstLineHeadIndent = ([FYTheme textAlignment] == 1) ? _fontSize * 1.5 : 0;
+    ps.alignment = ([FYTheme textAlignment] == 0) ? NSTextAlignmentLeft : NSTextAlignmentJustified;
     UIColor *fg = [self pageForeground];
     NSDictionary *attrs = [NSDictionary dictionaryWithObjectsAndKeys:
                            [UIFont systemFontOfSize:_fontSize], UITextAttributeFont,
@@ -206,7 +205,7 @@
 {
     UIActionSheet *s = [[[UIActionSheet alloc] initWithTitle:@"阅读设置"
                             delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
-                            otherButtonTitles:@"字号 -", @"字号 +", @"行距切换", @"夜间/日间", nil] autorelease];
+                            otherButtonTitles:@"字号 -", @"字号 +", @"行距切换", @"对齐方式切换", @"夜间/日间", nil] autorelease];
     s.tag = 1;
     [s showInView:self.view];
 }
@@ -215,15 +214,19 @@
 {
     if (s.tag == 1) {
         NSUserDefaults *d = [NSUserDefaults standardUserDefaults];
-        if (b == 0) { _fontSize = MAX(12, _fontSize - 2); [d setInteger:_fontSize forKey:@"fy_font"]; }
-        else if (b == 1) { _fontSize = MIN(30, _fontSize + 2); [d setInteger:_fontSize forKey:@"fy_font"]; }
-        else if (b == 2) { _lineSpacing = _lineSpacing > 1.8 ? 1.4 : (_lineSpacing < 1.6 ? 1.9 : 1.7); [d setFloat:_lineSpacing forKey:@"fy_line"]; }
-        else if (b == 3) {
+        if (b == 0) { [FYTheme setFontSize:[FYTheme fontSize] - 2]; }
+        else if (b == 1) { [FYTheme setFontSize:[FYTheme fontSize] + 2]; }
+        else if (b == 2) { [FYTheme setLineSpacing:[FYTheme lineSpacing] > 1.8 ? 1.4 : ([FYTheme lineSpacing] < 1.6 ? 1.9 : 1.7)]; }
+        else if (b == 3) { [FYTheme setTextAlignment:[FYTheme textAlignment] == 0 ? 1 : 0]; }
+        else if (b == 4) {
             if ([FYTheme powerSaveEnabled]) return;  // 省电模式禁用夜间切换
-            _night = !_night; [d setBool:_night forKey:@"fy_night"];
+            [FYTheme setNightMode:[FYTheme nightMode] == NO];
         }
         else return;
-        [d synchronize];
+        [[NSUserDefaults standardUserDefaults] synchronize];
+        _fontSize = [FYTheme fontSize];
+        _lineSpacing = [FYTheme lineSpacing];
+        _night = [FYTheme nightMode];
         self.view.backgroundColor = [self pageBackground];
         [self renderPage];
     } else if (s.tag == 2 && b == 0) {

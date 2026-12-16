@@ -6,6 +6,16 @@
 + (BOOL)powerSaveEnabled;
 + (void)setPowerSave:(BOOL)on;
 
+// 阅读偏好（持久化到 NSUserDefaults）
++ (NSInteger)fontSize;
++ (void)setFontSize:(NSInteger)s;
++ (CGFloat)lineSpacing;
++ (void)setLineSpacing:(CGFloat)s;
++ (NSUInteger)textAlignment; // 0 左对齐 1 首行缩进
++ (void)setTextAlignment:(NSUInteger)a;
++ (BOOL)nightMode;
++ (void)setNightMode:(BOOL)on;
+
 // palette
 + (UIColor *)accent;        // #EF5038，省电模式返回黑
 + (UIColor *)accentStrong;  // #C73D29
