@@ -2,6 +2,7 @@
 #import "QQNetwork.h"
 #import "QQContactVC.h"
 #import "QQChatVC.h"
+#import "QQLoginVC.h"
 
 @implementation AppDelegate
 
@@ -10,6 +11,7 @@
     self.window = [[[UIWindow alloc] initWithFrame:[[UIScreen mainScreen] bounds]] autorelease];
     self.window.backgroundColor = [UIColor whiteColor];
 
+    // 主界面（登录成功后切换）
     QQContactVC *contact = [[[QQContactVC alloc] init] autorelease];
     QQChatVC *chat = [[[QQChatVC alloc] init] autorelease];
 
@@ -23,14 +25,11 @@
 
     self.tabBar = [[[UITabBarController alloc] init] autorelease];
     self.tabBar.viewControllers = [NSArray arrayWithObjects:n1, n2, nil];
-    self.window.rootViewController = self.tabBar;
 
-    // 启动 OneBot WebSocket 连接
-    [[QQNetwork shared] connect];
-    [[QQNetwork shared] onMessage:^(NSDictionary *event) {
-        // 收到事件后由 QQContactVC/QQChatVC 自行处理
-        [[NSNotificationCenter defaultCenter] postNotificationName:@"QQEventReceived" object:nil userInfo:event];
-    }];
+    // 默认先显示登录页
+    QQLoginVC *login = [[[QQLoginVC alloc] init] autorelease];
+    UINavigationController *nav = [[[UINavigationController alloc] initWithRootViewController:login] autorelease];
+    self.window.rootViewController = nav;
 
     [self.window makeKeyAndVisible];
     return YES;
