@@ -146,7 +146,7 @@ ul.list li a{display:block;background:#fff;border:1px solid #E7E2D8;border-radiu
 .bookcard{display:-webkit-box;-webkit-box-align:center;padding:12px;}
 .cover{width:52px;height:70px;border-radius:5px;margin-right:12px;display:-webkit-box;
  -webkit-box-align:center;-webkit-box-pack:center;color:#fff;font-size:20px;font-weight:bold;
- box-shadow:0 2px 5px rgba(90,58,38,.2);-webkit-box-flex:0;}
+ box-shadow:0 2px 5px rgba(90,58,38,.2);-webkit-box-flex:0;background-size:cover;background-position:center;}
 .binfo{-webkit-box-flex:1;overflow:hidden;}
 .readset{background:#fff;border:1px solid #E7E2D8;border-radius:11px;padding:12px;margin-top:12px;}
 .readset .row{display:-webkit-box;-webkit-box-align:center;-webkit-box-pack:justify;padding:6px 0;}
@@ -236,7 +236,8 @@ header h1{font-size:20px;font-weight:800;letter-spacing:3px;}
  border-radius:12px;padding:12px;margin-bottom:10px;box-shadow:0 1px 4px rgba(120,90,60,.05);}
 .feed .fcov{width:66px;height:92px;border-radius:6px;-webkit-box-flex:0;display:-webkit-box;
  -webkit-box-align:center;-webkit-box-pack:center;color:#fff;font-size:26px;font-weight:800;
- position:relative;overflow:hidden;text-shadow:0 1px 3px rgba(0,0,0,.25);}
+ position:relative;overflow:hidden;text-shadow:0 1px 3px rgba(0,0,0,.25);
+ background-size:cover;background-position:center;}
 .feed .fcov:after{content:"";position:absolute;left:0;right:0;bottom:0;height:26px;
  background:-webkit-gradient(linear,left bottom,left top,from(rgba(0,0,0,.28)),to(rgba(0,0,0,0)));}
 .feed .fbody{-webkit-box-flex:1;margin-left:12px;min-width:0;overflow:hidden;}
@@ -297,7 +298,7 @@ body.powersave .m-uname,body.powersave .mr-name{color:#fff!important;}
 JS = '''
 function getFavs(){try{return JSON.parse(localStorage.getItem('fy_favs')||'[]');}catch(e){return [];}}
 function saveFavs(a){try{localStorage.setItem('fy_favs',JSON.stringify(a));}catch(e){}}
-function toggleFav(id,name){var a=getFavs(),found=false,n=[];for(var i=0;i<a.length;i++){if(a[i].id==id){found=true;}else{n.push(a[i]);}}if(!found){n.push({id:id,name:name});}saveFavs(n);renderFav(id);}
+function toggleFav(id,name,cover){var a=getFavs(),found=false,n=[];for(var i=0;i<a.length;i++){if(a[i].id==id){found=true;}else{n.push(a[i]);}}if(!found){n.push({id:id,name:name,cover:cover||''});}saveFavs(n);renderFav(id);}
 function renderFav(id){var el=document.getElementById('favbtn');if(!el)return;var a=getFavs(),has=false;for(var i=0;i<a.length;i++){if(a[i].id==id)has=true;}el.innerHTML=has?'已加入书架 (点击移除)':'加入书架';}
 function loadShelf(){var a=getFavs(),box=document.getElementById('shelf');if(!box)return;if(a.length==0){box.innerHTML='<div class="empty">书架还是空的<br>搜索小说后点「加入书架」即可收藏</div>';return;}var colors=['#D9412A','#EF5038','#8a9a6a','#7a8fa8','#a8829a','#a8945a'];var h='<ul class="list">';for(var i=0;i<a.length;i++){var c=colors[i%colors.length];var nm=a[i].name||'未命名';h+='<li><a href="/book/'+a[i].id+'"><div class="bookcard"><div class="cover" style="background:'+c+'">'+nm.substring(0,1)+'</div><div class="binfo"><div class="ttl">'+nm+'</div><div class="meta">点击进入目录 →</div></div></div></a></li>';}box.innerHTML=h+'</ul>';}
 var FONTS=[15,17,19,21,23],LINES=[1.6,1.9,2.2];
@@ -317,14 +318,16 @@ function showCached(bid,iid){var ch=getCached(bid)[iid];if(!ch)return;var box=do
 var feedLoading=false, feedDone=false, feedCh='推荐', feedOff=0;
 function esc(s){s=String(s==null?'':s);return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\"/g,'&quot;');}
 function feedCardHTML(b){
+  var cov=b.cover||'';
   var c=b.color||'#EF5038', first=esc(String(b.name||'书').charAt(0));
+  var covstyle = cov ? ('background-image:url('+esc(cov)+');background-size:cover;background-position:center') : ('background:'+esc(c));
   var score=b.score?('<span class="fscore">'+esc(b.score)+'分</span>'):'';
   var tags='';
   if(b.score)tags+='<span class="ftag score">★ '+esc(b.score)+'</span>';
   if(b.category)tags+='<span class="ftag">'+esc(b.category)+'</span>';
   if(b.chapters)tags+='<span class="ftag">'+esc(b.chapters)+'章</span>';
   if(b.shelf&&b.shelf!=='0')tags+='<span class="ftag">'+esc(b.shelf)+'人在读</span>';
-  return '<a class="feed" href="/book/'+esc(b.id)+'"><div class="fcov" style="background:'+esc(c)+'">'+first+'</div>'+
+  return '<a class="feed" href="/book/'+esc(b.id)+'"><div class="fcov" style="'+covstyle+'">'+first+'</div>'+
    '<div class="fbody"><div class="frow1"><span class="fname">'+esc(b.name)+'</span>'+score+'</div>'+
    '<div class="fauthor">'+esc(b.author)+'</div><div class="fabs">'+esc(b.abstract)+'</div>'+
    '<div class="ftags">'+tags+'</div></div></a>';
@@ -410,7 +413,7 @@ form.search input[type=submit]{width:110px;padding:12px 0;border:0;border-radius
 .pc-card{background:#fff;border:1px solid #EDE9E2;border-radius:14px;padding:14px;text-decoration:none;color:#262522;box-shadow:0 1px 3px rgba(90,58,38,.06);transition:all .2s;overflow:hidden;}
 .pc-card:hover{transform:translateY(-3px);box-shadow:0 8px 20px rgba(90,58,38,.14);border-color:#EF5038;}
 .pc-card .pc-cover{width:100%;height:150px;border-radius:8px;display:-webkit-box;-webkit-box-align:center;-webkit-box-pack:center;
- color:#fff;font-size:44px;font-weight:800;text-shadow:0 2px 6px rgba(0,0,0,.25);margin-bottom:12px;}
+ color:#fff;font-size:44px;font-weight:800;text-shadow:0 2px 6px rgba(0,0,0,.25);margin-bottom:12px;background-size:cover;background-position:center;}
 .pc-card .t{font-size:15px;font-weight:bold;color:#262522;margin-bottom:6px;word-break:break-all;
  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .pc-card .m{font-size:12px;color:#a08e80;}
@@ -656,7 +659,7 @@ def feed_card_html(b):
     if b.get('shelf'):
         tags += f'<span class="ftag">{b.get("shelf")}人在读</span>'
     return (f'<a class="feed" href="/book/{b.get("id","")}">'
-            f'<div class="fcov" style="background:{c}">{first}</div>'
+            f'<div class="fcov" style="{("background-image:url("+html.escape(b.get("cover",""))+")" if b.get("cover") else "background:"+c)}">{first}</div>'
             f'<div class="fbody"><div class="frow1"><span class="fname">{name}</span>{score}</div>'
             f'<div class="fauthor">{author}</div>'
             f'<div class="fabs">{abstract}</div>'
@@ -688,7 +691,7 @@ def home(user='', pc=False):
         fd = feed_data('推荐', 0)
         pc_cards = ''.join(
             f'<a class="pc-card" href="/book/{b["id"]}">'
-            f'<div class="pc-cover" style="background:{html.escape(b.get("color") or COVER_COLORS[0])}">{html.escape(str(b["name"])[:1])}</div>'
+            f'<div class="pc-cover" style="{("background-image:url("+html.escape(b.get("cover",""))+")" if b.get("cover") else "background:"+html.escape(b.get("color") or COVER_COLORS[0]))};background-size:cover;background-position:center">{html.escape(str(b["name"])[:1])}</div>'
             f'<div class="t">{html.escape(b["name"])}</div>'
             f'<div class="m">{html.escape(b["author"])} · ★{html.escape(str(b.get("score","")))}</div></a>'
             for b in fd['books'])
@@ -724,9 +727,7 @@ def rank_page(user='', pc=False):
     """排行榜页：一级Tab + 榜单信息流（复用 feed 无限滚动）。"""
     if pc:
         fd = feed_data('推荐', 0)
-        cards = ''.join(f'<a class="pc-card" href="/book/{b["id"]}"><div class="t">{html.escape(b["name"])}</div>'
-                        f'<div class="m">{html.escape(b["author"])} · ★{html.escape(str(b.get("score","")))}</div></a>'
-                        for b in fd['books'])
+        cards = ''.join(f'<a class="pc-card" href="/book/{b["id"]}"><div class="pc-cover" style="{("background-image:url("+html.escape(b.get("cover",""))+")" if b.get("cover") else "background:"+html.escape(b.get("color") or COVER_COLORS[0]))};background-size:cover;background-position:center">{html.escape(str(b["name"])[:1])}</div><div class="t">{html.escape(b["name"])}</div><div class="m">{html.escape(b["author"])} · ★{html.escape(str(b.get("score","")))}</div></a>' for b in fd['books'])
         body = f'<h2 class="pc-head">排行榜</h2><div class="pc-grid">{cards}</div>'
         return pc_page('排行榜 - 枫阅', body, 'rank', user)
     # 榜单用几个频道分组展示，取推荐/经典/玄幻首批
@@ -753,18 +754,21 @@ def do_search(q, offset=0, user='', pc=False):
     if not books and tabs:
         books = tabs[0].get('data', [])
     rows = []
-    colors = ['#D9412A', '#EF5038', '#8a9a6a', '#7a8fa8', '#a8829a', '#a8945a']
     for i, item in enumerate(books):
         b = (item.get('book_data') or [{}])[0]
         bid, name = b.get('book_id', ''), b.get('book_name', '未知')
         author, words = b.get('author', ''), b.get('word_number', '')
+        cover = b.get('thumb_url') or b.get('expand_thumb_url') or ''
         if pc:
-            rows.append(f'<a class="pc-card" href="/book/{bid}"><div class="t">《{html.escape(str(name))}》</div>'
+            covstyle = f'background-image:url({html.escape(cover)});background-size:cover;background-position:center' if cover else 'background:'+html.escape(b.get('color_dominate') or COVER_COLORS[0])
+            rows.append(f'<a class="pc-card" href="/book/{bid}"><div class="pc-cover" style="{covstyle}">{html.escape(str(name)[:1])}</div>'
+                        f'<div class="t">《{html.escape(str(name))}》</div>'
                         f'<div class="m">{html.escape(str(author))} · {html.escape(str(words))}字</div></a>')
         else:
-            c = colors[i % len(colors)]
+            c = b.get('color_dominate') or '#EF5038'
+            covstyle = f'background-image:url({html.escape(cover)});background-size:cover;background-position:center' if cover else f'background:{c}'
             rows.append(f'<li><a class="bookrow" href="/book/{bid}">'
-                        f'<div class="cover" style="background:{c}">{html.escape(str(name)[:1])}</div>'
+                        f'<div class="cover" style="{covstyle}">{html.escape(str(name)[:1])}</div>'
                         f'<div class="binfo"><div class="ttl">《{html.escape(str(name))}》</div>'
                         f'<div class="meta">{html.escape(str(author))} · {html.escape(str(words))}字</div></div></a></li>')
     qe = urllib.parse.quote(q)
@@ -802,6 +806,7 @@ def _book_card_data(b, color=None):
     abstract = str(b.get('abstract') or b.get('book_abstract_v2') or '')
     if len(abstract) > 46:
         abstract = abstract[:46] + '…'
+    cover = b.get('thumb_url') or b.get('expand_thumb_url') or b.get('detail_page_thumb_url') or ''
     return {
         'id': bid,
         'name': name,
@@ -812,6 +817,7 @@ def _book_card_data(b, color=None):
         'shelf': b.get('all_bookshelf_count', 0),
         'chapters': b.get('chapter_number', 0),
         'color': color or '',
+        'cover': cover,
     }
 
 
@@ -843,6 +849,7 @@ def feed_data(channel='推荐', offset=0, count=12, query=None):
 def show_book(bid, user='', pc=False):
     info = api(f'/api/v1/books/{bid}') or {}
     title = info.get('title') or info.get('book_name') or '小说目录'
+    cover = info.get('thumb_url') or info.get('expand_thumb_url') or info.get('detail_page_thumb_url') or ''
     d = api(f'/api/v1/books/{bid}/directory') or {}
     items = d.get('item_data_list') or []
     rows = []
@@ -853,9 +860,10 @@ def show_book(bid, user='', pc=False):
         else:
             rows.append(f'<li><a href="/read/{bid}/{iid}"><div class="ttl">{html.escape(str(name))}</div></a></li>')
     st = html.escape(str(title)).replace("'", "\\'")
+    cov = html.escape(cover).replace("'", "\\'")
     if pc:
         body = (f'<h2 class="pc-head">{html.escape(str(title))} · 共 {len(items)} 章</h2>'
-                f'<a class="pc-btn" href="javascript:toggleFav(\'{bid}\',\'{st}\')" id="favbtn">加入书架</a>'
+                f'<a class="pc-btn" href="javascript:toggleFav(\'{bid}\',\'{st}\',\'{cov}\')" id="favbtn">加入书架</a>'
                 f'<a class="pc-btn red" href="/download/{bid}">下载全书 EPUB</a>'
                 f'<div class="pc-grid" style="margin-top:20px">{"".join(rows)}</div>'
                 f'<script>renderFav(\'{bid}\');</script>')
@@ -869,7 +877,7 @@ def show_book(bid, user='', pc=False):
               f'a.style.display="block";}}}}catch(e){{}}}})();</script>') if items else ''
     body = (f'<div class="art"><h2>{html.escape(str(title))}</h2><div class="meta">共 {len(items)} 章</div></div>'
             + resume +
-            f'<a class="fav" id="favbtn" href="javascript:toggleFav(\'{bid}\',\'{st}\')">加入书架</a>'
+            f'<a class="fav" id="favbtn" href="javascript:toggleFav(\'{bid}\',\'{st}\',\'{cov}\')">加入书架</a>'
             f'<script>renderFav(\'{bid}\');</script>'
             f'<a class="nav" href="/download/{bid}" style="background:#D9412A">下载全书 EPUB</a>'
             + (f'<ul class="list" style="margin-top:12px">{"".join(rows)}</ul>' if rows else '<div class="empty">目录加载失败</div>'))
