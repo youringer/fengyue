@@ -5,9 +5,27 @@
 
 set -e
 
-SDK=$(xcrun -sdk iphoneos -show-sdk-path)
+# 优先用 theos 的 iOS 9.3 SDK（支持 armv7 / iPhone 4s）；Xcode 14+ 自带 SDK 已移除 armv7
+THEOS_SDK="$HOME/theos/sdks/iPhoneOS9.3.sdk"
+if [ -d "$THEOS_SDK" ]; then
+  SDK="$THEOS_SDK"
+  echo "使用 iOS 9.3 SDK (armv7): $SDK"
+else
+  echo "未找到 $THEOS_SDK，尝试下载..."
+  mkdir -p "$HOME/theos/sdks"
+  git clone --depth 1 https://github.com/theos/sdks.git /tmp/theos_sdks 2>/dev/null || true
+  [ -d /tmp/theos_sdks/iPhoneOS9.3.sdk ] && cp -r /tmp/theos_sdks/iPhoneOS9.3.sdk "$HOME/theos/sdks/"
+  SDK="$THEOS_SDK"
+fi
+if [ ! -d "$SDK" ]; then
+  echo "iOS 9.3 SDK 不可用，回退到 Xcode SDK（注意：Xcode 14+ 不支持 armv7）"
+  SDK=$(xcrun -sdk iphoneos -show-sdk-path)
+fi
 echo "iOS SDK: $SDK"
-test -d "$SDK" || { echo "找不到 iOS SDK，请先安装 Xcode"; exit 1; }
+test -d "$SDK" || { echo "找不到 iOS SDK"; exit 1; }
+# 老 SDK 缺失 liblaunch.tbd，补齐
+cp "$SDK/usr/lib/system/libcache.tbd" "$SDK/usr/lib/liblaunch.tbd" 2>/dev/null || true
+sed -i '' 's|/usr/lib/system/libcache.dylib|/usr/lib/system/liblaunch.dylib|g' "$SDK/usr/lib/liblaunch.tbd" 2>/dev/null || true
 
 # ldid 签名（可选，失败则跳过）
 if ! command -v ldid >/dev/null 2>&1; then
@@ -30,17 +48,17 @@ build_app() {
   rm -f *.o "$EXE"
 
   # 编译
-  clang++ -target armv7-apple-ios6.0 -miphoneos-version-min=6.0 \
-    -isysroot "$SDK" -I. -O2 -c "${SRCS[@]}" || { echo "$EXE 编译失败"; return 1; }
+  clang++ -target armv7-apple-ios6.0 -miphoneos-version-min=6.0 -arch armv7 \
+    -isysroot "$SDK" -I. -O2 -fobjc-abi-version=2 -c "${SRCS[@]}" || { echo "$EXE 编译失败"; return 1; }
 
   # 链接（QQ 客户端需要 CFNetwork/Security 框架）
   local FRAMES="-framework UIKit -framework Foundation -framework CoreGraphics"
   if [ "$EXE" = "QQClient" ]; then
     FRAMES="$FRAMES -framework CFNetwork -framework Security"
   fi
-  clang++ -target armv7-apple-ios6.0 -miphoneos-version-min=6.0 \
-    -isysroot "$SDK" -F"$SDK/System/Library/Frameworks" \
-    $FRAMES -lobjc -lc++ \
+  clang++ -target armv7-apple-ios6.0 -miphoneos-version-min=6.0 -arch armv7 \
+    -isysroot "$SDK" -L"$SDK/usr/lib" \
+    $FRAMES -lc++ \
     *.o -o "$EXE" -Wl,-undefined,dynamic_lookup || { echo "$EXE 链接失败"; return 1; }
 
   file "$EXE" 2>/dev/null || true

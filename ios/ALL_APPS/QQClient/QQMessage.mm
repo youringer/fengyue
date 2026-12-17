@@ -6,7 +6,8 @@
 {
     self = [super init];
     if (self) {
-        _messageId = [[event objectForKey:@"message_id"] ?: @0] integerValue;
+        id _midObj = [event objectForKey:@"message_id"];
+        _messageId = _midObj ? [_midObj integerValue] : 0;
         _senderId = [event objectForKey:@"user_id"] ?: @"";
         _senderName = [event objectForKey:@"sender"] ?: @"";
         if ([_senderId isKindOfClass:[NSDictionary class]]) {

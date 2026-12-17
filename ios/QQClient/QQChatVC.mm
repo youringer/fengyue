@@ -191,7 +191,7 @@
     QQMessage *msg = [self.messages objectAtIndex:ip.row];
     CGFloat h = [msg.message sizeWithFont:[UIFont systemFontOfSize:15]
                 constrainedToSize:CGSizeMake(240, 9999)
-                lineBreakMode:UILineBreakModeWordWrap].height;
+                lineBreakMode:NSLineBreakByWordWrapping].height;
     return MAX(h + 34, 50);
 }
 

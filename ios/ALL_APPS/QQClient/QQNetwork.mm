@@ -5,19 +5,16 @@ static NSInteger const kDefaultPort = 3001;
 static NSString *const kDefaultToken = @"Hi03VDYw4rXSmfmnQ6mOTEtXewSqR1_sfYZICYzGeSw";
 static NSString *const kDefaultPath = @"/";
 
-// CFReadStream / CFWriteStream 上下文 key，用于回调回本对象
-static void * const kQQNetworkContext = (void *)@"QQNetworkContext";
-
 @implementation QQNetwork
 {
     CFReadStreamRef  _readStream;
     CFWriteStreamRef _writeStream;
-    NSMutableData   _buffer;
-    NSMutableData   _writeQueue;
+    NSMutableData   *_buffer;
+    NSMutableData   *_writeQueue;
     BOOL            _handshakeDone;
     QQMsgBlock      _msgBlock;
-    NSTimer        _heartbeatTimer;
-    NSTimer        _reconnectTimer;
+    NSTimer        *_heartbeatTimer;
+    NSTimer        *_reconnectTimer;
     NSInteger       _reconnectAttempts;
 }
 
@@ -101,13 +98,14 @@ static void * const kQQNetworkContext = (void *)@"QQNetworkContext";
         return;
     }
 
+    CFStreamClientContext ctx = { 0, (__bridge void *)self, NULL, NULL, NULL };
     CFReadStreamSetClient(_readStream, kCFStreamEventHasBytesAvailable |
                                    kCFStreamEventErrorOccurred |
                                    kCFStreamEventEndEncountered,
-                          QQReadStreamCallback, (void *)kQQNetworkContext);
+                          QQReadStreamCallback, &ctx);
     CFWriteStreamSetClient(_writeStream, kCFStreamEventCanAcceptBytes |
                                     kCFStreamEventErrorOccurred,
-                           QQWriteStreamCallback, (void *)kQQNetworkContext);
+                           QQWriteStreamCallback, &ctx);
 
     CFReadStreamScheduleWithRunLoop(_readStream, CFRunLoopGetCurrent(), kCFRunLoopCommonModes);
     CFWriteStreamScheduleWithRunLoop(_writeStream, CFRunLoopGetCurrent(), kCFRunLoopCommonModes);
@@ -145,7 +143,7 @@ static void * const kQQNetworkContext = (void *)@"QQNetworkContext";
     if (!_connected || !_writeStream) return;
     NSData *data = [text dataUsingEncoding:NSUTF8StringEncoding];
     // 简单 WebSocket 文本帧：0x81 + 长度 + payload
-    NSMutableFrame *frame = [NSMutableData data];
+    NSMutableData *frame = [NSMutableData data];
     [frame appendBytes:"\x81" length:1];
     NSUInteger len = data.length;
     if (len <= 125) {
@@ -213,7 +211,7 @@ static void * const kQQNetworkContext = (void *)@"QQNetworkContext";
 - (void)_flushWriteQueue
 {
     if (!_writeStream || !_connected || _writeQueue.length == 0) return;
-    CFIndex written = CFWriteStreamWrite(_writeStream, [_writeQueue bytes], (CFIndex)_writeQueue.length);
+    CFIndex written = CFWriteStreamWrite(_writeStream, (const UInt8 *)[_writeQueue bytes], (CFIndex)_writeQueue.length);
     if (written > 0) {
         [_writeQueue replaceBytesInRange:NSMakeRange(0, (NSUInteger)written)
                                withBytes:NULL length:0];
@@ -285,7 +283,7 @@ static void QQWriteStreamCallback(CFWriteStreamRef stream, CFStreamEventType typ
 
     // 已连接：逐帧解析 WebSocket 数据帧（简单版，未处理分片/掩码，OneBot 服务端帧不掩码）
     while (self->_buffer.length >= 2) {
-        const Byte *bytes = [self->_buffer bytes];
+        const Byte *bytes = (const Byte *)[self->_buffer bytes];
         Byte b0 = bytes[0];
         Byte b1 = bytes[1];
         BOOL fin = (b0 & 0x80) != 0;

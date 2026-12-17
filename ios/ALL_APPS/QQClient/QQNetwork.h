@@ -1,5 +1,5 @@
 #import <Foundation/Foundation.h>
-#import <CFNetwork/CFStream.h>
+#import <CoreFoundation/CoreFoundation.h>
 
 typedef void(^QQNetBlock)(id result);
 typedef void(^QQNetErrorBlock)(NSError *error);
