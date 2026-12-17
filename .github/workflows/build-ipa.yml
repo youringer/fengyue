@@ -22,7 +22,10 @@ jobs:
           echo "THEOS=$THEOS" >> $GITHUB_ENV
           rm -rf "$THEOS"
           git clone --depth 1 https://gh-proxy.org/https://github.com/theos/theos.git "$THEOS"
+          git -C "$THEOS" submodule update --init --recursive --depth 1 vendor/include vendor/lib vendor/logos 2>/dev/null || true
           test -f "$THEOS/makefiles/common.mk" && echo "theos cloned OK" || { echo "theos clone FAILED"; exit 1; }
+          test -d "$THEOS/vendor/include" && echo "vendor/include OK" || { echo "vendor/include missing"; exit 1; }
+          test -d "$THEOS/vendor/lib" && echo "vendor/lib OK" || { echo "vendor/lib missing"; exit 1; }
 
       - name: Install iOS 9.3 SDK (for iPhone 4s armv7)
         run: |
