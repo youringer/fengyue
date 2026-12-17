@@ -67,19 +67,18 @@ jobs:
           ls -la *.mm *.h 2>/dev/null
           ls -la Resources/ 2>/dev/null
 
-          FLAGS="-isysroot $SDK -miphoneos-version-min=6.0 -arch armv7 -target armv7-apple-ios9.3 -I. -O2 -fobjc-abi-version=2"
+          FLAGS="-isysroot "$SDK" -miphoneos-version-min=6.0 -target armv7-apple-ios9.3 -I. -O2 -fobjc-abi-version=2"
           echo "FLAGS=$FLAGS"
 
           for f in main.mm FYAppDelegate.mm FYNetwork.mm FYOfflineStore.mm FYViewControllers.mm FYReaderVC.mm FYTheme.mm FYBookCell.mm; do
             echo "=== CC $f ==="
             test -f "$f" || { echo "ERROR: source file $f not found"; exit 1; }
-            clang++ $FLAGS -c "$f" -o "${f%.mm}.o" || { echo "ERROR: compile $f failed"; exit 1; }
+            eval "clang++ $FLAGS -c '$f' -o '${f%.mm}.o'" || { echo "ERROR: compile $f failed"; exit 1; }
             ls -la "${f%.mm}.o"
           done
 
           echo "=== Linking ==="
-          clang++ -isysroot "$SDK" -miphoneos-version-min=6.0 -arch armv7 -target armv7-apple-ios9.3 \
-            -L"$SDK/usr/lib" \
+          clang++ -isysroot "$SDK" -miphoneos-version-min=6.0 -target armv7-apple-ios9.3 \
             -Wl,-undefined,dynamic_lookup \
             -framework UIKit -framework Foundation -framework CoreGraphics \
             *.o -o Fengyue -lc++ || { echo "ERROR: link failed"; exit 1; }
