@@ -897,6 +897,8 @@ static UIColor *FYPaper(void) { return [FYTheme canvas]; }
     NSString *_bid;
     NSString *_iid;
     NSArray *_tones;
+    NSInteger _sleepSeconds;
+    NSTimer *_sleepTimer;
 }
 - (id)initWithBookId:(NSString *)bid chapter:(NSString *)iid
 {
@@ -1017,6 +1019,12 @@ static UIColor *FYPaper(void) { return [FYTheme canvas]; }
 {
     [self stopSleepTimer];
     [_bid release]; [_iid release]; [_tones release]; [super dealloc];
+}
+
+- (void)stopSleepTimer
+{
+    [_sleepTimer invalidate];
+    _sleepTimer = nil;
 }
 @end
 
