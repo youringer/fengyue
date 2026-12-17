@@ -32,6 +32,13 @@ jobs:
           cp -r /tmp/sdks/iPhoneOS9.3.sdk "$THEOS/sdks/"
           test -d "$THEOS/sdks/iPhoneOS9.3.sdk" && echo "SDK OK" || { echo "SDK missing"; exit 1; }
 
+      - name: Initialize Theos vendor submodules
+        run: |
+          export THEOS=$HOME/theos
+          git -C "$THEOS" submodule update --init --recursive --depth 1 vendor/include vendor/lib vendor/logos 2>/dev/null || true
+          test -d "$THEOS/vendor/include" && echo "vendor/include OK" || { echo "vendor/include missing"; exit 1; }
+          test -d "$THEOS/vendor/lib" && echo "vendor/lib OK" || { echo "vendor/lib missing"; exit 1; }
+
       - name: Verify Build Tools
         run: |
           export THEOS=$HOME/theos
@@ -43,36 +50,22 @@ jobs:
           echo "=== Theos makefiles ==="
           ls "$THEOS/makefiles/common.mk" && echo "common.mk OK"
 
-      - name: Compile with clang++ (direct, bypass Theos make)
+      - name: Build .app with Theos make
         run: |
           export THEOS=$HOME/theos
-          SDK="$THEOS/sdks/iPhoneOS9.3.sdk"
-          echo "SDK=$SDK"
-          test -d "$SDK" || { echo "SDK dir not found"; exit 1; }
-
           cd ios/FengyueTheos
-          echo "=== Source files ==="
-          ls -la *.mm *.h 2>/dev/null
-          ls -la Resources/ 2>/dev/null
-
-          FLAGS="-isysroot $SDK -miphoneos-version-min=6.0 -arch armv7 -target armv7-apple-ios9.3 -I. -O2 -fobjc-abi-version=2"
-          echo "FLAGS=$FLAGS"
-
-          for f in main.mm FYAppDelegate.mm FYNetwork.mm FYOfflineStore.mm FYViewControllers.mm FYReaderVC.mm FYTheme.mm FYBookCell.mm; do
-            echo "=== CC $f ==="
-            test -f "$f" || { echo "ERROR: source file $f not found"; exit 1; }
-            clang++ $FLAGS -c "$f" -o "${f%.mm}.o" || { echo "ERROR: compile $f failed"; exit 1; }
-            ls -la "${f%.mm}.o"
-          done
-
-          echo "=== Linking ==="
-          clang++ -isysroot "$SDK" -miphoneos-version-min=6.0 -arch armv7 -target armv7-apple-ios9.3 \
-            -L"$SDK/usr/lib" \
-            -Wl,-undefined,dynamic_lookup \
-            -framework UIKit -framework Foundation -framework CoreGraphics \
-            *.o -o Fengyue -lc++ || { echo "ERROR: link failed"; exit 1; }
-          ls -la Fengyue
-          file Fengyue 2>/dev/null || true
+          make DEBUG=0 2>&1 || { echo "ERROR: make failed"; exit 1; }
+          echo "=== 查找生成的 .app (全局搜索) ==="
+          find . -name 'Fengyue.app' -type d 2>/dev/null || true
+          find "$THEOS" -name 'Fengyue.app' -type d 2>/dev/null || true
+          APP_DIR=$(find . "$THEOS" -name 'Fengyue.app' -type d 2>/dev/null | head -1)
+          echo "APP_DIR=$APP_DIR"
+          if [ -z "$APP_DIR" ] || [ ! -d "$APP_DIR" ]; then
+            echo "ERROR: Fengyue.app not found"
+            ls -laR .theos/ 2>/dev/null || true
+            exit 1
+          fi
+          echo "APP_DIR=$APP_DIR" >> $GITHUB_ENV
 
       - name: Sign executable with ldid
         run: |
@@ -81,19 +74,18 @@ jobs:
           if [ -x "$THEOS/bin/ldid" ]; then LDID="$THEOS/bin/ldid"; fi
           if [ -z "$LDID" ]; then LDID=$(which ldid 2>/dev/null || echo ""); fi
           if [ -n "$LDID" ] && [ -x "$LDID" ]; then
-            echo "Signing Fengyue with $LDID"
-            "$LDID" -S Fengyue || { echo "ERROR: ldid signing failed"; exit 1; }
+            echo "Signing $APP_DIR/Fengyue with $LDID"
+            "$LDID" -S "$APP_DIR/Fengyue" || { echo "ERROR: ldid signing failed"; exit 1; }
           else
             echo "WARNING: ldid not found, skipping signing"
           fi
-          ls -la Fengyue
+          ls -la "$APP_DIR/"
 
       - name: Package IPA
         run: |
           rm -rf Payload && mkdir -p Payload/Fengyue.app
-          cp Fengyue Payload/Fengyue.app/Fengyue
-          cp ios/FengyueTheos/Resources/Info.plist Payload/Fengyue.app/Info.plist
-          chmod +x Payload/Fengyue.app/Fengyue
+          cp -R "$APP_DIR/"* Payload/Fengyue.app/
+          cp ios/FengyueTheos/Resources/Info.plist Payload/Fengyue.app/Info.plist 2>/dev/null || true
           echo "=== Payload 内容 ==="
           ls -la Payload/Fengyue.app/
           zip -qr Fengyue.ipa Payload
