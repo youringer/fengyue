@@ -10,11 +10,18 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: macos-13
     timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Check Xcode version
+        run: |
+          xcodebuild -version
+          SDK=$(xcrun -sdk iphoneos -show-sdk-path)
+          echo "iOS SDK: $SDK"
+          test -d "$SDK" || { echo "iOS SDK not found"; exit 1; }
 
       - name: Install ldid (for code signing)
         run: |
@@ -50,38 +57,36 @@ jobs:
             echo "WARNING: ldid not available, will skip code signing (unsigned IPA)"
           fi
 
-      - name: Verify Xcode SDK
+      - name: Compile and Link with clang++
         run: |
-          SDK=$(xcrun -sdk iphoneos -show-sdk-path 2>/dev/null || echo "")
-          echo "Xcode iOS SDK: $SDK"
-          test -d "$SDK" || { echo "iOS SDK not found"; exit 1; }
-          echo "IOS_SDK=$SDK" >> $GITHUB_ENV
-
-      - name: Compile with clang++ (direct, bypass Theos make)
-        run: |
-          SDK="$IOS_SDK"
+          set -x
+          SDK=$(xcrun -sdk iphoneos -show-sdk-path)
           echo "SDK=$SDK"
 
           cd ios/FengyueTheos
+
           echo "=== Source files ==="
           ls -la *.mm *.h 2>/dev/null
-          ls -la Resources/ 2>/dev/null
 
-          FLAGS="-isysroot "$SDK" -miphoneos-version-min=6.0 -target armv7-apple-ios9.3 -I. -O2 -fobjc-abi-version=2"
-          echo "FLAGS=$FLAGS"
+          # Compile all source files at once
+          echo "=== Compiling ==="
+          clang++ -target armv7-apple-ios6.0 -miphoneos-version-min=6.0 \
+            -isysroot "$SDK" -I. -O2 \
+            -c main.mm FYAppDelegate.mm FYNetwork.mm FYOfflineStore.mm \
+            FYViewControllers.mm FYReaderVC.mm FYTheme.mm FYBookCell.mm \
+            || { echo "ERROR: compile failed"; exit 1; }
+          ls -la *.o
 
-          for f in main.mm FYAppDelegate.mm FYNetwork.mm FYOfflineStore.mm FYViewControllers.mm FYReaderVC.mm FYTheme.mm FYBookCell.mm; do
-            echo "=== CC $f ==="
-            test -f "$f" || { echo "ERROR: source file $f not found"; exit 1; }
-            eval "clang++ $FLAGS -c '$f' -o '${f%.mm}.o'" || { echo "ERROR: compile $f failed"; exit 1; }
-            ls -la "${f%.mm}.o"
-          done
-
+          # Link
           echo "=== Linking ==="
-          clang++ -isysroot "$SDK" -miphoneos-version-min=6.0 -target armv7-apple-ios9.3 \
-            -Wl,-undefined,dynamic_lookup \
+          clang++ -target armv7-apple-ios6.0 -miphoneos-version-min=6.0 \
+            -isysroot "$SDK" \
+            -F"$SDK/System/Library/Frameworks" \
             -framework UIKit -framework Foundation -framework CoreGraphics \
-            *.o -o Fengyue -lc++ || { echo "ERROR: link failed"; exit 1; }
+            -lobjc -lc++ \
+            *.o -o Fengyue \
+            -Wl,-undefined,dynamic_lookup \
+            || { echo "ERROR: link failed"; exit 1; }
           ls -la Fengyue
           file Fengyue 2>/dev/null || true
 
