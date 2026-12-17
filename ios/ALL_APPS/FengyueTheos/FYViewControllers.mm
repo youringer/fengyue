@@ -1,0 +1,1075 @@
+#import "FYViewControllers.h"
+#import "FYNetwork.h"
+#import "FYOfflineStore.h"
+#import "FYReaderVC.h"
+#import "FYTheme.h"
+#import "FYBookCell.h"
+
+static UIColor *FYAccent(void) { return [FYTheme accent]; }
+static UIColor *FYPaper(void) { return [FYTheme canvas]; }
+
+// ===== 书城 =====
+@implementation FYBookStoreVC
+{
+    NSArray *_rank;
+    NSArray *_books;
+    NSArray *_cats;
+    NSInteger _selCat;
+    BOOL _loaded;
+}
+- (id)init
+{
+    self = [super initWithStyle:UITableViewStylePlain];
+    if (self) {
+        self.title = @"书城";
+        self.tabBarItem = [[[UITabBarItem alloc] initWithTabBarSystemItem:UITabBarSystemItemFeatured tag:0] autorelease];
+        _cats = [[NSArray alloc] initWithObjects:@"推荐", @"玄幻", @"都市", @"仙侠", @"历史", @"科幻", @"游戏", @"悬疑", nil];
+        _selCat = 0;
+        _books = [[NSArray alloc] init];
+        _rank = [[NSArray alloc] init];
+    }
+    return self;
+}
+- (void)viewDidLoad
+{
+    [super viewDidLoad];
+    self.view.backgroundColor = FYPaper();
+    self.tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
+    self.tableView.rowHeight = 98;
+    UIView *head = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, 320, 96)] autorelease];
+    UIImageView *headBg = [[[UIImageView alloc] initWithFrame:head.bounds] autorelease];
+    headBg.image = [FYTheme mastheadImage];
+    [head addSubview:headBg];
+    UILabel *brand = [[[UILabel alloc] initWithFrame:CGRectMake(14, 10, 200, 30)] autorelease];
+    brand.text = @"枫阅";
+    brand.font = [UIFont boldSystemFontOfSize:24];
+    brand.textColor = [FYTheme powerSaveEnabled] ? [UIColor blackColor] : [UIColor whiteColor];
+    brand.backgroundColor = [UIColor clearColor];
+    [head addSubview:brand];
+    UILabel *slogan = [[[UILabel alloc] initWithFrame:CGRectMake(72, 18, 160, 18)] autorelease];
+    slogan.text = @"FENGYUE · 阅读";
+    slogan.font = [UIFont systemFontOfSize:10];
+    slogan.textColor = [FYTheme powerSaveEnabled] ? [UIColor darkGrayColor] : [UIColor colorWithWhite:1 alpha:0.75];
+    slogan.backgroundColor = [UIColor clearColor];
+    [head addSubview:slogan];
+    UIButton *searchBox = [UIButton buttonWithType:UIButtonTypeCustom];
+    searchBox.frame = CGRectMake(12, 48, 296, 36);
+    [searchBox setTitle:@"🔍 搜索小说、作者" forState:UIControlStateNormal];
+    searchBox.titleLabel.font = [UIFont systemFontOfSize:14];
+    [searchBox setTitleColor:[FYTheme powerSaveEnabled] ? [UIColor blackColor] : [UIColor whiteColor] forState:UIControlStateNormal];
+    searchBox.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeft;
+    searchBox.titleEdgeInsets = UIEdgeInsetsMake(0, 12, 0, 0);
+    [searchBox setBackgroundImage:[self solidImage:[FYTheme powerSaveEnabled] ? [UIColor whiteColor] : [UIColor colorWithWhite:1 alpha:0.22]] forState:UIControlStateNormal];
+    searchBox.layer.cornerRadius = 18;
+    searchBox.layer.borderWidth = 1;
+    searchBox.layer.borderColor = [[FYTheme powerSaveEnabled] ? [UIColor lightGrayColor] : [UIColor colorWithWhite:1 alpha:0.4] CGColor];
+    [searchBox addTarget:self action:@selector(gotoSearch) forControlEvents:UIControlEventTouchUpInside];
+    [head addSubview:searchBox];
+    self.tableView.tableHeaderView = head;
+    [self loadData];
+}
+- (void)gotoSearch
+{
+    // fqapp 风格：搜索是书城内的入口，不单独占底部主 tab
+    FYSearchVC *svc = [[[FYSearchVC alloc] init] autorelease];
+    [self.navigationController pushViewController:svc animated:YES];
+}
+- (void)viewWillAppear:(BOOL)animated
+{
+    [super viewWillAppear:animated];
+    [self.tableView reloadData];
+}
+- (void)loadData
+{
+    if (_selCat == 0) {
+        [FYNetwork homeRecommend:^(NSDictionary *s) {
+            [_rank release]; _rank = [[s objectForKey:@"rank"] retain];
+            [_books release]; _books = [[s objectForKey:@"recommend"] retain];
+            _loaded = YES;
+            [self.tableView reloadData];
+        } failure:^(NSError *e) { [self loadCatFallback]; }];
+    } else {
+        [self loadCat];
+    }
+}
+- (void)loadCatFallback
+{
+    NSString *q = @"小说";
+    [FYNetwork search:q success:^(NSArray *books) {
+        [_books release]; _books = [books copy];
+        _loaded = YES;
+        [self.tableView reloadData];
+    } failure:^(NSError *e) { }];
+}
+- (void)loadCat
+{
+    NSString *q = [_cats objectAtIndex:_selCat];
+    [FYNetwork search:q success:^(NSArray *books) {
+        [_books release]; _books = [books copy];
+        [self.tableView reloadData];
+    } failure:^(NSError *e) { }];
+}
+- (void)pickCat:(UIButton *)b
+{
+    _selCat = b.tag;
+    [_rank release]; _rank = [[NSArray alloc] init];
+    [self loadData];
+}
+- (NSInteger)numberOfSectionsInTableView:(UITableView *)tv { return _selCat == 0 ? 2 : 1; }
+- (NSString *)tableView:(UITableView *)tv titleForHeaderInSection:(NSInteger)s
+{
+    if (_selCat != 0) return nil;
+    return s == 0 ? @"排行榜" : @"为你推荐";
+}
+- (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s
+{
+    if (_selCat == 0 && s == 0) return (NSInteger)_rank.count;
+    return (NSInteger)_books.count + 1; // 第一行分类（仅推荐区）
+}
+- (UITableViewCell *)categoryCellForTableView:(UITableView *)tv
+{
+    static NSString *idn = @"catcell";
+    UITableViewCell *c = [tv dequeueReusableCellWithIdentifier:idn];
+    if (!c) {
+        c = [[[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:idn] autorelease];
+        c.selectionStyle = UITableViewCellSelectionStyleNone;
+        UIScrollView *bar = [[[UIScrollView alloc] initWithFrame:CGRectMake(0, 0, 320, 40)] autorelease];
+        bar.tag = 100;
+        bar.showsHorizontalScrollIndicator = NO;
+        [c.contentView addSubview:bar];
+    }
+    UIScrollView *bar = (UIScrollView *)[c.contentView viewWithTag:100];
+    for (UIView *v in [bar subviews]) [v removeFromSuperview];
+    CGFloat x = 8;
+    for (int i = 0; i < (int)_cats.count; i++) {
+        UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
+        b.frame = CGRectMake(x, 6, 52, 28);
+        [b setTitle:[_cats objectAtIndex:i] forState:UIControlStateNormal];
+        b.titleLabel.font = [UIFont systemFontOfSize:13];
+        b.tag = i;
+        [b addTarget:self action:@selector(pickCat:) forControlEvents:UIControlEventTouchUpInside];
+        if (i == _selCat) { [b setBackgroundImage:[self solidImage:FYAccent()] forState:UIControlStateNormal]; [b setTitleColor:[FYTheme surface] forState:UIControlStateNormal]; }
+        else { [b setBackgroundImage:[self solidImage:[FYTheme surface]] forState:UIControlStateNormal]; [b setTitleColor:[FYTheme inkSub] forState:UIControlStateNormal]; }
+        b.layer.borderWidth = 1;
+        b.layer.borderColor = [[FYTheme line] CGColor];
+        b.layer.cornerRadius = 14;
+        [bar addSubview:b];
+        x += 58;
+    }
+    bar.contentSize = CGSizeMake(x, 40);
+    return c;
+}
+- (UIImage *)solidImage:(UIColor *)color
+{
+    CGRect r = CGRectMake(0, 0, 1, 1);
+    UIGraphicsBeginImageContext(r.size);
+    [color setFill]; UIRectFill(r);
+    UIImage *img = UIGraphicsGetImageFromCurrentImageContext();
+    UIGraphicsEndImageContext();
+    return img;
+}
+- (void)fillCell:(FYBookCell *)c book:(NSDictionary *)b index:(NSInteger)i
+{
+    NSString *nm = [b objectForKey:@"book_name"] ?: @"未知";
+    NSString *author = [b objectForKey:@"author"] ?: @"";
+    NSString *words = [b objectForKey:@"word_number"] ?: @"";
+    NSString *score = [b objectForKey:@"score"] ?: @"";
+    NSString *read = [b objectForKey:@"read_cnt_text"] ?: @"";
+    NSString *sub = [NSString stringWithFormat:@"%@ · %@字%@%@", author, words,
+                     score.length ? [NSString stringWithFormat:@" · %@分", score] : @"",
+                     read.length ? [NSString stringWithFormat:@" · %@", read] : @""];
+    [c setName:nm author:sub index:i progress:@"点击进入目录 →"];
+}
+- (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip
+{
+    static NSString *idn = @"fybookcell";
+    FYBookCell *c = (FYBookCell *)[tv dequeueReusableCellWithIdentifier:idn];
+    if (!c) c = [[[FYBookCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:idn] autorelease];
+    if (_selCat == 0 && ip.section == 0) {
+        NSDictionary *b = [_rank objectAtIndex:ip.row];
+        [self fillCell:c book:b index:ip.row];
+        return c;
+    }
+    if (ip.row == 0) return [self categoryCellForTableView:tv];
+    NSDictionary *b = [_books objectAtIndex:ip.row - 1];
+    [self fillCell:c book:b index:ip.row - 1];
+    return c;
+}
+- (void)openBook:(NSDictionary *)b
+{
+    if (!b) return;
+    NSString *bid = [NSString stringWithFormat:@"%@", [b objectForKey:@"book_id"] ?: @""];
+    FYBookDetailVC *d = [[FYBookDetailVC alloc] initWithBookId:bid
+                                                         name:[b objectForKey:@"book_name"] ?: @"未知"
+                                                         info:b];
+    [self.navigationController pushViewController:d animated:YES];
+    [d release];
+}
+- (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip
+{
+    [tv deselectRowAtIndexPath:ip animated:YES];
+    if (_selCat == 0 && ip.section == 0) { [self openBook:[_rank objectAtIndex:ip.row]]; return; }
+    if (ip.row == 0) return;
+    [self openBook:[_books objectAtIndex:ip.row - 1]];
+}
+- (void)dealloc { [_books release]; [_rank release]; [_cats release]; [super dealloc]; }
+@end
+
+// ===== 搜索 =====
+@implementation FYSearchVC
+{
+    NSArray *_results;
+    NSArray *_hotWords;
+    UISearchBar *_sb;
+    BOOL _searching;
+}
+- (id)init
+{
+    self = [super initWithStyle:UITableViewStylePlain];
+    if (self) {
+        self.title = @"搜索";
+        // 搜索作为书城内 push 页面，不占底部 tab
+        _results = [[NSArray alloc] init];
+        _hotWords = [[NSArray alloc] init];
+    }
+    return self;
+}
+- (void)viewDidLoad
+{
+    [super viewDidLoad];
+    self.view.backgroundColor = FYPaper();
+    self.tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
+    self.tableView.rowHeight = 98;
+    _sb = [[UISearchBar alloc] initWithFrame:CGRectMake(0, 0, 320, 44)];
+    _sb.delegate = self;
+    _sb.placeholder = @"搜索小说、作者";
+    self.tableView.tableHeaderView = _sb;
+    // 热搜
+    [FYNetwork hotSearch:^(NSArray *items) {
+        [_hotWords release]; _hotWords = [items copy];
+        if (!_searching) [self.tableView reloadData];
+    } failure:^(NSError *e) { }];
+}
+- (void)viewWillAppear:(BOOL)animated
+{
+    [super viewWillAppear:animated];
+    [self.tableView reloadData];
+}
+- (void)searchBarSearchButtonClicked:(UISearchBar *)sb
+{
+    [sb resignFirstResponder];
+    if (!sb.text.length) return;
+    _searching = YES;
+    [FYOfflineStore addSearchHistory:sb.text];
+    [FYNetwork search:sb.text success:^(NSArray *books) {
+        [_results release]; _results = [books copy];
+        [self.tableView reloadData];
+    } failure:^(NSError *e) { }];
+}
+- (void)searchBar:(UISearchBar *)sb textDidChange:(NSString *)text
+{
+    if (text.length < 2) return;
+    [FYNetwork searchSuggest:text success:^(NSArray *words) {
+        if (!words.count) return;
+        [_hotWords release]; _hotWords = [words copy];
+        [self.tableView reloadData];
+    } failure:^(NSError *e) { }];
+}
+- (NSInteger)numberOfSectionsInTableView:(UITableView *)tv { return _searching ? 1 : 1; }
+- (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s
+{
+    return _searching ? (NSInteger)_results.count : (NSInteger)_hotWords.count + 1;
+}
+- (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip
+{
+    if (!_searching) {
+        static NSString *idn = @"hotcell";
+        UITableViewCell *c = [tv dequeueReusableCellWithIdentifier:idn];
+        if (!c) c = [[[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:idn] autorelease];
+        c.accessoryType = UITableViewCellAccessoryNone;
+        if (ip.row == 0) {
+            c.textLabel.text = @"🕒 搜索历史（点词可搜）";
+            c.textLabel.font = [UIFont boldSystemFontOfSize:13];
+            c.textLabel.textColor = [FYTheme inkSub];
+        } else {
+            NSDictionary *w = [_hotWords objectAtIndex:ip.row - 1];
+            NSString *word = [w isKindOfClass:[NSString class]] ? w : [w objectForKey:@"word"];
+            NSString *hot = [w isKindOfClass:[NSDictionary class]] ? [w objectForKey:@"hot"] : @"";
+            c.textLabel.text = hot.length ? [NSString stringWithFormat:@"%ld. %@  %@", (long)ip.row, word, hot]
+                                          : [NSString stringWithFormat:@"%ld. %@", (long)ip.row, word];
+            c.textLabel.font = [UIFont systemFontOfSize:15];
+            c.textLabel.textColor = [FYTheme ink];
+        }
+        c.backgroundColor = [FYTheme surface];
+        c.selectionStyle = UITableViewCellSelectionStyleDefault;
+        return c;
+    }
+    static NSString *idn = @"fybookcell";
+    FYBookCell *c = (FYBookCell *)[tv dequeueReusableCellWithIdentifier:idn];
+    if (!c) c = [[[FYBookCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:idn] autorelease];
+    NSDictionary *b = [_results objectAtIndex:ip.row];
+    NSString *nm = [b objectForKey:@"book_name"] ?: @"";
+    NSString *sub = [NSString stringWithFormat:@"%@ · %@字", [b objectForKey:@"author"] ?: @"", [b objectForKey:@"word_number"] ?: @""];
+    [c setName:nm author:sub index:ip.row progress:@"点击进入目录 →"];
+    return c;
+}
+- (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip
+{
+    [tv deselectRowAtIndexPath:ip animated:YES];
+    if (!_searching) {
+        if (ip.row == 0) {
+            // 搜索历史：ActionSheet 选择
+            NSArray *hist = [FYOfflineStore searchHistory];
+            if (!hist.count) return;
+            UIActionSheet *s = [[[UIActionSheet alloc] initWithTitle:@"搜索历史" delegate:self
+                                                  cancelButtonTitle:@"取消" destructiveButtonTitle:@"清除历史"
+                                                  otherButtonTitles:nil] autorelease];
+            for (NSString *w in hist) [s addButtonWithTitle:w];
+            s.tag = 10;
+            [s showInView:self.view];
+            return;
+        }
+        NSDictionary *w = [_hotWords objectAtIndex:ip.row - 1];
+        NSString *word = [w isKindOfClass:[NSString class]] ? w : [w objectForKey:@"word"];
+        if (word.length) { _sb.text = word; [self searchBarSearchButtonClicked:_sb]; }
+        return;
+    }
+    NSDictionary *b = [_results objectAtIndex:ip.row];
+    FYBookDetailVC *d = [[FYBookDetailVC alloc] initWithBookId:[NSString stringWithFormat:@"%@", [b objectForKey:@"book_id"] ?: @""]
+                                                          name:[b objectForKey:@"book_name"] ?: @"未知" info:b];
+    [self.navigationController pushViewController:d animated:YES];
+    [d release];
+}
+- (void)actionSheet:(UIActionSheet *)s clickedButtonAtIndex:(NSInteger)b
+{
+    if (s.tag == 10) {
+        if (b == 0) { [FYOfflineStore clearSearchHistory]; [_hotWords release]; _hotWords = [[NSArray alloc] init]; [self.tableView reloadData]; }
+        else {
+            NSArray *hist = [FYOfflineStore searchHistory];
+            if (b - 1 < (NSInteger)hist.count) {
+                NSString *w = [hist objectAtIndex:b - 1];
+                _sb.text = w; [self searchBarSearchButtonClicked:_sb];
+            }
+        }
+    }
+}
+- (void)dealloc { [_results release]; [_hotWords release]; [_sb release]; [super dealloc]; }
+@end
+
+// ===== 书架 =====
+@implementation FYShelfVC
+{
+    NSArray *_favs;
+    NSArray *_offline;
+}
+- (id)init
+{
+    self = [super initWithStyle:UITableViewStylePlain];
+    if (self) {
+        self.title = @"书架";
+        self.tabBarItem = [[[UITabBarItem alloc] initWithTabBarSystemItem:UITabBarSystemItemBookmarks tag:2] autorelease];
+        self.tableView.rowHeight = 98;
+        self.tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
+    }
+    return self;
+}
+- (void)viewWillAppear:(BOOL)animated
+{
+    [super viewWillAppear:animated];
+    [_favs release]; _favs = [[FYOfflineStore favorites] retain];
+    [_offline release]; _offline = [[FYOfflineStore offlineBookIds] retain];
+    self.view.backgroundColor = FYPaper();
+    [self.tableView reloadData];
+}
+- (void)viewDidDisappear:(BOOL)a { [super viewDidDisappear:a]; [_favs release]; _favs = nil; [_offline release]; _offline = nil; }
+- (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s { return (NSInteger)_favs.count; }
+- (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip
+{
+    static NSString *idn = @"fybookcell";
+    FYBookCell *c = (FYBookCell *)[tv dequeueReusableCellWithIdentifier:idn];
+    if (!c) c = [[[FYBookCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:idn] autorelease];
+    NSDictionary *f = [_favs objectAtIndex:ip.row];
+    NSString *bid = [f objectForKey:@"bid"];
+    NSString *name = [f objectForKey:@"name"];
+    BOOL off = [_offline containsObject:bid];
+    NSString *last = [FYOfflineStore lastChapterTitleOfBook:bid];
+    NSString *prog = off
+        ? (last.length ? [NSString stringWithFormat:@"● 已缓存 · 读到 %@", last] : @"● 已离线缓存")
+        : @"○ 在线阅读";
+    NSString *author = [f objectForKey:@"author"] ?: @"";
+    [c setName:name author:author index:ip.row progress:prog];
+    return c;
+}
+- (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip
+{
+    [tv deselectRowAtIndexPath:ip animated:YES];
+    NSDictionary *f = [_favs objectAtIndex:ip.row];
+    NSString *bid = [f objectForKey:@"bid"];
+    if ([FYOfflineStore hasOfflineBook:bid]) {
+        NSArray *chs = [FYOfflineStore chaptersOfBook:bid];
+        NSString *last = [FYOfflineStore lastChapterOfBook:bid];
+        NSInteger idx = 0;
+        for (int i = 0; i < (int)chs.count; i++) {
+            if ([[[chs objectAtIndex:i] objectForKey:@"iid"] isEqual:last]) { idx = i; break; }
+        }
+        FYReaderVC *r = [[FYReaderVC alloc] initWithBookId:bid chapters:chs index:idx offline:YES];
+        [self.navigationController pushViewController:r animated:YES];
+        [r release];
+    } else {
+        FYBookDetailVC *d = [[FYBookDetailVC alloc] initWithBookId:bid name:[f objectForKey:@"name"] info:f];
+        [self.navigationController pushViewController:d animated:YES];
+        [d release];
+    }
+}
+
+// 左滑删除书架单本书（fqapp 风格）
+- (BOOL)tableView:(UITableView *)tv canEditRowAtIndexPath:(NSIndexPath *)ip { return YES; }
+- (UITableViewCellEditingStyle)tableView:(UITableView *)tv editingStyleForRowAtIndexPath:(NSIndexPath *)ip { return UITableViewCellEditingStyleDelete; }
+- (void)tableView:(UITableView *)tv commitEditingStyle:(UITableViewCellEditingStyle)style forRowAtIndexPath:(NSIndexPath *)ip
+{
+    if (style == UITableViewCellEditingStyleDelete) {
+        NSDictionary *f = [_favs objectAtIndex:ip.row];
+        NSString *bid = [f objectForKey:@"bid"];
+        [FYOfflineStore removeFavorite:bid];
+        [FYOfflineStore removeBook:bid];
+        [_favs release]; _favs = [[FYOfflineStore favorites] retain];
+        [_offline release]; _offline = [[FYOfflineStore offlineBookIds] retain];
+        [tv deleteRowsAtIndexPaths:@[ip] withRowAnimation:UITableViewRowAnimationAutomatic];
+        [self.tableView reloadData];
+    }
+}
+- (NSString *)tableView:(UITableView *)tv titleForDeleteConfirmationButtonForRowAtIndexPath:(NSIndexPath *)ip { return @"移除"; }
+- (void)dealloc { [_favs release]; [_offline release]; [super dealloc]; }
+@end
+
+// ===== 我的 =====
+@implementation FYProfileVC
+- (id)init
+{
+    self = [super initWithStyle:UITableViewStyleGrouped];
+    if (self) {
+        self.title = @"我的";
+        self.tabBarItem = [[[UITabBarItem alloc] initWithTabBarSystemItem:UITabBarSystemItemMore tag:3] autorelease];
+    }
+    return self;
+}
+- (NSInteger)numberOfSectionsInTableView:(UITableView *)tv { return 5; }
+- (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s
+{
+    if (s == 0) return 2;   // 账号：登录/注册（已登录则 用户名+退出）
+    if (s == 1) return 2;   // 省电 + 服务器
+    if (s == 2) return 1;   // 阅读历史
+    if (s == 3) return 3;   // 听书音色 + 离线书籍 + 清除
+    return 1;               // 关于
+}
+- (NSString *)tableView:(UITableView *)tv titleForHeaderInSection:(NSInteger)s
+{
+    if (s == 0) return @"账号";
+    if (s == 1) return @"阅读偏好";
+    if (s == 2) return @"阅读";
+    if (s == 3) return @"听书与离线";
+    return @"";
+}
+- (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip
+{
+    static NSString *idn = @"pcell";
+    UITableViewCell *c = [tv dequeueReusableCellWithIdentifier:idn];
+    if (!c) c = [[[UITableViewCell alloc] initWithStyle:UITableViewCellStyleValue1 reuseIdentifier:idn] autorelease];
+    c.accessoryType = UITableViewCellAccessoryNone;
+    c.selectionStyle = UITableViewCellSelectionStyleNone;
+    [[c.contentView viewWithTag:777] removeFromSuperview];
+    if (ip.section == 0) {
+        NSString *uname = [FYOfflineStore userName];
+        if (uname.length) {
+            c.textLabel.text = uname;
+            c.detailTextLabel.text = @"已登录 · 点击退出";
+        } else {
+            c.textLabel.text = ip.row == 0 ? @"登录" : @"注册";
+            c.detailTextLabel.text = ip.row == 0 ? @"已有账号" : @"创建新账号";
+        }
+        c.textLabel.textColor = [FYTheme ink];
+        c.selectionStyle = UITableViewCellSelectionStyleDefault;
+        c.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
+    } else if (ip.section == 1) {
+        if (ip.row == 0) {
+            c.textLabel.text = @"省电模式";
+            c.detailTextLabel.text = [FYTheme powerSaveEnabled] ? @"黑白界面·无动画·省电" : @"关闭";
+            UISwitch *sw = [[[UISwitch alloc] initWithFrame:CGRectMake(258, 8, 49, 27)] autorelease];
+            sw.on = [FYTheme powerSaveEnabled];
+            sw.tag = 777;
+            [sw addTarget:self action:@selector(togglePowerSave:) forControlEvents:UIControlEventValueChanged];
+            [c.contentView addSubview:sw];
+        } else {
+            c.textLabel.text = @"服务器地址";
+            c.detailTextLabel.text = [FYNetwork baseURL];
+            c.selectionStyle = UITableViewCellSelectionStyleDefault;
+        }
+    } else if (ip.section == 2) {
+        c.textLabel.text = @"阅读历史";
+        c.detailTextLabel.text = [NSString stringWithFormat:@"%lu 条", (unsigned long)[FYOfflineStore history].count];
+        c.selectionStyle = UITableViewCellSelectionStyleDefault;
+        c.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
+    } else if (ip.section == 3) {
+        if (ip.row == 0) {
+            c.textLabel.text = @"听书音色";
+            c.detailTextLabel.text = [NSString stringWithFormat:@"番茄音色 ID %@", [FYOfflineStore toneId]];
+            c.selectionStyle = UITableViewCellSelectionStyleDefault;
+            c.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
+        } else if (ip.row == 1) {
+            c.textLabel.text = @"离线缓存";
+            c.detailTextLabel.text = [NSString stringWithFormat:@"%lu 本 · %ld 章",
+                                      (unsigned long)[FYOfflineStore offlineBookIds].count,
+                                      (long)[FYOfflineStore totalCachedChapters]];
+        } else {
+            c.textLabel.text = @"清除离线缓存";
+            c.detailTextLabel.text = @"";
+            c.selectionStyle = UITableViewCellSelectionStyleDefault;
+        }
+    } else {
+        c.textLabel.text = @"枫阅 v0.3.0 原生版（iPhone 4s）";
+        c.detailTextLabel.text = @"番茄音色听书";
+    }
+    c.textLabel.textColor = [FYTheme ink];
+    c.detailTextLabel.textColor = [FYTheme inkSub];
+    c.backgroundColor = [FYTheme surface];
+    return c;
+}
+- (void)togglePowerSave:(UISwitch *)sw
+{
+    [FYTheme setPowerSave:sw.on];
+    [self.tableView reloadData];
+    [[NSNotificationCenter defaultCenter] postNotificationName:@"FYThemeChanged" object:nil];
+}
+- (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip
+{
+    [tv deselectRowAtIndexPath:ip animated:NO];
+    if (ip.section == 0) {
+        if ([FYOfflineStore userName].length) {
+            [FYOfflineStore logout];
+            [tv reloadData];
+        } else {
+            UIAlertView *a = [[UIAlertView alloc] initWithTitle:(ip.row == 0 ? @"登录" : @"注册")
+                                                        message:(ip.row == 0 ? @"输入用户名和密码" : @"用户名至少2字，密码至少4位")
+                                                       delegate:self cancelButtonTitle:@"取消"
+                                              otherButtonTitles:(ip.row == 0 ? @"登录" : @"注册"), nil];
+            a.alertViewStyle = UIAlertViewStyleLoginAndPasswordInput;
+            a.tag = ip.row == 0 ? 100 : 101;
+            [a show]; [a release];
+        }
+    } else if (ip.section == 1 && ip.row == 1) {
+        UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"服务器地址" message:@"输入枫阅服务器地址\n例如 http://192.168.1.5:8091" delegate:self cancelButtonTitle:@"取消" otherButtonTitles:@"保存", nil];
+        a.alertViewStyle = UIAlertViewStylePlainTextInput;
+        [[a textFieldAtIndex:0] setText:[FYNetwork baseURL]];
+        a.tag = 1;
+        [a show]; [a release];
+    } else if (ip.section == 2) {
+        FYHistoryVC *h = [[FYHistoryVC alloc] init];
+        [self.navigationController pushViewController:h animated:YES];
+        [h release];
+    } else if (ip.section == 3 && ip.row == 0) {
+        // 听书音色选择（用默认书 id 拉音色列表；这里允许用户输入书号）
+        UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"听书音色" message:@"输入任意小说ID查看番茄音色\n留空用通用音色" delegate:self cancelButtonTitle:@"取消" otherButtonTitles:@"查看", nil];
+        a.alertViewStyle = UIAlertViewStylePlainTextInput;
+        a.tag = 3;
+        [a show]; [a release];
+    } else if (ip.section == 3 && ip.row == 2) {
+        UIActionSheet *s = [[UIActionSheet alloc] initWithTitle:@"确定清除所有离线缓存？" delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:@"清除" otherButtonTitles:nil];
+        s.tag = 2; [s showInView:self.view]; [s release];
+    }
+}
+- (void)alertView:(UIAlertView *)a clickedButtonAtIndex:(NSInteger)b
+{
+    if (a.tag == 1 && b == 1) {
+        NSString *u = [[a textFieldAtIndex:0] text];
+        if (u.length) { [FYNetwork setBaseURL:u]; [self.tableView reloadData]; }
+    } else if (a.tag == 3 && b == 1) {
+        NSString *bid = [[a textFieldAtIndex:0] text];
+        if (!bid.length) bid = @"7237397843521047567";
+        FYToneVC *t = [[FYToneVC alloc] initWithBookId:bid chapter:@""];
+        [self.navigationController pushViewController:t animated:YES];
+        [t release];
+    } else if ((a.tag == 100 || a.tag == 101) && b == 1) {
+        NSString *u = [[a textFieldAtIndex:0] text];
+        NSString *p = [[a textFieldAtIndex:1] text];
+        void (^ok)(NSDictionary *) = ^(NSDictionary *user) {
+            [FYOfflineStore saveUser:[user objectForKey:@"username"] token:[user objectForKey:@"token"]];
+            [self.tableView reloadData];
+            UIAlertView *s = [[UIAlertView alloc] initWithTitle:@"成功" message:@"登录成功" delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
+            [s show]; [s release];
+        };
+        void (^bad)(NSError *) = ^(NSError *e) {
+            UIAlertView *s = [[UIAlertView alloc] initWithTitle:@"失败"
+                                                        message:[[e userInfo] objectForKey:NSLocalizedDescriptionKey] ?: @"网络错误"
+                                                       delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
+            [s show]; [s release];
+        };
+        if (a.tag == 100) [FYNetwork loginUser:u password:p success:ok failure:bad];
+        else [FYNetwork registerUser:u password:p success:ok failure:bad];
+    }
+}
+- (void)actionSheet:(UIActionSheet *)s clickedButtonAtIndex:(NSInteger)b
+{
+    if (s.tag == 2 && b == 0) {
+        for (NSString *bid in [FYOfflineStore offlineBookIds]) [FYOfflineStore removeBook:bid];
+        [self.tableView reloadData];
+    }
+}
+- (void)dealloc { [super dealloc]; }
+@end
+
+// ===== 书籍详情/目录（增强） =====
+@implementation FYBookDetailVC
+{
+    NSString *_bid;
+    NSString *_name;
+    NSDictionary *_info;
+    NSArray *_items;
+    NSArray *_comments;
+    NSArray *_related;
+    BOOL _descExpanded;
+}
+- (id)initWithBookId:(NSString *)bid name:(NSString *)name
+{
+    return [self initWithBookId:bid name:name info:nil];
+}
+- (id)initWithBookId:(NSString *)bid name:(NSString *)name info:(NSDictionary *)info
+{
+    self = [super initWithStyle:UITableViewStylePlain];
+    if (self) {
+        _bid = [bid copy];
+        _name = [name copy];
+        _info = [info retain];
+        self.title = name;
+    }
+    return self;
+}
+- (NSDictionary *)bookInfo { return _info ?: @{}; }
+- (void)viewDidLoad
+{
+    [super viewDidLoad];
+    self.view.backgroundColor = FYPaper();
+    // 目录
+    [FYNetwork getData:[NSString stringWithFormat:@"/api/v1/books/%@/directory", _bid] params:nil
+               success:^(id d) {
+        _items = [[(NSDictionary *)d objectForKey:@"item_data_list"] ?: @[] retain];
+        [self.tableView reloadData];
+    } failure:^(NSError *e) { }];
+    // 评论
+    [FYNetwork bookComments:_bid success:^(NSArray *cs) {
+        [_comments release]; _comments = [cs copy];
+        [self.tableView reloadData];
+    } failure:^(NSError *e) { }];
+    // 相关推荐
+    [FYNetwork relatedBooks:_bid success:^(NSArray *bs) {
+        [_related release]; _related = [bs copy];
+        [self.tableView reloadData];
+    } failure:^(NSError *e) { }];
+    // 若详情信息不足，补拉
+    if (!_info) {
+        [FYNetwork bookDetail:_bid success:^(NSDictionary *info) {
+            [_info release]; _info = [info retain];
+            [self.tableView reloadData];
+        } failure:^(NSError *e) { }];
+    }
+}
+- (NSInteger)numberOfSectionsInTableView:(UITableView *)tv { return 3; }
+- (NSString *)tableView:(UITableView *)tv titleForHeaderInSection:(NSInteger)s
+{
+    if (s == 0) return @"简介";
+    if (s == 1) return [NSString stringWithFormat:@"目录（%lu章）", (unsigned long)_items.count];
+    return @"书友热评";
+}
+- (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s
+{
+    if (s == 0) return 5; // 简介/评分/标签/加入书架/听书+缓存
+    if (s == 1) return _items.count;
+    return _comments.count;
+}
+- (UITableViewCell *)infoCell:(UITableView *)tv row:(NSInteger)row
+{
+    static NSString *idn = @"icell";
+    UITableViewCell *c = [tv dequeueReusableCellWithIdentifier:idn];
+    if (!c) c = [[[UITableViewCell alloc] initWithStyle:UITableViewCellStyleValue1 reuseIdentifier:idn] autorelease];
+    c.accessoryType = UITableViewCellAccessoryNone;
+    c.selectionStyle = UITableViewCellSelectionStyleNone;
+    c.textLabel.font = [UIFont systemFontOfSize:14];
+    c.detailTextLabel.font = [UIFont systemFontOfSize:13];
+    NSDictionary *info = [self bookInfo];
+    c.textLabel.textColor = [FYTheme ink];
+    c.detailTextLabel.textColor = [FYTheme inkSub];
+    c.backgroundColor = [FYTheme surface];
+    if (row == 0) {
+        NSString *ab = [info objectForKey:@"abstract"] ?: [info objectForKey:@"book_abstract_v2"] ?: @"暂无简介";
+        c.textLabel.text = @"简介";
+        c.detailTextLabel.text = _descExpanded ? ab : (ab.length > 40 ? [[ab substringToIndex:40] stringByAppendingString:@"…"] : ab);
+        c.selectionStyle = UITableViewCellSelectionStyleDefault;
+        c.detailTextLabel.numberOfLines = _descExpanded ? 0 : 1;
+    } else if (row == 1) {
+        NSString *score = [info objectForKey:@"score"] ?: @"";
+        NSString *cat = [info objectForKey:@"category"] ?: @"";
+        NSString *status = [[info objectForKey:@"creation_status"] integerValue] == 4 ? @"完结" : @"连载";
+        c.textLabel.text = @"评分/分类";
+        c.detailTextLabel.text = [NSString stringWithFormat:@"%@%@ · %@ · %@",
+                                  score.length ? [NSString stringWithFormat:@"%@分 ", score] : @"", cat, status,
+                                  [info objectForKey:@"word_number"] ?: @""];
+    } else if (row == 2) {
+        c.textLabel.text = @"标签";
+        c.detailTextLabel.text = [info objectForKey:@"tags"] ?: [info objectForKey:@"category"] ?: @"";
+    } else if (row == 3) {
+        BOOL fav = [FYOfflineStore isFavorite:_bid];
+        c.textLabel.text = fav ? @"★ 已在书架（点击移除）" : @"☆ 加入书架";
+        c.textLabel.textColor = FYAccent();
+        c.selectionStyle = UITableViewCellSelectionStyleDefault;
+    } else {
+        c.textLabel.text = @"♪ 听书 / ⬇ 缓存全书";
+        c.textLabel.textColor = FYAccent();
+        c.selectionStyle = UITableViewCellSelectionStyleDefault;
+    }
+    return c;
+}
+- (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip
+{
+    if (ip.section == 0) return [self infoCell:tv row:ip.row];
+    if (ip.section == 1) {
+        static NSString *idn = @"chcell";
+        UITableViewCell *c = [tv dequeueReusableCellWithIdentifier:idn];
+        if (!c) c = [[[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:idn] autorelease];
+        NSDictionary *it = [_items objectAtIndex:ip.row];
+        NSString *last = [FYOfflineStore lastChapterOfBook:_bid];
+        NSString *iid = [NSString stringWithFormat:@"%@", [it objectForKey:@"item_id"] ?: @""];
+        c.textLabel.text = [it objectForKey:@"title"] ?: @"未命名";
+        c.textLabel.font = [UIFont systemFontOfSize:14];
+        if ([iid isEqual:last]) { c.textLabel.textColor = FYAccent(); c.accessoryType = UITableViewCellAccessoryCheckmark; }
+        else { c.textLabel.textColor = [FYTheme ink]; c.accessoryType = UITableViewCellAccessoryDisclosureIndicator; }
+        c.backgroundColor = [FYTheme surface];
+        return c;
+    }
+    static NSString *idn = @"cmcell";
+    UITableViewCell *c = [tv dequeueReusableCellWithIdentifier:idn];
+    if (!c) c = [[[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:idn] autorelease];
+    NSDictionary *cm = [_comments objectAtIndex:ip.row];
+    c.textLabel.text = [NSString stringWithFormat:@"%@：%@", [cm objectForKey:@"user"] ?: @"读者", [cm objectForKey:@"text"] ?: @""];
+    c.textLabel.font = [UIFont systemFontOfSize:13];
+    c.textLabel.numberOfLines = 2;
+    c.textLabel.textColor = [FYTheme ink];
+    c.selectionStyle = UITableViewCellSelectionStyleNone;
+    c.backgroundColor = [FYTheme surface];
+    return c;
+}
+- (void)openChapter:(NSInteger)row
+{
+    NSDictionary *it = [_items objectAtIndex:row];
+    NSString *iid = [NSString stringWithFormat:@"%@", [it objectForKey:@"item_id"] ?: @""];
+    NSString *ctitle = [it objectForKey:@"title"] ?: @"正文";
+    [FYNetwork getData:@"/api/v1/chapters/full" params:@{@"book_id": _bid, @"item_ids": iid}
+               success:^(id d) {
+        NSDictionary *infos = [(NSDictionary *)d objectForKey:@"item_infos"] ?: @{};
+        NSDictionary *ch = [infos objectForKey:iid] ?: @{};
+        NSArray *chs = [NSArray arrayWithObject:@{@"iid": iid,
+                          @"title": [ch objectForKey:@"title"] ?: ctitle,
+                          @"content": [ch objectForKey:@"content"] ?: @""}];
+        FYReaderVC *r = [[FYReaderVC alloc] initWithBookId:_bid chapters:chs index:0 offline:NO];
+        [self.navigationController pushViewController:r animated:YES];
+        [r release];
+    } failure:^(NSError *e) { }];
+}
+- (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip
+{
+    [tv deselectRowAtIndexPath:ip animated:YES];
+    if (ip.section == 0) {
+        if (ip.row == 0) { _descExpanded = !_descExpanded; [tv reloadRowsAtIndexPaths:@[ip] withRowAnimation:UITableViewRowAnimationAutomatic]; }
+        else if (ip.row == 3) {
+            if ([FYOfflineStore isFavorite:_bid]) [FYOfflineStore removeFavorite:_bid];
+            else [FYOfflineStore addFavorite:_bid info:[self bookInfo]];
+            [tv reloadData];
+        } else if (ip.row == 4) {
+            UIActionSheet *s = [[UIActionSheet alloc] initWithTitle:@"听书 / 缓存" delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
+                                                  otherButtonTitles:@"♪ 番茄音色听书", @"⬇ 缓存全书离线", nil];
+            s.tag = 20; [s showInView:self.view]; [s release];
+        }
+        return;
+    }
+    if (ip.section == 1) [self openChapter:ip.row];
+}
+- (void)actionSheet:(UIActionSheet *)s clickedButtonAtIndex:(NSInteger)b
+{
+    if (s.tag == 20) {
+        if (b == 0) {
+            // 听书：打开音色选择（带首章 id）
+            NSString *iid = _items.count ? [NSString stringWithFormat:@"%@", [[_items objectAtIndex:0] objectForKey:@"item_id"]] : @"";
+            FYToneVC *t = [[FYToneVC alloc] initWithBookId:_bid chapter:iid];
+            [self.navigationController pushViewController:t animated:YES];
+            [t release];
+        } else if (b == 1) {
+            [FYNetwork fetchAllChapters:_bid progress:^(NSInteger done, NSInteger total) {
+            } success:^(NSArray *chs, NSString *title) {
+                [FYOfflineStore saveBook:_bid title:title chapters:chs];
+                UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"缓存完成" message:[NSString stringWithFormat:@"《%@》共 %lu 章", title, (unsigned long)chs.count] delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
+                [a show]; [a release];
+            } failure:^(NSError *e) { }];
+        }
+    }
+}
+- (void)dealloc { [_bid release]; [_name release]; [_info release]; [_items release]; [_comments release]; [_related release]; [super dealloc]; }
+@end
+
+// ===== 阅读历史 =====
+@implementation FYHistoryVC
+{
+    NSArray *_items;
+}
+- (id)init
+{
+    self = [super initWithStyle:UITableViewStylePlain];
+    if (self) { self.title = @"阅读历史"; self.tableView.rowHeight = 98; }
+    return self;
+}
+- (void)viewWillAppear:(BOOL)animated
+{
+    [super viewWillAppear:animated];
+    [_items release]; _items = [[FYOfflineStore history] retain];
+    self.view.backgroundColor = FYPaper();
+    [self.tableView reloadData];
+}
+- (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s { return (NSInteger)_items.count; }
+- (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip
+{
+    static NSString *idn = @"fybookcell";
+    FYBookCell *c = (FYBookCell *)[tv dequeueReusableCellWithIdentifier:idn];
+    if (!c) c = [[[FYBookCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:idn] autorelease];
+    NSDictionary *h = [_items objectAtIndex:ip.row];
+    NSString *prog = [h objectForKey:@"chapter"] ?: @"继续阅读";
+    [c setName:[h objectForKey:@"name"] ?: @"未知" author:@"" index:ip.row progress:prog];
+    return c;
+}
+- (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip
+{
+    [tv deselectRowAtIndexPath:ip animated:YES];
+    NSDictionary *h = [_items objectAtIndex:ip.row];
+    FYBookDetailVC *d = [[FYBookDetailVC alloc] initWithBookId:[h objectForKey:@"bid"] name:[h objectForKey:@"name"] ?: @"未知"];
+    [self.navigationController pushViewController:d animated:YES];
+    [d release];
+}
+- (void)dealloc { [_items release]; [super dealloc]; }
+@end
+
+// ===== 书评列表 =====
+@implementation FYCommentsVC
+{
+    NSString *_bid;
+    NSArray *_comments;
+}
+- (id)initWithBookId:(NSString *)bid name:(NSString *)name
+{
+    self = [super initWithStyle:UITableViewStylePlain];
+    if (self) { _bid = [bid copy]; self.title = [NSString stringWithFormat:@"%@ · 书评", name ?: @"书评"]; }
+    return self;
+}
+- (void)viewDidLoad
+{
+    [super viewDidLoad];
+    self.view.backgroundColor = FYPaper();
+    [FYNetwork bookComments:_bid success:^(NSArray *cs) { [_comments release]; _comments = [cs copy]; [self.tableView reloadData]; }
+                    failure:^(NSError *e) { }];
+}
+- (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s { return (NSInteger)_comments.count; }
+- (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip
+{
+    static NSString *idn = @"cmcell";
+    UITableViewCell *c = [tv dequeueReusableCellWithIdentifier:idn];
+    if (!c) c = [[[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:idn] autorelease];
+    NSDictionary *cm = [_comments objectAtIndex:ip.row];
+    c.textLabel.text = [NSString stringWithFormat:@"%@：%@", [cm objectForKey:@"user"] ?: @"读者", [cm objectForKey:@"text"] ?: @""];
+    c.textLabel.font = [UIFont systemFontOfSize:14];
+    c.textLabel.numberOfLines = 0;
+    c.textLabel.textColor = [FYTheme ink];
+    c.selectionStyle = UITableViewCellSelectionStyleNone;
+    c.backgroundColor = [FYTheme surface];
+    return c;
+}
+- (CGFloat)tableView:(UITableView *)tv heightForRowAtIndexPath:(NSIndexPath *)ip { return 80; }
+- (void)dealloc { [_bid release]; [_comments release]; [super dealloc]; }
+@end
+
+// ===== 听书音色选择 + 播放 =====
+@implementation FYToneVC
+{
+    NSString *_bid;
+    NSString *_iid;
+    NSArray *_tones;
+    NSInteger _sleepSeconds;
+    NSTimer *_sleepTimer;
+}
+- (id)initWithBookId:(NSString *)bid chapter:(NSString *)iid
+{
+    self = [super initWithStyle:UITableViewStyleGrouped];
+    if (self) { _bid = [bid copy]; _iid = [iid copy]; self.title = @"番茄音色听书"; }
+    return self;
+}
+- (void)viewDidLoad
+{
+    [super viewDidLoad];
+    self.view.backgroundColor = FYPaper();
+    [FYNetwork tonesForBook:_bid success:^(NSArray *tones) {
+        [_tones release]; _tones = [tones copy];
+        if (!_tones.count) _tones = [@[@{@"id": @4, @"title": @"成熟大叔音"},
+                                      @{@"id": @1, @"title": @"甜美少女音"},
+                                      @{@"id": @5, @"title": @"开朗青年音"}] retain];
+        [self.tableView reloadData];
+    } failure:^(NSError *e) { [self.tableView reloadData]; }];
+}
+- (NSInteger)numberOfSectionsInTableView:(UITableView *)tv { return 3; }
+- (NSString *)tableView:(UITableView *)tv titleForHeaderInSection:(NSInteger)s
+{
+    if (s == 0) return @"选择番茄真人音色";
+    if (s == 1) return @"说明";
+    if (s == 2) return @"定时关闭";
+    return @"";
+}
+- (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s
+{
+    if (s == 0) return (NSInteger)_tones.count;
+    if (s == 1) return 1;
+    return 4; // 15/30/60 分钟 + 关闭
+}
+- (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip
+{
+    if (ip.section == 1) {
+        static NSString *idn = @"note";
+        UITableViewCell *c = [tv dequeueReusableCellWithIdentifier:idn];
+        if (!c) c = [[[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:idn] autorelease];
+        c.textLabel.text = @"用番茄官方真人音色朗读，音质优于普通合成";
+        c.textLabel.font = [UIFont systemFontOfSize:12];
+        c.textLabel.numberOfLines = 0;
+        c.selectionStyle = UITableViewCellSelectionStyleNone;
+        return c;
+    }
+    if (ip.section == 2) {
+        static NSString *idn = @"sleep";
+        UITableViewCell *c = [tv dequeueReusableCellWithIdentifier:idn];
+        if (!c) c = [[[UITableViewCell alloc] initWithStyle:UITableViewCellStyleValue1 reuseIdentifier:idn] autorelease];
+        c.selectionStyle = UITableViewCellSelectionStyleDefault;
+        c.textLabel.textColor = [FYTheme ink];
+        c.detailTextLabel.textColor = [FYTheme inkSub];
+        if (ip.row == 0) { c.textLabel.text = @"15 分钟后关闭"; c.detailTextLabel.text = _sleepSeconds == 15 ? @"已开启" : @""; }
+        else if (ip.row == 1) { c.textLabel.text = @"30 分钟后关闭"; c.detailTextLabel.text = _sleepSeconds == 30 ? @"已开启" : @""; }
+        else if (ip.row == 2) { c.textLabel.text = @"60 分钟后关闭"; c.detailTextLabel.text = _sleepSeconds == 60 ? @"已开启" : @""; }
+        else { c.textLabel.text = @"关闭定时"; c.detailTextLabel.text = _sleepSeconds == 0 ? @"（当前未开启）" : @"点击关闭"; }
+        return c;
+    }
+    static NSString *idn = @"tonecell";
+    UITableViewCell *c = [tv dequeueReusableCellWithIdentifier:idn];
+    if (!c) c = [[[UITableViewCell alloc] initWithStyle:UITableViewCellStyleValue1 reuseIdentifier:idn] autorelease];
+    NSDictionary *t = [_tones objectAtIndex:ip.row];
+    NSString *tid = [NSString stringWithFormat:@"%@", [t objectForKey:@"id"] ?: @"4"];
+    c.textLabel.text = [t objectForKey:@"title"] ?: @"音色";
+    c.detailTextLabel.text = [t objectForKey:@"desc"] ?: @"";
+    c.accessoryType = [tid isEqual:[FYOfflineStore toneId]] ? UITableViewCellAccessoryCheckmark : UITableViewCellAccessoryNone;
+    c.textLabel.textColor = [FYTheme ink];
+    c.backgroundColor = [FYTheme surface];
+    return c;
+}
+- (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip
+{
+    [tv deselectRowAtIndexPath:ip animated:YES];
+    if (ip.section != 0) {
+        if (ip.section == 2) {
+            [self stopSleepTimer];
+            if (ip.row == 0) _sleepSeconds = 15;
+            else if (ip.row == 1) _sleepSeconds = 30;
+            else if (ip.row == 2) _sleepSeconds = 60;
+            else _sleepSeconds = 0;
+            if (_sleepSeconds > 0) {
+                __block FYToneVC *weakSelf = self;
+                _sleepTimer = [NSTimer scheduledTimerWithTimeInterval:1 target:self selector:@selector(sleepTick:) userInfo:nil repeats:YES];
+            }
+            [tv reloadData];
+        }
+        return;
+    }
+    NSDictionary *t = [_tones objectAtIndex:ip.row];
+    NSString *tid = [NSString stringWithFormat:@"%@", [t objectForKey:@"id"] ?: @"4"];
+    [FYOfflineStore setToneId:tid];
+    [tv reloadData];
+    if (!_iid.length) return;
+    // 拉音频直链并播放
+    [FYNetwork audioForBook:_bid chapter:_iid tone:tid success:^(NSDictionary *audio) {
+        NSString *url = [audio objectForKey:@"url"];
+        if (!url.length) return;
+        NSURL *u = [NSURL URLWithString:url];
+        if (!u) return;
+        // 用 MobileSafari 播放（iOS6 兼容性最好）
+        [[UIApplication sharedApplication] openURL:u];
+    } failure:^(NSError *e) { }];
+}
+
+- (void)sleepTick:(NSTimer *)t
+{
+    _sleepSeconds--;
+    if (_sleepSeconds <= 0) {
+        [self stopSleepTimer];
+        // 关闭音频：返回首页/锁屏即可中断播放（iOS6 无法直接杀掉 Safari 音频）
+        UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"定时已到" message:@"听书已自动停止，祝您好梦" delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
+        [a show]; [a release];
+        [self.tableView reloadData];
+    }
+}
+
+- (void)dealloc
+{
+    [self stopSleepTimer];
+    [_bid release]; [_iid release]; [_tones release]; [super dealloc];
+}
+
+- (void)stopSleepTimer
+{
+    [_sleepTimer invalidate];
+    _sleepTimer = nil;
+}
+@end
+
+// ===== 排行榜 =====
+@implementation FYRanksVC
+{
+    NSArray *_books;
+}
+- (id)init
+{
+    self = [super initWithStyle:UITableViewStylePlain];
+    if (self) {
+        self.title = @"排行榜";
+        self.tabBarItem = [[[UITabBarItem alloc] initWithTabBarSystemItem:UITabBarSystemItemTopRated tag:1] autorelease];
+    }
+    return self;
+}
+- (void)viewDidLoad
+{
+    [super viewDidLoad];
+    self.view.backgroundColor = FYPaper();
+    [FYNetwork rankBooks:^(NSArray *bs) { [_books release]; _books = [bs copy]; [self.tableView reloadData]; }
+                 failure:^(NSError *e) { }];
+}
+- (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s { return (NSInteger)_books.count; }
+- (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip
+{
+    static NSString *idn = @"fybookcell";
+    FYBookCell *c = (FYBookCell *)[tv dequeueReusableCellWithIdentifier:idn];
+    if (!c) c = [[[FYBookCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:idn] autorelease];
+    NSDictionary *b = [_books objectAtIndex:ip.row];
+    NSString *score = [b objectForKey:@"score"] ?: @"";
+    [c setName:[b objectForKey:@"book_name"] ?: @"未知"
+       author:[NSString stringWithFormat:@"No.%ld · %@%@", (long)ip.row + 1, [b objectForKey:@"author"] ?: @"", score.length ? [NSString stringWithFormat:@" · %@分", score] : @""]
+       index:ip.row progress:@"点击进入 →"];
+    return c;
+}
+- (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip
+{
+    [tv deselectRowAtIndexPath:ip animated:YES];
+    NSDictionary *b = [_books objectAtIndex:ip.row];
+    FYBookDetailVC *d = [[FYBookDetailVC alloc] initWithBookId:[NSString stringWithFormat:@"%@", [b objectForKey:@"book_id"] ?: @""]
+                                                          name:[b objectForKey:@"book_name"] ?: @"未知" info:b];
+    [self.navigationController pushViewController:d animated:YES];
+    [d release];
+}
+- (void)dealloc { [_books release]; [super dealloc]; }
+@end

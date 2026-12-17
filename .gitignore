@@ -5,7 +5,10 @@ data/
 downloads/
 audio/
 users.json
+sessions.json
 token.txt
+Payload/
+*.bak
 _badlogin.html
 _home_test.html
 _m_test.html

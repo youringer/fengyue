@@ -1,0 +1,62 @@
+#import <Foundation/Foundation.h>
+
+@interface FYNetwork : NSObject
+
++ (NSString *)baseURL;
++ (void)setBaseURL:(NSString *)url;
+
+// GET JSON。成功回调 dict/array，失败回调 NSError。
++ (void)get:(NSString *)path params:(NSDictionary *)params
+    success:(void (^)(id json))success failure:(void (^)(NSError *error))failure;
+
+// 取 data 字段（自动判 code=0）
++ (void)getData:(NSString *)path params:(NSDictionary *)params
+        success:(void (^)(id data))success failure:(void (^)(NSError *error))failure;
+
+// 搜索小说 -> NSArray of book dicts (book_id/book_name/author/word_number)
++ (void)search:(NSString *)keyword success:(void (^)(NSArray *books))success failure:(void (^)(NSError *error))failure;
+
+// 搜索联想词 -> 字符串数组
++ (void)searchSuggest:(NSString *)keyword success:(void (^)(NSArray *words))success failure:(void (^)(NSError *error))failure;
+
+// 番茄热搜榜 -> @{@"word":..., @"hot":...} 数组
++ (void)hotSearch:(void (^)(NSArray *items))success failure:(void (^)(NSError *error))failure;
+
+// 书城推荐 -> @{@"rank":[书...], @"recommend":[书...]}
++ (void)homeRecommend:(void (^)(NSDictionary *sections))success failure:(void (^)(NSError *error))failure;
+
+// 排行榜书籍
++ (void)rankBooks:(void (^)(NSArray *books))success failure:(void (^)(NSError *error))failure;
+
+// 书籍详情原始 dict
++ (void)bookDetail:(NSString *)bid success:(void (^)(NSDictionary *info))success failure:(void (^)(NSError *error))failure;
+
+// 书籍评论 -> 字符串数组（每条含用户+内容）
++ (void)bookComments:(NSString *)bid success:(void (^)(NSArray *comments))success failure:(void (^)(NSError *error))failure;
+
+// 相关推荐书籍
++ (void)relatedBooks:(NSString *)bid success:(void (^)(NSArray *books))success failure:(void (^)(NSError *error))failure;
+
+// 账号：注册/登录 -> @{@"token":..., @"username":...}
++ (void)registerUser:(NSString *)uname password:(NSString *)pw
+             success:(void (^)(NSDictionary *user))success failure:(void (^)(NSError *error))failure;
++ (void)loginUser:(NSString *)uname password:(NSString *)pw
+          success:(void (^)(NSDictionary *user))success failure:(void (^)(NSError *error))failure;
+
+// 番茄真人音色列表 -> @{@"id":..., @"title":...} 数组
++ (void)tonesForBook:(NSString *)bid success:(void (^)(NSArray *tones))success failure:(void (^)(NSError *error))failure;
+
+// 听书音频直链（番茄原生音色，失败回退 edge-tts）-> @{@"url":..., @"source":...}
++ (void)audioForBook:(NSString *)bid chapter:(NSString *)iid tone:(NSString *)toneId
+             success:(void (^)(NSDictionary *audio))success failure:(void (^)(NSError *error))failure;
+
+// 把 search/recommend 里的条目统一抽成 book_data 字典
++ (NSDictionary *)bookDataFromItem:(id)item;
+
+// 缓存整本书（分批拉章节）
++ (void)fetchAllChapters:(NSString *)bid
+                progress:(void (^)(NSInteger done, NSInteger total))progress
+                 success:(void (^)(NSArray *chapters, NSString *title))success
+                 failure:(void (^)(NSError *error))failure;
+
+@end

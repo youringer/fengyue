@@ -1,0 +1,53 @@
+#import <Foundation/Foundation.h>
+
+@interface FYOfflineStore : NSObject
+
++ (NSString *)docsDir;
+
+// 是否已离线缓存某本书
++ (BOOL)hasOfflineBook:(NSString *)bid;
+// 缓存整本书（chapters: @{iid,title,content}）
++ (void)saveBook:(NSString *)bid title:(NSString *)title chapters:(NSArray *)chapters;
+// 读取某本书的章节
++ (NSArray *)chaptersOfBook:(NSString *)bid;
++ (NSString *)titleOfBook:(NSString *)bid;
++ (NSArray *)offlineBookIds;
++ (void)removeBook:(NSString *)bid;
+
+// 阅读进度
++ (void)setProgress:(NSString *)iid forBook:(NSString *)bid chapterTitle:(NSString *)t;
++ (NSString *)lastChapterOfBook:(NSString *)bid;
++ (NSString *)lastChapterTitleOfBook:(NSString *)bid;
+
+// 书架收藏（带封面/作者等元信息）
++ (NSArray *)favorites;
++ (void)addFavorite:(NSString *)bid name:(NSString *)name;
++ (void)addFavorite:(NSString *)bid info:(NSDictionary *)info;
++ (void)removeFavorite:(NSString *)bid;
++ (BOOL)isFavorite:(NSString *)bid;
++ (NSDictionary *)favoriteInfo:(NSString *)bid;
+
+// 阅读历史（最近 50 本，按时间倒序）
++ (NSArray *)history;
++ (void)addHistory:(NSString *)bid name:(NSString *)name chapter:(NSString *)chapterTitle;
++ (void)clearHistory;
+
+// 搜索历史
++ (NSArray *)searchHistory;
++ (void)addSearchHistory:(NSString *)keyword;
++ (void)clearSearchHistory;
+
+// 听书音色（记住用户上次选的番茄音色 id）
++ (NSString *)toneId;
++ (void)setToneId:(NSString *)tid;
+
+// 账号（token + 用户名）
++ (NSString *)userName;
++ (NSString *)authToken;
++ (void)saveUser:(NSString *)uname token:(NSString *)token;
++ (void)logout;
+
+// 统计：总缓存章节数
++ (NSInteger)totalCachedChapters;
+
+@end

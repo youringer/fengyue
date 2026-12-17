@@ -1,0 +1,324 @@
+#import "FYNetwork.h"
+
+static NSString *gBaseURL = @"http://novel.148368.xyz";
+
+@implementation FYNetwork
+
++ (NSString *)baseURL { return gBaseURL; }
++ (void)setBaseURL:(NSString *)url { if (url.length) gBaseURL = [url copy]; }
+
++ (NSString *)encode:(NSString *)s
+{
+    if (!s) return @"";
+    NSString *e = [s stringByAddingPercentEscapesUsingEncoding:NSUTF8StringEncoding];
+    e = [e stringByReplacingOccurrencesOfString:@"&" withString:@"%26"];
+    e = [e stringByReplacingOccurrencesOfString:@"=" withString:@"%3D"];
+    e = [e stringByReplacingOccurrencesOfString:@"+" withString:@"%2B"];
+    return e;
+}
+
++ (NSString *)queryString:(NSDictionary *)params
+{
+    NSMutableString *qs = [NSMutableString string];
+    NSUInteger i = 0;
+    for (NSString *k in params) {
+        id v = [params objectForKey:k];
+        [qs appendFormat:@"%@%@=%@", i++ ? @"&" : @"?", k, [self encode:[NSString stringWithFormat:@"%@", v]]];
+    }
+    return qs;
+}
+
++ (void)get:(NSString *)path params:(NSDictionary *)params
+    success:(void (^)(id json))success failure:(void (^)(NSError *error))failure
+{
+    NSString *full = [NSString stringWithFormat:@"%@%@%@", gBaseURL, path, [self queryString:params]];
+    NSURLRequest *req = [NSURLRequest requestWithURL:[NSURL URLWithString:full]
+                                        cachePolicy:NSURLRequestReloadIgnoringLocalCacheData
+                                    timeoutInterval:25];
+    [NSURLConnection sendAsynchronousRequest:req queue:[NSOperationQueue mainQueue]
+                           completionHandler:^(NSURLResponse *resp, NSData *data, NSError *err) {
+        if (err || !data) { if (failure) failure(err); return; }
+        id json = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
+        if (json) { if (success) success(json); }
+        else if (failure) failure([NSError errorWithDomain:@"FYNetwork" code:-1 userInfo:nil]);
+    }];
+}
+
++ (void)getData:(NSString *)path params:(NSDictionary *)params
+        success:(void (^)(id data))success failure:(void (^)(NSError *error))failure
+{
+    [self get:path params:params success:^(id json) {
+        NSDictionary *d = json;
+        if ([d isKindOfClass:[NSDictionary class]]) {
+            id code = [d objectForKey:@"code"];
+            if (code && ![code isEqual:@0] && ![code isEqual:@200]) {
+                if (failure) failure([NSError errorWithDomain:@"FYNetwork" code:[code intValue] userInfo:nil]);
+                return;
+            }
+            id data = [d objectForKey:@"data"];
+            if (success) success(data ?: d);
+        } else if (success) success(json);
+    } failure:failure];
+}
+
++ (NSDictionary *)bookDataFromItem:(id)item
+{
+    if (![item isKindOfClass:[NSDictionary class]]) return nil;
+    NSArray *bds = [item objectForKey:@"book_data"];
+    if (bds.count) return [bds objectAtIndex:0];
+    if ([item objectForKey:@"book_id"]) return item;
+    return nil;
+}
+
++ (void)search:(NSString *)keyword success:(void (^)(NSArray *))success failure:(void (^)(NSError *))failure
+{
+    [self get:@"/api/v1/search"
+       params:@{@"query": keyword, @"offset": @"0", @"tab_type": @"3", @"count": @"20"}
+      success:^(id json) {
+        NSArray *tabs = [json objectForKey:@"search_tabs"] ?: [[json objectForKey:@"data"] objectForKey:@"search_tabs"] ?: @[];
+        NSArray *books = @[];
+        for (NSDictionary *t in tabs) {
+            if ([[t objectForKey:@"title"] isEqualToString:@"书籍"] ||
+                [[NSString stringWithFormat:@"%@", [t objectForKey:@"tab_type"]] isEqualToString:@"3"]) {
+                books = [t objectForKey:@"data"] ?: @[];
+                break;
+            }
+        }
+        if (!books.count && tabs.count) books = [[tabs objectAtIndex:0] objectForKey:@"data"] ?: @[];
+        NSMutableArray *out = [NSMutableArray array];
+        for (id item in books) {
+            NSDictionary *b = [self bookDataFromItem:item];
+            if (b) [out addObject:b];
+        }
+        if (success) success(out);
+      }
+      failure:failure];
+}
+
++ (void)searchSuggest:(NSString *)keyword success:(void (^)(NSArray *))success failure:(void (^)(NSError *))failure
+{
+    [self getData:@"/api/v1/search/suggest" params:@{@"query": keyword} success:^(id data) {
+        NSMutableArray *out = [NSMutableArray array];
+        if ([data isKindOfClass:[NSArray class]]) {
+            for (id it in (NSArray *)data) {
+                NSString *w = [it isKindOfClass:[NSString class]] ? it : [it objectForKey:@"word"] ?: [it objectForKey:@"query"];
+                if (w.length) [out addObject:w];
+            }
+        } else if ([data isKindOfClass:[NSDictionary class]]) {
+            NSArray *ws = [data objectForKey:@"suggest_words"] ?: [data objectForKey:@"data"] ?: @[];
+            for (id it in ws) {
+                NSString *w = [it isKindOfClass:[NSString class]] ? it : [it objectForKey:@"word"];
+                if (w.length) [out addObject:w];
+            }
+        }
+        if (success) success(out);
+    } failure:failure];
+}
+
++ (void)hotSearch:(void (^)(NSArray *))success failure:(void (^)(NSError *))failure
+{
+    [self getData:@"/api/v1/search/hot" params:nil success:^(id data) {
+        NSMutableArray *out = [NSMutableArray array];
+        NSArray *cells = [data isKindOfClass:[NSArray class]] ? data : @[];
+        for (NSDictionary *cell in cells) {
+            NSArray *tags = [cell objectForKey:@"search_tag_data"] ?: @[];
+            for (NSDictionary *t in tags) {
+                NSString *w = [t objectForKey:@"word"] ?: [t objectForKey:@"query"];
+                if (!w.length) w = [t objectForKey:@"query"] ?: [t objectForKey:@"search_word"];
+                if (w.length) {
+                    [out addObject:@{@"word": w, @"hot": [t objectForKey:@"tag_attached"] ?: @""}];
+                }
+            }
+        }
+        if (success) success(out);
+    } failure:failure];
+}
+
++ (NSArray *)booksFromCells:(id)data
+{
+    NSMutableArray *out = [NSMutableArray array];
+    NSArray *tabItems = @[];
+    if ([data isKindOfClass:[NSDictionary class]]) {
+        NSDictionary *d = (NSDictionary *)data;
+        NSArray *tabs = [d objectForKey:@"tab_item"] ?: @[];
+        tabItems = tabs;
+    }
+    for (NSDictionary *tab in tabItems) {
+        NSArray *cells = [tab objectForKey:@"cell_data"] ?: @[];
+        for (NSDictionary *cell in cells) {
+            // 排行榜 cell：cell_data -> item -> book_data
+            NSArray *items = [cell objectForKey:@"cell_data"] ?: @[];
+            for (id it in items) {
+                NSDictionary *b = [self bookDataFromItem:it];
+                if (b && ![out containsObject:b]) [out addObject:b];
+            }
+        }
+        break; // 只取第一个 tab，避免重复
+    }
+    return out;
+}
+
++ (void)homeRecommend:(void (^)(NSDictionary *))success failure:(void (^)(NSError *))failure
+{
+    [self getData:@"/api/v1/recommend/homepage" params:nil success:^(id data) {
+        NSArray *tabItems = [data isKindOfClass:[NSDictionary class]] ? ([data objectForKey:@"tab_item"] ?: @[]) : @[];
+        NSMutableArray *rank = [NSMutableArray array], *rec = [NSMutableArray array];
+        NSArray *cells = tabItems.count ? [[tabItems objectAtIndex:0] objectForKey:@"cell_data"] ?: @[] : @[];
+        for (NSDictionary *cell in cells) {
+            NSString *name = [cell objectForKey:@"cell_name"] ?: @"";
+            NSArray *items = [cell objectForKey:@"cell_data"] ?: @[];
+            NSMutableArray *books = [NSMutableArray array];
+            for (id it in items) {
+                NSArray *inner = [it isKindOfClass:[NSDictionary class]] ? ([it objectForKey:@"cell_data"] ?: @[]) : @[];
+                if (inner.count) {
+                    for (id i2 in inner) { NSDictionary *b = [self bookDataFromItem:i2]; if (b) [books addObject:b]; }
+                } else {
+                    NSDictionary *b = [self bookDataFromItem:it]; if (b) [books addObject:b];
+                }
+            }
+            if ([name rangeOfString:@"排行"].location != NSNotFound) [rank addObjectsFromArray:books];
+            else if ([name rangeOfString:@"猜你喜欢"].location != NSNotFound ||
+                     [name rangeOfString:@":"].location != NSNotFound) [rec addObjectsFromArray:books];
+            else [rec addObjectsFromArray:books];
+        }
+        if (success) success(@{@"rank": rank, @"recommend": rec});
+    } failure:failure];
+}
+
++ (void)rankBooks:(void (^)(NSArray *))success failure:(void (^)(NSError *))failure
+{
+    // 复用首页排行榜区块
+    [self homeRecommend:^(NSDictionary *s) {
+        if (success) success([s objectForKey:@"rank"] ?: @[]);
+    } failure:failure];
+}
+
++ (void)bookDetail:(NSString *)bid success:(void (^)(NSDictionary *))success failure:(void (^)(NSError *))failure
+{
+    [self getData:[NSString stringWithFormat:@"/api/v1/books/%@", bid] params:nil success:^(id data) {
+        if (success) success([data isKindOfClass:[NSDictionary class]] ? data : @{});
+    } failure:failure];
+}
+
++ (void)bookComments:(NSString *)bid success:(void (^)(NSArray *))success failure:(void (^)(NSError *))failure
+{
+    [self getData:[NSString stringWithFormat:@"/api/v1/books/%@/comments", bid] params:nil success:^(id data) {
+        NSMutableArray *out = [NSMutableArray array];
+        NSArray *cs = [data isKindOfClass:[NSDictionary class]] ? ([data objectForKey:@"comment"] ?: @[]) : @[];
+        for (NSDictionary *c in cs) {
+            NSString *text = [c objectForKey:@"text"] ?: [c objectForKey:@"content"] ?: @"";
+            NSString *user = [c objectForKey:@"user_name"] ?: [c objectForKey:@"nickname"] ?: @"读者";
+            if (text.length) [out addObject:@{@"text": text, @"user": user}];
+        }
+        if (success) success(out);
+    } failure:failure];
+}
+
++ (void)relatedBooks:(NSString *)bid success:(void (^)(NSArray *))success failure:(void (^)(NSError *))failure
+{
+    [self getData:[NSString stringWithFormat:@"/api/v1/books/%@/related", bid] params:nil success:^(id data) {
+        NSMutableArray *out = [NSMutableArray array];
+        NSArray *arr = [data isKindOfClass:[NSArray class]] ? data : ([data isKindOfClass:[NSDictionary class]] ? ([data objectForKey:@"books"] ?: @[]) : @[]);
+        for (id it in arr) { NSDictionary *b = [self bookDataFromItem:it]; if (b) [out addObject:b]; }
+        if (success) success(out);
+    } failure:failure];
+}
+
++ (void)authPath:(NSString *)path uname:(NSString *)uname password:(NSString *)pw
+         success:(void (^)(NSDictionary *))success failure:(void (^)(NSError *))failure
+{
+    [self get:path params:@{@"username": uname ?: @"", @"password": pw ?: @""} success:^(id json) {
+        if (![json isKindOfClass:[NSDictionary class]]) {
+            if (failure) failure([NSError errorWithDomain:@"FYNetwork" code:-1 userInfo:nil]);
+            return;
+        }
+        NSString *code = [NSString stringWithFormat:@"%@", [json objectForKey:@"code"] ?: @"-1"];
+        if ([code isEqualToString:@"0"] && success) success(json);
+        else if (failure) failure([NSError errorWithDomain:@"FYNetwork" code:[code intValue]
+                                                 userInfo:@{NSLocalizedDescriptionKey: [json objectForKey:@"msg"] ?: @"操作失败"}]);
+    } failure:failure];
+}
++ (void)registerUser:(NSString *)uname password:(NSString *)pw
+             success:(void (^)(NSDictionary *))success failure:(void (^)(NSError *))failure
+{
+    [self authPath:@"/api/auth/register" uname:uname password:pw success:success failure:failure];
+}
++ (void)loginUser:(NSString *)uname password:(NSString *)pw
+          success:(void (^)(NSDictionary *))success failure:(void (^)(NSError *))failure
+{
+    [self authPath:@"/api/auth/login" uname:uname password:pw success:success failure:failure];
+}
+
++ (void)tonesForBook:(NSString *)bid success:(void (^)(NSArray *))success failure:(void (^)(NSError *))failure
+{
+    [self get:@"/api/tones" params:@{@"bid": bid} success:^(id json) {
+        NSArray *tones = [json isKindOfClass:[NSDictionary class]] ? [json objectForKey:@"tones"] : nil;
+        if (success) success(tones ?: @[]);
+    } failure:failure];
+}
+
++ (void)audioForBook:(NSString *)bid chapter:(NSString *)iid tone:(NSString *)toneId
+             success:(void (^)(NSDictionary *))success failure:(void (^)(NSError *))failure
+{
+    [self get:@"/api/tts" params:@{@"bid": bid, @"iid": iid, @"tone": toneId ?: @"4"} success:^(id json) {
+        if (![json isKindOfClass:[NSDictionary class]]) {
+            if (failure) failure([NSError errorWithDomain:@"FYNetwork" code:-2 userInfo:nil]);
+            return;
+        }
+        NSString *code = [NSString stringWithFormat:@"%@", [json objectForKey:@"code"] ?: @"-1"];
+        NSString *url = [json objectForKey:@"url"];
+        if ([code isEqualToString:@"0"] && url.length && success) success(json);
+        else if (failure) failure([NSError errorWithDomain:@"FYNetwork" code:[code intValue]
+                                                 userInfo:@{NSLocalizedDescriptionKey: [json objectForKey:@"msg"] ?: @"听书失败"}]);
+    } failure:failure];
+}
+
++ (void)fetchAllChapters:(NSString *)bid
+                progress:(void (^)(NSInteger, NSInteger))progress
+                 success:(void (^)(NSArray *, NSString *))success
+                 failure:(void (^)(NSError *))failure
+{
+    [self getData:[NSString stringWithFormat:@"/api/v1/books/%@", bid] params:nil
+      success:^(id infoJson) {
+        NSDictionary *info = [infoJson isKindOfClass:[NSDictionary class]] ? infoJson : @{};
+        NSString *title = [info objectForKey:@"title"] ?: [info objectForKey:@"book_name"] ?: @"未知";
+        [self getData:[NSString stringWithFormat:@"/api/v1/books/%@/directory", bid] params:nil
+          success:^(id dirJson) {
+            NSArray *items = [dirJson isKindOfClass:[NSDictionary class]] ? ([dirJson objectForKey:@"item_data_list"] ?: @[]) : @[];
+            NSMutableArray *ids = [NSMutableArray array];
+            for (NSDictionary *it in items) {
+                id iid = [it objectForKey:@"item_id"];
+                if (iid) [ids addObject:[NSString stringWithFormat:@"%@", iid]];
+            }
+            if (progress) progress(0, (NSInteger)ids.count);
+            NSMutableArray *all = [NSMutableArray array];
+            __block NSUInteger idx = 0;
+            __block void (^nextBatch)(void);
+            nextBatch = [^{
+                if (idx >= ids.count) { if (success) success(all, title); return; }
+                NSUInteger end = MIN(idx + 80, ids.count);
+                NSArray *batch = [ids subarrayWithRange:NSMakeRange(idx, end - idx)];
+                NSString *joined = [batch componentsJoinedByString:@","];
+                [self get:@"/api/v1/chapters/full" params:@{@"book_id": bid, @"item_ids": joined}
+                  success:^(id j) {
+                    NSDictionary *infos = [j objectForKey:@"item_infos"] ?: @{};
+                    for (NSString *cid in batch) {
+                        NSDictionary *c = [infos objectForKey:cid] ?: @{};
+                        [all addObject:@{@"iid": cid,
+                                         @"title": [c objectForKey:@"title"] ?: @"未命名",
+                                         @"content": [c objectForKey:@"content"] ?: @""}];
+                    }
+                    idx = end;
+                    if (progress) progress((NSInteger)idx, (NSInteger)ids.count);
+                    nextBatch();
+                  }
+                  failure:^(NSError *e) { if (failure) failure(e); }];
+            } copy];
+            nextBatch();
+          }
+          failure:failure];
+      }
+      failure:failure];
+}
+
+@end

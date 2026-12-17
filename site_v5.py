@@ -24,13 +24,33 @@ BASE = os.path.dirname(os.path.abspath(__file__))
 DL_DIR = os.path.join(BASE, 'downloads')
 AUDIO_DIR = os.path.join(BASE, 'audio')
 USERS_FILE = os.path.join(BASE, 'users.json')
+SESSIONS_FILE = os.path.join(BASE, 'sessions.json')  # 持久化登录态，服务重启不退登
 os.makedirs(DL_DIR, exist_ok=True)
 os.makedirs(AUDIO_DIR, exist_ok=True)
 VOICES = {'xiaoxiao': 'zh-CN-XiaoxiaoNeural', 'yunxi': 'zh-CN-YunxiNeural',
           'xiaoyi': 'zh-CN-XiaoyiNeural'}
 JOBS = {}
 JLOCK = threading.Lock()
-SESSIONS = {}  # token -> username
+
+
+def _load_sessions():
+    try:
+        with open(SESSIONS_FILE, encoding='utf-8') as f:
+            return json.load(f)
+    except Exception:
+        return {}
+
+
+def save_sessions():
+    """登录态落盘：服务重启后 cookie 仍有效，避免莫名退登。"""
+    try:
+        with open(SESSIONS_FILE, 'w', encoding='utf-8') as f:
+            json.dump(SESSIONS, f, ensure_ascii=False)
+    except Exception:
+        pass
+
+
+SESSIONS = _load_sessions()  # token -> username（从文件恢复）
 
 TOKEN = os.environ.get('FENGYUE_API_TOKEN', '')
 if not TOKEN:
@@ -225,8 +245,9 @@ header h1{font-size:20px;font-weight:800;letter-spacing:3px;}
 .searchbox input{-webkit-box-flex:1;min-width:0;border:0;outline:none;background:transparent;
  font-size:15px;padding:7px 0;color:#262522;-webkit-appearance:none;border-radius:0;}
 .searchbox input::-webkit-input-placeholder{color:#BDB2A7;}
-.searchbox .s-go{-webkit-appearance:none;border:0;background:#EF5038;color:#fff;font-size:14px;
- font-weight:bold;padding:8px 17px;border-radius:16px;}
+.searchbox .s-go{-webkit-appearance:none;-webkit-box-flex:0;flex:0 0 auto;width:auto;
+ border:0;background:#EF5038;color:#fff;font-size:14px;
+ font-weight:bold;padding:8px 17px;border-radius:16px;line-height:normal;}
 /* 二级频道横滑 */
 .channels{white-space:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;margin:4px 0 6px;
  padding-bottom:4px;font-size:0;}
@@ -596,19 +617,43 @@ def build_download(bid):
         ename = safe + '.epub'
         make_epub(title, chapters, os.path.join(DL_DIR, ename))
         with JLOCK:
-            job.update(status='done', file=fname, epub=ename, size=os.path.getsize(os.path.join(DL_DIR, fname)))
+            job.update(status='done', file=fname, epub=ename, chapters=len(chapters),
+                       size=os.path.getsize(os.path.join(DL_DIR, fname)))
     except Exception as e:
         with JLOCK:
             job.update(status='error', error=str(e)[:200])
 
 
-def download_page(bid, user='', pc=False):
+def download_page(bid, user='', pc=False, rebuild=False):
     with JLOCK:
         job = JOBS.get(str(bid))
         if not job:
             job = {'status': 'queued', 'done': 0, 'total': 0, 'title': '准备中'}
             JOBS[str(bid)] = job
         status = dict(job)
+    # 强制重新导出：清掉内存 job + 删除磁盘旧文件，从头生成（修复"再次导出还是原文件"）
+    if rebuild:
+        with JLOCK:
+            JOBS[str(bid)] = {'status': 'queued', 'done': 0, 'total': 0, 'title': '重新导出中'}
+        old = status.get('file') or ''
+        olde = status.get('epub') or ''
+        for nm in (old, olde):
+            if nm:
+                try:
+                    p = os.path.join(DL_DIR, nm)
+                    if os.path.isfile(p): os.remove(p)
+                except Exception:
+                    pass
+        # 也删除按书名生成的旧文件（build_download 用 safe_name(title)）
+        try:
+            ti = status.get('title') or ''
+            if ti:
+                for ext in ('.epub', '.txt'):
+                    p = os.path.join(DL_DIR, safe_name(ti) + ext)
+                    if os.path.isfile(p): os.remove(p)
+        except Exception:
+            pass
+        status = dict(JOBS[str(bid)])
     f = status.get('file')
     if f and not os.path.isfile(os.path.join(DL_DIR, f)):
         with JLOCK:
@@ -619,10 +664,13 @@ def download_page(bid, user='', pc=False):
     if status['status'] == 'done' and status.get('file'):
         q = urllib.parse.quote(status['file'])
         eq = urllib.parse.quote(status.get('epub', ''))
-        body = (f'<div class="art"><h2>{html.escape(status["title"])}</h2></div>'
+        nch = status.get('chapters', '')
+        chinfo = f' · {nch} 章' if nch else ''
+        body = (f'<div class="art"><h2>{html.escape(status["title"])}{chinfo}</h2></div>'
                 f'<a class="nav" href="/dl/{eq}" style="background:#D9412A">下载 EPUB（图书 App 打开）</a>'
                 f'<a class="nav" href="/dl/{q}">下载 TXT</a>'
-                f'<a class="nav" href="/book/{bid}" style="background:#8A6A52">返回目录</a>')
+                f'<a class="nav" href="/download/{bid}?rebuild=1" style="background:#8A6A52">🔄 重新导出（章节修复）</a>'
+                f'<a class="nav" href="/book/{bid}">返回目录</a>')
     elif status['status'] == 'error':
         body = f'<div class="empty">下载失败：{html.escape(status.get("error", ""))}</div>'
     else:
@@ -718,9 +766,11 @@ def home(user='', pc=False):
     cards = ''.join(feed_card_html(b) for b in first['books'])
     off = first['next_offset']
     more = first['has_more']
-    search_box = ('<div class="searchbox"><span class="s-ico">🔍</span>'
-                  '<input type="text" id="fq" placeholder="搜索书名 / 作者" autocapitalize="off">'
-                  '<a class="s-go" href="javascript:;" onclick="doFeedSearch()">搜索</a></div>')
+    # 用原生 form：iOS6 上 Enter 键与按钮点击均可提交（div+a onclick 在 iOS6 常失效）
+    search_box = ('<form class="searchbox" action="/search" method="get">'
+                  '<span class="s-ico">🔍</span>'
+                  '<input type="text" name="q" id="fq" placeholder="搜索书名 / 作者" autocapitalize="off">'
+                  '<input type="submit" class="s-go" value="搜索"></form>')
     body = (search_box
             + f'<div class="channels" id="channels">{chips}</div>'
             + f'<div id="feedList" data-ch="推荐" data-off="{off}">{cards}</div>'
@@ -1033,6 +1083,7 @@ def app_page(user=''):
     ])
     g_install = ''.join([
         _mrow('/install', '📱', '安装枫阅 IPA', 'iPhone / iPad 原生版'),
+        _mrow('/installqq', '💬', '安装 QQ 第三方客户端', 'OneBot / neronet 登录 QQ'),
         _mrow('/installremote', '🔗', '远程安装 IPA', '粘贴直链一键装'),
         _mrow('/browsers', '🌐', 'iOS6 浏览器', 'PP 浏览器 / Mercury'),
     ])
@@ -1094,6 +1145,20 @@ class Handler(BaseHTTPRequestHandler):
             return False
         return not mobile and 'mobile' not in ua
 
+    def _base_url(self):
+        """根据请求 Host 生成绝对 URL 前缀，供 itms-services 使用（iOS 要求绝对地址）。"""
+        host = self.headers.get('Host', '')
+        proto = self.headers.get('X-Forwarded-Proto', '')
+        if proto:
+            scheme = proto.split(',')[0].strip()
+        elif '148368' in host:
+            scheme = 'https'
+        else:
+            scheme = 'http'
+        if not host:
+            host = '127.0.0.1:8091'
+        return f'{scheme}://{host}'
+
     def resp(self, body, ctype='text/html; charset=utf-8', code=200, headers=None):
         data = body.encode('utf-8') if isinstance(body, str) else body
         self.send_response(code)
@@ -1128,6 +1193,7 @@ class Handler(BaseHTTPRequestHandler):
                 save_users(users)
                 token = secrets.token_urlsafe(24)
                 SESSIONS[token] = uname
+                save_sessions()
                 self.resp(home(user=uname, pc=pc), headers={
                     'Set-Cookie': f'fy_sess={token}; Path=/; Max-Age=2592000'})
             elif path == '/login':
@@ -1135,6 +1201,7 @@ class Handler(BaseHTTPRequestHandler):
                 if rec and pw_hash(pw, rec['salt']) == rec['hash']:
                     token = secrets.token_urlsafe(24)
                     SESSIONS[token] = uname
+                    save_sessions()
                     self.resp(home(user=uname, pc=pc), headers={
                         'Set-Cookie': f'fy_sess={token}; Path=/; Max-Age=2592000'})
                 else:
@@ -1149,6 +1216,7 @@ class Handler(BaseHTTPRequestHandler):
         path, qs = u.path, urllib.parse.parse_qs(u.query)
         user = current_user(self)
         pc = self.is_pc()
+        base = self._base_url()  # itms-services 安装链接需要绝对 URL
         try:
             if path == '/api/auth/register':
                 # 原生 App 注册：?username=&password= -> {code,token,username}
@@ -1165,6 +1233,7 @@ class Handler(BaseHTTPRequestHandler):
                     save_users(users)
                     token = secrets.token_urlsafe(24)
                     SESSIONS[token] = uname
+                    save_sessions()
                     self.resp(json.dumps({'code': 0, 'token': token, 'username': uname}), ctype='application/json; charset=utf-8')
             elif path == '/api/auth/login':
                 # 原生 App 登录：?username=&password= -> {code,token,username}
@@ -1174,6 +1243,7 @@ class Handler(BaseHTTPRequestHandler):
                 if rec and pw_hash(pw, rec['salt']) == rec['hash']:
                     token = secrets.token_urlsafe(24)
                     SESSIONS[token] = uname
+                    save_sessions()
                     self.resp(json.dumps({'code': 0, 'token': token, 'username': uname}), ctype='application/json; charset=utf-8')
                 else:
                     self.resp(json.dumps({'code': -1, 'msg': '用户名或密码错误'}), ctype='application/json; charset=utf-8')
@@ -1333,7 +1403,7 @@ class Handler(BaseHTTPRequestHandler):
                         self.wfile.write(c)
                         rem -= len(c)
             elif path.startswith('/download/'):
-                self.resp(download_page(path.split('/')[2], user, pc))
+                self.resp(download_page(path.split('/')[2], user, pc, rebuild=('rebuild' in qs)))
             elif path.startswith('/dl/'):
                 name = urllib.parse.unquote(path[4:])
                 if '/' in name or '\\' in name or not name.lower().endswith(('.txt', '.epub', '.ipa')):
@@ -1415,14 +1485,27 @@ class Handler(BaseHTTPRequestHandler):
                     '小说数据后端基于开源项目 fanqie-lite-api 搭建，前端与客户端为原生开发。',
                     '仅供个人学习阅读使用。'], user, pc))
             elif path == '/install':
-                self.resp(install_page(user, pc))
+                self.resp(install_page(user, pc, base))
             elif path == '/installremote':
-                self.resp(install_remote_page(user, pc))
+                self.resp(install_remote_page(user, pc, base))
+            elif path == '/installqq':
+                self.resp(install_qq_page(user, pc, base))
             elif path == '/browsers':
-                self.resp(browsers_page(user, pc))
+                self.resp(browsers_page(user, pc, base))
             elif path == '/manifest.plist':
                 ipa_url = qs.get('url', ['/ipa/Fengyue-v0.3.0.ipa'])[0]
+                if ipa_url.startswith('/'):
+                    ipa_url = base + ipa_url
                 self.resp(manifest_plist(ipa_url), ctype='application/xml; charset=utf-8')
+            elif path == '/manifestqq.plist':
+                ipa_url = qs.get('url', ['/ipa/QQClient-v0.1.0.ipa'])[0]
+                if ipa_url.startswith('/'):
+                    ipa_url = base + ipa_url
+                self.resp(manifest_plist(ipa_url,
+                    bundle_id='com.fengyue.qqclient',
+                    bundle_version='0.1.0',
+                    title='Fengyue QQ'),
+                    ctype='application/xml; charset=utf-8')
             elif path == '/healthz':
                 self.resp('ok', 'text/plain; charset=utf-8')
             else:
@@ -1434,11 +1517,12 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
-def install_page(user='', pc=False):
+def install_page(user='', pc=False, base=''):
     """IPA 安装页：类 88ipa 一键安装，iOS 通过 itms-services 协议下载安装。"""
     ipa_url = '/ipa/Fengyue-v0.3.0.ipa'
-    plist_url = '/manifest.plist?url=' + urllib.parse.quote(ipa_url)
-    install_link = f'itms-services://?action=download-manifest&url={urllib.parse.quote(plist_url)}'
+    # iOS itms-services 要求 plist 与 IPA 均为绝对 URL
+    plist_url = base + '/manifest.plist?url=' + urllib.parse.quote(base + ipa_url, safe='')
+    install_link = f'itms-services://?action=download-manifest&url={urllib.parse.quote(plist_url, safe="")}'
     direct_link = ipa_url
     desktop_link = '/dl/FinkReader-1.0.1-x64.Setup.exe'
     body = ('<div class="art">'
@@ -1468,7 +1552,37 @@ def install_page(user='', pc=False):
     return page('安装 IPA - 枫阅', body, tab='app', user=user, pc=pc)
 
 
-def manifest_plist(ipa_url):
+def install_qq_page(user='', pc=False, base=''):
+    """QQ 第三方 IPA 客户端安装页：基于 OneBot / neronet，应用内账号密码登录。"""
+    ipa_url = '/ipa/QQClient-v0.1.0.ipa'
+    # iOS itms-services 要求 plist 与 IPA 均为绝对 URL
+    plist_url = base + '/manifestqq.plist?url=' + urllib.parse.quote(base + ipa_url, safe='')
+    install_link = f'itms-services://?action=download-manifest&url={urllib.parse.quote(plist_url, safe="")}'
+    direct_link = ipa_url
+    body = ('<div class="art">'
+            '<h2>QQ 第三方客户端安装</h2>'
+            '<div class="meta">Fengyue QQ · v0.1.0 · armv7 · iOS 6.0+</div>'
+            f'<a class="nav pc-btn red" href="{install_link}" style="display:block;width:220px;margin:16px auto;text-align:center;">📱 一键安装 QQ IPA（iPhone/iPad）</a>'
+            f'<a class="nav pc-btn gray" href="{direct_link}" style="display:block;width:220px;margin:0 auto;text-align:center;">⬇️ 直接下载 IPA 文件</a>'
+            '<div class="tip" style="margin-top:14px;">'
+            '<b>使用说明：</b>'
+            '<ol style="text-align:left;display:inline-block;text-align:left;">'
+            '<li>点击「一键安装 QQ IPA」，弹出时点「安装」。</li>'
+            '<li>打开应用，填写 neronet 地址（localhost:3001）、OneBot Token、QQ 帐号与密码，点「连接并登录 QQ」。</li>'
+            '<li>登录成功后，在「联系人」查看好友与群聊列表，点击进入「消息」页收发消息（支持 CQ 码）。</li>'
+            '<li>iPhone 4s（iOS 6/9）越狱后，用 AppSync + iFunBox/iTools 也可手动拖入安装。</li>'
+            '</ol>'
+            '<div style="margin-top:8px;">'
+            f'<a class="nav pc-btn gray" href="/">返回首页</a>'
+            '</div></div>')
+    if pc:
+        body = (f'<h2 class="pc-head">QQ 第三方客户端安装</h2>'
+                f'<div class="pc-art">{body}</div>')
+        return pc_page('安装 QQ 客户端 - 枫阅', body, 'app', user)
+    return page('安装 QQ 客户端 - 枫阅', body, tab='app', user=user, pc=pc)
+
+
+def manifest_plist(ipa_url, bundle_id='com.fengyue.reader', bundle_version='0.3.0', title='枫阅'):
     """itms-services manifest.plist，供 iOS 一键安装读取。"""
     return f'''<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -1486,10 +1600,10 @@ def manifest_plist(ipa_url):
 			</array>
 			<key>metadata</key>
 			<dict>
-				<key>bundle-identifier</key><string>com.fengyue.reader</string>
-				<key>bundle-version</key><string>0.3.0</string>
+				<key>bundle-identifier</key><string>{bundle_id}</string>
+				<key>bundle-version</key><string>{bundle_version}</string>
 				<key>kind</key><string>software</string>
-				<key>title</key><string>枫阅</string>
+				<key>title</key><string>{title}</string>
 			</dict>
 		</dict>
 	</array>
@@ -1497,7 +1611,7 @@ def manifest_plist(ipa_url):
 </plist>'''
 
 
-def install_remote_page(user='', pc=False):
+def install_remote_page(user='', pc=False, base=''):
     """远程安装 IPA：给出任意 IPA 安装地址即可快捷安装。"""
     body = ('<div class="art">'
             '<h2>远程安装 IPA</h2>'
@@ -1522,7 +1636,9 @@ def install_remote_page(user='', pc=False):
             'function installRemote(){'
             'var u=document.getElementById("remoteUrl").value.trim();'
             'if(!u){alert("请先输入 IPA 地址");return;}'
-            'var plist="/manifest.plist?url="+encodeURIComponent(u);'
+            f'var base={json.dumps(base)};'
+            'if(u.charAt(0)==="/")u=base+u;'
+            'var plist=base+"/manifest.plist?url="+encodeURIComponent(u);'
             'var itms="itms-services://?action=download-manifest&url="+encodeURIComponent(plist);'
             'var box=document.getElementById("remoteResult");'
             'box.style.display="block";'
@@ -1536,18 +1652,18 @@ def install_remote_page(user='', pc=False):
     return page('远程安装 IPA - 枫阅', body, tab='app', user=user, pc=pc)
 
 
-def itms_link(ipa_url):
-    """把 IPA 直链转为 itms-services 一键安装链接。"""
-    plist_url = '/manifest.plist?url=' + urllib.parse.quote(ipa_url)
-    return 'itms-services://?action=download-manifest&url=' + urllib.parse.quote(plist_url)
+def itms_link(ipa_url, base=''):
+    """把 IPA 直链转为 itms-services 一键安装链接（plist 用绝对 URL）。"""
+    plist_url = base + '/manifest.plist?url=' + urllib.parse.quote(ipa_url)
+    return 'itms-services://?action=download-manifest&url=' + urllib.parse.quote(plist_url, safe='')
 
 
-def browsers_page(user='', pc=False):
+def browsers_page(user='', pc=False, base=''):
     """iOS 6 版本浏览器下载（内置 pp浏览器、mercury浏览器 IPA 在线安装）。"""
     pp_ipa = 'http://apt.25pp.com/ppbrowser/ppbrowser.ipa'
     mercury_ipa = 'https://archive.org/download/Mercury_Web_Browser_Pro___The_most_advanced_browser_for_iPad_and_iPhone_5.0.3_ios_3.0/Mercury_Web_Browser_Pro___The_most_advanced_browser_for_iPad_and_iPhone_5.0.3_ios_3.0.ipa'
-    pp_install = itms_link(pp_ipa)
-    mercury_install = itms_link(mercury_ipa)
+    pp_install = itms_link(pp_ipa, base)
+    mercury_install = itms_link(mercury_ipa, base)
     body = ('<div class="art">'
             '<h2>iOS 6 浏览器</h2>'
             '<div class="meta">适用于 iPhone 4s（iOS 6/9）的经典浏览器 · 支持 itms-services 一键安装</div>'

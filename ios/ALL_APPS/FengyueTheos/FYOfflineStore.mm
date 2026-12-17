@@ -1,0 +1,302 @@
+#import "FYOfflineStore.h"
+
+@implementation FYOfflineStore
+
++ (NSString *)docsDir
+{
+    static NSString *dir = nil;
+    if (!dir) {
+        dir = [NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES) objectAtIndex:0];
+        dir = [[dir stringByAppendingPathComponent:@"fybooks"] retain];
+        [[NSFileManager defaultManager] createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:nil];
+    }
+    return dir;
+}
+
++ (NSString *)dirForBook:(NSString *)bid
+{
+    NSString *d = [[self docsDir] stringByAppendingPathComponent:bid];
+    [[NSFileManager defaultManager] createDirectoryAtPath:d withIntermediateDirectories:YES attributes:nil error:nil];
+    return d;
+}
+
++ (NSString *)metaPathForBook:(NSString *)bid
+{
+    return [[self dirForBook:bid] stringByAppendingPathComponent:@"meta.plist"];
+}
+
++ (BOOL)hasOfflineBook:(NSString *)bid
+{
+    return [[NSFileManager defaultManager] fileExistsAtPath:[self metaPathForBook:bid]];
+}
+
++ (void)saveBook:(NSString *)bid title:(NSString *)title chapters:(NSArray *)chapters
+{
+    NSString *dir = [self dirForBook:bid];
+    NSMutableArray *index = [NSMutableArray array];
+    for (NSDictionary *c in chapters) {
+        NSString *iid = [c objectForKey:@"iid"] ?: @"";
+        NSString *fn = [iid stringByAppendingPathExtension:@"txt"];
+        NSString *content = [c objectForKey:@"content"] ?: @"";
+        [content writeToFile:[dir stringByAppendingPathComponent:fn] atomically:YES encoding:NSUTF8StringEncoding error:nil];
+        [index addObject:@{@"iid": iid,
+                           @"title": [c objectForKey:@"title"] ?: @"未命名",
+                           @"file": fn}];
+    }
+    NSMutableDictionary *meta = [NSMutableDictionary dictionary];
+    [meta setObject:title ?: @"未知" forKey:@"title"];
+    [meta setObject:index forKey:@"chapters"];
+    [meta writeToFile:[self metaPathForBook:bid] atomically:YES];
+}
+
++ (NSArray *)chaptersOfBook:(NSString *)bid
+{
+    NSDictionary *meta = [NSDictionary dictionaryWithContentsOfFile:[self metaPathForBook:bid]];
+    NSMutableArray *out = [NSMutableArray array];
+    for (NSDictionary *e in ([meta objectForKey:@"chapters"] ?: @[])) {
+        NSString *path = [[self dirForBook:bid] stringByAppendingPathComponent:[e objectForKey:@"file"]];
+        NSString *content = [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:nil] ?: @"";
+        [out addObject:@{@"iid": [e objectForKey:@"iid"], @"title": [e objectForKey:@"title"], @"content": content}];
+    }
+    return out;
+}
+
++ (NSString *)titleOfBook:(NSString *)bid
+{
+    NSDictionary *meta = [NSDictionary dictionaryWithContentsOfFile:[self metaPathForBook:bid]];
+    return [meta objectForKey:@"title"] ?: @"未知";
+}
+
++ (NSArray *)offlineBookIds
+{
+    NSMutableArray *out = [NSMutableArray array];
+    NSArray *all = [[NSFileManager defaultManager] contentsOfDirectoryAtPath:[self docsDir] error:nil];
+    for (NSString *d in all) {
+        if ([self hasOfflineBook:d]) [out addObject:d];
+    }
+    return out;
+}
+
++ (void)removeBook:(NSString *)bid
+{
+    [[NSFileManager defaultManager] removeItemAtPath:[self dirForBook:bid] error:nil];
+}
+
+#pragma mark - 阅读进度
++ (NSString *)progressKey { return @"fy_progress_v1"; }
+
++ (void)setProgress:(NSString *)iid forBook:(NSString *)bid chapterTitle:(NSString *)t
+{
+    NSMutableDictionary *p = [NSMutableDictionary dictionaryWithDictionary:
+                              [[NSUserDefaults standardUserDefaults] dictionaryForKey:[self progressKey]]];
+    [p setObject:@{@"iid": iid ?: @"", @"title": t ?: @"", @"at": [NSNumber numberWithDouble:[[NSDate date] timeIntervalSince1970]]} forKey:bid];
+    [[NSUserDefaults standardUserDefaults] setObject:p forKey:[self progressKey]];
+    [[NSUserDefaults standardUserDefaults] synchronize];
+}
+
++ (NSDictionary *)progressOfBook:(NSString *)bid
+{
+    NSDictionary *p = [[NSUserDefaults standardUserDefaults] dictionaryForKey:[self progressKey]];
+    return [p objectForKey:bid] ?: @{};
+}
+
++ (NSString *)lastChapterOfBook:(NSString *)bid
+{
+    return [[self progressOfBook:bid] objectForKey:@"iid"];
+}
+
++ (NSString *)lastChapterTitleOfBook:(NSString *)bid
+{
+    return [[self progressOfBook:bid] objectForKey:@"title"];
+}
+
+#pragma mark - 书架
++ (NSString *)favKey { return @"fy_favs_v1"; }
+
++ (NSArray *)favorites
+{
+    return [[NSUserDefaults standardUserDefaults] arrayForKey:[self favKey]] ?: @[];
+}
+
++ (void)addFavorite:(NSString *)bid name:(NSString *)name
+{
+    NSMutableArray *f = [NSMutableArray arrayWithArray:[self favorites]];
+    for (NSDictionary *d in f) {
+        if ([[d objectForKey:@"bid"] isEqualToString:bid]) return;
+    }
+    [f addObject:@{@"bid": bid, @"name": name ?: @"未知"}];
+    [[NSUserDefaults standardUserDefaults] setObject:f forKey:[self favKey]];
+    [[NSUserDefaults standardUserDefaults] synchronize];
+}
+
++ (void)removeFavorite:(NSString *)bid
+{
+    NSMutableArray *f = [NSMutableArray array];
+    for (NSDictionary *d in [self favorites]) {
+        if (![[d objectForKey:@"bid"] isEqualToString:bid]) [f addObject:d];
+    }
+    [[NSUserDefaults standardUserDefaults] setObject:f forKey:[self favKey]];
+    [[NSUserDefaults standardUserDefaults] synchronize];
+}
+
++ (BOOL)isFavorite:(NSString *)bid
+{
+    for (NSDictionary *d in [self favorites]) {
+        if ([[d objectForKey:@"bid"] isEqualToString:bid]) return YES;
+    }
+    return NO;
+}
+
+// 把 JSON 值规整为 NSUserDefaults 可接受的属性列表类型（NSNull/字典/数组一律剔除）
+static id FYPlistSafe(id v)
+{
+    if (!v || v == [NSNull null]) return nil;
+    if ([v isKindOfClass:[NSString class]]) return v;
+    if ([v isKindOfClass:[NSNumber class]]) return v;
+    if ([v isKindOfClass:[NSDictionary class]]) {
+        NSMutableDictionary *o = [NSMutableDictionary dictionary];
+        for (id k in (NSDictionary *)v) {
+            if (![k isKindOfClass:[NSString class]]) continue;
+            id s = FYPlistSafe([v objectForKey:k]);
+            if (s) [o setObject:s forKey:k];
+        }
+        return o;
+    }
+    if ([v isKindOfClass:[NSArray class]]) {
+        NSMutableArray *o = [NSMutableArray array];
+        for (id item in (NSArray *)v) {
+            id s = FYPlistSafe(item);
+            if (s) [o addObject:s];
+        }
+        return o;
+    }
+    return nil;  // NSDate/NSData 等其它类型不入库
+}
+
++ (void)addFavorite:(NSString *)bid info:(NSDictionary *)info
+{
+    NSMutableArray *f = [NSMutableArray arrayWithArray:[self favorites]];
+    NSMutableArray *clean = [NSMutableArray array];
+    for (NSDictionary *d in f) {
+        if (![[d objectForKey:@"bid"] isEqualToString:bid]) [clean addObject:d];
+    }
+    // 只保留可安全写入 NSUserDefaults 的字段，避免 NSNull 导致 setObject 失败（加入书架无反应）
+    NSMutableDictionary *e = [NSMutableDictionary dictionary];
+    NSArray *keys = info ? [info allKeys] : @[];
+    for (id k in keys) {
+        if (![k isKindOfClass:[NSString class]]) continue;
+        id s = FYPlistSafe([info objectForKey:k]);
+        if (s) [e setObject:s forKey:k];
+    }
+    [e setObject:bid ?: @"" forKey:@"bid"];
+    NSString *nm = [e objectForKey:@"name"];
+    if (![nm isKindOfClass:[NSString class]] || !nm.length) [e setObject:@"未知" forKey:@"name"];
+    [clean addObject:e];
+    [[NSUserDefaults standardUserDefaults] setObject:clean forKey:[self favKey]];
+    [[NSUserDefaults standardUserDefaults] synchronize];
+}
+
++ (NSDictionary *)favoriteInfo:(NSString *)bid
+{
+    for (NSDictionary *d in [self favorites]) {
+        if ([[d objectForKey:@"bid"] isEqualToString:bid]) return d;
+    }
+    return nil;
+}
+
+#pragma mark - 阅读历史
++ (NSString *)historyKey { return @"fy_history_v1"; }
++ (NSArray *)history
+{
+    return [[NSUserDefaults standardUserDefaults] arrayForKey:[self historyKey]] ?: @[];
+}
++ (void)addHistory:(NSString *)bid name:(NSString *)name chapter:(NSString *)chapterTitle
+{
+    if (!bid.length) return;
+    NSMutableArray *h = [NSMutableArray arrayWithArray:[self history]];
+    NSMutableArray *clean = [NSMutableArray array];
+    for (NSDictionary *d in h) {
+        if (![[d objectForKey:@"bid"] isEqualToString:bid]) [clean addObject:d];
+    }
+    [clean insertObject:@{@"bid": bid, @"name": name ?: @"未知",
+                          @"chapter": chapterTitle ?: @"",
+                          @"at": [NSNumber numberWithDouble:[[NSDate date] timeIntervalSince1970]]} atIndex:0];
+    while (clean.count > 50) [clean removeLastObject];
+    [[NSUserDefaults standardUserDefaults] setObject:clean forKey:[self historyKey]];
+    [[NSUserDefaults standardUserDefaults] synchronize];
+}
++ (void)clearHistory
+{
+    [[NSUserDefaults standardUserDefaults] removeObjectForKey:[self historyKey]];
+    [[NSUserDefaults standardUserDefaults] synchronize];
+}
+
+#pragma mark - 搜索历史
++ (NSString *)searchHistoryKey { return @"fy_search_history_v1"; }
++ (NSArray *)searchHistory
+{
+    return [[NSUserDefaults standardUserDefaults] arrayForKey:[self searchHistoryKey]] ?: @[];
+}
++ (void)addSearchHistory:(NSString *)keyword
+{
+    if (!keyword.length) return;
+    NSMutableArray *h = [NSMutableArray arrayWithArray:[self searchHistory]];
+    [h removeObject:keyword];
+    [h insertObject:keyword atIndex:0];
+    while (h.count > 20) [h removeLastObject];
+    [[NSUserDefaults standardUserDefaults] setObject:h forKey:[self searchHistoryKey]];
+    [[NSUserDefaults standardUserDefaults] synchronize];
+}
++ (void)clearSearchHistory
+{
+    [[NSUserDefaults standardUserDefaults] removeObjectForKey:[self searchHistoryKey]];
+    [[NSUserDefaults standardUserDefaults] synchronize];
+}
+
+#pragma mark - 音色
++ (NSString *)toneId
+{
+    NSString *t = [[NSUserDefaults standardUserDefaults] stringForKey:@"fy_tone_id"];
+    return t.length ? t : @"4";
+}
++ (void)setToneId:(NSString *)tid
+{
+    [[NSUserDefaults standardUserDefaults] setObject:tid ?: @"4" forKey:@"fy_tone_id"];
+    [[NSUserDefaults standardUserDefaults] synchronize];
+}
+
+#pragma mark - 账号
++ (NSString *)userName
+{
+    return [[NSUserDefaults standardUserDefaults] stringForKey:@"fy_user"] ?: @"";
+}
++ (NSString *)authToken
+{
+    return [[NSUserDefaults standardUserDefaults] stringForKey:@"fy_token"] ?: @"";
+}
++ (void)saveUser:(NSString *)uname token:(NSString *)token
+{
+    NSUserDefaults *d = [NSUserDefaults standardUserDefaults];
+    if (uname.length) [d setObject:uname forKey:@"fy_user"];
+    if (token.length) [d setObject:token forKey:@"fy_token"];
+    [d synchronize];
+}
++ (void)logout
+{
+    NSUserDefaults *d = [NSUserDefaults standardUserDefaults];
+    [d removeObjectForKey:@"fy_user"];
+    [d removeObjectForKey:@"fy_token"];
+    [d synchronize];
+}
+
++ (NSInteger)totalCachedChapters
+{
+    NSInteger n = 0;
+    for (NSString *bid in [self offlineBookIds]) {
+        NSDictionary *meta = [NSDictionary dictionaryWithContentsOfFile:[self metaPathForBook:bid]];
+        n += ((NSArray *)[meta objectForKey:@"chapters"] ?: @[]).count;
+    }
+    return n;
+}
+
+@end

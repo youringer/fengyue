@@ -147,6 +147,32 @@
     return NO;
 }
 
+// 把 JSON 值规整为 NSUserDefaults 可接受的属性列表类型（NSNull/字典/数组一律剔除）
+static id FYPlistSafe(id v)
+{
+    if (!v || v == [NSNull null]) return nil;
+    if ([v isKindOfClass:[NSString class]]) return v;
+    if ([v isKindOfClass:[NSNumber class]]) return v;
+    if ([v isKindOfClass:[NSDictionary class]]) {
+        NSMutableDictionary *o = [NSMutableDictionary dictionary];
+        for (id k in (NSDictionary *)v) {
+            if (![k isKindOfClass:[NSString class]]) continue;
+            id s = FYPlistSafe([v objectForKey:k]);
+            if (s) [o setObject:s forKey:k];
+        }
+        return o;
+    }
+    if ([v isKindOfClass:[NSArray class]]) {
+        NSMutableArray *o = [NSMutableArray array];
+        for (id item in (NSArray *)v) {
+            id s = FYPlistSafe(item);
+            if (s) [o addObject:s];
+        }
+        return o;
+    }
+    return nil;  // NSDate/NSData 等其它类型不入库
+}
+
 + (void)addFavorite:(NSString *)bid info:(NSDictionary *)info
 {
     NSMutableArray *f = [NSMutableArray arrayWithArray:[self favorites]];
@@ -154,9 +180,17 @@
     for (NSDictionary *d in f) {
         if (![[d objectForKey:@"bid"] isEqualToString:bid]) [clean addObject:d];
     }
-    NSMutableDictionary *e = [NSMutableDictionary dictionaryWithDictionary:info ?: @{}];
+    // 只保留可安全写入 NSUserDefaults 的字段，避免 NSNull 导致 setObject 失败（加入书架无反应）
+    NSMutableDictionary *e = [NSMutableDictionary dictionary];
+    NSArray *keys = info ? [info allKeys] : @[];
+    for (id k in keys) {
+        if (![k isKindOfClass:[NSString class]]) continue;
+        id s = FYPlistSafe([info objectForKey:k]);
+        if (s) [e setObject:s forKey:k];
+    }
     [e setObject:bid ?: @"" forKey:@"bid"];
-    if (![e objectForKey:@"name"]) [e setObject:@"未知" forKey:@"name"];
+    NSString *nm = [e objectForKey:@"name"];
+    if (![nm isKindOfClass:[NSString class]] || !nm.length) [e setObject:@"未知" forKey:@"name"];
     [clean addObject:e];
     [[NSUserDefaults standardUserDefaults] setObject:clean forKey:[self favKey]];
     [[NSUserDefaults standardUserDefaults] synchronize];
