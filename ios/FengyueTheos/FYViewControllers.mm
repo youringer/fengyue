@@ -1,4 +1,9 @@
 #import "FYViewControllers.h"
+#import <QuartzCore/QuartzCore.h>
+// iOS6 SDK 兼容：SelectionStyleDefault 是 iOS7 才引入，iOS6 用 Blue 代替
+#ifndef UITableViewCellSelectionStyleDefault
+#define UITableViewCellSelectionStyleDefault UITableViewCellSelectionStyleBlue
+#endif
 #import "FYNetwork.h"
 #import "FYOfflineStore.h"
 #import "FYReaderVC.h"
@@ -7,6 +12,10 @@
 
 static UIColor *FYAccent(void) { return [FYTheme accent]; }
 static UIColor *FYPaper(void) { return [FYTheme canvas]; }
+
+@interface FYBookDetailVC ()
+- (void)openChapterFallback:(NSInteger)row;
+@end
 
 // ===== 书城 =====
 @implementation FYBookStoreVC
@@ -220,8 +229,10 @@ static UIColor *FYPaper(void) { return [FYTheme canvas]; }
 {
     NSArray *_results;
     NSArray *_hotWords;
+    NSArray *_suggestWords;   // 联想词独立存放，不污染热搜榜
     UISearchBar *_sb;
     BOOL _searching;
+    BOOL _suggesting;         // 正在展示联想词
 }
 - (id)init
 {
@@ -231,6 +242,7 @@ static UIColor *FYPaper(void) { return [FYTheme canvas]; }
         // 搜索作为书城内 push 页面，不占底部 tab
         _results = [[NSArray alloc] init];
         _hotWords = [[NSArray alloc] init];
+        _suggestWords = [[NSArray alloc] init];
     }
     return self;
 }
@@ -260,6 +272,7 @@ static UIColor *FYPaper(void) { return [FYTheme canvas]; }
     [sb resignFirstResponder];
     if (!sb.text.length) return;
     _searching = YES;
+    _suggesting = NO;
     [FYOfflineStore addSearchHistory:sb.text];
     [FYNetwork search:sb.text success:^(NSArray *books) {
         [_results release]; _results = [books copy];
@@ -268,17 +281,25 @@ static UIColor *FYPaper(void) { return [FYTheme canvas]; }
 }
 - (void)searchBar:(UISearchBar *)sb textDidChange:(NSString *)text
 {
-    if (text.length < 2) return;
+    if (_searching) return;
+    if (text.length < 2) {
+        // 输入清空/不足两字：恢复真实热搜榜
+        if (_suggesting) { _suggesting = NO; [self.tableView reloadData]; }
+        return;
+    }
     [FYNetwork searchSuggest:text success:^(NSArray *words) {
-        if (!words.count) return;
-        [_hotWords release]; _hotWords = [words copy];
+        if (_searching) return;
+        [_suggestWords release]; _suggestWords = [words copy];
+        _suggesting = YES;
         [self.tableView reloadData];
     } failure:^(NSError *e) { }];
 }
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tv { return _searching ? 1 : 1; }
 - (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s
 {
-    return _searching ? (NSInteger)_results.count : (NSInteger)_hotWords.count + 1;
+    if (_searching) return (NSInteger)_results.count;
+    NSInteger n = _suggesting ? (NSInteger)_suggestWords.count : (NSInteger)_hotWords.count;
+    return n + 1;
 }
 - (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip
 {
@@ -288,13 +309,14 @@ static UIColor *FYPaper(void) { return [FYTheme canvas]; }
         if (!c) c = [[[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:idn] autorelease];
         c.accessoryType = UITableViewCellAccessoryNone;
         if (ip.row == 0) {
-            c.textLabel.text = @"🕒 搜索历史（点词可搜）";
+            c.textLabel.text = _suggesting ? @"联想词（点词可搜）" : @"🕒 搜索历史（点词可搜）";
             c.textLabel.font = [UIFont boldSystemFontOfSize:13];
             c.textLabel.textColor = [FYTheme inkSub];
         } else {
-            NSDictionary *w = [_hotWords objectAtIndex:ip.row - 1];
+            NSArray *src = _suggesting ? _suggestWords : _hotWords;
+            id w = ip.row - 1 < (NSInteger)src.count ? [src objectAtIndex:ip.row - 1] : nil;
             NSString *word = [w isKindOfClass:[NSString class]] ? w : [w objectForKey:@"word"];
-            NSString *hot = [w isKindOfClass:[NSDictionary class]] ? [w objectForKey:@"hot"] : @"";
+            NSString *hot = ([w isKindOfClass:[NSDictionary class]] && !_suggesting) ? [w objectForKey:@"hot"] : @"";
             c.textLabel.text = hot.length ? [NSString stringWithFormat:@"%ld. %@  %@", (long)ip.row, word, hot]
                                           : [NSString stringWithFormat:@"%ld. %@", (long)ip.row, word];
             c.textLabel.font = [UIFont systemFontOfSize:15];
@@ -329,7 +351,8 @@ static UIColor *FYPaper(void) { return [FYTheme canvas]; }
             [s showInView:self.view];
             return;
         }
-        NSDictionary *w = [_hotWords objectAtIndex:ip.row - 1];
+        NSArray *src = _suggesting ? _suggestWords : _hotWords;
+        id w = ip.row - 1 < (NSInteger)src.count ? [src objectAtIndex:ip.row - 1] : nil;
         NSString *word = [w isKindOfClass:[NSString class]] ? w : [w objectForKey:@"word"];
         if (word.length) { _sb.text = word; [self searchBarSearchButtonClicked:_sb]; }
         return;
@@ -353,7 +376,7 @@ static UIColor *FYPaper(void) { return [FYTheme canvas]; }
         }
     }
 }
-- (void)dealloc { [_results release]; [_hotWords release]; [_sb release]; [super dealloc]; }
+- (void)dealloc { [_results release]; [_hotWords release]; [_suggestWords release]; [_sb release]; [super dealloc]; }
 @end
 
 // ===== 书架 =====
@@ -758,7 +781,20 @@ static UIColor *FYPaper(void) { return [FYTheme canvas]; }
 }
 - (void)openChapter:(NSInteger)row
 {
-    NSDictionary *it = [_items objectAtIndex:row];
+    // 在线阅读改为拉全书章节数组：这样阅读器可连续翻章，不再只读一章
+    [FYNetwork fetchAllChapters:_bid progress:nil success:^(NSArray *chs, NSString *title) {
+        if (!chs.count) { [self openChapterFallback:row]; return; }
+        NSInteger target = row < (NSInteger)chs.count ? row : 0;
+        FYReaderVC *r = [[FYReaderVC alloc] initWithBookId:_bid chapters:chs index:target offline:NO];
+        [self.navigationController pushViewController:r animated:YES];
+        [r release];
+    } failure:^(NSError *e) { [self openChapterFallback:row]; }];
+}
+
+// 拉全书失败时的回退：只拉当前一章（保证仍能阅读）
+- (void)openChapterFallback:(NSInteger)row
+{
+    NSDictionary *it = row < (NSInteger)_items.count ? [_items objectAtIndex:row] : nil;
     NSString *iid = [NSString stringWithFormat:@"%@", [it objectForKey:@"item_id"] ?: @""];
     NSString *ctitle = [it objectForKey:@"title"] ?: @"正文";
     [FYNetwork getData:@"/api/v1/chapters/full" params:@{@"book_id": _bid, @"item_ids": iid}
@@ -897,7 +933,8 @@ static UIColor *FYPaper(void) { return [FYTheme canvas]; }
     NSString *_bid;
     NSString *_iid;
     NSArray *_tones;
-    NSInteger _sleepSeconds;
+    NSInteger _sleepSeconds;      // 剩余秒数（倒计时用）
+    NSInteger _sleepMinutes;      // 用户设定的分钟数（用于“已开启”标记）
     NSTimer *_sleepTimer;
 }
 - (id)initWithBookId:(NSString *)bid chapter:(NSString *)iid
@@ -951,10 +988,10 @@ static UIColor *FYPaper(void) { return [FYTheme canvas]; }
         c.selectionStyle = UITableViewCellSelectionStyleDefault;
         c.textLabel.textColor = [FYTheme ink];
         c.detailTextLabel.textColor = [FYTheme inkSub];
-        if (ip.row == 0) { c.textLabel.text = @"15 分钟后关闭"; c.detailTextLabel.text = _sleepSeconds == 15 ? @"已开启" : @""; }
-        else if (ip.row == 1) { c.textLabel.text = @"30 分钟后关闭"; c.detailTextLabel.text = _sleepSeconds == 30 ? @"已开启" : @""; }
-        else if (ip.row == 2) { c.textLabel.text = @"60 分钟后关闭"; c.detailTextLabel.text = _sleepSeconds == 60 ? @"已开启" : @""; }
-        else { c.textLabel.text = @"关闭定时"; c.detailTextLabel.text = _sleepSeconds == 0 ? @"（当前未开启）" : @"点击关闭"; }
+        if (ip.row == 0) { c.textLabel.text = @"15 分钟后关闭"; c.detailTextLabel.text = _sleepMinutes == 15 ? @"已开启" : @""; }
+        else if (ip.row == 1) { c.textLabel.text = @"30 分钟后关闭"; c.detailTextLabel.text = _sleepMinutes == 30 ? @"已开启" : @""; }
+        else if (ip.row == 2) { c.textLabel.text = @"60 分钟后关闭"; c.detailTextLabel.text = _sleepMinutes == 60 ? @"已开启" : @""; }
+        else { c.textLabel.text = @"关闭定时"; c.detailTextLabel.text = _sleepMinutes == 0 ? @"（当前未开启）" : @"点击关闭"; }
         return c;
     }
     static NSString *idn = @"tonecell";
@@ -975,12 +1012,12 @@ static UIColor *FYPaper(void) { return [FYTheme canvas]; }
     if (ip.section != 0) {
         if (ip.section == 2) {
             [self stopSleepTimer];
-            if (ip.row == 0) _sleepSeconds = 15;
-            else if (ip.row == 1) _sleepSeconds = 30;
-            else if (ip.row == 2) _sleepSeconds = 60;
-            else _sleepSeconds = 0;
+            if (ip.row == 0) _sleepMinutes = 15;
+            else if (ip.row == 1) _sleepMinutes = 30;
+            else if (ip.row == 2) _sleepMinutes = 60;
+            else _sleepMinutes = 0;
+            _sleepSeconds = _sleepMinutes * 60;  // 分钟换算为秒
             if (_sleepSeconds > 0) {
-                __block FYToneVC *weakSelf = self;
                 _sleepTimer = [NSTimer scheduledTimerWithTimeInterval:1 target:self selector:@selector(sleepTick:) userInfo:nil repeats:YES];
             }
             [tv reloadData];
@@ -1008,6 +1045,7 @@ static UIColor *FYPaper(void) { return [FYTheme canvas]; }
     _sleepSeconds--;
     if (_sleepSeconds <= 0) {
         [self stopSleepTimer];
+        _sleepMinutes = 0;  // 清除“已开启”标记
         // 关闭音频：返回首页/锁屏即可中断播放（iOS6 无法直接杀掉 Safari 音频）
         UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"定时已到" message:@"听书已自动停止，祝您好梦" delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
         [a show]; [a release];

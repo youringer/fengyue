@@ -1,4 +1,5 @@
 #import "FYBookCell.h"
+#import <QuartzCore/QuartzCore.h>
 #import "FYTheme.h"
 
 @implementation FYBookCell

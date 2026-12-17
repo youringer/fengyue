@@ -196,8 +196,13 @@
     }
     [_paragraphs release];
     _paragraphs = [ps copy];
-    ((UILabel *)[self.view viewWithTag:10]).text = [c objectForKey:@"title"] ?: @"正文";
-    [FYOfflineStore setProgress:[c objectForKey:@"iid"] forBook:_bid chapterTitle:[c objectForKey:@"title"]];
+    NSString *ct = [c objectForKey:@"title"] ?: @"正文";
+    ((UILabel *)[self.view viewWithTag:10]).text = ct;
+    [FYOfflineStore setProgress:[c objectForKey:@"iid"] forBook:_bid chapterTitle:ct];
+    // 翻章同步更新阅读历史的章节标题（bug #6：原来只记首次进入的章节）
+    NSString *bname = [FYOfflineStore favoriteInfo:_bid] ? [[FYOfflineStore favoriteInfo:_bid] objectForKey:@"name"] : nil;
+    if (!bname.length) bname = [FYOfflineStore titleOfBook:_bid];
+    [FYOfflineStore addHistory:_bid name:bname ?: @"未知书" chapter:ct];
     [self renderPage];
 }
 
@@ -230,6 +235,7 @@
         self.view.backgroundColor = [self pageBackground];
         [self renderPage];
     } else if (s.tag == 2 && b == 0) {
+        if (_progressAlert) { [_progressAlert release]; _progressAlert = nil; }  // 防止重复缓存泄漏
         _progressAlert = [[UIAlertView alloc] initWithTitle:@"正在缓存" message:@"0/0 章" delegate:nil cancelButtonTitle:nil otherButtonTitles:nil];
         [_progressAlert show];
         [FYNetwork fetchAllChapters:_bid
@@ -237,11 +243,13 @@
             [_progressAlert setMessage:[NSString stringWithFormat:@"%d/%d 章", (int)done, (int)total]];
         } success:^(NSArray *chapters, NSString *title) {
             [_progressAlert dismissWithClickedButtonIndex:0 animated:YES];
+            [_progressAlert release]; _progressAlert = nil;
             [FYOfflineStore saveBook:_bid title:title chapters:chapters];
             UIAlertView *a = [[[UIAlertView alloc] initWithTitle:@"缓存完成" message:[NSString stringWithFormat:@"《%@》共 %lu 章，断网也可阅读", title, (unsigned long)chapters.count] delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil] autorelease];
             [a show];
         } failure:^(NSError *e) {
             [_progressAlert dismissWithClickedButtonIndex:0 animated:YES];
+            [_progressAlert release]; _progressAlert = nil;
             UIAlertView *a = [[[UIAlertView alloc] initWithTitle:@"缓存失败" message:[e localizedDescription] delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil] autorelease];
             [a show];
         }];
