@@ -3,8 +3,6 @@ name: Build QQ Client IPA
 on:
   push:
     branches: [main]
-    paths:
-      - 'ios/QQClient/**'
   workflow_dispatch:
 
 permissions:
