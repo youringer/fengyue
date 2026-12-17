@@ -18,18 +18,37 @@ jobs:
 
       - name: Install ldid (for code signing)
         run: |
-          set -e
+          LDID_READY=0
           if which ldid >/dev/null 2>&1; then
             echo "ldid already installed: $(ldid -V)"
+            LDID_READY=1
           else
-            echo "Installing ldid via brew..."
-            brew install ldid || {
-              echo "brew install ldid failed, downloading binary directly..."
-              LDID_URL="https://v4.gh-proxy.org/https://github.com/icyer/ldid/releases/download/v1.5.2/ldid"
-              curl -L -o /usr/local/bin/ldid "$LDID_URL" && chmod +x /usr/local/bin/ldid
-            }
+            echo "Trying brew install ldid..."
+            brew install ldid 2>&1 | tail -20 || true
+            if which ldid >/dev/null 2>&1; then
+              echo "ldid installed via brew: $(ldid -V)"
+              LDID_READY=1
+            else
+              echo "brew install ldid failed, trying direct download..."
+              curl -L --fail -o /usr/local/bin/ldid \
+                "https://v4.gh-proxy.org/https://github.com/icyer/ldid/releases/download/v1.5.2/ldid-macos-x86_64" \
+                || curl -L --fail -o /usr/local/bin/ldid \
+                "https://v4.gh-proxy.org/https://github.com/icyer/ldid/releases/download/v1.5.2/ldid-macos-arm64" \
+                || true
+              if [ -f /usr/local/bin/ldid ]; then
+                chmod +x /usr/local/bin/ldid
+                if /usr/local/bin/ldid -V >/dev/null 2>&1; then
+                  echo "ldid downloaded OK: $(/usr/local/bin/ldid -V)"
+                  LDID_READY=1
+                fi
+              fi
+            fi
           fi
-          which ldid && ldid -V || { echo "ldid missing"; exit 1; }
+          if [ "$LDID_READY" = "1" ]; then
+            echo "ldid ready for signing"
+          else
+            echo "WARNING: ldid not available, will skip code signing (unsigned IPA)"
+          fi
 
       - name: Verify Xcode SDK
         run: |
@@ -70,9 +89,13 @@ jobs:
       - name: Sign executable with ldid
         run: |
           cd ios/FengyueTheos
-          echo "Signing Fengyue with ldid"
-          ldid -S Fengyue || { echo "ERROR: ldid signing failed"; exit 1; }
-          ls -la Fengyue
+          if command -v ldid >/dev/null 2>&1; then
+            echo "Signing Fengyue with ldid"
+            ldid -S Fengyue || { echo "ERROR: ldid signing failed"; exit 1; }
+            ls -la Fengyue
+          else
+            echo "WARNING: ldid not available, skipping code signing (unsigned IPA)"
+          fi
 
       - name: Package IPA
         run: |
