@@ -52,7 +52,10 @@ jobs:
           export THEOS=$HOME/theos
           cd ios/FengyueTheos
           export SDKVERSION=9.3
-          make DEBUG=0 2>&1 || { echo "ERROR: make failed"; exit 1; }
+          echo "=== Makefile 内容 ==="
+          cat Makefile
+          echo "=== 开始构建 ==="
+          make V=1 THEOS_DEVICE_IP= 2>&1 || { echo "ERROR: make failed"; exit 1; }
           echo "=== 查找生成的 .app (全局搜索) ==="
           find . -name 'Fengyue.app' -type d 2>/dev/null || true
           find "$THEOS" -name 'Fengyue.app' -type d 2>/dev/null || true
