@@ -16,29 +16,43 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Install Theos
+      - name: Install dependencies (ldid)
         run: |
-          bash -c "$(curl -fsSL https://gh-proxy.org/https://raw.githubusercontent.com/theos/theos/master/bin/install-theos)"
-          echo "THEOS=$HOME/theos" >> $GITHUB_ENV
-          test -f "$HOME/theos/makefiles/common.mk" && echo "theos installed OK" || { echo "theos install FAILED"; exit 1; }
+          brew install ldid || true
+          which ldid && ldid -V || { echo "ldid missing"; exit 1; }
+
+      - name: Install Theos (manual clone, bypass api.github.com)
+        run: |
+          export THEOS=$HOME/theos
+          echo "THEOS=$THEOS" >> $GITHUB_ENV
+          rm -rf "$THEOS"
+          git clone --depth 1 https://gh-proxy.org/https://github.com/theos/theos.git "$THEOS"
+          test -f "$THEOS/makefiles/common.mk" && echo "theos cloned OK" || { echo "theos clone FAILED"; exit 1; }
 
       - name: Install iOS 9.3 SDK (for iPhone 4s armv7)
         run: |
-          mkdir -p "$HOME/theos/sdks"
+          export THEOS=$HOME/theos
+          mkdir -p "$THEOS/sdks"
           git clone --depth 1 https://gh-proxy.org/https://github.com/theos/sdks.git /tmp/sdks
-          cp -r /tmp/sdks/iPhoneOS9.3.sdk "$HOME/theos/sdks/"
-          test -d "$HOME/theos/sdks/iPhoneOS9.3.sdk" && echo "SDK OK" || { echo "SDK missing"; exit 1; }
+          cp -r /tmp/sdks/iPhoneOS9.3.sdk "$THEOS/sdks/"
+          test -d "$THEOS/sdks/iPhoneOS9.3.sdk" && echo "SDK OK" || { echo "SDK missing"; exit 1; }
 
       - name: Verify Build Tools
         run: |
+          export THEOS=$HOME/theos
           echo "THEOS=$THEOS"
-          ls -la "$THEOS/bin/ldid" && echo "ldid found" || { echo "ldid missing"; exit 1; }
-          which clang++ && clang++ --version | head -3 || { echo "clang++ missing"; exit 1; }
+          echo "=== ldid ==="
+          which ldid && ldid -V
+          echo "=== clang++ ==="
+          which clang++ && clang++ --version | head -3
+          echo "=== Theos makefiles ==="
+          ls "$THEOS/makefiles/common.mk" && echo "common.mk OK"
 
       - name: Build .app with Theos
         run: |
+          export THEOS=$HOME/theos
           cd ios/FengyueTheos
-          make DEBUG=0 2>&1 || { echo "ERROR: make failed"; exit 1; }
+          make build DEBUG=0 2>&1 || { echo "ERROR: make build failed"; exit 1; }
           echo "=== 查找生成的 .app ==="
           find . -name 'Fengyue.app' -type d 2>/dev/null || true
           APP_DIR=$(find . -name 'Fengyue.app' -type d 2>/dev/null | head -1)
@@ -52,8 +66,9 @@ jobs:
 
       - name: Sign executable with ldid
         run: |
+          export THEOS=$HOME/theos
           echo "Signing $APP_DIR/Fengyue"
-          "$THEOS/bin/ldid" -S "$APP_DIR/Fengyue" || { echo "ERROR: ldid signing failed"; exit 1; }
+          ldid -S "$APP_DIR/Fengyue" || { echo "ERROR: ldid signing failed"; exit 1; }
           ls -la "$APP_DIR/"
 
       - name: Package IPA
