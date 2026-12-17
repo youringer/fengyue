@@ -12,6 +12,8 @@
 
 static UIColor *FYAccent(void) { return [FYTheme accent]; }
 static UIColor *FYPaper(void) { return [FYTheme canvas]; }
+// 安全取字符串：?: 对 NSNull 无效，这里显式按类型过滤，避免向 NSNull 发送 length 等消息崩溃
+static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString class]] ? v : (def ?: @""); }
 
 @interface FYBookDetailVC ()
 - (void)openChapterFallback:(NSInteger)row;
@@ -179,11 +181,11 @@ static UIColor *FYPaper(void) { return [FYTheme canvas]; }
 }
 - (void)fillCell:(FYBookCell *)c book:(NSDictionary *)b index:(NSInteger)i
 {
-    NSString *nm = [b objectForKey:@"book_name"] ?: @"未知";
-    NSString *author = [b objectForKey:@"author"] ?: @"";
-    NSString *words = [b objectForKey:@"word_number"] ?: @"";
-    NSString *score = [b objectForKey:@"score"] ?: @"";
-    NSString *read = [b objectForKey:@"read_cnt_text"] ?: @"";
+    NSString *nm = FYStr([b objectForKey:@"book_name"], @"未知");
+    NSString *author = FYStr([b objectForKey:@"author"], @"");
+    NSString *words = FYStr([b objectForKey:@"word_number"], @"");
+    NSString *score = FYStr([b objectForKey:@"score"], @"");
+    NSString *read = FYStr([b objectForKey:@"read_cnt_text"], @"");
     NSString *sub = [NSString stringWithFormat:@"%@ · %@字%@%@", author, words,
                      score.length ? [NSString stringWithFormat:@" · %@分", score] : @"",
                      read.length ? [NSString stringWithFormat:@" · %@", read] : @""];
@@ -330,8 +332,8 @@ static UIColor *FYPaper(void) { return [FYTheme canvas]; }
     FYBookCell *c = (FYBookCell *)[tv dequeueReusableCellWithIdentifier:idn];
     if (!c) c = [[[FYBookCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:idn] autorelease];
     NSDictionary *b = [_results objectAtIndex:ip.row];
-    NSString *nm = [b objectForKey:@"book_name"] ?: @"";
-    NSString *sub = [NSString stringWithFormat:@"%@ · %@字", [b objectForKey:@"author"] ?: @"", [b objectForKey:@"word_number"] ?: @""];
+    NSString *nm = FYStr([b objectForKey:@"book_name"], @"");
+    NSString *sub = [NSString stringWithFormat:@"%@ · %@字", FYStr([b objectForKey:@"author"], @""), FYStr([b objectForKey:@"word_number"], @"")];
     [c setName:nm author:sub index:ip.row progress:@"点击进入目录 →"];
     return c;
 }
@@ -412,8 +414,8 @@ static UIColor *FYPaper(void) { return [FYTheme canvas]; }
     FYBookCell *c = (FYBookCell *)[tv dequeueReusableCellWithIdentifier:idn];
     if (!c) c = [[[FYBookCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:idn] autorelease];
     NSDictionary *f = [_favs objectAtIndex:ip.row];
-    NSString *bid = [f objectForKey:@"bid"];
-    NSString *name = [f objectForKey:@"name"];
+    NSString *bid = FYStr([f objectForKey:@"bid"], @"");
+    NSString *name = FYStr([f objectForKey:@"name"], @"未知");
     BOOL off = [_offline containsObject:bid];
     NSString *last = [FYOfflineStore lastChapterTitleOfBook:bid];
     NSString *prog = off
@@ -874,8 +876,8 @@ static UIColor *FYPaper(void) { return [FYTheme canvas]; }
     FYBookCell *c = (FYBookCell *)[tv dequeueReusableCellWithIdentifier:idn];
     if (!c) c = [[[FYBookCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:idn] autorelease];
     NSDictionary *h = [_items objectAtIndex:ip.row];
-    NSString *prog = [h objectForKey:@"chapter"] ?: @"继续阅读";
-    [c setName:[h objectForKey:@"name"] ?: @"未知" author:@"" index:ip.row progress:prog];
+    NSString *prog = FYStr([h objectForKey:@"chapter"], @"继续阅读");
+    [c setName:FYStr([h objectForKey:@"name"], @"未知") author:@"" index:ip.row progress:prog];
     return c;
 }
 - (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip
@@ -1094,9 +1096,9 @@ static UIColor *FYPaper(void) { return [FYTheme canvas]; }
     FYBookCell *c = (FYBookCell *)[tv dequeueReusableCellWithIdentifier:idn];
     if (!c) c = [[[FYBookCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:idn] autorelease];
     NSDictionary *b = [_books objectAtIndex:ip.row];
-    NSString *score = [b objectForKey:@"score"] ?: @"";
-    [c setName:[b objectForKey:@"book_name"] ?: @"未知"
-       author:[NSString stringWithFormat:@"No.%ld · %@%@", (long)ip.row + 1, [b objectForKey:@"author"] ?: @"", score.length ? [NSString stringWithFormat:@" · %@分", score] : @""]
+    NSString *score = FYStr([b objectForKey:@"score"], @"");
+    [c setName:FYStr([b objectForKey:@"book_name"], @"未知")
+       author:[NSString stringWithFormat:@"No.%ld · %@%@", (long)ip.row + 1, FYStr([b objectForKey:@"author"], @""), score.length ? [NSString stringWithFormat:@" · %@分", score] : @""]
        index:ip.row progress:@"点击进入 →"];
     return c;
 }

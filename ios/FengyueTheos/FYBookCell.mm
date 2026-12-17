@@ -53,9 +53,11 @@
 }
 - (void)setName:(NSString *)name author:(NSString *)author index:(NSInteger)index progress:(NSString *)progress
 {
-    _nameL.text = name ?: @"未知";
+    NSString *safeName = [name isKindOfClass:[NSString class]] ? name : @"未知";
+    NSString *safeAuthor = [author isKindOfClass:[NSString class]] ? author : @"";
+    _nameL.text = safeName;
     _nameL.textColor = [FYTheme ink];
-    _authorL.text = author ?: @"";
+    _authorL.text = safeAuthor;
     _authorL.textColor = [FYTheme inkSub];
     _progressL.text = [NSString stringWithFormat:@"  %@", progress ?: @""];
     _progressL.textColor = [FYTheme accent];
