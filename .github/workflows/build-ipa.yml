@@ -18,57 +18,55 @@ jobs:
 
       - name: Install Theos
         run: |
-          unset THEOS_SDKS
-          bash -c "$(curl -fsSL https://gh-proxy.org/https://raw.githubusercontent.com/theos/theos/master/bin/install-theos)" || true
+          bash -c "$(curl -fsSL https://gh-proxy.org/https://raw.githubusercontent.com/theos/theos/master/bin/install-theos)"
           echo "THEOS=$HOME/theos" >> $GITHUB_ENV
           test -f "$HOME/theos/makefiles/common.mk" && echo "theos installed OK" || { echo "theos install FAILED"; exit 1; }
 
       - name: Install iOS 9.3 SDK (for iPhone 4s armv7)
         run: |
           mkdir -p "$HOME/theos/sdks"
-          git clone --depth 1 https://gh-proxy.org/https://github.com/theos/sdks.git /tmp/sdks || true
-          cp -r /tmp/sdks/iPhoneOS9.3.sdk "$HOME/theos/sdks/" 2>/dev/null || echo "SDK copy failed"
-          ls "$HOME/theos/sdks/" 2>/dev/null || echo "no sdks dir"
+          git clone --depth 1 https://gh-proxy.org/https://github.com/theos/sdks.git /tmp/sdks
+          cp -r /tmp/sdks/iPhoneOS9.3.sdk "$HOME/theos/sdks/"
+          test -d "$HOME/theos/sdks/iPhoneOS9.3.sdk" && echo "SDK OK" || { echo "SDK missing"; exit 1; }
 
-      - name: Build IPA (Theos make + manual package)
+      - name: Verify Build Tools
         run: |
-          set -e
-          set -x
-          echo "=== Environment ==="
-          echo "HOME=$HOME"
           echo "THEOS=$THEOS"
-          echo "THEOS_MAKE_PATH=$THEOS_MAKE_PATH"
-          ls -la "$THEOS" 2>/dev/null || echo "theos dir not found"
+          ls -la "$THEOS/bin/ldid" && echo "ldid found" || { echo "ldid missing"; exit 1; }
+          which clang++ && clang++ --version | head -3 || { echo "clang++ missing"; exit 1; }
 
-          SDK="$HOME/theos/sdks/iPhoneOS9.3.sdk"
-          echo "SDK=$SDK"
-          ls -la "$SDK" 2>/dev/null || echo "SDK dir not found"
-
+      - name: Build .app with Theos
+        run: |
           cd ios/FengyueTheos
-          echo "=== Source files ==="
-          ls -la *.mm *.h 2>/dev/null
-          ls -la Resources/ 2>/dev/null
-
-          # 使用 Theos make 构建 .app（先编译，不打包 deb）
-          make THEOS_DEVICE_IP=127.0.0.1 DEBUG=0 2>&1 || { echo "ERROR: make failed"; exit 1; }
-
+          make DEBUG=0 2>&1 || { echo "ERROR: make failed"; exit 1; }
           echo "=== 查找生成的 .app ==="
+          find . -name 'Fengyue.app' -type d 2>/dev/null || true
           APP_DIR=$(find . -name 'Fengyue.app' -type d 2>/dev/null | head -1)
           echo "APP_DIR=$APP_DIR"
-          test -d "$APP_DIR" || { echo "ERROR: Fengyue.app not found"; ls -laR .theos/ 2>/dev/null || true; exit 1; }
+          if [ -z "$APP_DIR" ] || [ ! -d "$APP_DIR" ]; then
+            echo "ERROR: Fengyue.app not found"
+            ls -laR .theos/ 2>/dev/null || true
+            exit 1
+          fi
+          echo "APP_DIR=$APP_DIR" >> $GITHUB_ENV
 
-          echo "=== .app 内容 ==="
+      - name: Sign executable with ldid
+        run: |
+          echo "Signing $APP_DIR/Fengyue"
+          "$THEOS/bin/ldid" -S "$APP_DIR/Fengyue" || { echo "ERROR: ldid signing failed"; exit 1; }
           ls -la "$APP_DIR/"
 
-          echo "=== 手动打包 IPA ==="
+      - name: Package IPA
+        run: |
           rm -rf Payload && mkdir -p Payload/Fengyue.app
           cp -R "$APP_DIR/"* Payload/Fengyue.app/
-          cp Resources/Info.plist Payload/Fengyue.app/Info.plist 2>/dev/null || true
+          cp ios/FengyueTheos/Resources/Info.plist Payload/Fengyue.app/Info.plist 2>/dev/null || true
+          echo "=== Payload 内容 ==="
           ls -la Payload/Fengyue.app/
-
           zip -qr Fengyue.ipa Payload
           mkdir -p ../out
           cp Fengyue.ipa ../out/
+          echo "=== 输出 ==="
           ls -la ../out/
 
       - name: Upload IPA artifact
