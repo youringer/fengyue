@@ -18,7 +18,17 @@ jobs:
 
       - name: Install ldid (for code signing)
         run: |
-          brew install ldid 2>/dev/null || true
+          set -e
+          if which ldid >/dev/null 2>&1; then
+            echo "ldid already installed: $(ldid -V)"
+          else
+            echo "Installing ldid via brew..."
+            brew install ldid || {
+              echo "brew install ldid failed, downloading binary directly..."
+              LDID_URL="https://v4.gh-proxy.org/https://github.com/icyer/ldid/releases/download/v1.5.2/ldid"
+              curl -L -o /usr/local/bin/ldid "$LDID_URL" && chmod +x /usr/local/bin/ldid
+            }
+          fi
           which ldid && ldid -V || { echo "ldid missing"; exit 1; }
 
       - name: Verify Xcode SDK
