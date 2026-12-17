@@ -624,43 +624,65 @@ def build_download(bid):
             job.update(status='error', error=str(e)[:200])
 
 
-def download_page(bid, user='', pc=False, rebuild=False):
+def _clear_export_files(bid):
+    """删除某书的所有旧导出文件（内存 job + 磁盘 epub/txt），供每次重新导出调用。"""
     with JLOCK:
-        job = JOBS.get(str(bid))
-        if not job:
-            job = {'status': 'queued', 'done': 0, 'total': 0, 'title': '准备中'}
-            JOBS[str(bid)] = job
-        status = dict(job)
-    # 强制重新导出：清掉内存 job + 删除磁盘旧文件，从头生成（修复"再次导出还是原文件"）
-    if rebuild:
-        with JLOCK:
-            JOBS[str(bid)] = {'status': 'queued', 'done': 0, 'total': 0, 'title': '重新导出中'}
-        old = status.get('file') or ''
-        olde = status.get('epub') or ''
-        for nm in (old, olde):
-            if nm:
-                try:
-                    p = os.path.join(DL_DIR, nm)
-                    if os.path.isfile(p): os.remove(p)
-                except Exception:
-                    pass
-        # 也删除按书名生成的旧文件（build_download 用 safe_name(title)）
+        old = dict(JOBS.get(str(bid), {}))
+        JOBS[str(bid)] = {'status': 'queued', 'done': 0, 'total': 0, 'title': '准备中'}
+    names = set()
+    for k in ('file', 'epub'):
+        if old.get(k):
+            names.add(old[k])
+    # 书名派生的文件也要删（build_download 用 safe_name(title)）
+    ti = old.get('title') or ''
+    if ti:
+        for ext in ('.epub', '.txt'):
+            names.add(safe_name(ti) + ext)
+    for nm in names:
         try:
-            ti = status.get('title') or ''
-            if ti:
-                for ext in ('.epub', '.txt'):
-                    p = os.path.join(DL_DIR, safe_name(ti) + ext)
-                    if os.path.isfile(p): os.remove(p)
+            p = os.path.join(DL_DIR, nm)
+            if os.path.isfile(p):
+                os.remove(p)
         except Exception:
             pass
+    # 兜底：按 bid 模糊匹配清理（防 job 丢失后残留旧文件）
+    try:
+        for fn in os.listdir(DL_DIR):
+            if fn.startswith(str(bid)) and fn.lower().endswith(('.epub', '.txt')):
+                os.remove(os.path.join(DL_DIR, fn))
+    except Exception:
+        pass
+
+
+def download_page(bid, user='', pc=False):
+    """每次进入下载页都强制重新导出，保证拿到分章正确的最新 EPUB。
+    进度轮询走 /api/dlstatus?bid=（只查状态，绝不触发重建）。"""
+    # 每次都清旧文件 + 从头导出
+    _clear_export_files(bid)
+    threading.Thread(target=build_download, args=(bid,), daemon=True).start()
+    with JLOCK:
         status = dict(JOBS[str(bid)])
-    f = status.get('file')
-    if f and not os.path.isfile(os.path.join(DL_DIR, f)):
-        with JLOCK:
-            JOBS[str(bid)] = {'status': 'queued', 'done': 0, 'total': 0, 'title': '准备中'}
-        status = dict(JOBS[str(bid)])
-    if status['status'] in ('queued', 'none'):
-        threading.Thread(target=build_download, args=(bid,), daemon=True).start()
+    pct = int(status['done'] * 100 / status['total']) if status['total'] else 0
+    body = (f'<div class="art"><h2>{html.escape(status.get("title", "准备中"))}</h2>'
+            f'<div class="meta" id="dlprog">正在导出 {status["done"]}/{status["total"]} 章 · {pct}%</div>'
+            f'<div class="tip">每次打开都会重新导出最新版本（分章完整），生成后自动显示下载按钮</div></div>'
+            f'<a class="nav" href="/book/{bid}">返回目录</a>'
+            f'<script>(function(){{var n=0;var t=setInterval(function(){{'
+            f'n++;if(n>300){{clearInterval(t);return;}}'
+            f'var x=new XMLHttpRequest();'
+            f'x.onreadystatechange=function(){{'
+            f'if(x.readyState!==4)return;'
+            f'if(x.status!==200){{var e=document.getElementById("dlprog");if(e)e.textContent="查询进度失败，重试中…";return;}}'
+            f'try{{var j=JSON.parse(x.responseText);'
+            f'if(j.status==="done"){{location.reload();return;}}'
+            f'if(j.status==="error"){{clearInterval(t);var e=document.getElementById("dlprog");if(e)e.textContent="导出失败："+(j.error||"");return;}}'
+            f'var pct=j.total?Math.floor(j.done*100/j.total):0;'
+            f'var e=document.getElementById("dlprog");if(e)e.textContent="正在导出 "+j.done+"/"+j.total+" 章 · "+pct+"%";'
+            f'}}catch(err){{}}'
+            f'}};'
+            f'x.open("GET","/api/dlstatus?bid={bid}&t="+new Date().getTime(),true);x.send();'
+            f'}},1500);}})();</script>')
+    # 若导出已瞬间完成，直接渲染下载按钮
     if status['status'] == 'done' and status.get('file'):
         q = urllib.parse.quote(status['file'])
         eq = urllib.parse.quote(status.get('epub', ''))
@@ -669,23 +691,16 @@ def download_page(bid, user='', pc=False, rebuild=False):
         body = (f'<div class="art"><h2>{html.escape(status["title"])}{chinfo}</h2></div>'
                 f'<a class="nav" href="/dl/{eq}" style="background:#D9412A">下载 EPUB（图书 App 打开）</a>'
                 f'<a class="nav" href="/dl/{q}">下载 TXT</a>'
-                f'<a class="nav" href="/download/{bid}?rebuild=1" style="background:#8A6A52">🔄 重新导出（章节修复）</a>'
+                f'<a class="nav" href="/download/{bid}" style="background:#8A6A52">🔄 重新导出</a>'
                 f'<a class="nav" href="/book/{bid}">返回目录</a>')
-    elif status['status'] == 'error':
-        body = f'<div class="empty">下载失败：{html.escape(status.get("error", ""))}</div>'
-    else:
-        pct = int(status['done'] * 100 / status['total']) if status['total'] else 0
-        body = (f'<div class="art"><h2>{html.escape(status.get("title", "准备中"))}</h2>'
-                f'<div class="meta" id="dlprog">正在导出 {status["done"]}/{status["total"]} 章 · {pct}%</div>'
-                f'<div class="tip">生成后自动显示下载按钮，无需手动刷新</div></div>'
-                f'<a class="nav" href="/download/{bid}">刷新进度</a>'
-                f'<script>(function(){{var n=0;var t=setInterval(function(){{'
-                f'n++;if(n>120){{clearInterval(t);return;}}'
-                f'fetch(location.href,{{cache:"no-store"}}).then(function(r){{return r.text();}}).then(function(h){{'
-                f'if(h.indexOf("/dl/")>-1){{location.reload();}}'
-                f'else{{var m=h.match(/正在导出 ([^<]+)/);if(m){{var e=document.getElementById("dlprog");if(e)e.textContent=m[0];}}}}'
-                f'}}).catch(function(){{}});}},1500);}})();</script>')
     return page('下载 - 枫阅', body, user=user, pc=pc)
+
+
+def dlstatus_json(bid):
+    """只返回导出进度状态，不触发任何导出（供下载页轮询）。"""
+    with JLOCK:
+        s = dict(JOBS.get(str(bid), {'status': 'none', 'done': 0, 'total': 0, 'title': ''}))
+    return json.dumps(s, ensure_ascii=False)
 
 
 # ===== 首页（含推荐）=====
@@ -911,11 +926,17 @@ def show_book(bid, user='', pc=False):
             rows.append(f'<a class="pc-card" href="/read/{bid}/{iid}"><div class="t">{html.escape(str(name))}</div></a>')
         else:
             rows.append(f'<li><a href="/read/{bid}/{iid}"><div class="ttl">{html.escape(str(name))}</div></a></li>')
-    st = html.escape(str(title)).replace("'", "\\'")
-    cov = html.escape(cover).replace("'", "\\'")
+    # 书名/封面用 json.dumps 安全注入 JS 变量，href 只调用无参函数，
+    # 避免把含 & % 引号的超长封面 URL 塞进 href 属性导致 JS 语法错误（书架点了没反应）
+    bk = json.dumps({'id': str(bid), 'name': str(title), 'cover': str(cover or '')}, ensure_ascii=False)
+    bk = bk.replace('<', '\\u003c').replace('>', '\\u003e')  # 防止 </script> 截断
+    fav_script = (f'<script>var __BK={bk};'
+                  f'function favClick(){{toggleFav(__BK.id,__BK.name,__BK.cover);}}'
+                  f'</script>')
     if pc:
         body = (f'<h2 class="pc-head">{html.escape(str(title))} · 共 {len(items)} 章</h2>'
-                f'<a class="pc-btn" href="javascript:toggleFav(\'{bid}\',\'{st}\',\'{cov}\')" id="favbtn">加入书架</a>'
+                f'{fav_script}'
+                f'<a class="pc-btn" href="javascript:;" onclick="favClick();return false;" id="favbtn">加入书架</a>'
                 f'<a class="pc-btn red" href="/download/{bid}">下载全书 EPUB</a>'
                 f'<div class="pc-grid" style="margin-top:20px">{"".join(rows)}</div>'
                 f'<script>renderFav(\'{bid}\');</script>')
@@ -928,8 +949,8 @@ def show_book(bid, user='', pc=False):
               f'a.href="/read/{bid}/"+p.iid;document.getElementById("resumet").textContent=p.t||"上次章节";'
               f'a.style.display="block";}}}}catch(e){{}}}})();</script>') if items else ''
     body = (f'<div class="art"><h2>{html.escape(str(title))}</h2><div class="meta">共 {len(items)} 章</div></div>'
-            + resume +
-            f'<a class="fav" id="favbtn" href="javascript:toggleFav(\'{bid}\',\'{st}\',\'{cov}\')">加入书架</a>'
+            + resume + fav_script +
+            f'<a class="fav" id="favbtn" href="javascript:;" onclick="favClick();return false;">加入书架</a>'
             f'<script>renderFav(\'{bid}\');</script>'
             f'<a class="nav" href="/download/{bid}" style="background:#D9412A">下载全书 EPUB</a>'
             + (f'<ul class="list" style="margin-top:12px">{"".join(rows)}</ul>' if rows else '<div class="empty">目录加载失败</div>'))
@@ -1319,6 +1340,9 @@ class Handler(BaseHTTPRequestHandler):
                 self.resp(json.dumps({'code': 0, 'current': '0.3.0', 'new_version': None,
                                       'msg': '已是最新版本', 'ipa_url': '/ipa/Fengyue-v0.3.0.ipa'}),
                           ctype='application/json; charset=utf-8')
+            elif path == '/api/dlstatus':
+                bid = qs.get('bid', [''])[0]
+                self.resp(dlstatus_json(bid), ctype='application/json; charset=utf-8')
             elif path == '/api/feed':
                 # 信息流无限滚动：?channel=推荐&offset=0 或 ?q=关键词&offset=0
                 # -> {code,books,next_offset,has_more}
@@ -1403,7 +1427,7 @@ class Handler(BaseHTTPRequestHandler):
                         self.wfile.write(c)
                         rem -= len(c)
             elif path.startswith('/download/'):
-                self.resp(download_page(path.split('/')[2], user, pc, rebuild=('rebuild' in qs)))
+                self.resp(download_page(path.split('/')[2], user, pc))
             elif path.startswith('/dl/'):
                 name = urllib.parse.unquote(path[4:])
                 if '/' in name or '\\' in name or not name.lower().endswith(('.txt', '.epub', '.ipa')):
