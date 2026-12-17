@@ -21,7 +21,7 @@ jobs:
           unset THEOS_SDKS
           bash -c "$(curl -fsSL https://gh-proxy.org/https://raw.githubusercontent.com/theos/theos/master/bin/install-theos)" || true
           echo "THEOS=$HOME/theos" >> $GITHUB_ENV
-          test -f "$HOME/theos/makefiles/common.mk" && echo "theos installed OK" || echo "theos install may have failed"
+          test -f "$HOME/theos/makefiles/common.mk" && echo "theos installed OK" || { echo "theos install FAILED"; exit 1; }
 
       - name: Install iOS 9.3 SDK (for iPhone 4s armv7)
         run: |
@@ -30,16 +30,17 @@ jobs:
           cp -r /tmp/sdks/iPhoneOS9.3.sdk "$HOME/theos/sdks/" 2>/dev/null || echo "SDK copy failed"
           ls "$HOME/theos/sdks/" 2>/dev/null || echo "no sdks dir"
 
-      - name: Build IPA (Theos make package)
+      - name: Build IPA (Theos make + manual package)
         run: |
           set -e
           set -x
           echo "=== Environment ==="
           echo "HOME=$HOME"
           echo "THEOS=$THEOS"
+          echo "THEOS_MAKE_PATH=$THEOS_MAKE_PATH"
           ls -la "$THEOS" 2>/dev/null || echo "theos dir not found"
 
-          SDK="$THEOS/sdks/iPhoneOS9.3.sdk"
+          SDK="$HOME/theos/sdks/iPhoneOS9.3.sdk"
           echo "SDK=$SDK"
           ls -la "$SDK" 2>/dev/null || echo "SDK dir not found"
 
@@ -48,17 +49,27 @@ jobs:
           ls -la *.mm *.h 2>/dev/null
           ls -la Resources/ 2>/dev/null
 
-          # 使用 Theos 的 make 系统构建，自动处理编译、链接、ldid 签名、打包
-          make package THEOS_DEVICE_IP=127.0.0.1 DEBUG=0 2>&1 || { echo "ERROR: make package failed"; exit 1; }
+          # 使用 Theos make 构建 .app
+          make THEOS_DEVICE_IP=127.0.0.1 DEBUG=0 2>&1 || { echo "ERROR: make failed"; exit 1; }
 
           echo "=== Build output ==="
-          ls -la *.deb *.ipa 2>/dev/null || echo "no deb/ipa in current dir"
-          find . -name '*.ipa' -o -name '*.deb' 2>/dev/null
+          ls -la .theos/ 2>/dev/null || echo "no .theos dir"
+          find . -name '*.app' 2>/dev/null || echo "no .app found"
+          find . -name 'Fengyue' -type f 2>/dev/null || echo "no Fengyue binary found"
 
-          # 复制 IPA 到输出目录
+          # 手动打包 IPA
+          APP_DIR=$(find . -name 'Fengyue.app' -type d | head -1)
+          echo "APP_DIR=$APP_DIR"
+          test -d "$APP_DIR" || { echo "ERROR: Fengyue.app not found"; exit 1; }
+
+          rm -rf Payload && mkdir -p Payload/Fengyue.app
+          cp -R "$APP_DIR/"* Payload/Fengyue.app/
+          cp Resources/Info.plist Payload/Fengyue.app/Info.plist 2>/dev/null || true
+          ls -la Payload/Fengyue.app/
+
+          zip -qr Fengyue.ipa Payload
           mkdir -p ../out
-          cp *.ipa ../out/ 2>/dev/null || true
-          find . -name '*.ipa' -exec cp {} ../out/ \;
+          cp Fengyue.ipa ../out/
           ls -la ../out/
 
       - name: Upload IPA artifact
