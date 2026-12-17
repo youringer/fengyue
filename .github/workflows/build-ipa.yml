@@ -48,7 +48,7 @@ jobs:
         run: |
           export THEOS=$HOME/theos
           cd ios/FengyueTheos
-          make build DEBUG=0 2>&1 || { echo "ERROR: make build failed"; exit 1; }
+          make DEBUG=0 2>&1 || { echo "ERROR: make failed"; exit 1; }
           echo "=== 查找生成的 .app ==="
           find . -name 'Fengyue.app' -type d 2>/dev/null || true
           APP_DIR=$(find . -name 'Fengyue.app' -type d 2>/dev/null | head -1)
