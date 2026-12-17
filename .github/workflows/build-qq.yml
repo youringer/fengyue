@@ -12,95 +12,110 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: macos-13
     timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Install Theos
+      - name: Check Xcode version and SDK
         run: |
-          unset THEOS_SDKS
-          bash -c "$(curl -fsSL https://gh-proxy.org/https://raw.githubusercontent.com/theos/theos/master/bin/install-theos)" || true
-          echo "THEOS=$HOME/theos" >> $GITHUB_ENV
-          test -f "$HOME/theos/makefiles/common.mk" && echo "theos installed OK" || echo "theos install may have failed"
+          xcodebuild -version
+          SDK=$(xcrun -sdk iphoneos -show-sdk-path)
+          echo "iOS SDK: $SDK"
+          echo "SDK_PATH=$SDK" >> $GITHUB_ENV
+          test -d "$SDK" || { echo "iOS SDK not found"; exit 1; }
 
-      - name: Install iOS 9.3 SDK (for iPhone 4s armv7)
+      - name: Install ldid (for code signing)
         run: |
-          mkdir -p "$HOME/theos/sdks"
-          git clone --depth 1 https://gh-proxy.org/https://github.com/theos/sdks.git /tmp/sdks || true
-          cp -r /tmp/sdks/iPhoneOS9.3.sdk "$HOME/theos/sdks/" 2>/dev/null || echo "SDK copy failed"
-          ls "$HOME/theos/sdks/" 2>/dev/null || echo "no sdks dir"
+          LDID_READY=0
+          if which ldid >/dev/null 2>&1; then
+            echo "ldid already installed: $(ldid -V)"
+            LDID_READY=1
+          else
+            echo "Trying brew install ldid..."
+            brew install ldid 2>&1 | tail -20 || true
+            if which ldid >/dev/null 2>&1; then
+              echo "ldid installed via brew: $(ldid -V)"
+              LDID_READY=1
+            else
+              echo "brew install ldid failed, trying direct download..."
+              curl -L --fail -o /usr/local/bin/ldid \
+                "https://gh-proxy.org/https://github.com/icyer/ldid/releases/download/v1.5.2/ldid-macos-x86_64" \
+                || curl -L --fail -o /usr/local/bin/ldid \
+                "https://gh-proxy.org/https://github.com/icyer/ldid/releases/download/v1.5.2/ldid-macos-arm64" \
+                || true
+              if [ -f /usr/local/bin/ldid ]; then
+                chmod +x /usr/local/bin/ldid
+                if /usr/local/bin/ldid -V >/dev/null 2>&1; then
+                  echo "ldid downloaded OK: $(/usr/local/bin/ldid -V)"
+                  LDID_READY=1
+                fi
+              fi
+            fi
+          fi
+          if [ "$LDID_READY" = "1" ]; then
+            echo "ldid ready for signing"
+          else
+            echo "WARNING: ldid not available, will skip code signing (unsigned IPA)"
+          fi
 
-      - name: Build QQClient IPA
+      - name: Compile QQClient with clang++ (armv7)
         run: |
-          set -e
           set -x
-          echo "=== Environment ==="
-          echo "HOME=$HOME"
-          echo "THEOS=$THEOS"
-          ls -la "$THEOS" 2>/dev/null || echo "theos dir not found"
-
-          SDK="$THEOS/sdks/iPhoneOS9.3.sdk"
+          SDK="$SDK_PATH"
           echo "SDK=$SDK"
-          ls -la "$SDK" 2>/dev/null || echo "SDK dir not found"
-
-          # 查找 clang++
-          echo "=== Finding clang++ ==="
-          CCLD=""
-          if [ -d "$THEOS/toolchain" ]; then
-            CCLD=$(find "$THEOS/toolchain" -name 'clang++' -type f 2>/dev/null | head -1)
-            echo "theos toolchain clang++: $CCLD"
-          fi
-          if [ -z "$CCLD" ]; then
-            CCLD=$(xcrun -sdk iphoneos -find clang++ 2>/dev/null || echo "")
-            echo "xcode clang++: $CCLD"
-          fi
-          echo "CCLD=$CCLD"
-          test -x "$CCLD" || { echo "ERROR: clang++ not found or not executable"; exit 1; }
-          "$CCLD" --version 2>&1 | head -5
-
-          # 查找 ldid
-          echo "=== Finding ldid ==="
-          LDID=""
-          if [ -f "$THEOS/bin/ldid" ]; then LDID="$THEOS/bin/ldid"; fi
-          if [ -z "$LDID" ]; then LDID=$(which ldid 2>/dev/null || echo ""); fi
-          echo "LDID=$LDID"
-          test -x "$LDID" || { echo "ERROR: ldid not found or not executable"; exit 1; }
 
           cd ios/QQClient
+
           echo "=== Source files ==="
           ls -la *.mm *.h 2>/dev/null
 
-          FLAGS="-isysroot $SDK -miphoneos-version-min=6.0 -arch armv7 -target armv7-apple-ios9.3 -I. -O2 -fobjc-abi-version=2"
-          echo "FLAGS=$FLAGS"
-          for f in main.mm AppDelegate.mm QQNetwork.mm QQContactVC.mm QQChatVC.mm QQMessage.mm; do
-            echo "=== CC $f ==="
-            test -f "$f" || { echo "ERROR: source file $f not found"; exit 1; }
-            $CCLD $FLAGS -c "$f" -o "${f%.mm}.o" || { echo "ERROR: compile $f failed"; exit 1; }
-            ls -la "${f%.mm}.o"
-          done
+          # Compile all source files at once
+          echo "=== Compiling ==="
+          clang++ -target armv7-apple-ios6.0 -miphoneos-version-min=6.0 \
+            -isysroot "$SDK" -I. -O2 \
+            -c main.mm AppDelegate.mm QQLoginVC.mm QQNetwork.mm QQContactVC.mm QQChatVC.mm QQMessage.mm \
+            || { echo "ERROR: compile failed"; exit 1; }
+          ls -la *.o
 
+          # Link
           echo "=== Linking ==="
-          $CCLD -isysroot "$SDK" -miphoneos-version-min=6.0 -arch armv7 -target armv7-apple-ios9.3 \
-            -L"$SDK/usr/lib" \
-            -Wl,-undefined,dynamic_lookup \
+          clang++ -target armv7-apple-ios6.0 -miphoneos-version-min=6.0 \
+            -isysroot "$SDK" \
+            -F"$SDK/System/Library/Frameworks" \
             -framework UIKit -framework Foundation -framework CoreGraphics -framework CFNetwork -framework Security \
-            *.o -o QQClient -lc++ || { echo "ERROR: link failed"; exit 1; }
+            -lobjc -lc++ \
+            *.o -o QQClient \
+            -Wl,-undefined,dynamic_lookup \
+            || { echo "ERROR: link failed"; exit 1; }
           ls -la QQClient
           file QQClient 2>/dev/null || true
 
-          echo "=== ldid signing ==="
-          "$LDID" -S QQClient || { echo "ERROR: ldid signing failed"; exit 1; }
-          ls -la QQClient
+      - name: Sign executable with ldid
+        run: |
+          cd ios/QQClient
+          if command -v ldid >/dev/null 2>&1; then
+            echo "Signing QQClient with ldid"
+            ldid -S QQClient || { echo "ERROR: ldid signing failed"; exit 1; }
+            ls -la QQClient
+          else
+            echo "WARNING: ldid not available, skipping code signing (unsigned IPA)"
+          fi
 
-          echo "=== Packaging IPA ==="
-          rm -rf Payload && mkdir -p Payload/QQClient.app
-          cp QQClient Payload/QQClient.app/QQClient
-          cp Resources/Info.plist Payload/QQClient.app/Info.plist
-          ls -la Payload/QQClient.app/
-          zip -qr QQClient.ipa Payload
-          mkdir -p ../out && cp QQClient.ipa ../out/
+      - name: Package IPA
+        run: |
+          cd ios/QQClient
+          rm -rf ../Payload && mkdir -p ../Payload/QQClient.app
+          cp QQClient ../Payload/QQClient.app/QQClient
+          cp Resources/Info.plist ../Payload/QQClient.app/Info.plist
+          chmod +x ../Payload/QQClient.app/QQClient
+          echo "=== Payload 内容 ==="
+          ls -la ../Payload/QQClient.app/
+          zip -qr QQClient.ipa ../Payload
+          mkdir -p ../out
+          cp QQClient.ipa ../out/
+          echo "=== 输出 ==="
           ls -la ../out/
 
       - name: Upload QQClient IPA artifact
@@ -118,6 +133,7 @@ jobs:
           name: Fengyue QQ 第三方客户端 v0.1.0
           body: |
             基于 OneBot / neronet 的第三方 QQ iOS 客户端，兼容 iPhone 4s (iOS 6/9, ARMv7)。
+            - 应用内登录：账号密码登录 QQ
             - 联系人列表：好友 + 群聊
             - 聊天页面：收发消息，支持 CQ 码
             - 正向 WebSocket 连接本地 neronet (ws://localhost:3001)
