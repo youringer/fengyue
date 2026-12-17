@@ -51,10 +51,12 @@ jobs:
         run: |
           export THEOS=$HOME/theos
           cd ios/FengyueTheos
-          make DEBUG=0 2>&1 || { echo "ERROR: make failed"; exit 1; }
-          echo "=== 查找生成的 .app ==="
+          export SDKVERSION=9.3
+          make package DEBUG=0 2>&1 || { echo "ERROR: make package failed"; exit 1; }
+          echo "=== 查找生成的 .app (全局搜索) ==="
           find . -name 'Fengyue.app' -type d 2>/dev/null || true
-          APP_DIR=$(find . -name 'Fengyue.app' -type d 2>/dev/null | head -1)
+          find "$THEOS" -name 'Fengyue.app' -type d 2>/dev/null || true
+          APP_DIR=$(find . "$THEOS" -name 'Fengyue.app' -type d 2>/dev/null | head -1)
           echo "APP_DIR=$APP_DIR"
           if [ -z "$APP_DIR" ] || [ ! -d "$APP_DIR" ]; then
             echo "ERROR: Fengyue.app not found"
