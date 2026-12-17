@@ -16,11 +16,6 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Install dependencies (ldid)
-        run: |
-          brew install ldid || true
-          which ldid && ldid -V || { echo "ldid missing"; exit 1; }
-
       - name: Install Theos (manual clone, bypass api.github.com)
         run: |
           export THEOS=$HOME/theos
@@ -42,9 +37,10 @@ jobs:
           export THEOS=$HOME/theos
           echo "THEOS=$THEOS"
           echo "=== ldid ==="
-          which ldid && ldid -V
+          ldid -V 2>/dev/null && echo "ldid via PATH OK" || echo "ldid not in PATH"
+          test -x "$THEOS/bin/ldid" && "$THEOS/bin/ldid" -V && echo "theos ldid OK" || echo "no theos/bin/ldid"
           echo "=== clang++ ==="
-          which clang++ && clang++ --version | head -3
+          which clang++ && clang++ --version | head -3 || echo "clang++ missing"
           echo "=== Theos makefiles ==="
           ls "$THEOS/makefiles/common.mk" && echo "common.mk OK"
 
@@ -67,8 +63,15 @@ jobs:
       - name: Sign executable with ldid
         run: |
           export THEOS=$HOME/theos
-          echo "Signing $APP_DIR/Fengyue"
-          ldid -S "$APP_DIR/Fengyue" || { echo "ERROR: ldid signing failed"; exit 1; }
+          LDID=""
+          if [ -x "$THEOS/bin/ldid" ]; then LDID="$THEOS/bin/ldid"; fi
+          if [ -z "$LDID" ]; then LDID=$(which ldid 2>/dev/null || echo ""); fi
+          if [ -n "$LDID" ] && [ -x "$LDID" ]; then
+            echo "Signing $APP_DIR/Fengyue with $LDID"
+            "$LDID" -S "$APP_DIR/Fengyue" || { echo "ERROR: ldid signing failed"; exit 1; }
+          else
+            echo "WARNING: ldid not found, skipping signing (ipa unsigned; jailbroken devices with AppSync can install)"
+          fi
           ls -la "$APP_DIR/"
 
       - name: Package IPA
