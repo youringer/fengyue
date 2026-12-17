@@ -49,19 +49,18 @@ jobs:
           ls -la *.mm *.h 2>/dev/null
           ls -la Resources/ 2>/dev/null
 
-          # 使用 Theos make 构建 .app
+          # 使用 Theos make 构建 .app（先编译，不打包 deb）
           make THEOS_DEVICE_IP=127.0.0.1 DEBUG=0 2>&1 || { echo "ERROR: make failed"; exit 1; }
 
-          echo "=== Build output ==="
-          ls -la .theos/ 2>/dev/null || echo "no .theos dir"
-          find . -name '*.app' 2>/dev/null || echo "no .app found"
-          find . -name 'Fengyue' -type f 2>/dev/null || echo "no Fengyue binary found"
-
-          # 手动打包 IPA
-          APP_DIR=$(find . -name 'Fengyue.app' -type d | head -1)
+          echo "=== 查找生成的 .app ==="
+          APP_DIR=$(find . -name 'Fengyue.app' -type d 2>/dev/null | head -1)
           echo "APP_DIR=$APP_DIR"
-          test -d "$APP_DIR" || { echo "ERROR: Fengyue.app not found"; exit 1; }
+          test -d "$APP_DIR" || { echo "ERROR: Fengyue.app not found"; ls -laR .theos/ 2>/dev/null || true; exit 1; }
 
+          echo "=== .app 内容 ==="
+          ls -la "$APP_DIR/"
+
+          echo "=== 手动打包 IPA ==="
           rm -rf Payload && mkdir -p Payload/Fengyue.app
           cp -R "$APP_DIR/"* Payload/Fengyue.app/
           cp Resources/Info.plist Payload/Fengyue.app/Info.plist 2>/dev/null || true
