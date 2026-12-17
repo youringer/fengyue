@@ -107,9 +107,12 @@ def safe_name(s):
 CSS = '''
 body{margin:0;padding:0;font-family:-webkit-system-font,"Helvetica Neue",Helvetica,Arial,sans-serif;
  background:#F4F3EF;color:#262522;font-size:15px;-webkit-text-size-adjust:100%;}
-header{background:#EF5038;color:#fff;padding:13px 14px;box-shadow:0 1px 3px rgba(90,58,38,.25);}
+header{background:#EF5038;color:#fff;padding:12px 14px;box-shadow:0 1px 3px rgba(90,58,38,.25);display:-webkit-box;-webkit-box-align:center;}
 header a{color:#fff;text-decoration:none;}
-header h1{margin:0;font-size:19px;font-weight:bold;letter-spacing:2px;}
+.logo{display:-webkit-box;-webkit-box-align:center;gap:10px;text-decoration:none;color:#fff;flex:1;}
+.logo-mark{width:34px;height:34px;border-radius:10px;background:#FFEAA7;color:#EF5038;display:-webkit-box;-webkit-box-align:center;-webkit-box-pack:center;font-size:20px;font-weight:800;flex:0 0 34px;}
+.logo-name{font-size:18px;font-weight:bold;letter-spacing:1px;}
+.logo-sub{font-size:10.5px;opacity:.85;letter-spacing:.5px;}
 header .sub{font-size:11px;opacity:.85;letter-spacing:1px;margin-top:2px;}
 .wrap{padding:12px 12px 68px;min-height:420px;}
 form.search{display:block;margin:0 0 14px 0;}
@@ -396,9 +399,12 @@ PC_CSS = '''
 a{color:inherit;text-decoration:none;}
 body{background:#f5f3ef;font-family:"Helvetica Neue",Helvetica,Arial,"Microsoft YaHei",sans-serif;color:#262522;font-size:15px;}
 .wrap{max-width:1200px;margin:0 auto;padding:0;}
-header{position:sticky;top:0;z-index:20;background:#EF5038;box-shadow:0 2px 10px rgba(90,58,38,.12);}
-header a{color:#fff!important;}
-header h1{font-size:22px;text-align:center;letter-spacing:3px;margin:0 0 4px;color:#fff!important;}
+header{position:sticky;top:0;z-index:20;background:#EF5038;box-shadow:0 2px 10px rgba(90,58,38,.12);display:-webkit-box;-webkit-box-align:center;padding:12px 20px;}
+header a{color:#fff!important;text-decoration:none;}
+.logo{display:-webkit-box;-webkit-box-align:center;gap:12px;color:#fff;flex:1;}
+.logo-mark{width:40px;height:40px;border-radius:12px;background:#FFEAA7;color:#EF5038;display:-webkit-box;-webkit-box-align:center;-webkit-box-pack:center;font-size:24px;font-weight:800;flex:0 0 40px;}
+.logo-name{font-size:20px;font-weight:bold;letter-spacing:2px;}
+.logo-sub{font-size:11px;opacity:.85;letter-spacing:.5px;}
 header .sub{font-size:11px;text-align:center;color:rgba(255,255,255,.85);}
 form.search{max-width:520px;margin:0 auto 8px;display:flex;}
 form.search input[type=text]{flex:1;padding:12px 16px;border:1px solid #EDE9E2;border-radius:10px 0 0 10px;font-size:16px;outline:none;-webkit-appearance:none;}
@@ -474,7 +480,7 @@ def page(title, body, tab='', user='', pc=False, show_userbar=True):
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>{html.escape(title)}</title><style>{CSS}</style><script>{JS}</script></head>
-<body data-tab="{tab}"><header><a href="/"><h1>枫阅</h1><div class="sub">FENGYUE · 阅读</div></a></header>
+<body data-tab="{tab}"><header><a href="/" class="logo"><div class="logo-mark">枫</div><div><div class="logo-name">枫阅</div><div class="logo-sub">FENGYUE · 阅读</div></div></a></header>
 <div class="wrap">{userbar}{body}</div>
 <div class="tabbar">
 <a id="tab-store" href="/"><span class="ti">🏠</span>书城</a>
@@ -502,7 +508,7 @@ def pc_page(title, body, tab, user):
     return f'''<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>{html.escape(title)} - 枫阅</title>
 <style>{PC_CSS}</style><script>{JS}</script></head>
-<body data-tab="{tab}"><header><a href="/"><h1>枫阅</h1><div class="sub">FENGYUE READER</div></a></header>
+<body data-tab="{tab}"><header><a href="/" class="logo"><div class="logo-mark">枫</div><div><div class="logo-name">枫阅</div><div class="logo-sub">FENGYUE READER</div></div></a></header>
 <div class="wrap">{nav_html}{body}</div></body></html>'''
 
 
@@ -772,18 +778,14 @@ def do_search(q, offset=0, user='', pc=False):
                         f'<div class="binfo"><div class="ttl">《{html.escape(str(name))}》</div>'
                         f'<div class="meta">{html.escape(str(author))} · {html.escape(str(words))}字</div></div></a></li>')
     qe = urllib.parse.quote(q)
-    nav = '<div class="pages">'
-    if offset > 0:
-        nav += f'<a href="/search?q={qe}&offset={max(0,offset-10)}">上一页</a>'
-    if len(books) >= 10:
-        nav += f'<a href="/search?q={qe}&offset={offset+10}">下一页</a>'
-    nav += '</div>'
+    has_more = len(books) >= 10
+    more_btn = f'<div class="loadmore" style="text-align:center;margin:16px 0;"><a class="nav" href="/search?q={qe}&offset={offset+10}">加载更多</a></div>' if has_more else ''
     if pc:
-        body = f'<h2 class="pc-head">搜索「{html.escape(q)}」</h2><div class="pc-grid">{"".join(rows)}</div>{nav}'
+        body = f'<h2 class="pc-head">搜索「{html.escape(q)}」</h2><div class="pc-grid">{"".join(rows)}</div>{more_btn}'
         return pc_page('搜索 - 枫阅', body, 'search', user)
     search = (f'<form class="search" action="/search" method="get">'
               f'<input type="text" name="q" value="{html.escape(q)}"><input type="submit" value="搜索"></form>')
-    body = search + (f'<ul class="list">{"".join(rows)}</ul>' if rows else '<div class="empty">没有找到相关小说</div>') + nav
+    body = search + (f'<ul class="list">{"".join(rows)}</ul>' if rows else '<div class="empty">没有找到相关小说</div>') + more_btn
     return page('搜索 - 枫阅', body, tab='search', user=user)
 
 
