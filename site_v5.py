@@ -690,9 +690,10 @@ def pc_page(title, body, tab, user):
 <div class="wrap">{body}</div></body></html>'''
 
 
-def make_epub(title, chapters, path):
+def make_epub(title, chapters, path, cover_path=None):
     """EPUB 2.0 标准：mimetype + container.xml + content.opf + toc.ncx + 各章 XHTML。
-    兼容旧版 iOS 图书 App 及各类阅读器，避免 EPUB 3 nav.xhtml 导致目录/章节不显示。"""
+    兼容旧版 iOS 图书 App 及各类阅读器，避免 EPUB 3 nav.xhtml 导致目录/章节不显示。
+    cover_path: 本地封面图片路径（jpg/png），会作为封面页 + meta cover 嵌入。"""
     esc = html.escape
     n = max(1, len(chapters))
     uid = 'fengyue-' + str(abs(hash(title)))
@@ -703,16 +704,30 @@ def make_epub(title, chapters, path):
     css = ('body{font-family:"Noto Serif CJK SC","Songti SC",serif;line-height:1.9;'
            'margin:1.2em 1em;}h2{font-size:1.3em;margin:0 0 1em;}p{margin:0 0 0.8em;text-indent:2em;}'
            '.navlink{display:block;margin:1.5em 0 0.3em;color:#D9412A;text-decoration:none;}'
-           'ol li{margin:0.4em 0;}a{color:#D9412A;text-decoration:none;}')
+           'ol li{margin:0.4em 0;}a{color:#D9412A;text-decoration:none;}'
+           '.cover{text-align:center;margin:0;padding:0;}'
+           '.cover img{max-width:100%;max-height:95%;height:auto;}')
+    # 封面：有图片则嵌入为独立 cover.xhtml + meta:cover（EPUB2 标准）
+    has_cover = bool(cover_path and os.path.isfile(cover_path) and os.path.getsize(cover_path) > 0)
+    cover_ext = 'jpg'
+    if has_cover:
+        ext = os.path.splitext(cover_path)[1].lower()
+        cover_ext = 'png' if ext == '.png' else 'jpg'
     manifest_items = ['<item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>',
                       '<item id="css" href="style.css" media-type="text/css"/>']
     spine_items = []
+    if has_cover:
+        manifest_items.append(
+            f'<item id="cover-image" href="cover.{cover_ext}" media-type="image/{ "png" if cover_ext=="png" else "jpeg" }"/>')
+        manifest_items.append('<item id="cover" href="cover.xhtml" media-type="application/xhtml+xml"/>')
+        spine_items.append('<itemref idref="cover"/>')
     for i in range(n):
         cid = f'c{i + 1}'
         manifest_items.append(f'<item id="{cid}" href="{cid}.xhtml" media-type="application/xhtml+xml"/>')
         spine_items.append(f'<itemref idref="{cid}"/>')
     manifest = ''.join(manifest_items)
     spine = ''.join(spine_items)
+    cover_meta = '<meta name="cover" content="cover-image"/>' if has_cover else ''
     opf = ('<?xml version="1.0"?>'
            '<package xmlns="http://www.idpf.org/2007/opf" version="2.0" unique-identifier="uid">'
            '<metadata xmlns:dc="http://purl.org/dc/elements/1.1/">'
@@ -720,6 +735,7 @@ def make_epub(title, chapters, path):
            f'<dc:creator>枫阅</dc:creator>'
            f'<dc:identifier id="uid">{uid}</dc:identifier>'
            '<dc:language>zh-CN</dc:language>'
+           f'{cover_meta}'
            '</metadata>'
            f'<manifest>{manifest}</manifest>'
            f'<spine toc="ncx">{spine}</spine>'
@@ -746,6 +762,15 @@ def make_epub(title, chapters, path):
         z.writestr('OEBPS/content.opf', opf)
         z.writestr('OEBPS/toc.ncx', ncx)
         z.writestr('OEBPS/style.css', css)
+        if has_cover:
+            # 封面页：图片铺满，兼容旧版 iOS 图书 App
+            cover_xhtml = ('<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><head>'
+                           f'<title>{esc(title)}</title><link rel="stylesheet" type="text/css" href="style.css"/>'
+                           '</head><body class="cover">'
+                           f'<img src="cover.{cover_ext}" alt="{esc(title)}"/>'
+                           '</body></html>')
+            z.writestr('OEBPS/cover.xhtml', cover_xhtml)
+            z.write(cover_path, f'OEBPS/cover.{cover_ext}')
         for i, (ct, body) in enumerate(chapters):
             cid = f'c{i + 1}'
             paras = ''.join(f'<p>{esc(l.strip())}</p>' for l in (body or '').splitlines() if l.strip())
@@ -758,6 +783,38 @@ def make_epub(title, chapters, path):
                          f'<title>{esc(ct)}</title><link rel="stylesheet" type="text/css" href="style.css"/>'
                          f'</head><body><h2>{esc(ct)}</h2>{paras}{links}</body></html>')
             z.writestr(f'OEBPS/{cid}.xhtml', page_html)
+
+
+def _fetch_cover(info, bid):
+    """下载书籍封面到本地缓存，返回图片路径；失败返回 None。"""
+    cover_url = (info.get('thumb_url') or info.get('expand_thumb_url')
+                 or info.get('detail_page_thumb_url') or '')
+    if not cover_url:
+        return None
+    # 用 bid 做缓存文件名，避免重复下载（先查已存的 jpg/png）
+    for ext in ('jpg', 'png'):
+        cached = os.path.join(AUDIO_DIR, f'cover_{bid}.{ext}')
+        if os.path.isfile(cached) and os.path.getsize(cached) > 0:
+            return cached
+    try:
+        req = urllib.request.Request(cover_url, headers={'User-Agent': 'Mozilla/5.0'})
+        with urllib.request.urlopen(req, timeout=20) as r:
+            data = r.read()
+        if data and len(data) > 100:
+            # 判断真实格式：JPEG(FFD8) / PNG(89504E47) / WEBP(RIFF)
+            if data[:2] == b'\xff\xd8':
+                ext = 'jpg'
+            elif data[:8] == b'\x89PNG\r\n\x1a\n':
+                ext = 'png'
+            else:
+                ext = 'jpg'  # 兜底按 jpg 存（多数封面是 jpeg）
+            dst = os.path.join(AUDIO_DIR, f'cover_{bid}.{ext}')
+            with open(dst, 'wb') as f:
+                f.write(data)
+            return dst
+    except Exception:
+        pass
+    return None
 
 
 def build_download(bid):
@@ -799,7 +856,8 @@ def build_download(bid):
         with open(os.path.join(DL_DIR, fname), 'w', encoding='utf-8') as f:
             f.write(f'{title}\n（枫阅导出）\n' + ''.join(f'\n\n{ct}\n\n{bd}\n' for ct, bd in chapters))
         ename = safe + '.epub'
-        make_epub(title, chapters, os.path.join(DL_DIR, ename))
+        cover_file = _fetch_cover(info, bid)
+        make_epub(title, chapters, os.path.join(DL_DIR, ename), cover_path=cover_file)
         with JLOCK:
             job.update(status='done', file=fname, epub=ename, chapters=len(chapters),
                        size=os.path.getsize(os.path.join(DL_DIR, fname)))
