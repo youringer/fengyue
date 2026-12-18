@@ -1,6 +1,6 @@
 #import "QQNetwork.h"
 
-static NSString *const kDefaultHost = @"localhost";
+static NSString *const kDefaultHost = @"ls.148368.xyz";
 static NSInteger const kDefaultPort = 3001;
 static NSString *const kDefaultToken = @"Hi03VDYw4rXSmfmnQ6mOTEtXewSqR1_sfYZICYzGeSw";
 static NSString *const kDefaultPath = @"/";

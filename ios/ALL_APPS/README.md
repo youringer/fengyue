@@ -32,9 +32,9 @@ bash build_all.sh
 
 - 目标：`-target armv7-apple-ios6.0 -miphoneos-version-min=6.0 -isysroot <iPhoneOS.sdk>`
 - 链接框架：
-  - 枫阅：UIKit / Foundation / CoreGraphics
-  - QQ：UIKit / Foundation / CoreGraphics / **CFNetwork / Security**
-- 加 `-Wl,-undefined,dynamic_lookup`（越狱机运行时动态查找 UIKit 私有符号）
+  - 枫阅：UIKit / Foundation / CoreGraphics / QuartzCore / CoreFoundation
+  - QQ：UIKit / Foundation / CoreGraphics / QuartzCore / CoreFoundation / **CFNetwork / Security / SystemConfiguration**
+- **绝对不要加 `-Wl,-undefined,dynamic_lookup`**（2026-12-18 崩溃日志确认：它会导致 `_OBJC_CLASS_$_NSMutableURLRequest` 等 ObjC 类符号不写入加载链，iOS6 dyld 启动去错误框架找符号 → QQClient 启动即 SIGTRAP 崩溃）。必须显式链接所有用到的框架，让链接器解析全部符号。
 - **务必用 ldid 签名**（`ldid -S <可执行文件>`），否则 iOS 上直接闪退。未签名 IPA 仅在越狱 + AppSync 下可运行。
   - ldid 安装：`brew install ldid`，或下载 `https://github.com/icyer/ldid/releases/download/v1.5.2/ldid-macos-x86_64`
   - 已有 IPA（Fengyue-v0.3.0）已带 LC_CODE_SIGNATURE ldid 伪签名，架构 armv7（cputype=12/sub=9），静态分析无明显缺陷。

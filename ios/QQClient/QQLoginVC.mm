@@ -20,7 +20,7 @@
     self.view.backgroundColor = [UIColor whiteColor];
 
     // 默认值（neronet 本地 OneBot）
-    NSString *defHost = @"localhost";
+    NSString *defHost = @"ls.148368.xyz";
     NSString *defPort = @"3001";
     NSString *defTok  = @"Hi03VDYw4rXSmfmnQ6mOTEtXewSqR1_sfYZICYzGeSw";
     NSString *defQQ   = @"3870092769";

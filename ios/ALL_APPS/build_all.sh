@@ -33,15 +33,18 @@ build_app() {
   clang++ -target armv7-apple-ios6.0 -miphoneos-version-min=6.0 \
     -isysroot "$SDK" -I. -O2 -c "${SRCS[@]}" || { echo "$EXE 编译失败"; return 1; }
 
-  # 链接（QQ 客户端需要 CFNetwork/Security 框架）
-  local FRAMES="-framework UIKit -framework Foundation -framework CoreGraphics"
+  # 链接（QQ 客户端需要 CFNetwork/Security/Foundation 框架）
+  # 关键：不能用 -undefined dynamic_lookup！它会让 _OBJC_CLASS_$_NSMutableURLRequest
+  # 等 ObjC 类符号不写入加载链，iOS6 启动时 dyld 去错误的框架里找符号 → SIGTRAP 崩溃。
+  # 必须显式链接所有用到的框架，让链接器解析所有符号（缺框架会在编译期暴露）。
+  local FRAMES="-framework UIKit -framework Foundation -framework CoreGraphics -framework QuartzCore -framework CoreFoundation"
   if [ "$EXE" = "QQClient" ]; then
-    FRAMES="$FRAMES -framework CFNetwork -framework Security"
+    FRAMES="$FRAMES -framework CFNetwork -framework Security -framework SystemConfiguration"
   fi
   clang++ -target armv7-apple-ios6.0 -miphoneos-version-min=6.0 \
     -isysroot "$SDK" -F"$SDK/System/Library/Frameworks" \
     $FRAMES -lobjc -lc++ \
-    *.o -o "$EXE" -Wl,-undefined,dynamic_lookup || { echo "$EXE 链接失败"; return 1; }
+    *.o -o "$EXE" || { echo "$EXE 链接失败"; return 1; }
 
   file "$EXE" 2>/dev/null || true
   if [ "$SIGN" = "1" ]; then
