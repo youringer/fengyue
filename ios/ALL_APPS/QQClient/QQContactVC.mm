@@ -16,7 +16,7 @@
     self.tableView.separatorStyle = UITableViewCellSeparatorStyleSingleLine;
     self.tableView.rowHeight = 56;
 
-    UIButton *refresh = [UIButton buttonWithType:UIButtonTypeSystem];
+    UIButton *refresh = [UIButton buttonWithType:UIButtonTypeRoundedRect];
     refresh.frame = CGRectMake(0, 0, 60, 30);
     [refresh setTitle:@"刷新" forState:UIControlStateNormal];
     [refresh addTarget:self action:@selector(loadData) forControlEvents:UIControlEventTouchUpInside];
@@ -38,7 +38,8 @@
     [net httpPost:@"/get_friend_list" params:nil
           success:^(id json) {
               NSArray *arr = [json isKindOfClass:[NSArray class]] ? json : @[];
-              weakSelf->_friends = arr;
+              // 修复：走 setter 赋值，MRC 下 strong( retain ) 语义才会生效，直接 ivar 赋值会野指针
+              weakSelf.friends = arr;
               [weakSelf _loadGroups];
           } failure:^(NSError *e) {
               [weakSelf _loadGroups];
@@ -52,7 +53,7 @@
     [net httpPost:@"/get_group_list" params:nil
           success:^(id json) {
               NSArray *arr = [json isKindOfClass:[NSArray class]] ? json : @[];
-              weakSelf->_groups = arr;
+              weakSelf.groups = arr;
               [weakSelf.tableView reloadData];
           } failure:^(NSError *e) {
               [weakSelf.tableView reloadData];
@@ -121,8 +122,15 @@
                               : [self.groups objectAtIndex:ip.row];
     NSDictionary *d = (NSDictionary *)item;
     QQChatVC *chat = [[[QQChatVC alloc] init] autorelease];
-    chat.targetId = [d objectForKey:@"user_id"] ?: [d objectForKey:@"group_id"] ?: @"";
-    chat.targetName = [d objectForKey:@"nickname"] ?: [d objectForKey:@"group_name"] ?: @"未知";
+    // 修复：user_id/group_id 可能是 NSNumber，targetId 是 NSString(copy)，
+    // 直接赋值 NSNumber 会在后续 isEqualToString 崩溃，统一转字符串
+    id uid = [d objectForKey:@"user_id"];
+    if (!uid || uid == [NSNull null]) uid = [d objectForKey:@"group_id"];
+    chat.targetId = [uid isKindOfClass:[NSString class]] ? uid
+                   : [uid isKindOfClass:[NSNumber class]] ? [uid stringValue] : @"";
+    id nn = [d objectForKey:@"nickname"];
+    if (!nn || nn == [NSNull null]) nn = [d objectForKey:@"group_name"];
+    chat.targetName = [nn isKindOfClass:[NSString class]] ? nn : @"未知";
     chat.isGroup = ip.section == 1;
     [self.navigationController pushViewController:chat animated:YES];
 }

@@ -1,4 +1,5 @@
 #import "QQChatVC.h"
+#import <QuartzCore/QuartzCore.h>
 #import "QQNetwork.h"
 #import "QQMessage.h"
 
@@ -41,11 +42,14 @@
     _inputField.delegate = self;
     [_inputBar addSubview:_inputField];
 
-    _sendBtn = [UIButton buttonWithType:UIButtonTypeSystem];
+    _sendBtn = [UIButton buttonWithType:UIButtonTypeRoundedRect];
     [_sendBtn setTitle:@"发送" forState:UIControlStateNormal];
     _sendBtn.titleLabel.font = [UIFont boldSystemFontOfSize:16];
     [_sendBtn addTarget:self action:@selector(sendMessage) forControlEvents:UIControlEventTouchUpInside];
     [_inputBar addSubview:_sendBtn];
+
+    // 修复：原代码创建了 inputBar 却从未加到 self.view，输入框/发送按钮根本不显示
+    [self.view addSubview:_inputBar];
 
     // 监听 WebSocket 消息事件
     [[NSNotificationCenter defaultCenter] addObserver:self
@@ -87,8 +91,14 @@
     BOOL isGroup = [msgType isEqualToString:@"group"];
     if (isGroup != self.isGroup) return;
 
+    // 修复：OneBot 的 group_id/user_id 通常是 NSNumber，直接 isEqualToString 会崩溃，
+    // 统一转成字符串再比较
     id eventId = isGroup ? [event objectForKey:@"group_id"] : [event objectForKey:@"user_id"];
-    if (![eventId isEqualToString:self.targetId]) return;
+    NSString *eventIdStr = [eventId isKindOfClass:[NSString class]] ? eventId
+                          : [eventId isKindOfClass:[NSNumber class]] ? [eventId stringValue] : @"";
+    NSString *targetStr = [self.targetId isKindOfClass:[NSString class]] ? self.targetId
+                         : [self.targetId isKindOfClass:[NSNumber class]] ? [(NSNumber *)self.targetId stringValue] : @"";
+    if (![eventIdStr isEqualToString:targetStr]) return;
 
     QQMessage *msg = [[[QQMessage alloc] initWithEvent:event isSelf:NO] autorelease];
     [self.messages addObject:msg];
@@ -165,23 +175,23 @@
                                            reuseIdentifier:idStr] autorelease];
         cell.selectionStyle = UITableViewCellSelectionStyleNone;
     }
-    cell.textLabel.text = msg.message;
+    // 修复：cell 复用时 self/other 两种样式会串色，每次都完整重置
+    cell.textLabel.text = msg.message ?: @"";
     cell.textLabel.font = [UIFont systemFontOfSize:15];
     cell.textLabel.numberOfLines = 0;
-    cell.detailTextLabel.text = msg.senderName;
+    cell.detailTextLabel.text = msg.senderName ?: @"";
     cell.detailTextLabel.font = [UIFont systemFontOfSize:12];
     cell.detailTextLabel.textColor = [UIColor grayColor];
+    cell.contentView.backgroundColor = [UIColor clearColor];
 
     if (msg.isSelf) {
         cell.textLabel.textAlignment = NSTextAlignmentRight;
         cell.textLabel.textColor = [UIColor whiteColor];
         cell.contentView.backgroundColor = [UIColor colorWithRed:0.0 green:0.48 blue:1.0 alpha:1];
-        cell.backgroundColor = [UIColor clearColor];
     } else {
         cell.textLabel.textAlignment = NSTextAlignmentLeft;
         cell.textLabel.textColor = [UIColor blackColor];
         cell.contentView.backgroundColor = [UIColor whiteColor];
-        cell.backgroundColor = [UIColor clearColor];
     }
     return cell;
 }
