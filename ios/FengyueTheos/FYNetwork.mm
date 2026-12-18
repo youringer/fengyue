@@ -2,6 +2,31 @@
 
 static NSString *gBaseURL = @"http://novel.148368.xyz";
 
+// 递归清洗 JSON：把 NSNull 及嵌套的 NSNull 字段剔除，避免下游 ?: 失效导致展示崩溃/写入失败
+static id FYJSONSafe(id v)
+{
+    if (!v || v == [NSNull null]) return nil;
+    if ([v isKindOfClass:[NSString class]] || [v isKindOfClass:[NSNumber class]]) return v;
+    if ([v isKindOfClass:[NSDictionary class]]) {
+        NSMutableDictionary *o = [NSMutableDictionary dictionary];
+        for (id k in (NSDictionary *)v) {
+            if (![k isKindOfClass:[NSString class]]) continue;
+            id s = FYJSONSafe([(NSDictionary *)v objectForKey:k]);
+            if (s) [o setObject:s forKey:k];
+        }
+        return o;
+    }
+    if ([v isKindOfClass:[NSArray class]]) {
+        NSMutableArray *o = [NSMutableArray array];
+        for (id item in (NSArray *)v) {
+            id s = FYJSONSafe(item);
+            if (s) [o addObject:s];
+        }
+        return o;
+    }
+    return nil;
+}
+
 @implementation FYNetwork
 
 + (NSString *)baseURL { return gBaseURL; }
@@ -39,7 +64,10 @@ static NSString *gBaseURL = @"http://novel.148368.xyz";
                            completionHandler:^(NSURLResponse *resp, NSData *data, NSError *err) {
         if (err || !data) { if (failure) failure(err); return; }
         id json = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
-        if (json) { if (success) success(json); }
+        if (json) {
+            id safe = FYJSONSafe(json);  // 剔除 NSNull，全面防止 ?: 失效与 plist 写入失败
+            if (success) success(safe ?: json);
+        }
         else if (failure) failure([NSError errorWithDomain:@"FYNetwork" code:-1 userInfo:nil]);
     }];
 }

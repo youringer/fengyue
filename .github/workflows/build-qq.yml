@@ -10,78 +10,53 @@ permissions:
 
 jobs:
   build:
+    # 注意：macos-13 的 Xcode 14 自带 SDK 已移除 armv7，必须用 theos 的 iOS 9.3 SDK
     runs-on: macos-13
     timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Check Xcode version and SDK
+      - name: Install iOS 9.3 SDK (armv7 / iPhone 4s)
         run: |
-          xcodebuild -version
-          SDK=$(xcrun -sdk iphoneos -show-sdk-path)
-          echo "iOS SDK: $SDK"
+          mkdir -p "$HOME/theos/sdks"
+          git clone --depth 1 https://github.com/theos/sdks.git /tmp/sdks
+          cp -r /tmp/sdks/iPhoneOS9.3.sdk "$HOME/theos/sdks/"
+          SDK="$HOME/theos/sdks/iPhoneOS9.3.sdk"
+          test -d "$SDK" || { echo "iOS 9.3 SDK not found"; exit 1; }
           echo "SDK_PATH=$SDK" >> $GITHUB_ENV
-          test -d "$SDK" || { echo "iOS SDK not found"; exit 1; }
+          echo "SDK=$SDK"
 
       - name: Install ldid (for code signing)
         run: |
-          LDID_READY=0
+          brew install ldid 2>&1 | tail -20 || true
           if which ldid >/dev/null 2>&1; then
-            echo "ldid already installed: $(ldid -V)"
-            LDID_READY=1
+            echo "ldid ready: $(ldid -V 2>&1)"
           else
-            echo "Trying brew install ldid..."
-            brew install ldid 2>&1 | tail -20 || true
-            if which ldid >/dev/null 2>&1; then
-              echo "ldid installed via brew: $(ldid -V)"
-              LDID_READY=1
-            else
-              echo "brew install ldid failed, trying direct download..."
-              curl -L --fail -o /usr/local/bin/ldid \
-                "https://gh-proxy.org/https://github.com/icyer/ldid/releases/download/v1.5.2/ldid-macos-x86_64" \
-                || curl -L --fail -o /usr/local/bin/ldid \
-                "https://gh-proxy.org/https://github.com/icyer/ldid/releases/download/v1.5.2/ldid-macos-arm64" \
-                || true
-              if [ -f /usr/local/bin/ldid ]; then
-                chmod +x /usr/local/bin/ldid
-                if /usr/local/bin/ldid -V >/dev/null 2>&1; then
-                  echo "ldid downloaded OK: $(/usr/local/bin/ldid -V)"
-                  LDID_READY=1
-                fi
-              fi
-            fi
-          fi
-          if [ "$LDID_READY" = "1" ]; then
-            echo "ldid ready for signing"
-          else
-            echo "WARNING: ldid not available, will skip code signing (unsigned IPA)"
+            echo "WARNING: ldid not available, IPA will be unsigned (AppSync required)"
           fi
 
-      - name: Compile QQClient with clang++ (armv7)
+      - name: Compile & link QQClient (armv7)
         run: |
-          set -x
+          set -e
           SDK="$SDK_PATH"
-          echo "SDK=$SDK"
-
           cd ios/QQClient
 
-          echo "=== Source files ==="
-          ls -la *.mm *.h 2>/dev/null
+          # 老 SDK 缺失 liblaunch.tbd，用 libcache.tbd 复制改名补齐
+          cp "$SDK/usr/lib/system/libcache.tbd" "$SDK/usr/lib/liblaunch.tbd" 2>/dev/null || true
+          sed -i '' 's|/usr/lib/system/libcache.dylib|/usr/lib/system/liblaunch.dylib|g' "$SDK/usr/lib/liblaunch.tbd" 2>/dev/null || true
 
-          # Compile all source files at once
-          echo "=== Compiling ==="
-          clang++ -target armv7-apple-ios6.0 -miphoneos-version-min=6.0 \
-            -isysroot "$SDK" -I. -O2 \
-            -c main.mm AppDelegate.mm QQLoginVC.mm QQNetwork.mm QQContactVC.mm QQChatVC.mm QQMessage.mm \
-            || { echo "ERROR: compile failed"; exit 1; }
-          ls -la *.o
+          FLAGS="-target armv7-apple-ios6.0 -miphoneos-version-min=6.0 -arch armv7 \
+            -isysroot $SDK -I. -O2 -fobjc-abi-version=2"
+          for f in main.mm AppDelegate.mm QQLoginVC.mm QQNetwork.mm QQContactVC.mm QQChatVC.mm QQMessage.mm; do
+            echo "CC $f"
+            clang++ $FLAGS -c "$f" -o "${f%.mm}.o"
+          done
 
-          # Link
           echo "=== Linking ==="
-          clang++ -target armv7-apple-ios6.0 -miphoneos-version-min=6.0 \
+          clang++ -target armv7-apple-ios6.0 -miphoneos-version-min=6.0 -arch armv7 \
             -isysroot "$SDK" \
-            -F"$SDK/System/Library/Frameworks" \
+            -F"$SDK/System/Library/Frameworks" -L"$SDK/usr/lib" \
             -framework UIKit -framework Foundation -framework CoreGraphics -framework CFNetwork -framework Security \
             -framework SystemConfiguration -framework QuartzCore -framework CoreFoundation \
             -lobjc -lc++ \
@@ -89,16 +64,16 @@ jobs:
             || { echo "ERROR: link failed"; exit 1; }
           ls -la QQClient
           file QQClient 2>/dev/null || true
+          echo "QQClient_BINARY_OK" >> $GITHUB_ENV
 
       - name: Sign executable with ldid
         run: |
           cd ios/QQClient
           if command -v ldid >/dev/null 2>&1; then
             echo "Signing QQClient with ldid"
-            ldid -S QQClient || { echo "ERROR: ldid signing failed"; exit 1; }
-            ls -la QQClient
+            ldid -S QQClient || echo "WARNING: ldid sign failed, unsigned IPA"
           else
-            echo "WARNING: ldid not available, skipping code signing (unsigned IPA)"
+            echo "WARNING: ldid not available, skipping code signing"
           fi
 
       - name: Package IPA
@@ -108,12 +83,9 @@ jobs:
           cp QQClient ../Payload/QQClient.app/QQClient
           cp Resources/Info.plist ../Payload/QQClient.app/Info.plist
           chmod +x ../Payload/QQClient.app/QQClient
-          echo "=== Payload 内容 ==="
           ls -la ../Payload/QQClient.app/
           zip -qr QQClient.ipa ../Payload
-          mkdir -p ../out
-          cp QQClient.ipa ../out/
-          echo "=== 输出 ==="
+          mkdir -p ../out && cp QQClient.ipa ../out/
           ls -la ../out/
 
       - name: Upload QQClient IPA artifact
@@ -134,7 +106,7 @@ jobs:
             - 应用内登录：账号密码登录 QQ
             - 联系人列表：好友 + 群聊
             - 聊天页面：收发消息，支持 CQ 码
-            - 正向 WebSocket 连接本地 neronet (ws://localhost:3001)
+            - 正向 WebSocket 连接 neronet (ws://host:3001)
             - HTTP API 发送消息
             - 需要越狱机 + AppSync 安装
           files: ios/QQClient/out/*.ipa

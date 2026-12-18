@@ -5,19 +5,40 @@ static NSInteger const kDefaultPort = 3001;
 static NSString *const kDefaultToken = @"Hi03VDYw4rXSmfmnQ6mOTEtXewSqR1_sfYZICYzGeSw";
 static NSString *const kDefaultPath = @"/";
 
-// CFReadStream / CFWriteStream 上下文 key，用于回调回本对象
-static void * const kQQNetworkContext = (void *)@"QQNetworkContext";
+// iOS6 兼容的 base64 编码（NSData 的 base64EncodedStringWithOptions 是 iOS7+）
+static NSString *QQBase64Encode(NSData *data)
+{
+    static const char tbl[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    const Byte *b = (const Byte *)[data bytes];
+    NSUInteger n = [data length];
+    NSMutableString *out = [NSMutableString stringWithCapacity:(n + 2) / 3 * 4];
+    NSUInteger i = 0;
+    while (i + 3 <= n) {
+        uint32_t v = ((uint32_t)b[i] << 16) | ((uint32_t)b[i+1] << 8) | b[i+2];
+        [out appendFormat:@"%c%c%c%c", tbl[(v >> 18) & 63], tbl[(v >> 12) & 63], tbl[(v >> 6) & 63], tbl[v & 63]];
+        i += 3;
+    }
+    NSUInteger rem = n - i;
+    if (rem == 1) {
+        uint32_t v = ((uint32_t)b[i] << 16);
+        [out appendFormat:@"%c%c==", tbl[(v >> 18) & 63], tbl[(v >> 12) & 63]];
+    } else if (rem == 2) {
+        uint32_t v = ((uint32_t)b[i] << 16) | ((uint32_t)b[i+1] << 8);
+        [out appendFormat:@"%c%c%c=", tbl[(v >> 18) & 63], tbl[(v >> 12) & 63], tbl[(v >> 6) & 63]];
+    }
+    return out;
+}
 
 @implementation QQNetwork
 {
     CFReadStreamRef  _readStream;
     CFWriteStreamRef _writeStream;
-    NSMutableData   _buffer;
-    NSMutableData   _writeQueue;
+    NSMutableData   *_buffer;
+    NSMutableData   *_writeQueue;
     BOOL            _handshakeDone;
     QQMsgBlock      _msgBlock;
-    NSTimer        _heartbeatTimer;
-    NSTimer        _reconnectTimer;
+    NSTimer        *_heartbeatTimer;
+    NSTimer        *_reconnectTimer;
     NSInteger       _reconnectAttempts;
 }
 
@@ -45,8 +66,10 @@ static void * const kQQNetworkContext = (void *)@"QQNetworkContext";
         _port = kDefaultPort;
         _token = kDefaultToken;
         _path = kDefaultPath;
-        _buffer = [NSMutableData data];
-        _writeQueue = [NSMutableData data];
+        // 修复：ivar 必须持有对象，用 alloc/init 而非 autorelease 的 convenience 构造器，
+        // 否则自动释放池一drain就野指针，dealloc 再 release 会过度释放崩溃
+        _buffer = [[NSMutableData alloc] init];
+        _writeQueue = [[NSMutableData alloc] init];
         _handshakeDone = NO;
         _connected = NO;
         _reconnectAttempts = 0;
@@ -101,20 +124,45 @@ static void * const kQQNetworkContext = (void *)@"QQNetworkContext";
         return;
     }
 
+    CFStreamClientContext ctx = { 0, (__bridge void *)self, NULL, NULL, NULL };
     CFReadStreamSetClient(_readStream, kCFStreamEventHasBytesAvailable |
                                    kCFStreamEventErrorOccurred |
                                    kCFStreamEventEndEncountered,
-                          QQReadStreamCallback, (void *)kQQNetworkContext);
+                          QQReadStreamCallback, &ctx);
     CFWriteStreamSetClient(_writeStream, kCFStreamEventCanAcceptBytes |
                                     kCFStreamEventErrorOccurred,
-                           QQWriteStreamCallback, (void *)kQQNetworkContext);
+                           QQWriteStreamCallback, &ctx);
 
     CFReadStreamScheduleWithRunLoop(_readStream, CFRunLoopGetCurrent(), kCFRunLoopCommonModes);
     CFWriteStreamScheduleWithRunLoop(_writeStream, CFRunLoopGetCurrent(), kCFRunLoopCommonModes);
 
     CFReadStreamOpen(_readStream);
     CFWriteStreamOpen(_writeStream);
+    // 修复：OneBot 正向 WebSocket 必须先发送 HTTP Upgrade 握手，
+    // 否则服务端不会返回 101，_handshakeDone 永远为 NO，收不到任何事件。
+    [self _sendWebSocketHandshake];
     [self startHeartbeat];
+}
+
+- (void)_sendWebSocketHandshake
+{
+    // 生成 Sec-WebSocket-Key（16 字节随机 base64）
+    UInt8 keyBytes[16];
+    for (int i = 0; i < 16; i++) keyBytes[i] = (UInt8)(arc4random() & 0xFF);
+    NSData *keyData = [NSData dataWithBytes:keyBytes length:16];
+    NSString *b64 = QQBase64Encode(keyData);
+    NSString *reqPath = (_path.length && ![_path isEqualToString:@"/"]) ? _path : @"/";
+    NSString *handshake = [NSString stringWithFormat:
+        @"GET %@ HTTP/1.1\r\n"
+        @"Host: %@:%ld\r\n"
+        @"Upgrade: websocket\r\n"
+        @"Connection: Upgrade\r\n"
+        @"Sec-WebSocket-Key: %@\r\n"
+        @"Sec-WebSocket-Version: 13\r\n\r\n",
+        reqPath, _host, (long)_port, b64];
+    NSData *d = [handshake dataUsingEncoding:NSUTF8StringEncoding];
+    [_writeQueue appendData:d];
+    [self _flushWriteQueue];
 }
 
 - (void)disconnect
@@ -145,7 +193,7 @@ static void * const kQQNetworkContext = (void *)@"QQNetworkContext";
     if (!_connected || !_writeStream) return;
     NSData *data = [text dataUsingEncoding:NSUTF8StringEncoding];
     // 简单 WebSocket 文本帧：0x81 + 长度 + payload
-    NSMutableFrame *frame = [NSMutableData data];
+    NSMutableData *frame = [NSMutableData data];
     [frame appendBytes:"\x81" length:1];
     NSUInteger len = data.length;
     if (len <= 125) {
@@ -187,6 +235,7 @@ static void * const kQQNetworkContext = (void *)@"QQNetworkContext";
     [NSURLConnection sendAsynchronousRequest:req
                                    queue:[NSOperationQueue mainQueue]
                        completionHandler:^(NSURLResponse *resp, NSData *data, NSError *err) {
+                           [req release]; // 修复：alloc 出来的 request 需释放，避免每次请求泄漏
                            if (err || !data) {
                                if (failure) failure(err ?: [NSError errorWithDomain:@"QQNetwork" code:-1 userInfo:nil]);
                                return;
@@ -213,7 +262,7 @@ static void * const kQQNetworkContext = (void *)@"QQNetworkContext";
 - (void)_flushWriteQueue
 {
     if (!_writeStream || !_connected || _writeQueue.length == 0) return;
-    CFIndex written = CFWriteStreamWrite(_writeStream, [_writeQueue bytes], (CFIndex)_writeQueue.length);
+    CFIndex written = CFWriteStreamWrite(_writeStream, (const UInt8 *)[_writeQueue bytes], (CFIndex)_writeQueue.length);
     if (written > 0) {
         [_writeQueue replaceBytesInRange:NSMakeRange(0, (NSUInteger)written)
                                withBytes:NULL length:0];
@@ -285,7 +334,7 @@ static void QQWriteStreamCallback(CFWriteStreamRef stream, CFStreamEventType typ
 
     // 已连接：逐帧解析 WebSocket 数据帧（简单版，未处理分片/掩码，OneBot 服务端帧不掩码）
     while (self->_buffer.length >= 2) {
-        const Byte *bytes = [self->_buffer bytes];
+        const Byte *bytes = (const Byte *)[self->_buffer bytes];
         Byte b0 = bytes[0];
         Byte b1 = bytes[1];
         BOOL fin = (b0 & 0x80) != 0;

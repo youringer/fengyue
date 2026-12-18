@@ -31,6 +31,15 @@
     UINavigationController *nav = [[[UINavigationController alloc] initWithRootViewController:login] autorelease];
     self.window.rootViewController = nav;
 
+    // 修复：注册 WebSocket 消息事件回调，把收到的事件转成通知分发给聊天页。
+    // 原代码从未注册 onMessage，导致 _msgBlock 永远为 nil，收不到任何消息。
+    QQNetwork *net = [QQNetwork shared];
+    [net onMessage:^(NSDictionary *event) {
+        [[NSNotificationCenter defaultCenter] postNotificationName:@"QQEventReceived"
+                                                            object:nil
+                                                          userInfo:event];
+    }];
+
     [self.window makeKeyAndVisible];
     return YES;
 }

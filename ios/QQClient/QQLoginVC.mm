@@ -33,7 +33,7 @@
     _qqField = [self _fieldWithPlaceholder:@"QQ 帐号" text:defQQ y:y]; y += 52;
     _pwField = [self _fieldWithPlaceholder:@"QQ 密码" text:defPw y:y]; y += 52;
 
-    _loginBtn = [UIButton buttonWithType:UIButtonTypeSystem];
+    _loginBtn = [UIButton buttonWithType:UIButtonTypeRoundedRect];
     _loginBtn.frame = CGRectMake(40, y, self.view.bounds.size.width - 80, 40);
     [_loginBtn setTitle:@"连接并登录 QQ" forState:UIControlStateNormal];
     _loginBtn.titleLabel.font = [UIFont boldSystemFontOfSize:17];
@@ -126,8 +126,16 @@
 - (void)_openMain
 {
     AppDelegate *ad = (AppDelegate *)[[UIApplication sharedApplication] delegate];
-    // 切换到联系人/消息标签页
+    // 修复：原代码只设了 tabBar.selectedIndex，却没把 window.rootViewController
+    // 从登录页换成 tabBar，导致登录成功后界面仍停在登录页。
     ad.tabBar.selectedIndex = 0;
+    [UIView transitionWithView:ad.window
+                      duration:0.3
+                       options:UIViewAnimationOptionTransitionFlipFromRight
+                    animations:^{
+                        ad.window.rootViewController = ad.tabBar;
+                    }
+                    completion:nil];
     [[NSNotificationCenter defaultCenter] postNotificationName:@"QQLoginSucceeded" object:nil];
     [_spinner stopAnimating];
     [_loginBtn setEnabled:YES];
