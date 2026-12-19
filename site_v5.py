@@ -230,7 +230,11 @@ header{background:linear-gradient(90deg,#F56245,#DC3B26);color:#fff;padding:12px
  box-shadow:0 2px 8px rgba(190,61,38,.22);display:-webkit-box;-webkit-box-align:center;position:relative;z-index:30;}
 header a{color:#fff!important;text-decoration:none;}
 .logo{display:-webkit-box;-webkit-box-align:center;gap:8px;text-decoration:none;color:#fff;flex:0 0 auto;}
-.logo-mark{width:32px;height:32px;border-radius:8px;background:#EF5038;color:#fff;display:-webkit-box;-webkit-box-align:center;-webkit-box-pack:center;font-size:18px;font-weight:800;flex:0 0 32px;box-shadow:0 2px 4px rgba(0,0,0,.2);}
+.logo-mark{width:34px;height:34px;border-radius:9px;background:#FFFFFF;display:-webkit-box;-webkit-box-align:center;-webkit-box-pack:center;flex:0 0 34px;box-shadow:0 2px 5px rgba(120,20,10,.28);position:relative;}
+.logo-mark .lmi{display:block;width:18px;height:15px;position:relative;border-left:3px solid #EF5038;border-right:3px solid #EF5038;}
+.logo-mark .lmi:before,.logo-mark .lmi:after{content:"";position:absolute;top:0;width:9px;height:15px;border-top:3px solid #EF5038;}
+.logo-mark .lmi:before{left:0;border-left:3px solid #EF5038;border-radius:3px 0 0 0;}
+.logo-mark .lmi:after{right:0;border-right:3px solid #EF5038;border-radius:0 3px 0 0;}
 .logo-name{font-size:18px;font-weight:800;letter-spacing:1px;white-space:nowrap;}
 .logo-sub{font-size:9px;opacity:.85;letter-spacing:.5px;}
 header .hdr-spacer{-webkit-box-flex:1;}
@@ -851,7 +855,7 @@ def page(title, body, tab='', user='', pc=False, show_userbar=True):
 <title>{html.escape(title)}</title><style>{CSS}</style><script>{JS}</script></head>
 <body data-tab="{tab}"><header>
 <a href="javascript:history.back()" class="hdr-back" id="hdrBack"><i></i>返回</a>
-<a href="/" class="logo"><div class="logo-mark">枫</div><div class="logo-name">枫阅</div></a>
+<a href="/" class="logo"><div class="logo-mark"><i class="lmi"></i></div><div class="logo-name">枫阅</div></a>
 <div class="hdr-spacer"></div>{menu}
 </header>
 <div class="wrap">{userbar}{body}</div>
@@ -883,7 +887,7 @@ def pc_page(title, body, tab, user):
     nav_html = (
         f'<header>'
         f'<a href="javascript:history.back()" class="hdr-back" id="hdrBack"><i></i>返回</a>'
-        f'<a href="/" class="logo"><div class="logo-mark">枫</div><div class="logo-name">枫阅</div></a>'
+        f'<a href="/" class="logo"><div class="logo-mark"><i class="lmi"></i></div><div class="logo-name">枫阅</div></a>'
         f'<nav class="pc-nav">{links}</nav>'
         f'<form class="pc-hsearch" action="/search" method="get">'
         f'<input type="text" name="q" placeholder="搜索书名 / 作者">'
