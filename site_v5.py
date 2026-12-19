@@ -524,9 +524,9 @@ body.powersave .pagemode .pop a.close{background:#222!important;color:#888!impor
 
 JS = '''
 function getFavs(){try{return JSON.parse(localStorage.getItem('fy_favs')||'[]');}catch(e){return [];}}
-function toggleFav(id,name,cover){var a=getFavs(),found=false,n=[];for(var i=0;i<a.length;i++){if(a[i].id==id){found=true;}else{n.push(a[i]);}}if(!found){n.push({id:id,name:name,cover:cover||''});}saveFavs(n);renderFav(id);var box=document.getElementById('shelf');if(box)loadShelf();}
+function toggleFav(id,name,cover,finish){var a=getFavs(),found=false,n=[];for(var i=0;i<a.length;i++){if(a[i].id==id){found=true;a[i].finish=finish;}else{n.push(a[i]);}}if(!found){n.push({id:id,name:name,cover:cover||'',finish:finish||0});}saveFavs(n);renderFav(id);var box=document.getElementById('shelf');if(box)loadShelf();}
 function renderFav(id){var el=document.getElementById('favbtn');if(!el)return;var a=getFavs(),has=false;for(var i=0;i<a.length;i++){if(a[i].id==id)has=true;}el.innerHTML=has?'已加入书架 (点击移除)':'加入书架';}
-function loadShelf(){var a=getFavs(),box=document.getElementById('shelf');if(!box)return;if(a.length==0){box.innerHTML='<div class="empty">书架还是空的<br>搜索小说后点「加入书架」即可收藏</div>';return;}var colors=['#D9412A','#EF5038','#8a9a6a','#7a8fa8','#a8829a','#a8945a'];var prog={};try{prog=JSON.parse(localStorage.getItem('fy_prog')||'{}');}catch(e){}var h='<ul class="list">';for(var i=0;i<a.length;i++){var c=colors[i%colors.length];var nm=a[i].name||'未命名';var cv=a[i].cover||'';var covstyle=cv?('background-image:url('+cv+');background-size:cover;background-position:center'):('background:'+c);var p=prog[a[i].id];var progTxt=p&&p.t?('读到 '+p.t):'';var badge='<span class="upd-badge">已更新</span>';var pbadge=progTxt?('<span class="prog-badge">'+esc(progTxt)+'</span>'):'';h+='<li><a href="/book/'+a[i].id+'"><div class="bookcard"><div class="cover" style="'+covstyle+'">'+(cv?'':esc(nm.substring(0,1)))+badge+pbadge+'</div><div class="binfo"><div class="ttl">'+esc(nm)+'</div><div class="meta">'+(progTxt?'继续阅读 →':'点击进入目录 →')+'</div></div></div></a></li>';}box.innerHTML=h+'</ul>';}
+function loadShelf(){var a=getFavs(),box=document.getElementById('shelf');if(!box)return;if(a.length==0){box.innerHTML='<div class="empty">书架还是空的<br>搜索小说后点「加入书架」即可收藏</div>';return;}var colors=['#D9412A','#EF5038','#8a9a6a','#7a8fa8','#a8829a','#a8945a'];var prog={};try{prog=JSON.parse(localStorage.getItem('fy_prog')||'{}');}catch(e){}var h='<ul class="list">';for(var i=0;i<a.length;i++){var c=colors[i%colors.length];var nm=a[i].name||'未命名';var cv=a[i].cover||'';var covstyle=cv?('background-image:url('+cv+');background-size:cover;background-position:center'):('background:'+c);var p=prog[a[i].id];var progTxt=p&&p.t?('读到 '+p.t):'';var fin=a[i].finish==1?'完结':'连载';var badge='<span class="upd-badge" style="background:'+((a[i].finish==1)?'#7a8fa8':'var(--fy-accent-dark)')+'">'+fin+'</span>';var pbadge=progTxt?('<span class="prog-badge">'+esc(progTxt)+'</span>'):'';h+='<li><a href="/book/'+a[i].id+'"><div class="bookcard"><div class="cover" style="'+covstyle+'">'+(cv?'':esc(nm.substring(0,1)))+badge+pbadge+'</div><div class="binfo"><div class="ttl">'+esc(nm)+'</div><div class="meta">'+(progTxt?'继续阅读 →':'点击进入目录 →')+'</div></div></div></a></li>';}box.innerHTML=h+'</ul>';}
 // ===== 书架云端同步 =====
 function syncShelf(){var u=document.getElementById('__fy_user');if(!u||!u.value)return;var a=getFavs();var xhr=new XMLHttpRequest();xhr.open('POST','/api/shelf',true);xhr.setRequestHeader('Content-Type','application/x-www-form-urlencoded');xhr.send('user='+encodeURIComponent(u.value)+'&items='+encodeURIComponent(JSON.stringify(a)));}
 function fetchShelf(){var u=document.getElementById('__fy_user');if(!u||!u.value)return;var xhr=new XMLHttpRequest();xhr.onreadystatechange=function(){if(xhr.readyState!==4)return;if(xhr.status===200){try{var j=JSON.parse(xhr.responseText);var items=j.items||[];var local=getFavs();var ids={};for(var i=0;i<local.length;i++)ids[local[i].id]=true;var merged=false;for(var i=0;i<items.length;i++){if(!ids[items[i].id]){local.push(items[i]);ids[items[i].id]=true;merged=true;}}if(merged){saveFavsSilent(local);}var box=document.getElementById('shelf');if(box)loadShelf();}catch(e){}}};xhr.open('GET','/api/shelf?user='+encodeURIComponent(u.value),true);xhr.send();}
@@ -1308,6 +1308,12 @@ def _book_card_data(b, color=None):
     if len(abstract) > 46:
         abstract = abstract[:46] + '…'
     cover = b.get('thumb_url') or b.get('expand_thumb_url') or b.get('detail_page_thumb_url') or ''
+    # 连载/完结状态：0或缺省=连载，1=完结
+    finish = b.get('finish', b.get('is_finished', 0))
+    try:
+        finish = int(finish)
+    except Exception:
+        finish = 0
     return {
         'id': bid,
         'name': name,
@@ -1319,6 +1325,7 @@ def _book_card_data(b, color=None):
         'chapters': b.get('chapter_number', 0),
         'color': color or '',
         'cover': cover,
+        'finish': finish,  # 0=连载，1=完结
     }
 
 
@@ -1381,12 +1388,12 @@ def show_book(bid, user='', pc=False):
             rows.append(f'<a class="pc-card" href="/read/{bid}/{iid}"><div class="t">{html.escape(str(name))}</div></a>')
         else:
             rows.append(f'<li><a href="/read/{bid}/{iid}"><div class="ttl">{html.escape(str(name))}</div></a></li>')
-    # 书名/封面用 json.dumps 安全注入 JS 变量，href 只调用无参函数，
+    # 书名/封面/连载完结用 json.dumps 安全注入 JS 变量，href 只调用无参函数，
     # 避免把含 & % 引号的超长封面 URL 塞进 href 属性导致 JS 语法错误（书架点了没反应）
-    bk = json.dumps({'id': str(bid), 'name': str(title), 'cover': str(cover or '')}, ensure_ascii=False)
+    bk = json.dumps({'id': str(bid), 'name': str(title), 'cover': str(cover or ''), 'finish': int(info.get('finish', info.get('is_finished', 0)))}, ensure_ascii=False)
     bk = bk.replace('<', '\\u003c').replace('>', '\\u003e')  # 防止 </script> 截断
     fav_script = (f'<script>var __BK={bk};'
-                  f'function favClick(){{toggleFav(__BK.id,__BK.name,__BK.cover);}}'
+                  f'function favClick(){{toggleFav(__BK.id,__BK.name,__BK.cover,__BK.finish);}}'
                   f'</script>')
     if pc:
         body = (f'<h2 class="pc-head">{html.escape(str(title))} · 共 {len(items)} 章</h2>'
@@ -2359,7 +2366,7 @@ def listen_page(bid, iid, tone='4', user='', pc=False):
     if not audio_url:
         return page('听书 - 枫阅', '<div class="empty">音频加载失败，请稍后重试</div>'
                     f'<a class="nav" href="/read/{bid}/{iid}">返回阅读</a>', user=user, pc=pc)
-    links = ''.join(f'<a{" class=sel" if x["id"] == used_tone else ""} href="/listen/{bid}/{iid}?tone={x["id"]}">{html.escape(x["title"])}</a>'
+    links = ''.join(f'<a{" class=sel" if x["id"] == used_tone else ""} href="/listen/{bid}/{iid}?tone={x["id"]}"><span style="display:block;font-size:14px;font-weight:600;">'+esc(x["title"])+'</span><span style="display:block;font-size:11px;color:#8A6A52;margin-top:2px;">'+esc(x.get("desc",""))+'</span></a>'
                     for x in tones[:8])
     voices = (f'<div class="readset"><div class="row" style="-webkit-box-orient:vertical;-webkit-box-align:start;">'
               f'<span style="margin-bottom:8px;">🔊 番茄真人音色（点选切换）</span>'
