@@ -17,6 +17,7 @@ import urllib.request
 import urllib.parse
 import urllib.error
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import fydb  # SQLite 数据层（users/sessions/shelf/feedback/messages/progress）
 
 PORT = 8091
 API = 'http://127.0.0.1:18921'
@@ -41,18 +42,15 @@ API_CACHE_TTL = 300  # 缓存 5 分钟
 
 
 def _load_sessions():
-    try:
-        with open(SESSIONS_FILE, encoding='utf-8') as f:
-            return json.load(f)
-    except Exception:
-        return {}
+    """登录态从 SQLite 恢复，服务重启后 cookie 仍有效。"""
+    return fydb.load_sessions()
 
 
 def save_sessions():
-    """登录态落盘：服务重启后 cookie 仍有效，避免莫名退登。"""
+    """登录态落盘（SQLite）：服务重启后 cookie 仍有效，避免莫名退登。"""
     try:
-        with open(SESSIONS_FILE, 'w', encoding='utf-8') as f:
-            json.dump(SESSIONS, f, ensure_ascii=False)
+        for tok, u in SESSIONS.items():
+            fydb.save_session(tok, u)
     except Exception:
         pass
 
@@ -128,16 +126,11 @@ def api(path, **params):
 
 # ===== 账户 =====
 def load_users():
-    try:
-        with open(USERS_FILE, encoding='utf-8') as f:
-            return json.load(f)
-    except Exception:
-        return {}
+    return fydb.load_users()
 
 
 def save_users(u):
-    with open(USERS_FILE, 'w', encoding='utf-8') as f:
-        json.dump(u, f, ensure_ascii=False)
+    fydb.save_users(u)
 
 
 def load_json_file(path, default):
@@ -157,29 +150,18 @@ def save_json_file(path, data):
 
 
 def load_shelf(user):
-    """读取指定用户的云端书架列表。"""
-    all_shelf = load_json_file(SHELF_FILE, {})
-    return all_shelf.get(user, [])
+    """读取指定用户的云端书架列表（SQLite）。"""
+    return fydb.load_shelf(user)
 
 
 def save_shelf(user, items):
-    """保存指定用户的云端书架列表。"""
-    all_shelf = load_json_file(SHELF_FILE, {})
-    all_shelf[user] = items
-    save_json_file(SHELF_FILE, all_shelf)
+    """保存指定用户的云端书架列表（SQLite）。"""
+    fydb.save_shelf(user, items)
 
 
 def append_feedback(text, user='', ua=''):
-    """追加一条用户反馈。"""
-    fbs = load_json_file(FEEDBACK_FILE, [])
-    fbs.append({
-        'time': time.strftime('%Y-%m-%d %H:%M:%S'),
-        'user': user,
-        'ua': ua,
-        'text': text,
-    })
-    save_json_file(FEEDBACK_FILE, fbs)
-    return len(fbs)
+    """追加一条用户反馈（SQLite）。"""
+    return fydb.append_feedback(text, user, ua)
 
 
 def pw_hash(pw, salt):
@@ -365,6 +347,12 @@ ul.list li a.bookrow .ttl,ul.list li a.bookrow .meta{display:block;}
 .nav.red{background:#D9412A;}
 .nav.sel{background:#EF5038;color:#fff;border-color:#EF5038;}
 .nav.sel:active{opacity:.85;}
+/* 三按钮并排（iOS6 用 float/table，不用 flex gap） */
+.btn-row{display:table;width:100%;table-layout:fixed;margin-top:12px;}
+.btn-row .nav{display:table-cell;width:33.33%;padding:11px 2px;margin:0;font-size:13px;
+ border-radius:8px;border:2px solid #fff;-webkit-box-sizing:border-box;}
+.btn-row .nav:first-child{border-radius:8px 0 0 8px;}
+.btn-row .nav:last-child{border-radius:0 8px 8px 0;}
 /* 标签/分段 */
 .chips{white-space:nowrap;overflow-x:auto;margin:6px 0 14px;padding-bottom:4px;}
 .chips .chip{display:inline-block;padding:6px 14px;margin:0 6px 0 0;background:#fff;
@@ -421,6 +409,36 @@ ul.list li a.bookrow .ttl,ul.list li a.bookrow .meta{display:block;}
 .mr-sub{display:block;font-size:12px;color:#A09589;margin-top:2px;}
 .mr-arrow{position:absolute;right:12px;top:50%;margin-top:-13px;font-size:22px;color:#C9BFB4;}
 .mtip{font-size:12px;color:#A09589;text-align:center;padding:8px 14px 24px;line-height:1.6;}
+/* 聊天式反馈消息（iOS6 兼容：不用 flex gap / CSS变量） */
+.msg-list{padding:8px 4px 70px;}
+.msg-row{margin:10px 0;overflow:hidden;}
+.msg-bub{max-width:78%;padding:9px 12px;border-radius:14px;font-size:14px;line-height:1.55;word-break:break-word;}
+.msg-user{float:right;background:#EF5038;color:#fff;border-bottom-right-radius:3px;}
+.msg-me{float:left;background:#FFFFFF;color:#262522;border:1px solid #EFEBE4;border-bottom-left-radius:3px;}
+.msg-build{float:left;background:#5a7a9a;color:#fff;border-bottom-left-radius:3px;}
+.msg-time{font-size:10px;color:#B0A69A;display:block;margin:2px 6px;}
+.msg-user+.msg-time{text-align:right;}
+.msg-bar{position:fixed;bottom:62px;left:0;right:0;background:#FFFFFF;border-top:1px solid #EDE9E2;
+ padding:8px 8px;z-index:45;}
+.msg-bar input[type=text]{width:76%;padding:9px 10px;border:1px solid #EDE9E2;border-radius:16px;
+ font-size:14px;-webkit-appearance:none;outline:none;background:#F7F5F0;}
+.msg-bar input[type=button]{width:21%;padding:9px 0;border:0;border-radius:16px;background:#EF5038;
+ color:#fff;font-size:14px;font-weight:bold;-webkit-appearance:none;}
+.msg-empty{text-align:center;color:#A09589;font-size:13px;padding:30px 10px;line-height:1.7;}
+/* 段评浮层（iOS6 兼容） */
+.pc-mask{display:none;position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,.45);z-index:100;}
+.pc-panel{display:none;position:fixed;left:0;right:0;bottom:0;background:#FFFFFF;z-index:101;
+ border-radius:14px 14px 0 0;padding:14px;max-height:70%;overflow:auto;}
+.pc-panel.open{display:block;}
+.pc-mask.open{display:block;}
+.pc-panel h3{font-size:15px;margin:0 0 10px;color:#262522;}
+.pc-item{font-size:13px;color:#5A4E44;padding:8px 0;border-bottom:1px solid #F0EDE7;line-height:1.5;}
+.pc-item b{color:#EF5038;}
+.pc-in{width:100%;padding:9px 10px;border:1px solid #EDE9E2;border-radius:8px;font-size:14px;
+ -webkit-appearance:none;outline:none;background:#F7F5F0;box-sizing:border-box;}
+.pc-send{margin-top:8px;width:100%;padding:10px;border:0;border-radius:8px;background:#EF5038;
+ color:#fff;font-size:14px;font-weight:bold;-webkit-appearance:none;}
+.pc-none{font-size:12px;color:#A09589;padding:10px 0;text-align:center;}
 /* 输入框 */
 input.field{width:92%;padding:11px;border:1px solid #d8cabc;border-radius:10px;font-size:15px;
  margin-bottom:10px;-webkit-appearance:none;box-sizing:border-box;background:#fff;}
@@ -560,8 +578,8 @@ body.powersave .pagemode .pop a.close{background:#222!important;color:#888!impor
 JS = r'''
 function getFavs(){try{return JSON.parse(localStorage.getItem('fy_favs')||'[]');}catch(e){return [];}}
 function toggleFav(id,name,cover,finish){var a=getFavs(),found=false,n=[];for(var i=0;i<a.length;i++){if(a[i].id==id){found=true;a[i].finish=finish;n.push(a[i]);}else{n.push(a[i]);}}if(!found){n.push({id:id,name:name,cover:cover||'',finish:finish||0});}saveFavs(n);renderFav(id);var box=document.getElementById('shelf');if(box)loadShelf();}
-function renderFav(id){var el=document.getElementById('favbtn');if(!el)return;var a=getFavs(),has=false;for(var i=0;i<a.length;i++){if(a[i].id==id)has=true;}el.innerHTML=has?'已加入书架 (点击移除)':'加入书架';}
-function loadShelf(){var a=getFavs(),box=document.getElementById('shelf');if(!box)return;if(a.length==0){box.innerHTML='<div class="empty">书架还是空的<br>搜索小说后点「加入书架」即可收藏</div>';return;}var colors=['#D9412A','#EF5038','#8a9a6a','#7a8fa8','#a8829a','#a8945a'];var prog={};try{prog=JSON.parse(localStorage.getItem('fy_prog')||'{}');}catch(e){}var h='<ul class="list">';for(var i=0;i<a.length;i++){var c=colors[i%colors.length];var nm=a[i].name||'未命名';var cv=a[i].cover||'';var covstyle=cv?('background-image:url('+cv+');background-size:cover;background-position:center'):('background:'+c);var p=prog[a[i].id];var progTxt=p&&p.t?('读到 '+p.t):'';var fin=a[i].finish==1?'完结':'连载';var badge='<span class="upd-badge" style="background:'+((a[i].finish==1)?'#7a8fa8':'#D9412A')+'">'+fin+'</span>';var pbadge=progTxt?('<span class="prog-badge">'+esc(progTxt)+'</span>'):'';h+='<li><a href="/book/'+a[i].id+'"><div class="bookcard"><div class="cover" style="'+covstyle+'">'+(cv?'':esc(nm.substring(0,1)))+badge+pbadge+'</div><div class="binfo"><div class="ttl">'+esc(nm)+'</div><div class="meta">'+(progTxt?'继续阅读 →':'点击进入目录 →')+'</div></div></div></a></li>';}box.innerHTML=h+'</ul>';}
+function renderFav(id){var el=document.getElementById('favbtn');if(!el)return;var a=getFavs(),has=false;for(var i=0;i<a.length;i++){if(a[i].id==id)has=true;}el.innerHTML=has?'✓ 已在书架':'＋ 加入书架';}
+function loadShelf(){var a=getFavs(),box=document.getElementById('shelf');if(!box)return;if(a.length==0){box.innerHTML='<div class="empty">书架还是空的<br>搜索小说后点「加入书架」即可收藏</div>';return;}var colors=['#D9412A','#EF5038','#8a9a6a','#7a8fa8','#a8829a','#a8945a'];var prog={};try{prog=JSON.parse(localStorage.getItem('fy_prog')||'{}');}catch(e){}var h='<ul class="list">';for(var i=0;i<a.length;i++){var c=colors[i%colors.length];var nm=a[i].name||'未命名';var cv=a[i].cover||'';var covstyle=cv?('background-image:url('+cv+');background-size:cover;background-position:center'):('background:'+c);var p=prog[a[i].id];var progTxt=p&&p.t?('读到 '+p.t+(p.para&&p.para>0?('·第'+(p.para+1)+'段'):'')):'';var fin=a[i].finish==1?'完结':'连载';var badge='<span class="upd-badge" style="background:'+((a[i].finish==1)?'#7a8fa8':'#D9412A')+'">'+fin+'</span>';var pbadge=progTxt?('<span class="prog-badge">'+esc(progTxt)+'</span>'):'';h+='<li><a href="/book/'+a[i].id+'"><div class="bookcard"><div class="cover" style="'+covstyle+'">'+(cv?'':esc(nm.substring(0,1)))+badge+pbadge+'</div><div class="binfo"><div class="ttl">'+esc(nm)+'</div><div class="meta">'+(progTxt?'继续阅读 →':'点击进入目录 →')+'</div></div></div></a></li>';}box.innerHTML=h+'</ul>';}
 // ===== 书架云端同步 =====
 function syncShelf(){var u=document.getElementById('__fy_user');if(!u||!u.value)return;var a=getFavs();var xhr=new XMLHttpRequest();xhr.open('POST','/api/shelf',true);xhr.setRequestHeader('Content-Type','application/x-www-form-urlencoded');xhr.send('user='+encodeURIComponent(u.value)+'&items='+encodeURIComponent(JSON.stringify(a)));}
 function fetchShelf(){var u=document.getElementById('__fy_user');if(!u||!u.value)return;var xhr=new XMLHttpRequest();xhr.onreadystatechange=function(){if(xhr.readyState!==4)return;if(xhr.status===200){try{var j=JSON.parse(xhr.responseText);var items=j.items||[];var local=getFavs();var ids={};for(var i=0;i<local.length;i++)ids[local[i].id]=true;var merged=false;for(var i=0;i<items.length;i++){if(!ids[items[i].id]){local.push(items[i]);ids[items[i].id]=true;merged=true;}}if(merged){saveFavsSilent(local);}var box=document.getElementById('shelf');if(box)loadShelf();}catch(e){}}};xhr.open('GET','/api/shelf?user='+encodeURIComponent(u.value),true);xhr.send();}
@@ -681,6 +699,32 @@ window.onload=function(){
     window.onscroll=feedScrollCheck;
   }
 };
+// ===== 段评（点击段落浮层）=====
+var _pcBid='',_pcIid='',_pcPara=0;
+function openParaC(bid,iid,para){
+  _pcBid=bid;_pcIid=iid;_pcPara=para;
+  var m=document.getElementById('pcMask'),p=document.getElementById('pcPanel');
+  if(!m||!p)return;m.className='pc-mask open';p.className='pc-panel open';
+  var h=document.getElementById('pcTitle');if(h)h.innerHTML='第 '+(para+1)+' 段 · 段评';
+  var box=document.getElementById('pcList');if(box)box.innerHTML='<div class="pc-none">加载中…</div>';
+  var x=new XMLHttpRequest();
+  x.open('GET','/api/parac?bid='+encodeURIComponent(bid)+'&iid='+encodeURIComponent(iid)+'&para='+para,true);
+  x.onreadystatechange=function(){if(x.readyState!==4||x.status!==200)return;
+    try{var j=JSON.parse(x.responseText),cs=j.comments||[],s='';
+      if(!cs.length)s='<div class="pc-none">还没有段评，来说第一句吧</div>';
+      for(var i=0;i<cs.length;i++){s+='<div class="pc-item"><b>'+esc(cs[i].user)+'：</b>'+esc(cs[i].text)+'</div>';}
+      if(box)box.innerHTML=s;
+    }catch(e){if(box)box.innerHTML='<div class="pc-none">加载失败</div>';}};
+  x.send();
+}
+function closeParaC(){var m=document.getElementById('pcMask'),p=document.getElementById('pcPanel');
+  if(m)m.className='pc-mask';if(p)p.className='pc-panel';}
+function sendParaC(){var i=document.getElementById('pcInput');if(!i||!i.value)return;
+  var txt=i.value;i.value='';
+  var x=new XMLHttpRequest();x.open('POST','/api/parac',true);
+  x.setRequestHeader('Content-Type','application/x-www-form-urlencoded');
+  x.onreadystatechange=function(){if(x.readyState===4){openParaC(_pcBid,_pcIid,_pcPara);}};
+  x.send('bid='+encodeURIComponent(_pcBid)+'&iid='+encodeURIComponent(_pcIid)+'&para='+_pcPara+'&text='+encodeURIComponent(txt));}
 '''
 
 # ===== PC 独立 CSS（宽屏专用，桌面布局）=====
@@ -817,7 +861,7 @@ body.powersave .empty{color:#888!important;}
 '''
 
 
-def page(title, body, tab='', user='', pc=False, show_userbar=True):
+def page(title, body, tab='', user='', pc=False, show_userbar=False):
     if pc:
         return pc_page(title, body, tab, user)
     userbar = ''
@@ -828,10 +872,8 @@ def page(title, body, tab='', user='', pc=False, show_userbar=True):
         else:
             userbar = ('<div class="userbar">游客模式 · '
                        f'<a href="/login">登录</a><a href="/register">注册</a></div>')
-    if user:
-        menu_acct = f'<a href="/logout">👤 {html.escape(user)} · 退出</a>'
-    else:
-        menu_acct = '<a href="/login">🔑 登录</a><a href="/register">✍️ 注册</a>'
+    # 账号信息只在「我的」页显示，菜单里不再重复显示用户名
+    menu_acct = ''
     menu = ('<div class="hdr-menu">'
             '<a href="javascript:void(0)" onclick="toggleMobileMenu(event);return false;" class="hdr-menu-btn">☰ 菜单</a>'
             '<div class="hdr-menu-pop" id="hdrMenuPop">'
@@ -839,6 +881,8 @@ def page(title, body, tab='', user='', pc=False, show_userbar=True):
             '<a href="/rank">🔥 排行</a>'
             '<a href="/shelf">📚 书架</a>'
             '<a href="/settings">⚙️ 阅读设置</a>'
+            '<a href="/messages">💬 消息中心</a>'
+            '<a href="/feedback">📝 意见反馈</a>'
             '<a href="/install">📱 安装枫阅 IPA</a>'
             '<a href="/qq">💬 QQ 客户端</a>'
             '<a href="/installremote">🔗 远程安装</a>'
@@ -1458,11 +1502,15 @@ def show_book(bid, user='', pc=False):
               f'if(p&&p.iid){{var a=document.getElementById("resumebtn");'
               f'a.href="/read/{bid}/"+p.iid;document.getElementById("resumet").textContent=p.t||"上次章节";'
               f'a.style.display="block";}}}}catch(e){{}}}})();</script>') if items else ''
+    first_listen = str(items[0].get('item_id', '')) if items else ''
     body = (f'<div class="art"><h2>{html.escape(str(title))}</h2><div class="meta">共 {len(items)} 章</div></div>'
             + resume + fav_script +
-            f'<a class="fav" id="favbtn" href="javascript:;" onclick="favClick();return false;">加入书架</a>'
+            '<div class="btn-row">'
+            f'<a class="nav" id="favbtn" href="javascript:;" onclick="favClick();return false;">加入书架</a>'
+            f'<a class="nav" href="/listen/{bid}/{first_listen}" style="background:#7a9a6a">♪ 听书</a>'
+            f'<a class="nav" href="/download/{bid}" style="background:#D9412A">下载 EPUB</a>'
+            '</div>'
             f'<script>renderFav(\'{bid}\');</script>'
-            f'<a class="nav" href="/download/{bid}" style="background:#D9412A">下载全书 EPUB</a>'
             + (f'<ul class="list" style="margin-top:12px">{"".join(rows)}</ul>' if rows else '<div class="empty">目录加载失败</div>'))
     return page(str(title) + ' - 枫阅', body, user=user)
 
@@ -1492,7 +1540,10 @@ def read_chapter(bid, iid, user='', pc=False):
         title = _chapter_title_fallback(bid, iid)
     if not title:
         title = '正文'
-    paras = ''.join(f'<p>{html.escape(l.strip())}</p>' for l in content.splitlines() if l.strip())
+    # 段落加 data-pi 索引 + 点击开段评（4s 内存友好：不预渲染评论）
+    paras = ''.join(f'<p data-pi="{i}" onclick="openParaC(\'{bid}\',\'{iid}\',{i})">'
+                    f'{html.escape(l.strip())}</p>'
+                    for i, l in enumerate(x for x in content.splitlines() if x.strip()))
     dd = api(f'/api/v1/books/{bid}/directory') or {}
     ids = [str(x.get('item_id', '')) for x in _extract_items(dd)]
     prev_link = next_link = ''
@@ -1517,8 +1568,26 @@ def read_chapter(bid, iid, user='', pc=False):
                f'.concat(h.filter(function(x){{return x.iid!="{iid}";}})).slice(0,50);'
                f'localStorage.setItem("fy_hist",JSON.stringify(h));'
                f'var p=JSON.parse(localStorage.getItem("fy_prog")||"{{}}");'
-               f'p["{bid}"]={{iid:"{iid}",t:"{_jst}",at:Date.now()}};'
+               f'var old=p["{bid}"]||{{}};'
+               f'p["{bid}"]={{iid:"{iid}",t:"{_jst}",para:old.para||0,at:Date.now()}};'
                f'localStorage.setItem("fy_prog",JSON.stringify(p));}}catch(e){{}}</script>')
+    # 段落级进度：滚动时记录当前可见段落（节流，4s 省电）
+    para_track = (
+        '<script>'
+        '(function(){var bid="' + str(bid) + '",iid="' + str(iid) + '";'
+        'var ticking=false;'
+        'function trackPara(){ticking=false;'
+        'try{var body=document.getElementById("rbody");if(!body)return;'
+        'var ps=body.getElementsByTagName("p");if(!ps.length)return;'
+        'var top=window.pageYOffset||document.documentElement.scrollTop||0;'
+        'var cur=0;for(var i=0;i<ps.length;i++){if(ps[i].offsetTop<=top+120)cur=i;else break;}'
+        'var p=JSON.parse(localStorage.getItem("fy_prog")||"{}");'
+        'var old=p[bid]||{};if(old.iid===iid&&old.para===cur)return;'
+        'p[bid]={iid:iid,t:old.t||"",para:cur,at:Date.now()};'
+        'localStorage.setItem("fy_prog",JSON.stringify(p));'
+        '}catch(e){}}'
+        'window.onscroll=function(){if(!ticking){ticking=true;setTimeout(trackPara,400);}};'
+        '})();</script>')
     if pc:
         body = (f'<h2 class="pc-head">{html.escape(str(title))}</h2>'
                 f'<a class="pc-btn" href="/listen/{bid}/{iid}">♪ 听这一章</a>'
@@ -1531,10 +1600,17 @@ def read_chapter(bid, iid, user='', pc=False):
                  f'this.textContent=\'✓ 已缓存本章\';this.style.background=\'#7a8fa8\'">⬇ 缓存本章（离线可看）</a>'
                  f'<a class="nav" id="cachebook" href="javascript:void(0)" style="background:#8a9a6a" '
                  f'onclick="cacheBook(\'{bid}\',{len(ids)});return false;">💾 缓存全书（{len(ids)}章）</a>')
+    para_panel = (
+        '<div class="pc-mask" id="pcMask" onclick="closeParaC()"></div>'
+        '<div class="pc-panel" id="pcPanel">'
+        '<h3 id="pcTitle">段评</h3><div id="pcList"></div>'
+        '<input type="text" class="pc-in" id="pcInput" placeholder="说点什么…">'
+        '<input type="button" class="pc-send" value="发送段评" onclick="sendParaC()">'
+        '</div>')
     body = (f'<a class="nav" href="/listen/{bid}/{iid}" style="background:#7a9a6a">♪ 听这一章</a>'
             f'<div class="art"><h2>{html.escape(str(title))}</h2><div class="body" id="rbody">{paras or "<p>加载失败</p>"}</div></div>'
             f'{prev_link}{next_link}{cache_btn}<a class="nav" href="/book/{bid}" style="background:#8A6A52">返回目录</a>'
-            f'{settings}{js_hist}')
+            f'{settings}{js_hist}{para_track}{para_panel}')
     return page(str(title) + ' - 枫阅', body, user=user)
 
 
@@ -1676,6 +1752,8 @@ def app_page(user=''):
         _mrow('/browsers', '🌐', 'iOS6 浏览器', 'PP 浏览器 / Mercury'),
     ])
     g_about = ''.join([
+        _mrow('/messages', '💬', '消息中心', '反馈问题 / 联系编译 agent'),
+        _mrow('/feedback', '📝', '意见反馈', '提交一条反馈'),
         _mrow('/listenhelp', '🎧', '听书说明', '番茄真人音色'),
         _mrow('/dlhelp', '💾', '下载说明', 'EPUB / TXT 导出'),
         _mrow('/about', 'ℹ️', '关于枫阅', '版本与合规说明'),
@@ -1705,6 +1783,60 @@ def feedback_page(user='', pc=False):
     if pc:
         return pc_page('用户反馈 - 枫阅', f'<h2 class="pc-head">📝 用户反馈</h2>{form}', 'feedback', user)
     return page('用户反馈 - 枫阅', form, tab='app', user=user)
+
+
+def messages_page(user='', pc=False):
+    """聊天式反馈消息页：用户发文本，枫阅/编译 agent 可回复，自动轮询新消息。"""
+    # 历史消息服务端首屏渲染（iOS6 无 JS 也能看到历史）
+    uname = user or 'guest'
+    history = fydb.get_messages(uname, 0, 80)
+    rows = []
+    for m in history:
+        role = m['role']
+        cls = 'msg-user' if role == 'user' else ('msg-build' if role == 'build' else 'msg-me')
+        who = '我' if role == 'user' else ('编译' if role == 'build' else '枫阅')
+        t = time.strftime('%H:%M', time.localtime(m['time']))
+        rows.append(f'<div class="msg-row"><div class="msg-bub {cls}">{who}：{html.escape(m["text"])}</div>'
+                    f'<span class="msg-time">{t}</span></div>')
+    if not rows:
+        rows.append('<div class="msg-empty">💬 留言给枫阅<br>可以反馈问题、提建议，或直接让编译 agent 构建新版本<br>发送后无需刷新，会自动收到回复</div>')
+    tip = ('<div class="tip" style="text-align:center;font-size:12px;color:#A09589;padding:8px;">'
+           '💬 消息中心 · 发文本即可，会自动同步给枫阅与编译 agent</div>')
+    chat = (f'{tip}<div class="msg-list" id="msgList">{"".join(rows)}</div>'
+            '<div class="msg-bar"><input type="text" id="msgInput" placeholder="输入消息…">'
+            '<input type="button" id="msgSend" value="发送"></div>'
+            '<script>'
+            'var _msgLast=' + str(max([m['id'] for m in history], default=0)) + ';'
+            'function msgAppend(role,text,t){var l=document.getElementById("msgList");if(!l)return;'
+            'var e=l.firstChild;if(e&&e.className=="msg-empty")l.removeChild(e);'
+            'var cls=role=="user"?"msg-user":(role=="build"?"msg-build":"msg-me");'
+            'var who=role=="user"?"我":(role=="build"?"编译":"枫阅");'
+            'var d=document.createElement("div");d.className="msg-row";'
+            'var b=document.createElement("div");b.className="msg-bub "+cls;'
+            'b.appendChild(document.createTextNode(who+"："+text));d.appendChild(b);'
+            'var s=document.createElement("span");s.className="msg-time";s.appendChild(document.createTextNode(t));'
+            'd.appendChild(s);l.appendChild(d);window.scrollTo(0,document.body.scrollHeight);}'
+            'function msgSend(){var i=document.getElementById("msgInput");if(!i||!i.value)return;'
+            'var txt=i.value;i.value="";msgAppend("user",txt,"刚刚");'
+            'var x=new XMLHttpRequest();x.open("POST","/api/message",true);'
+            'x.setRequestHeader("Content-Type","application/x-www-form-urlencoded");'
+            'x.onreadystatechange=function(){if(x.readyState!==4)return;'
+            'try{var j=JSON.parse(x.responseText);if(j.id)_msgLast=j.id;}catch(e){}};'
+            'x.send("text="+encodeURIComponent(txt));}'
+            'function msgPoll(){var x=new XMLHttpRequest();'
+            'x.open("GET","/api/messages?after="+_msgLast,true);'
+            'x.onreadystatechange=function(){if(x.readyState!==4||x.status!==200)return;'
+            'try{var j=JSON.parse(x.responseText);var ms=j.messages||[];'
+            'for(var k=0;k<ms.length;k++){var m=ms[k];if(m.id>_msgLast){'
+            'var d=new Date(m.time*1000);var t=("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2);'
+            'msgAppend(m.role,m.text,t);_msgLast=m.id;}}}catch(e){}};x.send();}'
+            'document.getElementById("msgSend").onclick=msgSend;'
+            'document.getElementById("msgInput").onkeydown=function(e){if(e.keyCode===13)msgSend();};'
+            'setInterval(msgPoll,5000);'
+            '</script>')
+    if pc:
+        return pc_page('消息中心 - 枫阅', f'<h2 class="pc-head">💬 消息中心</h2>{chat}', 'messages', user)
+    return page('消息中心 - 枫阅', chat, tab='app', user=user, show_userbar=False)
 
 
 def linkstar_qq_page(user='', pc=False, base=''):
@@ -1880,6 +2012,51 @@ class Handler(BaseHTTPRequestHandler):
                     self.resp(json.dumps({'code': 0, 'msg': '已提交，编号 #' + str(n)}, ensure_ascii=False),
                               ctype='application/json; charset=utf-8')
                     return
+                if path == '/api/message':
+                    # 聊天式反馈：用户发文本消息（同时写入 feedback 便于归档）
+                    text = data.get('text', [''])[0].strip()
+                    if not text:
+                        self.resp(json.dumps({'code': -1, 'msg': '内容不能为空'}, ensure_ascii=False),
+                                  ctype='application/json; charset=utf-8')
+                        return
+                    ck = self.headers.get('Cookie', '')
+                    fb_user = ''
+                    for part in ck.split(';'):
+                        part = part.strip()
+                        if part.startswith('fy_sess='):
+                            fb_user = SESSIONS.get(part.split('=', 1)[1], '') or 'guest'
+                            break
+                    if not fb_user:
+                        fb_user = 'guest'
+                    append_feedback(text, fb_user, self.headers.get('User-Agent', ''))
+                    mid = fydb.add_message(fb_user, 'user', text)
+                    self.resp(json.dumps({'code': 0, 'id': mid}, ensure_ascii=False),
+                              ctype='application/json; charset=utf-8')
+                    return
+                if path == '/api/parac':
+                    # 段评提交：POST bid=&iid=&para=&text=
+                    text = data.get('text', [''])[0].strip()
+                    bid = data.get('bid', [''])[0]
+                    iid = data.get('iid', [''])[0]
+                    try:
+                        para = int(data.get('para', ['0'])[0])
+                    except ValueError:
+                        para = 0
+                    if not text or len(text) > 200:
+                        self.resp(json.dumps({'code': -1, 'msg': '内容为空或过长'}, ensure_ascii=False),
+                                  ctype='application/json; charset=utf-8')
+                        return
+                    ck = self.headers.get('Cookie', '')
+                    fb_user = ''
+                    for part in ck.split(';'):
+                        part = part.strip()
+                        if part.startswith('fy_sess='):
+                            fb_user = SESSIONS.get(part.split('=', 1)[1], '') or 'guest'
+                            break
+                    cid = fydb.add_para_comment(bid, iid, para, fb_user or 'guest', text)
+                    self.resp(json.dumps({'code': 0, 'id': cid}, ensure_ascii=False),
+                              ctype='application/json; charset=utf-8')
+                    return
                 self.send_error(404)
         except Exception as e:
             self.resp(page('错误', f'<div class="empty">{html.escape(str(e))}</div>'))
@@ -2011,6 +2188,36 @@ class Handler(BaseHTTPRequestHandler):
                 uname = qs.get('user', [''])[0]
                 items = load_shelf(uname) if uname else []
                 self.resp(json.dumps({'code': 0, 'items': items}, ensure_ascii=False),
+                          ctype='application/json; charset=utf-8')
+            elif path == '/api/messages':
+                # 聊天式反馈：拉取消息（轮询用）。用 cookie 或 ?user= 定位会话
+                uname = qs.get('user', [''])[0]
+                if not uname:
+                    ck = self.headers.get('Cookie', '')
+                    for part in ck.split(';'):
+                        part = part.strip()
+                        if part.startswith('fy_sess='):
+                            uname = SESSIONS.get(part.split('=', 1)[1], '') or 'guest'
+                            break
+                if not uname:
+                    uname = 'guest'
+                try:
+                    after = int(qs.get('after', ['0'])[0])
+                except ValueError:
+                    after = 0
+                msgs = fydb.get_messages(uname, after, 80)
+                self.resp(json.dumps({'code': 0, 'messages': msgs}, ensure_ascii=False),
+                          ctype='application/json; charset=utf-8')
+            elif path == '/api/parac':
+                # 段评：GET ?bid=&iid=&para= -> {code, comments}
+                bid = qs.get('bid', [''])[0]
+                iid = qs.get('iid', [''])[0]
+                try:
+                    para = int(qs.get('para', ['0'])[0])
+                except ValueError:
+                    para = 0
+                cs = fydb.get_para_comments(bid, iid, para) if bid and iid else []
+                self.resp(json.dumps({'code': 0, 'comments': cs}, ensure_ascii=False),
                           ctype='application/json; charset=utf-8')
             elif path == '/api/feed':
                 # 信息流无限滚动：?channel=推荐&offset=0 或 ?q=关键词&offset=0
@@ -2179,6 +2386,8 @@ class Handler(BaseHTTPRequestHandler):
                     '仅供个人学习阅读使用。'], user, pc))
             elif path == '/feedback':
                 self.resp(feedback_page(user, pc))
+            elif path == '/messages':
+                self.resp(messages_page(user, pc))
             elif path == '/qq':
                 self.resp(linkstar_qq_page(user, pc, base))
             elif path == '/install':

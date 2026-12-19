@@ -1,0 +1,258 @@
+# -*- coding: utf-8 -*-
+"""枫阅 SQLite 数据层。
+
+把原先散落的 users.json / sessions.json / shelf.json / feedback.json 统一收进
+一个 SQLite 库 fengyue.db，降低小文件频繁读写的开销（iPhone4s 服务端更省内存/IO）。
+
+设计：
+- 首次启动自动从旧 JSON 迁移数据（JSON 文件保留作备份，不删除）。
+- 之后所有读写走 SQLite；线程安全（每线程独立连接 + 全局写锁）。
+- 新增 messages 表：聊天式反馈消息（用户 <-> 枫阅/编译 agent）。
+- 新增 progress 表：阅读进度细化到段落（book/chapter/para）。
+"""
+import os
+import json
+import time
+import sqlite3
+import threading
+
+BASE = os.path.dirname(os.path.abspath(__file__))
+DB_PATH = os.path.join(BASE, 'fengyue.db')
+
+# 旧 JSON 文件（迁移来源 + 双写备份）
+USERS_FILE = os.path.join(BASE, 'users.json')
+SESSIONS_FILE = os.path.join(BASE, 'sessions.json')
+SHELF_FILE = os.path.join(BASE, 'shelf.json')
+FEEDBACK_FILE = os.path.join(BASE, 'feedback.json')
+
+_WLOCK = threading.Lock()
+_LOCAL = threading.local()
+
+
+def _conn():
+    """每线程一个连接（sqlite3 连接非线程安全）。"""
+    c = getattr(_LOCAL, 'conn', None)
+    if c is None:
+        c = sqlite3.connect(DB_PATH, timeout=10, check_same_thread=False)
+        c.row_factory = sqlite3.Row
+        c.execute('PRAGMA journal_mode=WAL')   # 读写并发更友好
+        c.execute('PRAGMA synchronous=NORMAL') # 降低 IO 开销
+        _LOCAL.conn = c
+    return c
+
+
+def _init():
+    c = _conn()
+    with _WLOCK:
+        c.executescript('''
+        CREATE TABLE IF NOT EXISTS users (
+            username TEXT PRIMARY KEY,
+            salt TEXT NOT NULL,
+            hash TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS sessions (
+            token TEXT PRIMARY KEY,
+            username TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS shelf (
+            username TEXT NOT NULL,
+            bid TEXT NOT NULL,
+            name TEXT,
+            cover TEXT,
+            finish INTEGER DEFAULT 0,
+            PRIMARY KEY (username, bid)
+        );
+        CREATE TABLE IF NOT EXISTS feedback (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            time TEXT,
+            username TEXT,
+            ua TEXT,
+            text TEXT
+        );
+        CREATE TABLE IF NOT EXISTS messages (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            time INTEGER,
+            username TEXT NOT NULL,
+            role TEXT NOT NULL,      -- user / assistant / build
+            text TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_msg_user ON messages(username, id);
+        CREATE TABLE IF NOT EXISTS progress (
+            username TEXT NOT NULL,
+            bid TEXT NOT NULL,
+            iid TEXT NOT NULL,
+            para INTEGER DEFAULT 0,
+            title TEXT,
+            ts INTEGER,
+            PRIMARY KEY (username, bid, iid)
+        );
+        CREATE TABLE IF NOT EXISTS para_comments (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            bid TEXT NOT NULL,
+            iid TEXT NOT NULL,
+            para INTEGER NOT NULL,
+            username TEXT,
+            text TEXT NOT NULL,
+            ts INTEGER
+        );
+        CREATE INDEX IF NOT EXISTS idx_parac ON para_comments(bid, iid, para);
+        ''')
+        c.commit()
+    _migrate()
+
+
+def _read_json(path, default):
+    try:
+        with open(path, encoding='utf-8') as f:
+            return json.load(f)
+    except Exception:
+        return default
+
+
+def _migrate():
+    """首次启动从旧 JSON 迁移（幂等：已有数据则不重复导入）。"""
+    c = _conn()
+    with _WLOCK:
+        # users
+        if c.execute('SELECT COUNT(*) FROM users').fetchone()[0] == 0:
+            for u, rec in _read_json(USERS_FILE, {}).items():
+                c.execute('INSERT OR IGNORE INTO users(username,salt,hash) VALUES(?,?,?)',
+                          (u, rec.get('salt', ''), rec.get('hash', '')))
+        # sessions
+        if c.execute('SELECT COUNT(*) FROM sessions').fetchone()[0] == 0:
+            for tok, u in _read_json(SESSIONS_FILE, {}).items():
+                c.execute('INSERT OR IGNORE INTO sessions(token,username) VALUES(?,?)', (tok, u))
+        # shelf
+        if c.execute('SELECT COUNT(*) FROM shelf').fetchone()[0] == 0:
+            for u, items in _read_json(SHELF_FILE, {}).items():
+                for b in items if isinstance(items, list) else []:
+                    c.execute('INSERT OR IGNORE INTO shelf(username,bid,name,cover,finish) VALUES(?,?,?,?,?)',
+                              (u, str(b.get('id', '')), b.get('name', ''), b.get('cover', ''),
+                               int(b.get('finish', 0) or 0)))
+        # feedback
+        if c.execute('SELECT COUNT(*) FROM feedback').fetchone()[0] == 0:
+            for fb in _read_json(FEEDBACK_FILE, []):
+                c.execute('INSERT INTO feedback(time,username,ua,text) VALUES(?,?,?,?)',
+                          (fb.get('time', ''), fb.get('user', ''), fb.get('ua', ''), fb.get('text', '')))
+        c.commit()
+
+
+# ---------- users ----------
+def load_users():
+    c = _conn()
+    return {r['username']: {'salt': r['salt'], 'hash': r['hash']}
+            for r in c.execute('SELECT username,salt,hash FROM users')}
+
+
+def save_users(u):
+    c = _conn()
+    with _WLOCK:
+        for name, rec in u.items():
+            c.execute('INSERT OR REPLACE INTO users(username,salt,hash) VALUES(?,?,?)',
+                      (name, rec.get('salt', ''), rec.get('hash', '')))
+        c.commit()
+
+
+# ---------- sessions ----------
+def load_sessions():
+    c = _conn()
+    return {r['token']: r['username'] for r in c.execute('SELECT token,username FROM sessions')}
+
+
+def save_session(token, username):
+    c = _conn()
+    with _WLOCK:
+        c.execute('INSERT OR REPLACE INTO sessions(token,username) VALUES(?,?)', (token, username))
+        c.commit()
+
+
+def drop_session(token):
+    c = _conn()
+    with _WLOCK:
+        c.execute('DELETE FROM sessions WHERE token=?', (token,))
+        c.commit()
+
+
+# ---------- shelf ----------
+def load_shelf(user):
+    c = _conn()
+    rows = c.execute('SELECT bid,name,cover,finish FROM shelf WHERE username=? ORDER BY rowid', (user,))
+    return [{'id': r['bid'], 'name': r['name'] or '', 'cover': r['cover'] or '',
+             'finish': r['finish'] or 0} for r in rows]
+
+
+def save_shelf(user, items):
+    c = _conn()
+    with _WLOCK:
+        c.execute('DELETE FROM shelf WHERE username=?', (user,))
+        for b in items or []:
+            c.execute('INSERT INTO shelf(username,bid,name,cover,finish) VALUES(?,?,?,?,?)',
+                      (user, str(b.get('id', '')), b.get('name', ''), b.get('cover', ''),
+                       int(b.get('finish', 0) or 0)))
+        c.commit()
+
+
+# ---------- feedback ----------
+def append_feedback(text, user='', ua=''):
+    c = _conn()
+    with _WLOCK:
+        cur = c.execute('INSERT INTO feedback(time,username,ua,text) VALUES(?,?,?,?)',
+                        (time.strftime('%Y-%m-%d %H:%M:%S'), user, ua, text))
+        c.commit()
+        return cur.lastrowid
+
+
+# ---------- messages（聊天式反馈） ----------
+def add_message(user, role, text):
+    c = _conn()
+    with _WLOCK:
+        cur = c.execute('INSERT INTO messages(time,username,role,text) VALUES(?,?,?,?)',
+                        (int(time.time()), user, role, text))
+        c.commit()
+        return cur.lastrowid
+
+
+def get_messages(user, after=0, limit=80):
+    c = _conn()
+    rows = c.execute('SELECT id,time,role,text FROM messages '
+                     'WHERE username=? AND id>? ORDER BY id ASC LIMIT ?',
+                     (user, after, limit)).fetchall()
+    return [{'id': r['id'], 'time': r['time'], 'role': r['role'], 'text': r['text']} for r in rows]
+
+
+# ---------- progress（段落级） ----------
+def save_progress(user, bid, iid, para, title):
+    c = _conn()
+    with _WLOCK:
+        c.execute('INSERT OR REPLACE INTO progress(username,bid,iid,para,title,ts) VALUES(?,?,?,?,?,?)',
+                  (user, bid, iid, int(para or 0), title or '', int(time.time())))
+        c.commit()
+
+
+def get_progress(user, bid):
+    c = _conn()
+    r = c.execute('SELECT iid,para,title,ts FROM progress WHERE username=? AND bid=?',
+                  (user, bid)).fetchone()
+    return dict(r) if r else None
+
+
+# ---------- 段评 ----------
+def add_para_comment(bid, iid, para, username, text):
+    c = _conn()
+    with _WLOCK:
+        cur = c.execute('INSERT INTO para_comments(bid,iid,para,username,text,ts) VALUES(?,?,?,?,?,?)',
+                        (bid, iid, int(para), username, text, int(time.time())))
+        c.commit()
+        return cur.lastrowid
+
+
+def get_para_comments(bid, iid, para, limit=20):
+    c = _conn()
+    rows = c.execute('SELECT id,username,text,ts FROM para_comments '
+                     'WHERE bid=? AND iid=? AND para=? ORDER BY id DESC LIMIT ?',
+                     (bid, iid, int(para), limit)).fetchall()
+    return [{'id': r['id'], 'user': r['username'] or '读者', 'text': r['text'], 'ts': r['ts']} for r in rows]
+
+
+# 初始化
+_init()
