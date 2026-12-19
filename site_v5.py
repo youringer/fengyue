@@ -439,6 +439,14 @@ ul.list li a.bookrow .ttl,ul.list li a.bookrow .meta{display:block;}
 .pc-send{margin-top:8px;width:100%;padding:10px;border:0;border-radius:8px;background:#EF5038;
  color:#fff;font-size:14px;font-weight:bold;-webkit-appearance:none;}
 .pc-none{font-size:12px;color:#A09589;padding:10px 0;text-align:center;}
+/* 阅读背景4色选择（fqapp 风格） */
+.pm-grid{padding:8px 12px 12px;}
+.pm-grid a{display:inline-block;width:23%;text-align:center;font-size:12px;color:#8A7E72;
+ text-decoration:none;vertical-align:top;}
+.pm-grid .pm-sw{display:block;width:44px;height:44px;line-height:44px;margin:0 auto 5px;
+ border-radius:50%;border:2px solid #EDE9E2;}
+.pm-grid a.sel{color:#EF5038;font-weight:bold;}
+.pm-grid a.sel .pm-sw{border-color:#EF5038;box-shadow:0 0 0 2px rgba(239,80,56,.2);}
 /* 输入框 */
 input.field{width:92%;padding:11px;border:1px solid #d8cabc;border-radius:10px;font-size:15px;
  margin-bottom:10px;-webkit-appearance:none;box-sizing:border-box;background:#fff;}
@@ -597,6 +605,8 @@ function toggleNight(){var o=getRead();o.night=o.night?0:1;saveRead(o);applyRead
 // ===== 翻页模式浮层（夜间/白色/护眼/ sepia 四种）=====
 function applyPageMode(){var pm=localStorage.getItem('fy_pagemode')||'normal';var bd=document.body;var cs=bd.className.split(' '),kept=[];for(var i=0;i<cs.length;i++){if(cs[i].indexOf('pm-')!==0&&cs[i]!=='')kept.push(cs[i]);}bd.className=kept.join(' ');if(pm!=='normal'){bd.className+=' pm-'+pm;}}
 function togglePageMode(){var pm=localStorage.getItem('fy_pagemode')||'normal';var modes=['normal','night','sepia','green'];var i=modes.indexOf(pm);i=(i+1)%modes.length;pm=modes[i];localStorage.setItem('fy_pagemode',pm);applyPageMode();var box=document.getElementById('pagemodePop');if(box)box.style.display='none';}
+function setPageMode(pm){localStorage.setItem('fy_pagemode',pm);applyPageMode();
+  var names=['normal','night','sepia','green'];for(var i=0;i<names.length;i++){var e=document.getElementById('pm-'+names[i]);if(e)e.className=(names[i]===pm?'sel':'');}}
 // ===== 离线缓存：带 LRU 大小限制（防止 localStorage 溢出占用过多内存）=====
 var OFFLINE_MAX_BYTES = 3*1024*1024;   // localStorage 最多占用 3MB
 var OFFLINE_MAX_PER_BOOK = 120;         // 每本书最多缓存 120 章
@@ -894,8 +904,8 @@ def page(title, body, tab='', user='', pc=False, show_userbar=False):
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="icon" href="/favicon.ico" type="image/x-icon">
-<link rel="apple-touch-icon" href="/favicon.ico">
-<link rel="apple-touch-icon-precomposed" href="/favicon.ico">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="apple-touch-icon-precomposed" href="/apple-touch-icon.png">
 <title>{html.escape(title)}</title><style>{CSS}</style><script>{JS}</script></head>
 <body data-tab="{tab}"><header>
 <a href="javascript:history.back()" class="hdr-back" id="hdrBack"><i></i>返回</a>
@@ -942,8 +952,8 @@ def pc_page(title, body, tab, user):
     return f'''<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="/favicon.ico" type="image/x-icon">
-<link rel="apple-touch-icon" href="/favicon.ico">
-<link rel="apple-touch-icon-precomposed" href="/favicon.ico">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="apple-touch-icon-precomposed" href="/apple-touch-icon.png">
 <title>{html.escape(title)} - 枫阅</title>
 <style>{PC_CSS}</style><script>{JS}</script></head>
 <body data-tab="{tab}">{nav_html}
@@ -1239,6 +1249,14 @@ def feed_card_html(b):
         tags += f'<span class="ftag">{html.escape(str(b.get("category")))}</span>'
     if b.get('chapters'):
         tags += f'<span class="ftag">{b.get("chapters")}章</span>'
+    # 区分短篇/长篇：章节数<30 或 字数<10万 标"短篇"，否则"连载小说"
+    try:
+        ch_n = int(b.get('chapters') or 0)
+        words_n = int(b.get('words') or 0)
+        if ch_n and ch_n < 30 or (words_n and words_n < 100000):
+            tags += '<span class="ftag" style="background:#FFF1ED;color:#EF5038">短篇</span>'
+    except Exception:
+        pass
     if b.get('shelf'):
         tags += f'<span class="ftag">{b.get("shelf")}人在读</span>'
     return (f'<a class="feed" href="/book/{b.get("id","")}">'
@@ -1407,6 +1425,7 @@ def _book_card_data(b, color=None):
         'abstract': abstract,
         'shelf': b.get('all_bookshelf_count', 0),
         'chapters': b.get('chapter_number', 0),
+        'words': b.get('word_number', 0),
         'color': color or '',
         'cover': cover,
         'finish': finish,  # 0=连载，1=完结
@@ -1681,6 +1700,13 @@ def settings_page(user='', pc=False):
              '<a id="nightbtn" href="javascript:toggleNight()">夜间</a>'
              '<a id="psbtn" href="javascript:togglePowerSave()">省电</a></div></div>'
              '</div></div>'
+             '<div class="set-group"><div class="set-title">阅读背景</div>'
+             '<div class="pm-grid">'
+             '<a id="pm-normal" href="javascript:setPageMode(\'normal\')"><span class="pm-sw" style="background:#F4F3EF"></span>默认</a>'
+             '<a id="pm-night" href="javascript:setPageMode(\'night\')"><span class="pm-sw" style="background:#1c1a18"></span>夜间</a>'
+             '<a id="pm-sepia" href="javascript:setPageMode(\'sepia\')"><span class="pm-sw" style="background:#F5E6C8"></span>护眼</a>'
+             '<a id="pm-green" href="javascript:setPageMode(\'green\')"><span class="pm-sw" style="background:#D8E8D0"></span>绿色</a>'
+             '</div></div>'
              '<div class="set-group"><div class="set-title">账号与设备</div>'
              '<div class="readset">'
              '<div class="row"><span>登录状态</span><div class="btns">'
@@ -1714,6 +1740,9 @@ def settings_page(user='', pc=False):
              'x.open("GET","/api/update?t="+new Date().getTime(),true);x.send();}'
              '</script></div>')
     panel = panel.replace('__ACCT__', acct_label)
+    # 初始化高亮当前阅读背景模式
+    panel += ('<script>(function(){var pm=localStorage.getItem("fy_pagemode")||"normal";'
+              'var e=document.getElementById("pm-"+pm);if(e)e.className="sel";})();</script>')
     if pc:
         return pc_page('阅读设置 - 枫阅', f'<h2 class="pc-head">阅读设置</h2>{panel}', 'settings', user)
     return page('阅读设置 - 枫阅', panel, tab='app', user=user)
@@ -2418,6 +2447,12 @@ class Handler(BaseHTTPRequestHandler):
                     self.resp(open(fp, 'rb').read(), ctype='image/x-icon')
                 else:
                     self.send_error(404)
+            elif path == '/apple-touch-icon.png':
+                fp = os.path.join(BASE, 'apple-touch-icon.png')
+                if os.path.isfile(fp):
+                    self.resp(open(fp, 'rb').read(), ctype='image/png')
+                else:
+                    self.resp(open(os.path.join(BASE, 'favicon.ico'), 'rb').read(), ctype='image/x-icon')
             elif path == '/healthz':
                 self.resp('ok', 'text/plain; charset=utf-8')
             else:
