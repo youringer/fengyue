@@ -39,6 +39,28 @@ JLOCK = threading.Lock()
 # 避免每次打开书/章节都走一次 307 重定向，连不上主地址时再重新解析
 API_REDIRECT_CACHE = {}
 API_CACHE_TTL = 300  # 缓存 5 分钟
+# 书籍最新章节元数据缓存：bid -> {"last_iid":..., "title":..., "ts":...}
+META_CACHE = {}
+META_CACHE_TTL = 600  # 缓存 10 分钟（最新章节不会秒变）
+
+
+def get_book_meta(bid):
+    """取书籍最新章节iid（带缓存），用于书架'已更新'判断。失败返回空dict。"""
+    now = time.time()
+    cached = META_CACHE.get(bid)
+    if cached and now - cached.get('ts', 0) < META_CACHE_TTL:
+        return cached
+    try:
+        d = api(f'/api/v1/books/{bid}') or {}
+        meta = {
+            'last_iid': str(d.get('last_chapter_item_id', '') or ''),
+            'last_title': str(d.get('last_chapter_title', '') or ''),
+            'ts': now,
+        }
+        META_CACHE[bid] = meta
+        return meta
+    except Exception:
+        return cached or {}
 
 
 def _load_sessions():
@@ -587,7 +609,33 @@ JS = r'''
 function getFavs(){try{return JSON.parse(localStorage.getItem('fy_favs')||'[]');}catch(e){return [];}}
 function toggleFav(id,name,cover,finish){var a=getFavs(),found=false,n=[];for(var i=0;i<a.length;i++){if(a[i].id==id){found=true;a[i].finish=finish;n.push(a[i]);}else{n.push(a[i]);}}if(!found){n.push({id:id,name:name,cover:cover||'',finish:finish||0});}saveFavs(n);renderFav(id);var box=document.getElementById('shelf');if(box)loadShelf();}
 function renderFav(id){var el=document.getElementById('favbtn');if(!el)return;var a=getFavs(),has=false;for(var i=0;i<a.length;i++){if(a[i].id==id)has=true;}el.innerHTML=has?'✓ 已在书架':'＋ 加入书架';}
-function loadShelf(){var a=getFavs(),box=document.getElementById('shelf');if(!box)return;if(a.length==0){box.innerHTML='<div class="empty">书架还是空的<br>搜索小说后点「加入书架」即可收藏</div>';return;}var colors=['#D9412A','#EF5038','#8a9a6a','#7a8fa8','#a8829a','#a8945a'];var prog={};try{prog=JSON.parse(localStorage.getItem('fy_prog')||'{}');}catch(e){}var h='<ul class="list">';for(var i=0;i<a.length;i++){var c=colors[i%colors.length];var nm=a[i].name||'未命名';var cv=a[i].cover||'';var covstyle=cv?('background-image:url('+cv+');background-size:cover;background-position:center'):('background:'+c);var p=prog[a[i].id];var progTxt=p&&p.t?('读到 '+p.t+(p.para&&p.para>0?('·第'+(p.para+1)+'段'):'')):'';var fin=a[i].finish==1?'完结':'连载';var badge='<span class="upd-badge" style="background:'+((a[i].finish==1)?'#7a8fa8':'#D9412A')+'">'+fin+'</span>';var pbadge=progTxt?('<span class="prog-badge">'+esc(progTxt)+'</span>'):'';h+='<li><a href="/book/'+a[i].id+'"><div class="bookcard"><div class="cover" style="'+covstyle+'">'+(cv?'':esc(nm.substring(0,1)))+badge+pbadge+'</div><div class="binfo"><div class="ttl">'+esc(nm)+'</div><div class="meta">'+(progTxt?'继续阅读 →':'点击进入目录 →')+'</div></div></div></a></li>';}box.innerHTML=h+'</ul>';}
+function getMeta(){try{var m=JSON.parse(localStorage.getItem('fy_meta')||'{}');
+  if(m._d&&m._d===new Date().toDateString())return m;return {};}catch(e){return {};}}
+function saveMeta(m){try{m._d=new Date().toDateString();localStorage.setItem('fy_meta',JSON.stringify(m));}catch(e){}}
+function loadShelf(){var a=getFavs(),box=document.getElementById('shelf');if(!box)return;if(a.length==0){box.innerHTML='<div class="empty">书架还是空的<br>搜索小说后点「加入书架」即可收藏</div>';return;}
+  renderShelf(a);loadShelfMeta(a);}
+function renderShelf(a){var box=document.getElementById('shelf');if(!box)return;
+  var colors=['#D9412A','#EF5038','#8a9a6a','#7a8fa8','#a8829a','#a8945a'];
+  var prog={};try{prog=JSON.parse(localStorage.getItem('fy_prog')||'{}');}catch(e){}
+  var meta=getMeta();var h='<ul class="list">';
+  for(var i=0;i<a.length;i++){var c=colors[i%colors.length];var nm=a[i].name||'未命名';var cv=a[i].cover||'';
+    var covstyle=cv?('background-image:url('+cv+');background-size:cover;background-position:center'):('background:'+c);
+    var p=prog[a[i].id];var progTxt=p&&p.t?('读到 '+p.t+(p.para&&p.para>0?('·第'+(p.para+1)+'段'):'')):'';
+    var fin=a[i].finish==1?'完结':'连载';var bg=((a[i].finish==1)?'#7a8fa8':'#D9412A');
+    // 已更新判断：连载书 + 有进度 + 读到的章节 != 最新章节 + 最新章在读完时间之后
+    if(a[i].finish!=1&&p&&p.iid){var mt=meta[a[i].id];
+      if(mt&&mt.last_iid&&mt.last_iid!=p.iid){fin='已更新';bg='#E8791E';}}
+    var badge='<span class="upd-badge" style="background:'+bg+'">'+fin+'</span>';
+    var pbadge=progTxt?('<span class="prog-badge">'+esc(progTxt)+'</span>'):'';
+    h+='<li><a href="/book/'+a[i].id+'"><div class="bookcard"><div class="cover" style="'+covstyle+'">'+(cv?'':esc(nm.substring(0,1)))+badge+pbadge+'</div><div class="binfo"><div class="ttl">'+esc(nm)+'</div><div class="meta">'+(progTxt?'继续阅读 →':'点击进入目录 →')+'</div></div></div></a></li>';}
+  box.innerHTML=h+'</ul>';}
+function loadShelfMeta(a){var meta=getMeta();var ids=[];for(var i=0;i<a.length;i++){if(a[i].finish!=1&&!meta[a[i].id])ids.push(a[i].id);}
+  if(!ids.length)return;var x=new XMLHttpRequest();
+  x.open('GET','/api/bookmeta?ids='+encodeURIComponent(ids.join(',')),true);
+  x.onreadystatechange=function(){if(x.readyState!==4||x.status!==200)return;
+    try{var j=JSON.parse(x.responseText),m=getMeta(),mm=j.meta||{};
+      for(var k in mm){if(mm.hasOwnProperty(k))m[k]=mm[k];}
+      saveMeta(m);renderShelf(getFavs());}catch(e){}};x.send();}
 // ===== 书架云端同步 =====
 function syncShelf(){var u=document.getElementById('__fy_user');if(!u||!u.value)return;var a=getFavs();var xhr=new XMLHttpRequest();xhr.open('POST','/api/shelf',true);xhr.setRequestHeader('Content-Type','application/x-www-form-urlencoded');xhr.send('user='+encodeURIComponent(u.value)+'&items='+encodeURIComponent(JSON.stringify(a)));}
 function fetchShelf(){var u=document.getElementById('__fy_user');if(!u||!u.value)return;var xhr=new XMLHttpRequest();xhr.onreadystatechange=function(){if(xhr.readyState!==4)return;if(xhr.status===200){try{var j=JSON.parse(xhr.responseText);var items=j.items||[];var local=getFavs();var ids={};for(var i=0;i<local.length;i++)ids[local[i].id]=true;var merged=false;for(var i=0;i<items.length;i++){if(!ids[items[i].id]){local.push(items[i]);ids[items[i].id]=true;merged=true;}}if(merged){saveFavsSilent(local);}var box=document.getElementById('shelf');if(box)loadShelf();}catch(e){}}};xhr.open('GET','/api/shelf?user='+encodeURIComponent(u.value),true);xhr.send();}
@@ -2247,6 +2295,16 @@ class Handler(BaseHTTPRequestHandler):
                     para = 0
                 cs = fydb.get_para_comments(bid, iid, para) if bid and iid else []
                 self.resp(json.dumps({'code': 0, 'comments': cs}, ensure_ascii=False),
+                          ctype='application/json; charset=utf-8')
+            elif path == '/api/bookmeta':
+                # 批量书籍最新章节元数据（书架"已更新"判断用，带缓存）
+                ids = [x for x in qs.get('ids', [''])[0].split(',') if x][:30]
+                meta = {}
+                for bid in ids:
+                    m = get_book_meta(bid)
+                    if m:
+                        meta[bid] = {'last_iid': m.get('last_iid', ''), 'last_title': m.get('last_title', '')}
+                self.resp(json.dumps({'code': 0, 'meta': meta}, ensure_ascii=False),
                           ctype='application/json; charset=utf-8')
             elif path == '/api/feed':
                 # 信息流无限滚动：?channel=推荐&offset=0 或 ?q=关键词&offset=0
