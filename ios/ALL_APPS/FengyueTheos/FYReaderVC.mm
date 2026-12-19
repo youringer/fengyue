@@ -5,20 +5,22 @@
 
 @interface FYReaderVC ()
 - (void)renderPage;
+- (void)loadCurrentChapter;
 @end
 
 @implementation FYReaderVC
 {
     NSString *_bid;
-    NSArray *_chapters;
+    NSArray *_chapterIndex;   // 仅含 iid/title/file，不含 content（省内存）
     NSInteger _idx;
     BOOL _offline;
+    NSDictionary *_singleChapter; // 在线单章模式下的章节内容
     UITextView *_text;
     UILabel *_pageInfo;
     NSInteger _fontSize;
     CGFloat _lineSpacing;
     BOOL _night;
-    NSArray *_paragraphs;
+    NSArray *_paragraphs;     // 仅当前章节的段落（翻页时释放重建）
     NSInteger _page;
     NSInteger _pagesCount;
     UIView *_settingsPanel;
@@ -37,18 +39,24 @@
     return _night ? [UIColor colorWithRed:0.85 green:0.82 blue:0.78 alpha:1] : [UIColor colorWithRed:0.23 green:0.18 blue:0.14 alpha:1];
 }
 
-- (id)initWithBookId:(NSString *)bid chapters:(NSArray *)chapters index:(NSInteger)idx offline:(BOOL)offline
+- (id)initWithBookId:(NSString *)bid index:(NSInteger)idx offline:(BOOL)offline singleChapter:(NSDictionary *)singleChapter
 {
     self = [super init];
     if (self) {
         _bid = [bid copy];
-        _chapters = [chapters retain];
-        _idx = idx;
+        _idx = MAX(0, idx);
         _offline = offline;
         _fontSize = [FYTheme fontSize];
         _lineSpacing = [FYTheme lineSpacing];
         _night = [FYTheme nightMode];
         _page = 0;
+        _singleChapter = [singleChapter retain];
+        if (_offline) {
+            _chapterIndex = [[FYOfflineStore chapterIndexOfBook:bid] retain];
+        } else {
+            _chapterIndex = [NSArray arrayWithObject:@{@"iid": [singleChapter objectForKey:@"iid"] ?: @"", @"title": [singleChapter objectForKey:@"title"] ?: @"正文"}];
+            _chapterIndex = [_chapterIndex retain];
+        }
     }
     return self;
 }
@@ -69,7 +77,7 @@
     [self.view addSubview:_text];
 
     UILabel *titleL = [[[UILabel alloc] initWithFrame:CGRectMake(12, top + 8, 220, 22)] autorelease];
-    titleL.text = [[_chapters objectAtIndex:_idx] objectForKey:@"title"] ?: @"正文";
+    titleL.text = @"正文";
     titleL.font = [UIFont boldSystemFontOfSize:14];
     titleL.backgroundColor = [UIColor clearColor];
     titleL.textColor = _night ? [UIColor lightGrayColor] : [UIColor darkGrayColor];
@@ -100,28 +108,41 @@
     UIBarButtonItem *back = [[[UIBarButtonItem alloc] initWithTitle:@"目录返回" style:UIBarButtonItemStylePlain target:self action:@selector(back)] autorelease];
     UIBarButtonItem *space = [[[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemFlexibleSpace target:nil action:nil] autorelease];
     UIBarButtonItem *set = [[[UIBarButtonItem alloc] initWithTitle:@"设置" style:UIBarButtonItemStylePlain target:self action:@selector(showSettings)] autorelease];
-    UIBarButtonItem *dl = [[[UIBarButtonItem alloc] initWithTitle:@"缓存" style:UIBarButtonItemStylePlain target:self action:@selector(cacheBook)] autorelease];
-    [bar setItems:[NSArray arrayWithObjects:back, space, dl, set, nil]];
+    [bar setItems:[NSArray arrayWithObjects:back, space, set, nil]];
     [self.view addSubview:bar];
 
-    // 准备段落
-    NSString *content = [[_chapters objectAtIndex:_idx] objectForKey:@"content"] ?: @"";
+    [self loadCurrentChapter];
+}
+
+// 按需加载当前章节内容（仅当前章节入内存，翻页时释放旧章节）
+- (void)loadCurrentChapter
+{
+    NSDictionary *ch;
+    if (_singleChapter) {
+        ch = _singleChapter;
+    } else if (_offline) {
+        if (_idx < 0 || _idx >= (NSInteger)_chapterIndex.count) return;
+        NSDictionary *meta = [_chapterIndex objectAtIndex:_idx];
+        NSString *iid = [meta objectForKey:@"iid"] ?: @"";
+        ch = [FYOfflineStore chapterOfBook:_bid iid:iid];
+    } else {
+        return;
+    }
+    NSString *content = [ch objectForKey:@"content"] ?: @"";
     NSMutableArray *ps = [NSMutableArray array];
     for (NSString *line in [content componentsSeparatedByString:@"\n"]) {
         NSString *t = [line stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
         if (t.length) [ps addObject:t];
     }
+    [_paragraphs release];
     _paragraphs = [ps copy];
-
-    // 记录进度 + 阅读历史
-    NSString *ct = [[_chapters objectAtIndex:_idx] objectForKey:@"title"] ?: @"正文";
-    [FYOfflineStore setProgress:[[_chapters objectAtIndex:_idx] objectForKey:@"iid"]
-                        forBook:_bid
-                   chapterTitle:ct];
+    ((UILabel *)[self.view viewWithTag:10]).text = [ch objectForKey:@"title"] ?: @"正文";
+    _page = 0;
+    NSString *iid = [ch objectForKey:@"iid"] ?: @"";
+    [FYOfflineStore setProgress:iid forBook:_bid chapterTitle:[ch objectForKey:@"title"] ?: @"正文"];
     NSString *bname = [FYOfflineStore favoriteInfo:_bid] ? [[FYOfflineStore favoriteInfo:_bid] objectForKey:@"name"] : nil;
     if (!bname.length) bname = [FYOfflineStore titleOfBook:_bid];
-    [FYOfflineStore addHistory:_bid name:bname ?: @"未知书" chapter:ct];
-
+    [FYOfflineStore addHistory:_bid name:bname ?: @"未知书" chapter:[ch objectForKey:@"title"] ?: @"正文"];
     [self renderPage];
 }
 
@@ -171,34 +192,21 @@
 - (void)swipeRight:(id)s { [self prevPage]; }
 - (void)nextPage
 {
+    if (_singleChapter) return; // 在线单章无下一章
     if (_page + 1 < _pagesCount) { _page++; [self renderPage]; }
-    else if (_idx + 1 < (NSInteger)_chapters.count) {
+    else if (_idx + 1 < (NSInteger)_chapterIndex.count) {
         _idx++; _page = 0;
-        [self loadChapterAtIndex:_idx];
+        [self loadCurrentChapter];
     }
 }
 - (void)prevPage
 {
+    if (_singleChapter) return;
     if (_page > 0) { _page--; [self renderPage]; }
     else if (_idx > 0) {
         _idx--; _page = 0;
-        [self loadChapterAtIndex:_idx];
+        [self loadCurrentChapter];
     }
-}
-- (void)loadChapterAtIndex:(NSInteger)i
-{
-    NSDictionary *c = [_chapters objectAtIndex:i];
-    NSString *content = [c objectForKey:@"content"] ?: @"";
-    NSMutableArray *ps = [NSMutableArray array];
-    for (NSString *line in [content componentsSeparatedByString:@"\n"]) {
-        NSString *t = [line stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-        if (t.length) [ps addObject:t];
-    }
-    [_paragraphs release];
-    _paragraphs = [ps copy];
-    ((UILabel *)[self.view viewWithTag:10]).text = [c objectForKey:@"title"] ?: @"正文";
-    [FYOfflineStore setProgress:[c objectForKey:@"iid"] forBook:_bid chapterTitle:[c objectForKey:@"title"]];
-    [self renderPage];
 }
 
 - (void)showSettings
@@ -238,7 +246,8 @@
         } success:^(NSArray *chapters, NSString *title) {
             [_progressAlert dismissWithClickedButtonIndex:0 animated:YES];
             [FYOfflineStore saveBook:_bid title:title chapters:chapters];
-            UIAlertView *a = [[[UIAlertView alloc] initWithTitle:@"缓存完成" message:[NSString stringWithFormat:@"《%@》共 %lu 章，断网也可阅读", title, (unsigned long)chapters.count] delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil] autorelease];
+            _chapterIndex = [[FYOfflineStore chapterIndexOfBook:_bid] retain];
+            UIAlertView *a = [[[UIAlertView alloc] initWithTitle:@"缓存完成" message:[NSString stringWithFormat:@"《%@》共 %lu 章，断网也可阅读", title, (unsigned long)_chapterIndex.count] delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil] autorelease];
             [a show];
         } failure:^(NSError *e) {
             [_progressAlert dismissWithClickedButtonIndex:0 animated:YES];
@@ -248,26 +257,13 @@
     }
 }
 
-- (void)cacheBook
-{
-    if (_offline) {
-        UIAlertView *a = [[[UIAlertView alloc] initWithTitle:@"已缓存" message:@"这本书已在离线缓存中" delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil] autorelease];
-        [a show];
-        return;
-    }
-    UIActionSheet *s = [[[UIActionSheet alloc] initWithTitle:@"缓存整本书到本地？\n缓存后断网也能阅读"
-                            delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
-                            otherButtonTitles:@"缓存全书", nil] autorelease];
-    s.tag = 2;
-    [s showInView:self.view];
-}
-
 - (void)dealloc
 {
-    [_bid release]; [_chapters release]; [_paragraphs release]; [_text release]; [_settingsPanel release]; [_progressAlert release];
+    [_bid release]; [_chapterIndex release]; [_singleChapter release]; [_paragraphs release]; [_text release]; [_settingsPanel release]; [_progressAlert release];
     [super dealloc];
 }
 
 - (void)back { [self.navigationController popViewControllerAnimated:YES]; }
 - (void)viewWillAppear:(BOOL)a { [super viewWillAppear:a]; self.navigationController.navigationBarHidden = YES; }
+
 @end

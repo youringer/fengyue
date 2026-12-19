@@ -406,13 +406,13 @@ static UIColor *FYPaper(void) { return [FYTheme canvas]; }
     NSDictionary *f = [_favs objectAtIndex:ip.row];
     NSString *bid = [f objectForKey:@"bid"];
     if ([FYOfflineStore hasOfflineBook:bid]) {
-        NSArray *chs = [FYOfflineStore chaptersOfBook:bid];
+        NSArray *chs = [FYOfflineStore chapterIndexOfBook:bid];
         NSString *last = [FYOfflineStore lastChapterOfBook:bid];
         NSInteger idx = 0;
         for (int i = 0; i < (int)chs.count; i++) {
             if ([[[chs objectAtIndex:i] objectForKey:@"iid"] isEqual:last]) { idx = i; break; }
         }
-        FYReaderVC *r = [[FYReaderVC alloc] initWithBookId:bid chapters:chs index:idx offline:YES];
+        FYReaderVC *r = [[FYReaderVC alloc] initWithBookId:bid index:idx offline:YES singleChapter:nil];
         [self.navigationController pushViewController:r animated:YES];
         [r release];
     } else {
@@ -648,10 +648,10 @@ static UIColor *FYPaper(void) { return [FYTheme canvas]; }
 {
     [super viewDidLoad];
     self.view.backgroundColor = FYPaper();
-    // 目录
+    // 目录：使用容错提取，兼容多种接口返回格式（修复目录为空问题）
     [FYNetwork getData:[NSString stringWithFormat:@"/api/v1/books/%@/directory", _bid] params:nil
                success:^(id d) {
-        _items = [[(NSDictionary *)d objectForKey:@"item_data_list"] ?: @[] retain];
+        _items = [[FYNetwork extractDirectoryItems:d] retain];
         [self.tableView reloadData];
     } failure:^(NSError *e) { }];
     // 评论
@@ -762,13 +762,17 @@ static UIColor *FYPaper(void) { return [FYTheme canvas]; }
     NSString *iid = [NSString stringWithFormat:@"%@", [it objectForKey:@"item_id"] ?: @""];
     NSString *ctitle = [it objectForKey:@"title"] ?: @"正文";
     [FYNetwork getData:@"/api/v1/chapters/full" params:@{@"book_id": _bid, @"item_ids": iid}
-               success:^(id d) {
+           success:^(id d) {
         NSDictionary *infos = [(NSDictionary *)d objectForKey:@"item_infos"] ?: @{};
         NSDictionary *ch = [infos objectForKey:iid] ?: @{};
-        NSArray *chs = [NSArray arrayWithObject:@{@"iid": iid,
-                          @"title": [ch objectForKey:@"title"] ?: ctitle,
-                          @"content": [ch objectForKey:@"content"] ?: @""}];
-        FYReaderVC *r = [[FYReaderVC alloc] initWithBookId:_bid chapters:chs index:0 offline:NO];
+        // 优先用 API 返回的真实章节标题，其次才用目录项标题，避免"未命名"
+        NSString *realTitle = [ch objectForKey:@"title"];
+        if (!realTitle || !realTitle.length) realTitle = ctitle;
+        if (!realTitle || !realTitle.length) realTitle = @"正文";
+        NSDictionary *single = @{@"iid": iid,
+                          @"title": realTitle,
+                          @"content": [ch objectForKey:@"content"] ?: @""};
+        FYReaderVC *r = [[FYReaderVC alloc] initWithBookId:_bid index:0 offline:NO singleChapter:single];
         [self.navigationController pushViewController:r animated:YES];
         [r release];
     } failure:^(NSError *e) { }];

@@ -8,8 +8,10 @@
 + (BOOL)hasOfflineBook:(NSString *)bid;
 // 缓存整本书（chapters: @{iid,title,content}）
 + (void)saveBook:(NSString *)bid title:(NSString *)title chapters:(NSArray *)chapters;
-// 读取某本书的章节
-+ (NSArray *)chaptersOfBook:(NSString *)bid;
+// 读取某本书的章节（索引列表，不含 content，省内存）
++ (NSArray *)chapterIndexOfBook:(NSString *)bid;
+// 只读取单章内容（省内存，不把整本书读入内存）
++ (NSDictionary *)chapterOfBook:(NSString *)bid iid:(NSString *)iid;
 + (NSString *)titleOfBook:(NSString *)bid;
 + (NSArray *)offlineBookIds;
 + (void)removeBook:(NSString *)bid;

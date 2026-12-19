@@ -49,6 +49,27 @@
     [meta writeToFile:[self metaPathForBook:bid] atomically:YES];
 }
 
++ (NSArray *)chapterIndexOfBook:(NSString *)bid
+{
+    NSDictionary *meta = [NSDictionary dictionaryWithContentsOfFile:[self metaPathForBook:bid]];
+    return [meta objectForKey:@"chapters"] ?: @[];
+}
+
+// 只读取单章内容（省内存，不把整本书读入内存）
++ (NSDictionary *)chapterOfBook:(NSString *)bid iid:(NSString *)iid
+{
+    NSDictionary *meta = [NSDictionary dictionaryWithContentsOfFile:[self metaPathForBook:bid]];
+    for (NSDictionary *e in ([meta objectForKey:@"chapters"] ?: @[])) {
+        if ([[e objectForKey:@"iid"] isEqualToString:iid]) {
+            NSString *path = [[self dirForBook:bid] stringByAppendingPathComponent:[e objectForKey:@"file"]];
+            NSString *content = [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:nil] ?: @"";
+            return @{@"iid": iid, @"title": [e objectForKey:@"title"] ?: @"正文", @"content": content};
+        }
+    }
+    return @{@"iid": iid, @"title": @"正文", @"content": @"";
+}
+
+// 读取某本书的章节（兼容旧调用：返回含 content 的数组，仅用于少量场景）
 + (NSArray *)chaptersOfBook:(NSString *)bid
 {
     NSDictionary *meta = [NSDictionary dictionaryWithContentsOfFile:[self metaPathForBook:bid]];

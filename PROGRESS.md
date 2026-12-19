@@ -40,3 +40,14 @@
 - Release v0.2.1: https://github.com/youringer/fengyue/releases/download/v0.2.1/Fengyue.ipa
 - 本地 E:\fengyue\downloads\Fengyue-v0.2.1.ipa 38KB, ARMv7(subtype9), iOS6.0, 验证通过。
 - 编译错误FYBookCell旧枚举UILineBreakModeClip已修(用NSLineBreakByClipping)。教训：新增.mm文件时务必用新枚举。
+
+## 内存优化（2026-12-14 近期）
+- **Web 端 (site_v5.py)**：
+  1. CSS 彻底重构为 fqapp 风格统一设计系统：CSS 变量(--fy-accent #EF5038/--fy-paper #F5F4F0/--fy-card #FFFFFF)、渐变 header、topbar Tab、信息流卡片(.feed)、夜间/省电模式、底部 TabBar、用户卡/分组列表(.m-user/.m-group/.m-row)。
+  2. PC_CSS 同步更新为 fqapp 风格，新增夜间/省电模式覆盖。
+  3. 离线缓存加 LRU 大小限制：localStorage 总量上限 3MB，每本书最多 120 章，超限自动按访问时间 LRU 淘汰；cacheBook 只缓存前 120 章，不再一次性塞满整本书导致 localStorage 溢出。
+  4. 修复 delCached 未定义 k 变量 bug。
+- **iOS 端 (FengyueTheos)**：
+  1. FYReaderVC 不再 retain 整本书 chapters 数组（所有 content 常驻内存），改为仅保留章节索引(_chapterIndex)，翻页时从磁盘按需读取单章内容(FYOfflineStore.chapterOfBook:iid:)，只保留当前章节在内存中。
+  2. FYOfflineStore 新增 chapterIndexOfBook:（仅索引，不含 content）和 chapterOfBook:iid:（单章读取）两方法，chaptersOfBook: 保留供兼容。
+  3. FYReaderVC init 签名改为 initWithBookId:index:offline:singleChapter:；FYViewControllers 中两处调用已更新（书架离线阅读 + 在线单章阅读）。
