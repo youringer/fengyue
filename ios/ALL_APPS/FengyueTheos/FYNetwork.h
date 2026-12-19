@@ -53,6 +53,9 @@
 // 把 search/recommend 里的条目统一抽成 book_data 字典
 + (NSDictionary *)bookDataFromItem:(id)item;
 
+// 从目录接口返回中容错提取章节列表（兼容 item_data_list / items / chapters / list / data）
++ (NSArray *)extractDirectoryItems:(id)dirJson;
+
 // 缓存整本书（分批拉章节）
 + (void)fetchAllChapters:(NSString *)bid
                 progress:(void (^)(NSInteger done, NSInteger total))progress

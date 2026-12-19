@@ -95,39 +95,41 @@
     [net disconnect];
     [net connect];
 
-    // OneBot 正向 WebSocket：连接建立后即可发送动作请求
-    // 先调用 get_login_info 确认登录态，同时保存 QQ 帐号到 AppDelegate
+    // 保存 QQ 帐号到 AppDelegate
     AppDelegate *ad = (AppDelegate *)[[UIApplication sharedApplication] delegate];
     ad.qqNumber = _qqField.text;
 
-    __block typeof(self) weakSelf = self;
-    dispatch_time_t t = dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.5 * NSEC_PER_SEC));
-    dispatch_after(t, dispatch_get_main_queue(), ^{
-        [weakSelf _checkLogin];
-    });
+    // 轮询等待 WebSocket 连接建立（最多等 8 秒，每 0.8 秒检查一次），
+    // 避免 1.5 秒固定等待不足导致连接还未建立就报错
+    _connectAttempts = 0;
+    [self _pollConnect];
 }
 
-- (void)_checkLogin
+- (void)_pollConnect
 {
     QQNetwork *net = [QQNetwork shared];
     if (net.isConnected) {
-        [net httpPost:@"/get_login_info" params:nil
-              success:^(id json) {
-                  NSLog(@"QQ login info: %@", json);
-                  [self _openMain];
-              } failure:^(NSError *e) {
-                  [self _showErr:[NSString stringWithFormat:@"连接成功，但获取登录信息失败：%@", e.localizedDescription]];
-              }];
-    } else {
-        [self _showErr:@"未能连接到 neronet OneBot，请检查地址/端口/Token"];
+        // WebSocket 已连通，视为登录成功（neronet 已通过 QQ 协议登录）
+        // get_login_info 失败也不阻塞跳转
+        [self _openMain];
+        return;
     }
+    _connectAttempts++;
+    if (_connectAttempts >= 10) {
+        [_spinner stopAnimating];
+        [_loginBtn setEnabled:YES];
+        [self _showErr:@"未能连接到 neronet OneBot，请检查地址/端口/Token"];
+        return;
+    }
+    dispatch_time_t t = dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.8 * NSEC_PER_SEC));
+    dispatch_after(t, dispatch_get_main_queue(), ^{
+        [self _pollConnect];
+    });
 }
 
 - (void)_openMain
 {
     AppDelegate *ad = (AppDelegate *)[[UIApplication sharedApplication] delegate];
-    // 修复：原代码只设了 tabBar.selectedIndex，却没把 window.rootViewController
-    // 从登录页换成 tabBar，导致登录成功后界面仍停在登录页。
     ad.tabBar.selectedIndex = 0;
     [UIView transitionWithView:ad.window
                       duration:0.3

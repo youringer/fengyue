@@ -49,35 +49,46 @@
     [meta writeToFile:[self metaPathForBook:bid] atomically:YES];
 }
 
+// 章节索引：只含 iid/title/file，不含正文（离线阅读器不再把整本书读入内存）
 + (NSArray *)chapterIndexOfBook:(NSString *)bid
 {
     NSDictionary *meta = [NSDictionary dictionaryWithContentsOfFile:[self metaPathForBook:bid]];
-    return [meta objectForKey:@"chapters"] ?: @[];
+    NSMutableArray *out = [NSMutableArray array];
+    for (NSDictionary *e in ([meta objectForKey:@"chapters"] ?: @[])) {
+        if (![e isKindOfClass:[NSDictionary class]]) continue;
+        [out addObject:@{@"iid": [e objectForKey:@"iid"] ?: @"",
+                         @"title": [e objectForKey:@"title"] ?: @"正文",
+                         @"file": [e objectForKey:@"file"] ?: @""}];
+    }
+    return out;
 }
 
-// 只读取单章内容（省内存，不把整本书读入内存）
+// 按需读取单章正文：翻到某章时才从磁盘读该章，避免整本书常驻内存
 + (NSDictionary *)chapterOfBook:(NSString *)bid iid:(NSString *)iid
 {
     NSDictionary *meta = [NSDictionary dictionaryWithContentsOfFile:[self metaPathForBook:bid]];
     for (NSDictionary *e in ([meta objectForKey:@"chapters"] ?: @[])) {
-        if ([[e objectForKey:@"iid"] isEqualToString:iid]) {
-            NSString *path = [[self dirForBook:bid] stringByAppendingPathComponent:[e objectForKey:@"file"]];
+        if (![e isKindOfClass:[NSDictionary class]]) continue;
+        NSString *eiid = [NSString stringWithFormat:@"%@", [e objectForKey:@"iid"] ?: @""];
+        if ([eiid isEqualToString:iid]) {
+            NSString *fn = [e objectForKey:@"file"] ?: @"";
+            NSString *path = [[self dirForBook:bid] stringByAppendingPathComponent:fn];
             NSString *content = [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:nil] ?: @"";
             return @{@"iid": iid, @"title": [e objectForKey:@"title"] ?: @"正文", @"content": content};
         }
     }
-    return @{@"iid": iid, @"title": @"正文", @"content": @"";
+    return @{@"iid": iid ?: @"", @"title": @"正文", @"content": @""};
 }
 
-// 读取某本书的章节（兼容旧调用：返回含 content 的数组，仅用于少量场景）
 + (NSArray *)chaptersOfBook:(NSString *)bid
 {
     NSDictionary *meta = [NSDictionary dictionaryWithContentsOfFile:[self metaPathForBook:bid]];
     NSMutableArray *out = [NSMutableArray array];
     for (NSDictionary *e in ([meta objectForKey:@"chapters"] ?: @[])) {
-        NSString *path = [[self dirForBook:bid] stringByAppendingPathComponent:[e objectForKey:@"file"]];
+        if (![e isKindOfClass:[NSDictionary class]]) continue;
+        NSString *path = [[self dirForBook:bid] stringByAppendingPathComponent:([e objectForKey:@"file"] ?: @"")];
         NSString *content = [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:nil] ?: @"";
-        [out addObject:@{@"iid": [e objectForKey:@"iid"], @"title": [e objectForKey:@"title"], @"content": content}];
+        [out addObject:@{@"iid": [e objectForKey:@"iid"] ?: @"", @"title": [e objectForKey:@"title"] ?: @"正文", @"content": content}];
     }
     return out;
 }
