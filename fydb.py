@@ -74,7 +74,8 @@ def _init():
             time INTEGER,
             username TEXT NOT NULL,
             role TEXT NOT NULL,      -- user / assistant / build
-            text TEXT NOT NULL
+            text TEXT NOT NULL,
+            is_read INTEGER DEFAULT 0
         );
         CREATE INDEX IF NOT EXISTS idx_msg_user ON messages(username, id);
         CREATE TABLE IF NOT EXISTS progress (
@@ -97,6 +98,10 @@ def _init():
         );
         CREATE INDEX IF NOT EXISTS idx_parac ON para_comments(bid, iid, para);
         ''')
+        # 兼容旧库：messages 表缺 is_read 列时补上
+        cols = [r[1] for r in c.execute('PRAGMA table_info(messages)').fetchall()]
+        if 'is_read' not in cols:
+            c.execute('ALTER TABLE messages ADD COLUMN is_read INTEGER DEFAULT 0')
         c.commit()
     _migrate()
 
@@ -214,9 +219,34 @@ def add_message(user, role, text):
 
 def get_messages(user, after=0, limit=80):
     c = _conn()
-    rows = c.execute('SELECT id,time,role,text FROM messages '
+    rows = c.execute('SELECT id,time,role,text,is_read FROM messages '
                      'WHERE username=? AND id>? ORDER BY id ASC LIMIT ?',
                      (user, after, limit)).fetchall()
+    return [{'id': r['id'], 'time': r['time'], 'role': r['role'], 'text': r['text'],
+             'read': r['is_read'] or 0} for r in rows]
+
+
+def mark_read(msg_id):
+    """标记单条消息为已读。"""
+    c = _conn()
+    with _WLOCK:
+        c.execute('UPDATE messages SET is_read=1 WHERE id=?', (msg_id,))
+        c.commit()
+
+
+def mark_read_upto(user, msg_id):
+    """把该用户 id<=msg_id 的消息全部标记已读。"""
+    c = _conn()
+    with _WLOCK:
+        c.execute('UPDATE messages SET is_read=1 WHERE username=? AND id<=?', (user, msg_id))
+        c.commit()
+
+
+def unread_messages(user):
+    """返回该用户所有未读消息（供 WorkBuddy 轮询）。"""
+    c = _conn()
+    rows = c.execute('SELECT id,time,role,text FROM messages '
+                     'WHERE username=? AND is_read=0 ORDER BY id ASC', (user,)).fetchall()
     return [{'id': r['id'], 'time': r['time'], 'role': r['role'], 'text': r['text']} for r in rows]
 
 

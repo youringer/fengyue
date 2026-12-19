@@ -243,19 +243,19 @@ header a{color:#fff!important;text-decoration:none;}
 .logo-sub{font-size:9px;opacity:.85;letter-spacing:.5px;}
 header .hdr-spacer{-webkit-box-flex:1;}
 /* 返回按钮 */
-.hdr-back{display:none;-webkit-box-flex:0;flex:0 0 auto;color:#fff;font-size:13px;padding:6px 10px;
- margin-right:8px;white-space:nowrap;border-radius:16px;background:rgba(255,255,255,.12);}
+.hdr-back{display:none;-webkit-box-flex:0;flex:0 0 auto;color:#fff;font-size:15px;font-weight:bold;padding:7px 12px;
+ margin-right:8px;white-space:nowrap;border-radius:16px;background:rgba(255,255,255,.22);text-shadow:0 1px 2px rgba(0,0,0,.3);}
 .hdr-back.show{display:block;}
 .hdr-back i{display:inline-block;width:8px;height:8px;border-left:2px solid #fff;border-bottom:2px solid #fff;
  -webkit-transform:rotate(45deg);transform:rotate(45deg);margin-right:5px;vertical-align:middle;}
 /* 右上角菜单 */
 .hdr-menu{position:relative;-webkit-box-flex:0;}
-.hdr-menu-btn{display:block;color:#fff;font-size:13px;padding:6px 11px;border:1px solid rgba(255,255,255,.6);
- border-radius:16px;background:rgba(255,255,255,.12);white-space:nowrap;}
+.hdr-menu-btn{display:block;color:#fff;font-size:15px;font-weight:bold;padding:7px 12px;border:1px solid rgba(255,255,255,.85);
+ border-radius:16px;background:rgba(255,255,255,.22);white-space:nowrap;text-shadow:0 1px 2px rgba(0,0,0,.3);}
 .hdr-menu-pop{display:none;position:absolute;right:0;top:42px;background:#FFFFFF;border:1px solid #EDE9E2;
  border-radius:12px;min-width:150px;box-shadow:0 4px 12px rgba(90,58,38,.10);z-index:50;overflow:hidden;}
 .hdr-menu-pop.open{display:block;}
-.hdr-menu-pop a{display:block;padding:10px 14px;color:#5A4E44;font-size:14px;border-bottom:1px solid #F0EDE7;
+.hdr-menu-pop a{display:block;padding:11px 14px;color:#3A332A;font-size:15px;font-weight:bold;border-bottom:1px solid #F0EDE7;
  text-decoration:none;background:#FFFFFF;}
 .hdr-menu-pop a:last-child{border-bottom:0;}
 .hdr-menu-pop a:active{background:#F6F3EE;}
@@ -469,6 +469,13 @@ ul.list li a.bookrow .ttl,ul.list li a.bookrow .meta{display:block;}
  border-radius:50%;border:2px solid #EDE9E2;}
 .pm-grid a.sel{color:#EF5038;font-weight:bold;}
 .pm-grid a.sel .pm-sw{border-color:#EF5038;box-shadow:0 0 0 2px rgba(239,80,56,.2);}
+/* 阅读页书名条（点进书可看详情） */
+.book-bar{display:block;background:#FFFFFF;border:1px solid #EFEBE4;border-radius:10px;
+ padding:10px 14px;margin-top:10px;text-decoration:none;}
+.bb-name{display:block;font-size:14px;font-weight:bold;color:#262522;overflow:hidden;
+ white-space:nowrap;text-overflow:ellipsis;}
+.bb-go{display:block;font-size:12px;color:#EF5038;margin-top:3px;}
+.book-bar:active{background:#FAF8F4;}
 /* 输入框 */
 input.field{width:92%;padding:11px;border:1px solid #d8cabc;border-radius:10px;font-size:15px;
  margin-bottom:10px;-webkit-appearance:none;box-sizing:border-box;background:#fff;}
@@ -737,6 +744,10 @@ function toggleMobileMenu(e){if(e)e.stopPropagation();var p=document.getElementB
 function togglePcMore(e){if(e)e.stopPropagation();var d=document.getElementById('pcMoreDrop');if(d)d.className=d.className.indexOf('open')>=0?'pc-more-drop':'pc-more-drop open';}
 document.onclick=function(){var m=document.getElementById('hdrMenuPop');if(m)m.className='hdr-menu-pop';
   var d=document.getElementById('pcMoreDrop');if(d)d.className='pc-more-drop';};
+// 滑动时自动收起菜单（addEventListener 不影响各页面自己的 onscroll）
+function closeMenuOnScroll(){var m=document.getElementById('hdrMenuPop');if(m&&m.className.indexOf('open')>=0)m.className='hdr-menu-pop';
+  var d=document.getElementById('pcMoreDrop');if(d&&d.className.indexOf('open')>=0)d.className='pc-more-drop';}
+if(window.addEventListener)window.addEventListener('scroll',closeMenuOnScroll,false);
 window.onload=function(){
   applyRead();fillHeaderSearch();var b=document.body;
   // 应用翻页模式
@@ -1674,7 +1685,11 @@ def read_chapter(bid, iid, user='', pc=False):
         '<input type="text" class="pc-in" id="pcInput" placeholder="说点什么…">'
         '<input type="button" class="pc-send" value="发送段评" onclick="sendParaC()">'
         '</div>')
+    book_bar = (f'<a class="book-bar" href="/book/{bid}">'
+                f'<span class="bb-name">《{html.escape(str(title))}》</span>'
+                f'<span class="bb-go">查看书籍详情 ›</span></a>')
     body = (f'<a class="nav" href="/listen/{bid}/{iid}" style="background:#7a9a6a">♪ 听这一章</a>'
+            f'{book_bar}'
             f'<div class="art"><h2>{html.escape(str(title))}</h2><div class="body" id="rbody">{paras or "<p>加载失败</p>"}</div></div>'
             f'{prev_link}{next_link}{cache_btn}<a class="nav" href="/book/{bid}" style="background:#8A6A52">返回目录</a>'
             f'{settings}{js_hist}{para_track}{para_panel}')
@@ -1873,8 +1888,10 @@ def messages_page(user='', pc=False):
         cls = 'msg-user' if role == 'user' else ('msg-build' if role == 'build' else 'msg-me')
         who = '我' if role == 'user' else ('编译' if role == 'build' else '枫阅')
         t = time.strftime('%H:%M', time.localtime(m['time']))
+        is_read = m.get('read', 0)
+        flag = (' ✓已读' if is_read else ' ·未读') if role == 'user' else ''
         rows.append(f'<div class="msg-row"><div class="msg-bub {cls}">{who}：{html.escape(m["text"])}</div>'
-                    f'<span class="msg-time">{t}</span></div>')
+                    f'<span class="msg-time" data-msg-read="{is_read}">{t}{flag}</span></div>')
     if not rows:
         rows.append('<div class="msg-empty">💬 留言给枫阅<br>可以反馈问题、提建议，或直接让编译 agent 构建新版本<br>发送后无需刷新，会自动收到回复</div>')
     tip = ('<div class="tip" style="text-align:center;font-size:12px;color:#A09589;padding:8px;">'
@@ -1884,14 +1901,17 @@ def messages_page(user='', pc=False):
             '<input type="button" id="msgSend" value="发送"></div>'
             '<script>'
             'var _msgLast=' + str(max([m['id'] for m in history], default=0)) + ';'
-            'function msgAppend(role,text,t){var l=document.getElementById("msgList");if(!l)return;'
+            'function msgAppend(role,text,t,read){var l=document.getElementById("msgList");if(!l)return;'
             'var e=l.firstChild;if(e&&e.className=="msg-empty")l.removeChild(e);'
             'var cls=role=="user"?"msg-user":(role=="build"?"msg-build":"msg-me");'
             'var who=role=="user"?"我":(role=="build"?"编译":"枫阅");'
             'var d=document.createElement("div");d.className="msg-row";'
             'var b=document.createElement("div");b.className="msg-bub "+cls;'
             'b.appendChild(document.createTextNode(who+"："+text));d.appendChild(b);'
-            'var s=document.createElement("span");s.className="msg-time";s.appendChild(document.createTextNode(t));'
+            'var s=document.createElement("span");s.className="msg-time";'
+            'var flag=role==="user"?(read?" ✓已读":" ·未读"):"";'
+            's.appendChild(document.createTextNode(t+flag));'
+            's.setAttribute("data-msg-read",read?"1":"0");'
             'd.appendChild(s);l.appendChild(d);window.scrollTo(0,document.body.scrollHeight);}'
             'function msgSend(){var i=document.getElementById("msgInput");if(!i||!i.value)return;'
             'var txt=i.value;i.value="";msgAppend("user",txt,"刚刚");'
@@ -1906,7 +1926,7 @@ def messages_page(user='', pc=False):
             'try{var j=JSON.parse(x.responseText);var ms=j.messages||[];'
             'for(var k=0;k<ms.length;k++){var m=ms[k];if(m.id>_msgLast){'
             'var d=new Date(m.time*1000);var t=("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2);'
-            'msgAppend(m.role,m.text,t);_msgLast=m.id;}}}catch(e){}};x.send();}'
+            'msgAppend(m.role,m.text,t,m.read);_msgLast=m.id;}}}catch(e){}};x.send();}'
             'document.getElementById("msgSend").onclick=msgSend;'
             'document.getElementById("msgInput").onkeydown=function(e){if(e.keyCode===13)msgSend();};'
             'setInterval(msgPoll,5000);'
@@ -2134,6 +2154,17 @@ class Handler(BaseHTTPRequestHandler):
                     self.resp(json.dumps({'code': 0, 'id': cid}, ensure_ascii=False),
                               ctype='application/json; charset=utf-8')
                     return
+                if path == '/api/messages/read':
+                    # 标记消息已读（WorkBuddy 轮询看到后调用）
+                    try:
+                        mid = int(data.get('id', ['0'])[0])
+                    except ValueError:
+                        mid = 0
+                    if mid:
+                        fydb.mark_read(mid)
+                    self.resp(json.dumps({'code': 0, 'msg': '已读'}, ensure_ascii=False),
+                              ctype='application/json; charset=utf-8')
+                    return
                 self.send_error(404)
         except Exception as e:
             self.resp(page('错误', f'<div class="empty">{html.escape(str(e))}</div>'))
@@ -2283,6 +2314,12 @@ class Handler(BaseHTTPRequestHandler):
                 except ValueError:
                     after = 0
                 msgs = fydb.get_messages(uname, after, 80)
+                self.resp(json.dumps({'code': 0, 'messages': msgs}, ensure_ascii=False),
+                          ctype='application/json; charset=utf-8')
+            elif path == '/api/messages/unread':
+                # 未读消息（WorkBuddy 轮询用）
+                uname = qs.get('user', ['youring'])[0]
+                msgs = fydb.unread_messages(uname)
                 self.resp(json.dumps({'code': 0, 'messages': msgs}, ensure_ascii=False),
                           ctype='application/json; charset=utf-8')
             elif path == '/api/parac':
