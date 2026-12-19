@@ -557,7 +557,7 @@ body.powersave .pagemode .pop a.close{background:#222!important;color:#888!impor
 @media (max-width:320px){header h1{font-size:17px;} .art .body{font-size:16px;}}
 '''
 
-JS = '''
+JS = r'''
 function getFavs(){try{return JSON.parse(localStorage.getItem('fy_favs')||'[]');}catch(e){return [];}}
 function toggleFav(id,name,cover,finish){var a=getFavs(),found=false,n=[];for(var i=0;i<a.length;i++){if(a[i].id==id){found=true;a[i].finish=finish;n.push(a[i]);}else{n.push(a[i]);}}if(!found){n.push({id:id,name:name,cover:cover||'',finish:finish||0});}saveFavs(n);renderFav(id);var box=document.getElementById('shelf');if(box)loadShelf();}
 function renderFav(id){var el=document.getElementById('favbtn');if(!el)return;var a=getFavs(),has=false;for(var i=0;i<a.length;i++){if(a[i].id==id)has=true;}el.innerHTML=has?'已加入书架 (点击移除)':'加入书架';}
@@ -577,7 +577,7 @@ function setFont(n){var o=getRead();o.font=n;saveRead(o);applyRead();}
 function setLine(n){var o=getRead();o.line=n;saveRead(o);applyRead();}
 function toggleNight(){var o=getRead();o.night=o.night?0:1;saveRead(o);applyRead();}
 // ===== 翻页模式浮层（夜间/白色/护眼/ sepia 四种）=====
-function applyPageMode(){var pm=localStorage.getItem('fy_pagemode')||'normal';var bd=document.body;bd.className=bd.className.replace(/\bpm-\w+/g,'');if(pm!=='normal'){bd.className+=' pm-'+pm;}}
+function applyPageMode(){var pm=localStorage.getItem('fy_pagemode')||'normal';var bd=document.body;var cs=bd.className.split(' '),kept=[];for(var i=0;i<cs.length;i++){if(cs[i].indexOf('pm-')!==0&&cs[i]!=='')kept.push(cs[i]);}bd.className=kept.join(' ');if(pm!=='normal'){bd.className+=' pm-'+pm;}}
 function togglePageMode(){var pm=localStorage.getItem('fy_pagemode')||'normal';var modes=['normal','night','sepia','green'];var i=modes.indexOf(pm);i=(i+1)%modes.length;pm=modes[i];localStorage.setItem('fy_pagemode',pm);applyPageMode();var box=document.getElementById('pagemodePop');if(box)box.style.display='none';}
 // ===== 离线缓存：带 LRU 大小限制（防止 localStorage 溢出占用过多内存）=====
 var OFFLINE_MAX_BYTES = 3*1024*1024;   // localStorage 最多占用 3MB
@@ -1539,13 +1539,39 @@ def read_chapter(bid, iid, user='', pc=False):
 
 
 def shelf_page(user='', pc=False):
+    """书架：服务端直接渲染云端收藏（iOS6 无 JS 也能看到书），本地 JS 再补充。"""
     user_input = f'<input type="hidden" id="__fy_user" value="{html.escape(user)}">' if user else ''
     fetch_script = '<script>fetchShelf();</script>' if user else ''
+    # 服务端渲染云端书架（登录用户），保证 iOS6 首屏就有内容
+    server_cards = ''
+    if user:
+        cloud = load_shelf(user) or []
+        if cloud:
+            items_html = []
+            for b in cloud:
+                bid = str(b.get('id', ''))
+                name = str(b.get('name', '未知'))
+                cover = str(b.get('cover', '') or '')
+                fin = '完结' if str(b.get('finish', '0')) == '1' else '连载'
+                badge_bg = '#7a8fa8' if fin == '完结' else '#D9412A'
+                covstyle = (f'background-image:url({html.escape(cover)});background-size:cover;background-position:center'
+                            if cover else 'background:#EF5038')
+                first = html.escape(name[:1]) if not cover else ''
+                items_html.append(
+                    f'<li><a href="/book/{html.escape(bid)}"><div class="bookcard">'
+                    f'<div class="cover" style="{covstyle}">{first}'
+                    f'<span class="upd-badge" style="background:{badge_bg}">{fin}</span></div>'
+                    f'<div class="binfo"><div class="ttl">{html.escape(name)}</div>'
+                    f'<div class="meta">点击进入目录 →</div></div></div></a></li>')
+            server_cards = '<ul class="list">' + ''.join(items_html) + '</ul>'
+        else:
+            server_cards = '<div class="empty">书架还是空的<br>搜索小说后点「加入书架」即可收藏</div>'
+    # 服务端内容放在 #shelf 里，JS 的 loadShelf 会覆盖它（用本地+云端合并结果）
     if pc:
-        body = (f'<h2 class="pc-head">我的书架</h2>{user_input}<div id="shelf"></div>'
-                f'<script>loadShelf();</script>{fetch_script}')
+        body = (f'<h2 class="pc-head">我的书架</h2>{user_input}'
+                f'<div id="shelf">{server_cards}</div>{fetch_script}')
         return pc_page('书架 - 枫阅', body, 'shelf', user)
-    body = f'{user_input}<div id="shelf"></div><script>loadShelf();</script>{fetch_script}'
+    body = f'{user_input}<div id="shelf">{server_cards}</div>{fetch_script}'
     return page('书架 - 枫阅', body, tab='shelf', user=user)
 
 
