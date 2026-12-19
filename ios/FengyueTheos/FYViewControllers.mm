@@ -564,7 +564,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 {
     if (s == 0) return 2;   // 账号：登录/注册（已登录则 用户名+退出）
     if (s == 1) return 2;   // 省电 + 服务器
-    if (s == 2) return 1;   // 阅读历史
+    if (s == 2) return 2;   // 阅读历史 + 消息中心
     if (s == 3) return 3;   // 听书音色 + 离线书籍 + 清除
     return 1;               // 关于
 }
@@ -611,8 +611,13 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
             c.selectionStyle = UITableViewCellSelectionStyleDefault;
         }
     } else if (ip.section == 2) {
-        c.textLabel.text = @"阅读历史";
-        c.detailTextLabel.text = [NSString stringWithFormat:@"%lu 条", (unsigned long)[FYOfflineStore history].count];
+        if (ip.row == 0) {
+            c.textLabel.text = @"阅读历史";
+            c.detailTextLabel.text = [NSString stringWithFormat:@"%lu 条", (unsigned long)[FYOfflineStore history].count];
+        } else {
+            c.textLabel.text = @"💬 消息中心";
+            c.detailTextLabel.text = @"反馈问题 / 联系编译 agent";
+        }
         c.selectionStyle = UITableViewCellSelectionStyleDefault;
         c.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
     } else if (ip.section == 3) {
@@ -669,9 +674,18 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         a.tag = 1;
         [a show]; [a release];
     } else if (ip.section == 2) {
-        FYHistoryVC *h = [[FYHistoryVC alloc] init];
-        [self.navigationController pushViewController:h animated:YES];
-        [h release];
+        if (ip.row == 0) {
+            FYHistoryVC *h = [[FYHistoryVC alloc] init];
+            [self.navigationController pushViewController:h animated:YES];
+            [h release];
+        } else {
+            // 消息中心：用系统浏览器打开网页版（iOS6 兼容，无需内嵌 WebView）
+            NSString *u = [NSString stringWithFormat:@"%@/messages", [FYNetwork baseURL]];
+            NSURL *url = [NSURL URLWithString:u];
+            if (url && [[UIApplication sharedApplication] canOpenURL:url]) {
+                [[UIApplication sharedApplication] openURL:url];
+            }
+        }
     } else if (ip.section == 3 && ip.row == 0) {
         // 听书音色选择（用默认书 id 拉音色列表；这里允许用户输入书号）
         UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"听书音色" message:@"输入任意小说ID查看番茄音色\n留空用通用音色" delegate:self cancelButtonTitle:@"取消" otherButtonTitles:@"查看", nil];
