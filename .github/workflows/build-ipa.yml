@@ -107,6 +107,7 @@ jobs:
           rm -rf ../Payload && mkdir -p ../Payload/Fengyue.app
           cp Fengyue ../Payload/Fengyue.app/Fengyue
           cp Resources/Info.plist ../Payload/Fengyue.app/Info.plist
+          cp Resources/Icon*.png ../Payload/Fengyue.app/ 2>/dev/null || true
           chmod +x ../Payload/Fengyue.app/Fengyue
           echo "=== Payload 内容 ==="
           ls -la ../Payload/Fengyue.app/
