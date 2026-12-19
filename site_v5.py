@@ -230,7 +230,7 @@ header{background:linear-gradient(90deg,#F56245,#DC3B26);color:#fff;padding:12px
  box-shadow:0 2px 8px rgba(190,61,38,.22);display:-webkit-box;-webkit-box-align:center;position:relative;z-index:30;}
 header a{color:#fff!important;text-decoration:none;}
 .logo{display:-webkit-box;-webkit-box-align:center;gap:8px;text-decoration:none;color:#fff;flex:0 0 auto;}
-.logo-mark{width:32px;height:32px;border-radius:8px;background:#FFEAA7;color:#EF5038;display:-webkit-box;-webkit-box-align:center;-webkit-box-pack:center;font-size:18px;font-weight:800;flex:0 0 32px;}
+.logo-mark{width:32px;height:32px;border-radius:8px;background:#EF5038;color:#fff;display:-webkit-box;-webkit-box-align:center;-webkit-box-pack:center;font-size:18px;font-weight:800;flex:0 0 32px;box-shadow:0 2px 4px rgba(0,0,0,.2);}
 .logo-name{font-size:18px;font-weight:800;letter-spacing:1px;white-space:nowrap;}
 .logo-sub{font-size:9px;opacity:.85;letter-spacing:.5px;}
 header .hdr-spacer{-webkit-box-flex:1;}
@@ -499,13 +499,13 @@ body.pm-green .hdr-menu-pop a:active{background:#c8dcc8!important;}
 .tabbar{position:fixed;bottom:0;left:0;right:0;height:62px;background:#FFFFFF;
  border-top:1px solid #EDE9E2;display:-webkit-box;-webkit-box-orient:horizontal;z-index:50;
  box-shadow:0 -2px 8px rgba(90,58,38,.08);}
-.tabbar a{-webkit-box-flex:1;width:25%;min-width:0;display:-webkit-box;-webkit-box-orient:vertical;
+tabbar-item{-webkit-box-flex:1;width:25%;min-width:0;display:-webkit-box;-webkit-box-orient:vertical;
  -webkit-box-align:center;-webkit-box-pack:center;text-align:center;text-decoration:none;color:#8A7E72;
- font-size:11px;padding-top:8px;}
-.tabbar a:active{opacity:.7;}
-.tabbar a.on{color:#EF5038;}
-.tabbar .ti{font-size:26px;line-height:1;display:block;margin-bottom:2px;font-weight:700;}
-.tabbar a.on .ti{filter:drop-shadow(0 0 2px rgba(239,80,56,.5));}
+ font-size:11px;padding-top:8px;display:-webkit-box;}
+tabbar-item:active{opacity:.7;background:#FAF8F4;}
+tabbar-item.on{color:#EF5038;}
+tabbar-item .ti{font-size:26px;line-height:1;display:block;margin-bottom:2px;font-weight:700;}
+tabbar-item.on .ti{filter:drop-shadow(0 0 2px rgba(239,80,56,.5));}
 /* 夜间模式 */
 body.night{background:#1c1a18!important;color:#d9cfc4!important;}
 body.night header{background:linear-gradient(90deg,#3E322A,#2E2822)!important;}
@@ -555,7 +555,7 @@ body.powersave .pagemode .pop a.close{background:#222!important;color:#888!impor
 
 JS = '''
 function getFavs(){try{return JSON.parse(localStorage.getItem('fy_favs')||'[]');}catch(e){return [];}}
-function toggleFav(id,name,cover,finish){var a=getFavs(),found=false,n=[];for(var i=0;i<a.length;i++){if(a[i].id==id){found=true;a[i].finish=finish;}else{n.push(a[i]);}}if(!found){n.push({id:id,name:name,cover:cover||'',finish:finish||0});}saveFavs(n);renderFav(id);var box=document.getElementById('shelf');if(box)loadShelf();}
+function toggleFav(id,name,cover,finish){var a=getFavs(),found=false,n=[];for(var i=0;i<a.length;i++){if(a[i].id==id){found=true;a[i].finish=finish;n.push(a[i]);}else{n.push(a[i]);}}if(!found){n.push({id:id,name:name,cover:cover||'',finish:finish||0});}saveFavs(n);renderFav(id);var box=document.getElementById('shelf');if(box)loadShelf();}
 function renderFav(id){var el=document.getElementById('favbtn');if(!el)return;var a=getFavs(),has=false;for(var i=0;i<a.length;i++){if(a[i].id==id)has=true;}el.innerHTML=has?'已加入书架 (点击移除)':'加入书架';}
 function loadShelf(){var a=getFavs(),box=document.getElementById('shelf');if(!box)return;if(a.length==0){box.innerHTML='<div class="empty">书架还是空的<br>搜索小说后点「加入书架」即可收藏</div>';return;}var colors=['#D9412A','#EF5038','#8a9a6a','#7a8fa8','#a8829a','#a8945a'];var prog={};try{prog=JSON.parse(localStorage.getItem('fy_prog')||'{}');}catch(e){}var h='<ul class="list">';for(var i=0;i<a.length;i++){var c=colors[i%colors.length];var nm=a[i].name||'未命名';var cv=a[i].cover||'';var covstyle=cv?('background-image:url('+cv+');background-size:cover;background-position:center'):('background:'+c);var p=prog[a[i].id];var progTxt=p&&p.t?('读到 '+p.t):'';var fin=a[i].finish==1?'完结':'连载';var badge='<span class="upd-badge" style="background:'+((a[i].finish==1)?'#7a8fa8':'#D9412A')+'">'+fin+'</span>';var pbadge=progTxt?('<span class="prog-badge">'+esc(progTxt)+'</span>'):'';h+='<li><a href="/book/'+a[i].id+'"><div class="bookcard"><div class="cover" style="'+covstyle+'">'+(cv?'':esc(nm.substring(0,1)))+badge+pbadge+'</div><div class="binfo"><div class="ttl">'+esc(nm)+'</div><div class="meta">'+(progTxt?'继续阅读 →':'点击进入目录 →')+'</div></div></div></a></li>';}box.innerHTML=h+'</ul>';}
 // ===== 书架云端同步 =====
@@ -573,7 +573,7 @@ function setFont(n){var o=getRead();o.font=n;saveRead(o);applyRead();}
 function setLine(n){var o=getRead();o.line=n;saveRead(o);applyRead();}
 function toggleNight(){var o=getRead();o.night=o.night?0:1;saveRead(o);applyRead();}
 // ===== 翻页模式浮层（夜间/白色/护眼/ sepia 四种）=====
-function applyPageMode(){var pm=localStorage.getItem('fy_pagemode')||'normal';var bd=document.body;bd.className=bd.className.replace(/\bpm-\w+/g,'');if(pm!=='normal'){bd.className+=' pm-'+pm;}var el=document.getElementById('pmbtn');if(el){el.className=pm==='normal'?'':'sel';}}
+function applyPageMode(){var pm=localStorage.getItem('fy_pagemode')||'normal';var bd=document.body;bd.className=bd.className.replace(/\bpm-\w+/g,'');if(pm!=='normal'){bd.className+=' pm-'+pm;}}
 function togglePageMode(){var pm=localStorage.getItem('fy_pagemode')||'normal';var modes=['normal','night','sepia','green'];var i=modes.indexOf(pm);i=(i+1)%modes.length;pm=modes[i];localStorage.setItem('fy_pagemode',pm);applyPageMode();var box=document.getElementById('pagemodePop');if(box)box.style.display='none';}
 // ===== 离线缓存：带 LRU 大小限制（防止 localStorage 溢出占用过多内存）=====
 var OFFLINE_MAX_BYTES = 3*1024*1024;   // localStorage 最多占用 3MB
@@ -722,6 +722,7 @@ form.search{max-width:560px;margin:16px auto 8px;display:flex;}
 form.search input[type=text]{flex:1;padding:12px 16px;border:1px solid #EDE9E2;border-radius:20px 0 0 20px;font-size:16px;outline:none;-webkit-appearance:none;background:#fff;}
 form.search input[type=submit]{width:110px;padding:12px 0;border:0;border-radius:0 20px 20px 0;background:#D9412A;color:#fff;font-size:16px;font-weight:bold;cursor:pointer;-webkit-appearance:none;}
 .tabbar{display:none;}
+tabbar-item{display:none;}
 .pc-backbar{display:none;margin:14px 0 0;}
 .pc-backbar.show{display:block;}
 .loadmore a.nav,.loadmore a.pc-btn{display:inline-block;background:#EF5038;color:#fff;text-decoration:none;
@@ -846,6 +847,8 @@ def page(title, body, tab='', user='', pc=False, show_userbar=True):
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="icon" href="/favicon.ico" type="image/x-icon">
+<link rel="apple-touch-icon" href="/favicon.ico">
+<link rel="apple-touch-icon-precomposed" href="/favicon.ico">
 <title>{html.escape(title)}</title><style>{CSS}</style><script>{JS}</script></head>
 <body data-tab="{tab}"><header>
 <a href="javascript:history.back()" class="hdr-back" id="hdrBack"><i></i>返回</a>
@@ -853,14 +856,12 @@ def page(title, body, tab='', user='', pc=False, show_userbar=True):
 <div class="hdr-spacer"></div>{menu}
 </header>
 <div class="wrap">{userbar}{body}</div>
-<div class="tabbar">
-<a id="tab-store" href="/"><span class="ti">🏠</span>书城</a>
-<a id="tab-rank" href="/rank"><span class="ti">🔥</span>排行</a>
-<a id="tab-shelf" href="/shelf"><span class="ti">📚</span>书架</a>
-<a id="tab-app" href="/app"><span class="ti">👤</span>我的</a>
-<a id="tab-pagemode" href="javascript:togglePageMode()"><span class="ti">📖</span>模式</a>
-<a id="tab-feedback" href="/feedback"><span class="ti">📝</span>反馈</a>
-</div></body></html>'''
+<tabbar>
+<tabbar-item id="tab-store" href="/" icon="🏠">书城</tabbar-item>
+<tabbar-item id="tab-rank" href="/rank" icon="🔥">排行</tabbar-item>
+<tabbar-item id="tab-shelf" href="/shelf" icon="📚">书架</tabbar-item>
+<tabbar-item id="tab-app" href="/app" icon="👤">我的</tabbar-item>
+</tabbar></body></html>'''
 
 
 def pc_page(title, body, tab, user):
@@ -894,6 +895,8 @@ def pc_page(title, body, tab, user):
     return f'''<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="/favicon.ico" type="image/x-icon">
+<link rel="apple-touch-icon" href="/favicon.ico">
+<link rel="apple-touch-icon-precomposed" href="/favicon.ico">
 <title>{html.escape(title)} - 枫阅</title>
 <style>{PC_CSS}</style><script>{JS}</script></head>
 <body data-tab="{tab}">{nav_html}
