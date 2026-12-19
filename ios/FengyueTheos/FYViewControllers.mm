@@ -382,6 +382,9 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 @end
 
 // ===== 书架 =====
+@interface FYShelfVC ()
+- (void)syncShelfToCloud;
+@end
 @implementation FYShelfVC
 {
     NSArray *_favs;
@@ -405,8 +408,24 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     [_offline release]; _offline = [[FYOfflineStore offlineBookIds] retain];
     self.view.backgroundColor = FYPaper();
     [self.tableView reloadData];
+    // 登录后从云端拉取书架（补本地缺失的书），与网页端共用 /api/shelf
+    NSString *uname = [FYOfflineStore userName];
+    if (uname.length) {
+        [FYNetwork fetchShelf:uname success:^(NSArray *items) {
+            if ([FYOfflineStore mergeCloudShelf:items]) {
+                [_favs release]; _favs = [[FYOfflineStore favorites] retain];
+                [self.tableView reloadData];
+            }
+        } failure:^(NSError *e) { /* 离线时用本地书架，不打扰用户 */ }];
+    }
 }
-- (void)viewDidDisappear:(BOOL)a { [super viewDidDisappear:a]; [_favs release]; _favs = nil; [_offline release]; _offline = nil; }
+- (void)viewDidDisappear:(BOOL)a
+{
+    [super viewDidDisappear:a];
+    [self syncShelfToCloud];  // 离开书架页时把本地收藏上传云端
+    [_favs release]; _favs = nil;
+    [_offline release]; _offline = nil;
+}
 - (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s { return (NSInteger)_favs.count; }
 - (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip
 {
@@ -458,6 +477,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         NSString *bid = [f objectForKey:@"bid"];
         [FYOfflineStore removeFavorite:bid];
         [FYOfflineStore removeBook:bid];
+        [self syncShelfToCloud];
         [_favs release]; _favs = [[FYOfflineStore favorites] retain];
         [_offline release]; _offline = [[FYOfflineStore offlineBookIds] retain];
         [tv deleteRowsAtIndexPaths:@[ip] withRowAnimation:UITableViewRowAnimationAutomatic];
@@ -465,6 +485,13 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     }
 }
 - (NSString *)tableView:(UITableView *)tv titleForDeleteConfirmationButtonForRowAtIndexPath:(NSIndexPath *)ip { return @"移除"; }
+- (void)syncShelfToCloud
+{
+    NSString *uname = [FYOfflineStore userName];
+    if (uname.length) {
+        [FYNetwork syncShelf:uname items:[FYOfflineStore favoritesForCloud] success:^{} failure:^(NSError *e) {}];
+    }
+}
 - (void)dealloc { [_favs release]; [_offline release]; [super dealloc]; }
 @end
 
@@ -820,6 +847,9 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         else if (ip.row == 3) {
             if ([FYOfflineStore isFavorite:_bid]) [FYOfflineStore removeFavorite:_bid];
             else [FYOfflineStore addFavorite:_bid info:[self bookInfo]];
+            // 立即同步到云端，保证换设备书架一致
+            NSString *u = [FYOfflineStore userName];
+            if (u.length) [FYNetwork syncShelf:u items:[FYOfflineStore favoritesForCloud] success:^{} failure:^(NSError *e) {}];
             [tv reloadData];
         } else if (ip.row == 4) {
             UIActionSheet *s = [[UIActionSheet alloc] initWithTitle:@"听书 / 缓存" delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil

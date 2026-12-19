@@ -350,6 +350,38 @@ static id FYJSONSafe(id v)
     [self authPath:@"/api/auth/login" uname:uname password:pw success:success failure:failure];
 }
 
+// 书架云端同步：GET /api/shelf?user= -> {code:0, items:[{id,name,cover,finish}...]}
++ (void)fetchShelf:(NSString *)user success:(void (^)(NSArray *))success failure:(void (^)(NSError *))failure
+{
+    if (!user.length) { if (failure) failure([NSError errorWithDomain:@"FYNetwork" code:-1 userInfo:nil]); return; }
+    [self get:@"/api/shelf" params:@{@"user": user} success:^(id json) {
+        if (![json isKindOfClass:[NSDictionary class]]) { if (success) success(@[]); return; }
+        NSArray *items = [json objectForKey:@"items"];
+        if (success) success([items isKindOfClass:[NSArray class]] ? items : @[]);
+    } failure:failure];
+}
+
+// 上传书架：POST /api/shelf user=&items=JSON（网页端同名接口）
++ (void)syncShelf:(NSString *)user items:(NSArray *)items success:(void (^)(void))success failure:(void (^)(NSError *))failure
+{
+    if (!user.length || !items) { if (failure) failure([NSError errorWithDomain:@"FYNetwork" code:-1 userInfo:nil]); return; }
+    NSData *jsonData = [NSJSONSerialization dataWithJSONObject:items options:0 error:nil];
+    NSString *jsonStr = [[[NSString alloc] initWithData:jsonData encoding:NSUTF8StringEncoding] autorelease] ?: @"[]";
+    NSString *body = [NSString stringWithFormat:@"user=%@&items=%@", [self encode:user], [self encode:jsonStr]];
+    NSString *full = [NSString stringWithFormat:@"%@/api/shelf", gBaseURL];
+    NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:full]
+                                                      cachePolicy:NSURLRequestReloadIgnoringLocalCacheData
+                                                  timeoutInterval:25];
+    [req setHTTPMethod:@"POST"];
+    [req setHTTPBody:[body dataUsingEncoding:NSUTF8StringEncoding]];
+    [req setValue:@"application/x-www-form-urlencoded" forHTTPHeaderField:@"Content-Type"];
+    [NSURLConnection sendAsynchronousRequest:req queue:[NSOperationQueue mainQueue]
+                           completionHandler:^(NSURLResponse *resp, NSData *data, NSError *err) {
+        if (err) { if (failure) failure(err); return; }
+        if (success) success();
+    }];
+}
+
 + (void)tonesForBook:(NSString *)bid success:(void (^)(NSArray *))success failure:(void (^)(NSError *))failure
 {
     [self get:@"/api/tones" params:@{@"bid": bid} success:^(id json) {
