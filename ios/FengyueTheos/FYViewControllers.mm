@@ -431,7 +431,8 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     NSDictionary *f = [_favs objectAtIndex:ip.row];
     NSString *bid = [f objectForKey:@"bid"];
     if ([FYOfflineStore hasOfflineBook:bid]) {
-        NSArray *chs = [FYOfflineStore chaptersOfBook:bid];
+        // 只传章节索引（不含正文），阅读器翻章时按需单章读取，避免整本书正文常驻内存
+        NSArray *chs = [FYOfflineStore chapterIndexOfBook:bid];
         NSString *last = [FYOfflineStore lastChapterOfBook:bid];
         NSInteger idx = 0;
         for (int i = 0; i < (int)chs.count; i++) {

@@ -43,13 +43,15 @@ static NSString *kNightKey = @"fy_night_v1";
 + (UIColor *)canvas
 {
     if ([self powerSaveEnabled]) return [UIColor whiteColor];
-    return [UIColor colorWithRed:0xF4/255.0 green:0xF3/255.0 blue:0xEF/255.0 alpha:1];
+    // 纸质书米白，更护眼、更有阅读APP质感
+    return [UIColor colorWithRed:0xFA/255.0 green:0xF8/255.0 blue:0xF3/255.0 alpha:1];
 }
 
 + (UIColor *)surface
 {
     if ([self powerSaveEnabled]) return [UIColor whiteColor];
-    return [UIColor whiteColor];
+    // 卡片底色略带暖色，区别于纯白背景
+    return [UIColor colorWithRed:0xFF/255.0 green:0xFF/255.0 blue:0xFE/255.0 alpha:1];
 }
 
 + (UIColor *)ink
@@ -118,62 +120,43 @@ static NSString *kNightKey = @"fy_night_v1";
     return [UIColor colorWithRed:0.99 green:0.96 blue:0.94 alpha:1];
 }
 
-// 绘制渐变封面图（书名字 + 底部装饰线，省电模式黑白）
+// 绘制封面图（纯色 + 书首字，省电模式黑白）——用 v0.2.1 已真机验证的简单绘制，
+// 去掉 CGGradient/CGColorGetComponents 等较重调用，规避 iOS 6 上的兼容风险
 + (UIImage *)coverImageForName:(NSString *)name index:(NSInteger)i size:(CGSize)size
 {
-    UIGraphicsBeginImageContextWithOptions(size, NO, 0);
-    CGContextRef ctx = UIGraphicsGetCurrentContext();
-    UIColor *top = [self coverColorForIndex:i];
-    UIColor *bottom = [self coverShadeForIndex:i];
-    CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB();
-    CGFloat locs[2] = {0.0, 1.0};
-    CGFloat comps[8] = {
-        CGColorGetComponents([top CGColor])[0], CGColorGetComponents([top CGColor])[1], CGColorGetComponents([top CGColor])[2], 1,
-        CGColorGetComponents([bottom CGColor])[0], CGColorGetComponents([bottom CGColor])[1], CGColorGetComponents([bottom CGColor])[2], 1
-    };
-    CGGradientRef grad = CGGradientCreateWithColorComponents(cs, comps, locs, 2);
-    CGContextDrawLinearGradient(ctx, grad, CGPointMake(0, 0), CGPointMake(0, size.height), 0);
-    CGGradientRelease(grad); CGColorSpaceRelease(cs);
+    UIGraphicsBeginImageContext(size);
+    UIColor *c = [self coverColorForIndex:i];
+    [c setFill];
+    UIRectFill(CGRectMake(0, 0, size.width, size.height));
     if ([self powerSaveEnabled]) {
         [[UIColor blackColor] setStroke];
+        CGContextRef ctx = UIGraphicsGetCurrentContext();
         CGContextSetLineWidth(ctx, 1.5);
         CGContextStrokeRect(ctx, CGRectMake(1, 1, size.width - 2, size.height - 2));
+        [[UIColor blackColor] setFill];
+    } else {
+        [[UIColor whiteColor] setFill];
     }
-    // 书首字：半透明白底圆
-    NSString *first = name.length ? [name substringToIndex:1] : @"书";
-    [[UIColor colorWithWhite:1 alpha:0.18] setFill];
-    CGContextFillEllipseInRect(ctx, CGRectMake(size.width/2 - 18, size.height/2 - 26, 36, 36));
-    [[UIColor whiteColor] setFill];
-    [first drawInRect:CGRectMake(0, size.height/2 - 24, size.width, 32)
-             withFont:[UIFont boldSystemFontOfSize:22] lineBreakMode:NSLineBreakByClipping alignment:NSTextAlignmentCenter];
-    // 底部装饰线
-    [[UIColor colorWithWhite:1 alpha:0.5] setFill];
-    CGContextFillRect(ctx, CGRectMake(10, size.height - 14, size.width - 20, 1));
+    // 类型加固：name 若非 NSString（如 NSNull）一律回退，避免 length 触发 unrecognized selector
+    NSString *safeName = [name isKindOfClass:[NSString class]] ? name : nil;
+    NSString *first = (safeName.length) ? [safeName substringToIndex:1] : @"书";
+    [first drawInRect:CGRectMake(0, size.height/2 - 18, size.width, 32)
+             withFont:[UIFont boldSystemFontOfSize:24] lineBreakMode:NSLineBreakByClipping alignment:NSTextAlignmentCenter];
     UIImage *img = UIGraphicsGetImageFromCurrentImageContext();
     UIGraphicsEndImageContext();
     return img;
 }
 
-// 书城顶部 Masthead 渐变背景
+// 书城顶部 Masthead 背景（纯色 + 分隔线，v0.2.1 已验证的简单绘制）
 + (UIImage *)mastheadImage
 {
     CGRect r = CGRectMake(0, 0, 320, 96);
-    UIGraphicsBeginImageContextWithOptions(r.size, NO, 0);
-    CGContextRef ctx = UIGraphicsGetCurrentContext();
+    UIGraphicsBeginImageContext(r.size);
     if ([self powerSaveEnabled]) {
-        [[UIColor whiteColor] setFill]; CGContextFillRect(ctx, r);
-        [[UIColor blackColor] setFill]; CGContextFillRect(ctx, CGRectMake(0, 95, 320, 1));
+        [[UIColor whiteColor] setFill]; UIRectFill(r);
+        [[UIColor blackColor] setFill]; UIRectFill(CGRectMake(0, 95, 320, 1));
     } else {
-        UIColor *a = [UIColor colorWithRed:0xEF/255.0 green:0x50/255.0 blue:0x38/255.0 alpha:1];
-        UIColor *b = [UIColor colorWithRed:0xD9/255.0 green:0x41/255.0 blue:0x2A/255.0 alpha:1];
-        CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB();
-        CGFloat locs[2] = {0, 1};
-        CGFloat comps[8] = {
-            CGColorGetComponents([a CGColor])[0], CGColorGetComponents([a CGColor])[1], CGColorGetComponents([a CGColor])[2], 1,
-            CGColorGetComponents([b CGColor])[0], CGColorGetComponents([b CGColor])[1], CGColorGetComponents([b CGColor])[2], 1};
-        CGGradientRef g = CGGradientCreateWithColorComponents(cs, comps, locs, 2);
-        CGContextDrawLinearGradient(ctx, g, CGPointMake(0, 0), CGPointMake(320, 96), 0);
-        CGGradientRelease(g); CGColorSpaceRelease(cs);
+        [[self accent] setFill]; UIRectFill(r);
     }
     UIImage *img = UIGraphicsGetImageFromCurrentImageContext();
     UIGraphicsEndImageContext();

@@ -8,6 +8,7 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
 @interface FYReaderVC ()
 - (void)renderPage;
 - (void)applyPageModeLayout;
+- (NSString *)contentOfChapterAtIndex:(NSInteger)i;
 @end
 
 @implementation FYReaderVC
@@ -115,13 +116,14 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
     [bar setItems:[NSArray arrayWithObjects:back, space1, dl, pm, space2, set, nil]];
     [self.view addSubview:bar];
 
-    // 准备段落
-    NSString *content = [[_chapters objectAtIndex:_idx] objectForKey:@"content"] ?: @"";
+    // 准备段落（按需读取：离线时只把当前章正文读入内存，避免整本书常驻）
+    NSString *content = [self contentOfChapterAtIndex:_idx];
     NSMutableArray *ps = [NSMutableArray array];
     for (NSString *line in [content componentsSeparatedByString:@"\n"]) {
         NSString *t = [line stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
         if (t.length) [ps addObject:t];
     }
+    [_paragraphs release];
     _paragraphs = [ps copy];
 
     // 记录进度 + 阅读历史
@@ -164,7 +166,7 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
 {
     // 滚动模式：直接显示全章内容，可滚动阅读
     if ([_pageMode isEqualToString:@"scroll"]) {
-        NSString *all = [[_chapters objectAtIndex:_idx] objectForKey:@"content"] ?: @"";
+        NSString *all = [_paragraphs componentsJoinedByString:@"\n"] ?: @"";
         NSMutableParagraphStyle *ps = [[[NSMutableParagraphStyle alloc] init] autorelease];
         ps.lineSpacing = (_lineSpacing - 1.0) * _fontSize;
         ps.alignment = ([FYTheme textAlignment] == 0) ? NSTextAlignmentLeft : NSTextAlignmentJustified;
@@ -230,10 +232,23 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
         [self loadChapterAtIndex:_idx];
     }
 }
+// 按需读取第 i 章的正文：离线时从磁盘单章读取（_chapters 为索引数组，不含 content），
+// 在线时从已缓存到内存的章节数组读取。这样离线阅读不再把整本书正文常驻内存。
+- (NSString *)contentOfChapterAtIndex:(NSInteger)i
+{
+    if (i < 0 || i >= (NSInteger)_chapters.count) return @"";
+    NSDictionary *c = [_chapters objectAtIndex:i];
+    if (_offline) {
+        NSString *iid = [c objectForKey:@"iid"] ?: @"";
+        return [[FYOfflineStore chapterOfBook:_bid iid:iid] objectForKey:@"content"] ?: @"";
+    }
+    return [c objectForKey:@"content"] ?: @"";
+}
+
 - (void)loadChapterAtIndex:(NSInteger)i
 {
     NSDictionary *c = [_chapters objectAtIndex:i];
-    NSString *content = [c objectForKey:@"content"] ?: @"";
+    NSString *content = [self contentOfChapterAtIndex:i];
     NSMutableArray *ps = [NSMutableArray array];
     for (NSString *line in [content componentsSeparatedByString:@"\n"]) {
         NSString *t = [line stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];

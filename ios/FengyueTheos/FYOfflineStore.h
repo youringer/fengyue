@@ -8,8 +8,12 @@
 + (BOOL)hasOfflineBook:(NSString *)bid;
 // 缓存整本书（chapters: @{iid,title,content}）
 + (void)saveBook:(NSString *)bid title:(NSString *)title chapters:(NSArray *)chapters;
-// 读取某本书的章节
+// 读取某本书的章节（含正文，少量场景用）
 + (NSArray *)chaptersOfBook:(NSString *)bid;
+// 章节索引（仅 iid/title/file，不含正文，省内存）
++ (NSArray *)chapterIndexOfBook:(NSString *)bid;
+// 按需读取单章正文（翻章时才读，避免整本书常驻内存）
++ (NSDictionary *)chapterOfBook:(NSString *)bid iid:(NSString *)iid;
 + (NSString *)titleOfBook:(NSString *)bid;
 + (NSArray *)offlineBookIds;
 + (void)removeBook:(NSString *)bid;
