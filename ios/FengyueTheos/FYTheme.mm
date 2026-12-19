@@ -43,13 +43,15 @@ static NSString *kNightKey = @"fy_night_v1";
 + (UIColor *)canvas
 {
     if ([self powerSaveEnabled]) return [UIColor whiteColor];
-    return [UIColor colorWithRed:0xF4/255.0 green:0xF3/255.0 blue:0xEF/255.0 alpha:1];
+    // 纸质书米白，更护眼、更有阅读APP质感
+    return [UIColor colorWithRed:0xFA/255.0 green:0xF8/255.0 blue:0xF3/255.0 alpha:1];
 }
 
 + (UIColor *)surface
 {
     if ([self powerSaveEnabled]) return [UIColor whiteColor];
-    return [UIColor whiteColor];
+    // 卡片底色略带暖色，区别于纯白背景
+    return [UIColor colorWithRed:0xFF/255.0 green:0xFF/255.0 blue:0xFE/255.0 alpha:1];
 }
 
 + (UIColor *)ink

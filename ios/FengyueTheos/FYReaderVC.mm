@@ -3,8 +3,11 @@
 #import "FYNetwork.h"
 #import "FYTheme.h"
 
+static NSString *kPageModeKey = @"fy_page_mode_v1";
+
 @interface FYReaderVC ()
 - (void)renderPage;
+- (void)applyPageModeLayout;
 @end
 
 @implementation FYReaderVC
@@ -23,6 +26,7 @@
     NSInteger _pagesCount;
     UIView *_settingsPanel;
     UIAlertView *_progressAlert;
+    NSString *_pageMode;   // @"scroll" @"page" @"book"
 }
 
 // 省电模式强制纯白黑字（墨水屏/OLED 最省电），否则跟随夜间设置
@@ -31,6 +35,7 @@
     if ([FYTheme powerSaveEnabled]) return [UIColor whiteColor];
     return _night ? [UIColor colorWithRed:0.11 green:0.10 blue:0.09 alpha:1] : [FYTheme canvas];
 }
+
 - (UIColor *)pageForeground
 {
     if ([FYTheme powerSaveEnabled]) return [UIColor blackColor];
@@ -49,6 +54,9 @@
         _lineSpacing = [FYTheme lineSpacing];
         _night = [FYTheme nightMode];
         _page = 0;
+        // 读取用户偏好的翻页模式，默认滚动
+        _pageMode = [[NSUserDefaults standardUserDefaults] stringForKey:kPageModeKey];
+        if (!_pageMode.length) _pageMode = @"scroll";
     }
     return self;
 }
@@ -63,8 +71,6 @@
     _text = [[UITextView alloc] initWithFrame:CGRectMake(12, top + 34, 296, self.view.bounds.size.height - top - 34 - bottom - 12)];
     _text.backgroundColor = [UIColor clearColor];
     _text.editable = NO;
-    _text.scrollEnabled = NO;
-    _text.userInteractionEnabled = NO;
     _text.font = [UIFont systemFontOfSize:_fontSize];
     [self.view addSubview:_text];
 
@@ -83,7 +89,10 @@
     _pageInfo.textColor = [UIColor grayColor];
     [self.view addSubview:_pageInfo];
 
-    // 左右翻页点击
+    // 应用翻页模式布局
+    [self applyPageModeLayout];
+
+    // 左右翻页点击（仅分页模式下生效；滚动模式由滚动条滚动）
     UITapGestureRecognizer *tap = [[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(tap:)] autorelease];
     tap.delegate = self;
     [self.view addGestureRecognizer:tap];
@@ -95,13 +104,15 @@
     swipeR.direction = UISwipeGestureRecognizerDirectionRight;
     [self.view addGestureRecognizer:swipeR];
 
-    // 底部工具条
+    // 底部工具条（跟网页版/阅读APP一致：目录、缓存、模式、设置）
     UIToolbar *bar = [[[UIToolbar alloc] initWithFrame:CGRectMake(0, self.view.bounds.size.height - 44, 320, 44)] autorelease];
-    UIBarButtonItem *back = [[[UIBarButtonItem alloc] initWithTitle:@"目录返回" style:UIBarButtonItemStylePlain target:self action:@selector(back)] autorelease];
-    UIBarButtonItem *space = [[[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemFlexibleSpace target:nil action:nil] autorelease];
-    UIBarButtonItem *set = [[[UIBarButtonItem alloc] initWithTitle:@"设置" style:UIBarButtonItemStylePlain target:self action:@selector(showSettings)] autorelease];
+    UIBarButtonItem *back = [[[UIBarButtonItem alloc] initWithTitle:@"目录" style:UIBarButtonItemStylePlain target:self action:@selector(back)] autorelease];
+    UIBarButtonItem *space1 = [[[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemFlexibleSpace target:nil action:nil] autorelease];
     UIBarButtonItem *dl = [[[UIBarButtonItem alloc] initWithTitle:@"缓存" style:UIBarButtonItemStylePlain target:self action:@selector(cacheBook)] autorelease];
-    [bar setItems:[NSArray arrayWithObjects:back, space, dl, set, nil]];
+    UIBarButtonItem *pm = [[[UIBarButtonItem alloc] initWithTitle:@"模式" style:UIBarButtonItemStylePlain target:self action:@selector(togglePageMode)] autorelease];
+    UIBarButtonItem *space2 = [[[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemFlexibleSpace target:nil action:nil] autorelease];
+    UIBarButtonItem *set = [[[UIBarButtonItem alloc] initWithTitle:@"设置" style:UIBarButtonItemStylePlain target:self action:@selector(showSettings)] autorelease];
+    [bar setItems:[NSArray arrayWithObjects:back, space1, dl, pm, space2, set, nil]];
     [self.view addSubview:bar];
 
     // 准备段落
@@ -114,18 +125,32 @@
     _paragraphs = [ps copy];
 
     // 记录进度 + 阅读历史
-    NSString *ct = [[_chapters objectAtIndex:_idx] objectForKey:@"title"] ?: @"正文";
-    [FYOfflineStore setProgress:[[_chapters objectAtIndex:_idx] objectForKey:@"iid"]
-                        forBook:_bid
-                   chapterTitle:ct];
+    NSString *ct = [[_chapters objectAtIndex:_idx] objectForKey:@"iid"] ?: @"";
+    NSString *ctitle = [[_chapters objectAtIndex:_idx] objectForKey:@"title"] ?: @"正文";
+    [FYOfflineStore setProgress:ct forBook:_bid chapterTitle:ctitle];
     NSString *bname = [FYOfflineStore favoriteInfo:_bid] ? [[FYOfflineStore favoriteInfo:_bid] objectForKey:@"name"] : nil;
     if (!bname.length) bname = [FYOfflineStore titleOfBook:_bid];
-    [FYOfflineStore addHistory:_bid name:bname ?: @"未知书" chapter:ct];
+    [FYOfflineStore addHistory:_bid name:bname ?: @"未知书" chapter:ctitle];
 
     [self renderPage];
 }
 
-// 按可视区域估算每页字符数
+- (void)applyPageModeLayout
+{
+    // 滚动模式：全文可滚动，不分页
+    // 分页/仿真书模式：不可滚动，按字符分页（iOS6 UITextView 不支持多列，book 模式退化为分页）
+    if ([_pageMode isEqualToString:@"scroll"]) {
+        _text.scrollEnabled = YES;
+        _text.userInteractionEnabled = YES;
+        _pageInfo.hidden = YES;
+    } else {
+        _text.scrollEnabled = NO;
+        _text.userInteractionEnabled = NO;
+        _pageInfo.hidden = NO;
+    }
+}
+
+// 按可视区域估算每页字符数（仅分页模式使用）
 - (NSInteger)charsPerPage
 {
     CGFloat h = _text.frame.size.height;
@@ -137,11 +162,27 @@
 
 - (void)renderPage
 {
+    // 滚动模式：直接显示全章内容，可滚动阅读
+    if ([_pageMode isEqualToString:@"scroll"]) {
+        NSString *all = [[_chapters objectAtIndex:_idx] objectForKey:@"content"] ?: @"";
+        NSMutableParagraphStyle *ps = [[[NSMutableParagraphStyle alloc] init] autorelease];
+        ps.lineSpacing = (_lineSpacing - 1.0) * _fontSize;
+        ps.alignment = ([FYTheme textAlignment] == 0) ? NSTextAlignmentLeft : NSTextAlignmentJustified;
+        UIColor *fg = [self pageForeground];
+        NSDictionary *attrs = [NSDictionary dictionaryWithObjectsAndKeys:
+                               [UIFont systemFontOfSize:_fontSize], UITextAttributeFont,
+                               fg, UITextAttributeTextColor, ps, NSParagraphStyleAttributeName, nil];
+        [_text setAttributedText:[[[NSAttributedString alloc] initWithString:all attributes:attrs] autorelease]];
+        _pageInfo.text = @"";
+        return;
+    }
+
+    // 分页 / 仿真书模式：按字符分页
     NSInteger cpp = [self charsPerPage];
     NSInteger start = _page * cpp;
-    if (start >= (NSInteger)[[_paragraphs componentsJoinedByString:@"\n"] length]) { _page = 0; start = 0; }
     NSString *all = [_paragraphs componentsJoinedByString:@"\n"];
     NSInteger len = (NSInteger)all.length;
+    if (start >= len) { _page = 0; start = 0; }
     NSInteger end = MIN(start + cpp, len);
     NSString *seg = @"";
     if (start < len) seg = [all substringWithRange:NSMakeRange(start, end - start)];
@@ -163,14 +204,17 @@
 
 - (void)tap:(UITapGestureRecognizer *)g
 {
+    // 滚动模式下点击不翻页，由滚动条滚动
+    if ([_pageMode isEqualToString:@"scroll"]) return;
     CGPoint p = [g locationInView:self.view];
     if (p.x < self.view.bounds.size.width / 2) [self prevPage];
     else [self nextPage];
 }
-- (void)swipeLeft:(id)s { [self nextPage]; }
-- (void)swipeRight:(id)s { [self prevPage]; }
+- (void)swipeLeft:(id)s { if (![_pageMode isEqualToString:@"scroll"]) [self nextPage]; }
+- (void)swipeRight:(id)s { if (![_pageMode isEqualToString:@"scroll"]) [self prevPage]; }
 - (void)nextPage
 {
+    if ([_pageMode isEqualToString:@"scroll"]) return;
     if (_page + 1 < _pagesCount) { _page++; [self renderPage]; }
     else if (_idx + 1 < (NSInteger)_chapters.count) {
         _idx++; _page = 0;
@@ -179,6 +223,7 @@
 }
 - (void)prevPage
 {
+    if ([_pageMode isEqualToString:@"scroll"]) return;
     if (_page > 0) { _page--; [self renderPage]; }
     else if (_idx > 0) {
         _idx--; _page = 0;
@@ -199,7 +244,7 @@
     NSString *ct = [c objectForKey:@"title"] ?: @"正文";
     ((UILabel *)[self.view viewWithTag:10]).text = ct;
     [FYOfflineStore setProgress:[c objectForKey:@"iid"] forBook:_bid chapterTitle:ct];
-    // 翻章同步更新阅读历史的章节标题（bug #6：原来只记首次进入的章节）
+    // 翻章同步更新阅读历史的章节标题
     NSString *bname = [FYOfflineStore favoriteInfo:_bid] ? [[FYOfflineStore favoriteInfo:_bid] objectForKey:@"name"] : nil;
     if (!bname.length) bname = [FYOfflineStore titleOfBook:_bid];
     [FYOfflineStore addHistory:_bid name:bname ?: @"未知书" chapter:ct];
@@ -210,9 +255,20 @@
 {
     UIActionSheet *s = [[[UIActionSheet alloc] initWithTitle:@"阅读设置"
                             delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
-                            otherButtonTitles:@"字号 -", @"字号 +", @"行距切换", @"对齐方式切换", @"夜间/日间", nil] autorelease];
+                            otherButtonTitles:@"字号 -", @"字号 +", @"行距切换", @"对齐方式切换", @"夜间/日间", @"翻页模式切换", nil] autorelease];
     s.tag = 1;
     [s showInView:self.view];
+}
+
+- (void)togglePageMode
+{
+    if ([_pageMode isEqualToString:@"scroll"]) _pageMode = @"page";
+    else if ([_pageMode isEqualToString:@"page"]) _pageMode = @"book";
+    else _pageMode = @"scroll";
+    [[NSUserDefaults standardUserDefaults] setObject:_pageMode forKey:kPageModeKey];
+    [[NSUserDefaults standardUserDefaults] synchronize];
+    [self applyPageModeLayout];
+    [self renderPage];
 }
 
 - (void)actionSheet:(UIActionSheet *)s clickedButtonAtIndex:(NSInteger)b
@@ -227,6 +283,7 @@
             if ([FYTheme powerSaveEnabled]) return;  // 省电模式禁用夜间切换
             [FYTheme setNightMode:[FYTheme nightMode] == NO];
         }
+        else if (b == 5) { [self togglePageMode]; }
         else return;
         [[NSUserDefaults standardUserDefaults] synchronize];
         _fontSize = [FYTheme fontSize];

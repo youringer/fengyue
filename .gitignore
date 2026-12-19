@@ -57,3 +57,6 @@ lite-api/Cargo.lock
 # 系统文件
 Thumbs.db
 .DS_Store
+
+# 给协作 agent 的临时凭据（禁止提交）
+AGENT_GITHUB_TOKEN.txt

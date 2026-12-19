@@ -2,7 +2,33 @@
 
 static NSString *gBaseURL = @"http://novel.148368.xyz";
 
-// 递归清洗 JSON：把 NSNull 及嵌套的 NSNull 字段剔除，避免下游 ?: 失效导致展示崩溃/写入失败
+// API 307/302 重定向地址缓存：path -> 最终落地URL，避免每次打开书/章节都走一次重定向往返
+static NSMutableDictionary *gRedirectCache = nil;
+
+static NSMutableDictionary *gRedirectCache(void)
+{
+    if (!gRedirectCache) gRedirectCache = [[NSMutableDictionary alloc] init];
+    return gRedirectCache;
+}
+
++ (NSArray *)extractDirectoryItems:(id)dirJson
+{
+    if (![dirJson isKindOfClass:[NSDictionary class]]) return @[];
+    NSArray *keys = @[@"item_data_list", @"items", @"chapters", @"list", @"data"];
+    for (NSString *k in keys) {
+        NSArray *v = [dirJson objectForKey:k];
+        if ([v isKindOfClass:[NSArray class]] && v.count) return v;
+    }
+    // 嵌套一层 data
+    NSDictionary *data = [dirJson objectForKey:@"data"];
+    if ([data isKindOfClass:[NSDictionary class]]) {
+        for (NSString *k in keys) {
+            NSArray *v = [data objectForKey:k];
+            if ([v isKindOfClass:[NSArray class]] && v.count) return v;
+        }
+    }
+    return @[];
+}
 static id FYJSONSafe(id v)
 {
     if (!v || v == [NSNull null]) return nil;
@@ -56,13 +82,42 @@ static id FYJSONSafe(id v)
 + (void)get:(NSString *)path params:(NSDictionary *)params
     success:(void (^)(id json))success failure:(void (^)(NSError *error))failure
 {
-    NSString *full = [NSString stringWithFormat:@"%@%@%@", gBaseURL, path, [self queryString:params]];
+    // 优先用缓存的重定向后地址，避免每次打开书/章节都走一次 307 重定向往返
+    NSString *cached = [gRedirectCache() objectForKey:path];
+    NSString *base = cached ?: gBaseURL;
+    NSString *full = [NSString stringWithFormat:@"%@%@%@", base, path, [self queryString:params]];
     NSURLRequest *req = [NSURLRequest requestWithURL:[NSURL URLWithString:full]
-                                        cachePolicy:NSURLRequestReloadIgnoringLocalCacheData
-                                    timeoutInterval:25];
+                                    cachePolicy:NSURLRequestReloadIgnoringLocalCacheData
+                                timeoutInterval:25];
     [NSURLConnection sendAsynchronousRequest:req queue:[NSOperationQueue mainQueue]
-                           completionHandler:^(NSURLResponse *resp, NSData *data, NSError *err) {
-        if (err || !data) { if (failure) failure(err); return; }
+                       completionHandler:^(NSURLResponse *resp, NSData *data, NSError *err) {
+        if (err || !data) {
+            // 当前地址连不上，尝试另一套地址重试（缓存地址失效时回退到原始地址）
+            if (cached) {
+                NSString *full2 = [NSString stringWithFormat:@"%@%@%@", gBaseURL, path, [self queryString:params]];
+                NSURLRequest *req2 = [NSURLRequest requestWithURL:[NSURL URLWithString:full2]
+                                            cachePolicy:NSURLRequestReloadIgnoringLocalCacheData
+                                        timeoutInterval:25];
+                [NSURLConnection sendAsynchronousRequest:req2 queue:[NSOperationQueue mainQueue]
+                                       completionHandler:^(NSURLResponse *resp2, NSData *data2, NSError *err2) {
+                    if (err2 || !data2) { if (failure) failure(err2); return; }
+                    id json2 = [NSJSONSerialization JSONObjectWithData:data2 options:0 error:nil];
+                    if (json2) { id safe2 = FYJSONSafe(json2); if (success) success(safe2 ?: json2); }
+                    else if (failure) failure([NSError errorWithDomain:@"FYNetwork" code:-1 userInfo:nil]);
+                }];
+            } else {
+                if (failure) failure(err);
+            }
+            return;
+        }
+        // 记录重定向后的最终地址到缓存，下次直连不再走 307
+        if (!cached) {
+            NSURL *finalURL = resp.URL;
+            if (finalURL && ![finalURL.absoluteString isEqualToString:full]) {
+                [gRedirectCache() setObject:finalURL.absoluteString forKey:path];
+                NSLog(@"FYNetwork: 缓存重定向 %@ -> %@", path, finalURL.absoluteString);
+            }
+        }
         id json = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
         if (json) {
             id safe = FYJSONSafe(json);  // 剔除 NSNull，全面防止 ?: 失效与 plist 写入失败
@@ -312,7 +367,7 @@ static id FYJSONSafe(id v)
         NSString *title = [info objectForKey:@"title"] ?: [info objectForKey:@"book_name"] ?: @"未知";
         [self getData:[NSString stringWithFormat:@"/api/v1/books/%@/directory", bid] params:nil
           success:^(id dirJson) {
-            NSArray *items = [dirJson isKindOfClass:[NSDictionary class]] ? ([dirJson objectForKey:@"item_data_list"] ?: @[]) : @[];
+            NSArray *items = [self extractDirectoryItems:dirJson];
             NSMutableArray *ids = [NSMutableArray array];
             for (NSDictionary *it in items) {
                 id iid = [it objectForKey:@"item_id"];

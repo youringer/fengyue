@@ -34,6 +34,11 @@ VOICES = {'xiaoxiao': 'zh-CN-XiaoxiaoNeural', 'yunxi': 'zh-CN-YunxiNeural',
 JOBS = {}
 JLOCK = threading.Lock()
 
+# API 重定向地址缓存：path -> {'url': 重定向后的最终地址, 'ts': 缓存时间戳}
+# 避免每次打开书/章节都走一次 307 重定向，连不上主地址时再重新解析
+API_REDIRECT_CACHE = {}
+API_CACHE_TTL = 300  # 缓存 5 分钟
+
 
 def _load_sessions():
     try:
@@ -62,18 +67,62 @@ if not TOKEN:
         TOKEN = open(_tok_path, encoding='utf-8').read().strip()
 
 
+def _resolve_redirect(url, timeout=10):
+    """跟随 307/302 重定向，返回最终落地地址；失败返回原 url。"""
+    try:
+        req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0', 'Authorization': 'Bearer ' + TOKEN})
+        # 不自动跟随重定向：手动读取 Location 头，缓存最终地址后下次直连
+        opener = urllib.request.build_opener(urllib.request.HTTPRedirectHandler)
+        class NoRedirect(urllib.request.HTTPRedirectHandler):
+            def redirect_request(self, req, fp, code, msg, headers, newurl):
+                return None  # 拒绝跟随，保持原请求
+        opener.handlers = [h for h in opener.handlers if not isinstance(h, urllib.request.HTTPRedirectHandler)]
+        opener.add_handler(NoRedirect())
+        with opener.open(req, timeout=timeout) as r:
+            loc = r.headers.get('Location') or r.headers.get('location')
+            if loc:
+                return urllib.parse.urljoin(url, loc)
+    except Exception:
+        pass
+    return url
+
+
 def api(path, **params):
-    url = API + path
+    # 优先用缓存的重定向后地址，避免每次都走一次 307 往返
+    cached = API_REDIRECT_CACHE.get(path)
+    now = time.time()
+    if cached and now - cached.get('ts', 0) < API_CACHE_TTL:
+        url = cached['url']
+    else:
+        url = API + path
     if params:
-        url += '?' + urllib.parse.urlencode(params)
+        sep = '&' if '?' in url else '?'
+        url += sep + urllib.parse.urlencode(params)
     req = urllib.request.Request(url, headers={'Authorization': 'Bearer ' + TOKEN})
     try:
         with urllib.request.urlopen(req, timeout=45) as r:
             obj = json.load(r)
+        # 如果响应被重定向了，记录最终地址（urlopen 已跟随，r.geturl() 为最终地址）
+        final = r.geturl()
+        if final != url:
+            API_REDIRECT_CACHE[path] = {'url': final, 'ts': now}
         if obj.get('code') not in (0, 200, None):
             return None
         return obj.get('data') if obj.get('data') is not None else obj
     except Exception:
+        # 主地址连不上，尝试缓存的重定向地址重试一次
+        if cached and now - cached.get('ts', 0) < API_CACHE_TTL * 10:
+            try:
+                retry_url = cached['url']
+                if params:
+                    sep = '&' if '?' in retry_url else '?'
+                    retry_url += sep + urllib.parse.urlencode(params)
+                req2 = urllib.request.Request(retry_url, headers={'Authorization': 'Bearer ' + TOKEN})
+                with urllib.request.urlopen(req2, timeout=45) as r:
+                    obj = json.load(r)
+                return obj.get('data') if obj.get('data') is not None else obj
+            except Exception:
+                pass
         return None
 
 
@@ -204,12 +253,26 @@ ul.list li a{display:block;background:#fff;border:1px solid #E7E2D8;border-radiu
 .fav{display:block;text-align:center;color:#D9412A;font-size:14px;padding:11px;
  text-decoration:none;border:1px solid #e6d5c8;border-radius:9px;background:#fff;margin-top:11px;}
 .section-title{font-size:13px;color:#8a7668;margin:16px 2px 8px;font-weight:bold;letter-spacing:1px;}
-.tabbar{position:fixed;bottom:0;left:0;right:0;height:56px;background:#fff;
- border-top:1px solid #E7E2D8;display:-webkit-box;-webkit-box-orient:horizontal;z-index:10;}
-.tabbar a{-webkit-box-flex:1;display:block;text-align:center;text-decoration:none;color:#a08e80;
- padding:7px 0 3px;font-size:11px;}
-.tabbar a.on{color:#D9412A;}
-.tabbar .ti{font-size:24px;line-height:1.1;display:block;font-weight:bold;}
+.tabbar{position:fixed;bottom:0;left:0;right:0;height:62px;background:#fff;
+ border-top:1px solid #E7E2D8;display:-webkit-box;-webkit-box-orient:horizontal;z-index:50;
+ box-shadow:0 -2px 8px rgba(90,58,38,.08);}
+.tabbar a{-webkit-box-flex:1;display:-webkit-box;-webkit-box-orient:vertical;-webkit-box-align:center;
+ -webkit-box-pack:center;text-align:center;text-decoration:none;color:#a08e80;
+ font-size:11px;padding-top:8px;}
+.tabbar a.on{color:#EF5038;}
+.tabbar .ti{font-size:26px;line-height:1;display:block;margin-bottom:2px;font-weight:700;}
+.tabbar a.on .ti{filter:drop-shadow(0 0 2px rgba(239,80,56,.5));}
+/* 翻页模式浮层 */
+.pagemode{position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,.55);display:none;
+ z-index:1000;-webkit-box-align:center;-webkit-box-pack:center;}
+.pagemode .pop{background:#fff;border-radius:14px;width:86%;max-width:340px;padding:20px;text-align:center;}
+.pagemode .pop h3{font-size:16px;font-weight:bold;margin:0 0 14px;color:#262522;}
+.pagemode .pop .btns{display:-webkit-box;-webkit-box-align:center;-webkit-box-pack:center;gap:10px;flex-wrap:wrap;}
+.pagemode .pop a{display:inline-block;padding:10px 22px;border:1px solid #E7E2D8;border-radius:10px;
+ text-decoration:none;color:#262522;font-size:14px;min-width:70px;}
+.pagemode .pop a.sel{background:#EF5038;color:#fff;border-color:#EF5038;}
+.pagemode .pop a.close{margin-top:14px;display:block;background:#F5F2ED;color:#8A7E72;}
+.pagemode .pop a.close:active{background:#EFE8DE;}
 .bookcard{display:-webkit-box;-webkit-box-align:center;padding:12px;}
 .cover{position:relative;width:52px;height:70px;border-radius:5px;margin-right:12px;display:-webkit-box;
  -webkit-box-align:center;-webkit-box-pack:center;color:#fff;font-size:20px;font-weight:bold;
@@ -412,6 +475,14 @@ function getCached(bid){try{return (JSON.parse(localStorage.getItem('fy_offline'
 function delCached(bid,iid){try{var o=JSON.parse(localStorage.getItem('fy_offline')||'{}');if(o[bid]){delete o[bid][iid];localStorage.setItem('fy_offline',JSON.stringify(o));}}catch(e){}}
 function renderOffline(){var box=document.getElementById('offlinebox');if(!box)return;var books=JSON.parse(localStorage.getItem('fy_offline')||'{}');var keys=Object.keys(books);if(!keys.length){box.innerHTML='<div class="empty">还没有缓存章节<br>阅读时点「缓存本章」即可离线阅读</div>';return;}var h='';for(var b=0;b<keys.length;b++){var bid=keys[b],chs=books[bid],cs=Object.keys(chs);h+='<div class="section-title">书 '+bid+' · '+cs.length+' 章已缓存</div><ul class="list">';for(var c=0;c<cs.length;c++){var ch=chs[cs[c]];h+='<li><a href="javascript:showCached(\\''+bid+'\\',\\''+cs[c]+'\\')"><div class="ttl">'+ch.t+'</div><div class="meta">点击离线阅读</div></a></li>';}h+='</ul>';}box.innerHTML=h;}
 function showCached(bid,iid){var ch=getCached(bid)[iid];if(!ch)return;var box=document.getElementById('offlinebox');box.innerHTML='<div class="art"><h2>'+ch.t+'</h2><div class="body" id="rbody">'+ch.b+'</div></div><a class="nav" href="javascript:renderOffline()">← 返回缓存列表</a>';applyRead();}
+// ===== 翻页模式选择（跟 iread / fqapp 一样：滚动 / 分页 / 仿真书）=====
+var PAGE_MODES=['scroll','page','book'], PAGE_MODE_NAMES={'scroll':'滚动翻页','page':'分页翻页','book':'仿真书'};
+function getPageMode(){try{return localStorage.getItem('fy_pagemode')||'scroll';}catch(e){return 'scroll';}}
+function setPageMode(m){try{localStorage.setItem('fy_pagemode',m);}catch(e){} applyPageMode();}
+function applyPageMode(){var m=getPageMode();var b=document.body;b.className=b.className.replace(/\bpm-scroll\b|\bpm-page\b|\bpm-book\b/g,'');b.classList.add('pm-'+m); var box=document.getElementById('pagemodePop');if(box)box.style.display='none'; var rbody=document.getElementById('rbody'); if(rbody){ if(m==='page'){ rbody.style.columnWidth='90%'; rbody.style.columnGap='20px'; rbody.style.webkitColumnWidth='90%'; rbody.style.webkitColumnGap='20px'; rbody.style.height=(window.innerHeight-120)+'px'; rbody.style.overflow='auto'; } else if(m==='book'){ rbody.style.columnWidth='42%'; rbody.style.columnGap='16px'; rbody.style.webkitColumnWidth='42%'; rbody.style.webkitColumnGap='16px'; rbody.style.height=(window.innerHeight-120)+'px'; rbody.style.overflow='auto'; } else { rbody.style.columnWidth=''; rbody.style.height=''; rbody.style.overflow=''; } } }
+function togglePageMode(){var box=document.getElementById('pagemodePop');if(!box){box=document.createElement('div');box.id='pagemodePop';box.className='pagemode';box.innerHTML='<div class="pop"><h3>翻页模式</h3><div class="btns" id="pmBtns"></div><a class="close" href="javascript:void(0)" onclick="togglePageMode()">关闭</a></div>';document.body.appendChild(box); var bs='';for(var i=0;i<PAGE_MODES.length;i++){bs+='<a id="pm'+PAGE_MODES[i]+'" href="javascript:;" onclick="setPageMode(\''+PAGE_MODES[i]+'\')">'+PAGE_MODE_NAMES[PAGE_MODES[i]]+'</a>';} document.getElementById('pmBtns').innerHTML=bs; var sel=document.getElementById('pm'+getPageMode());if(sel)sel.className='sel';} box.style.display=box.style.display==='block'?'none':'block'; if(box.style.display==='block'){ for(var i=0;i<PAGE_MODES.length;i++){ var el=document.getElementById('pm'+PAGE_MODES[i]); if(el)el.className=(PAGE_MODES[i]===getPageMode())?'sel':'';} }}
+// 整本书离线缓存：把全书所有章节一次性缓存到 localStorage
+function cacheBook(bid,total){if(!confirm('要把《'+bid+'》全书（共'+total+'章）缓存到本地吗？首次需要较长时间，之后断网也能读。'))return; var btn=event&&event.target?event.target:null; if(btn){btn.textContent='缓存中…';btn.style.opacity=.6;} (function next(i){ if(i>total){ if(btn){btn.textContent='✓ 全书已缓存';btn.style.background='#7a8fa8';} alert('全书缓存完成，断网也可在「离线缓存」里阅读。'); return; } var xhr=new XMLHttpRequest(); xhr.open('GET','/read/'+bid+'/'+i,true); xhr.onreadystatechange=function(){ if(xhr.readyState===4&&xhr.status===200){ var m=xhr.responseText.match(new RegExp('<div class="body" id="rbody">([\\s\\S]*)</div></div><a class="nav"')); var body=m?m[1]:''; cacheChapter(bid,i,'第'+i+'章',body); if(btn){btn.textContent='缓存中 ('+i+'/'+total+')';} setTimeout(function(){next(i+1);},150);} else if(xhr.readyState===4){ setTimeout(function(){next(i+1);},300);} }; xhr.send(); })(1); }
 // ===== 信息流无限滚动（ES5，兼容 iOS6）=====
 var feedLoading=false, feedDone=false, feedCh='推荐', feedOff=0;
 function esc(s){s=String(s==null?'':s);return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\"/g,'&quot;');}
@@ -484,6 +555,8 @@ document.onclick=function(){var m=document.getElementById('hdrMenuPop');if(m)m.c
   var d=document.getElementById('pcMoreDrop');if(d)d.className='pc-more-drop';};
 window.onload=function(){
   applyRead();fillHeaderSearch();var b=document.body;
+  // 应用翻页模式
+  try{applyPageMode();}catch(e){}
   // 非首页显示顶栏返回按钮（唯一一个）
   if(location.pathname!=='/'){
     var hb=document.getElementById('hdrBack');if(hb)hb.className='hdr-back show';
@@ -649,6 +722,7 @@ def page(title, body, tab='', user='', pc=False, show_userbar=True):
 <a id="tab-rank" href="/rank"><span class="ti">🔥</span>排行</a>
 <a id="tab-shelf" href="/shelf"><span class="ti">📚</span>书架</a>
 <a id="tab-app" href="/app"><span class="ti">👤</span>我的</a>
+<a id="tab-pagemode" href="javascript:togglePageMode()"><span class="ti">📖</span>模式</a>
 <a id="tab-feedback" href="/feedback"><span class="ti">📝</span>反馈</a>
 </div></body></html>'''
 
@@ -1171,14 +1245,35 @@ def feed_data(channel='推荐', offset=0, count=12, query=None):
     return {'books': books, 'next_offset': next_offset, 'has_more': has_more}
 
 
+def _extract_items(d):
+    """从目录接口返回中容错提取章节列表（兼容多种字段路径）。"""
+    if not isinstance(d, dict):
+        return []
+    # 常见路径：item_data_list / data.item_data_list / items / chapters / list
+    for key in ('item_data_list', 'items', 'chapters', 'list', 'data'):
+        v = d.get(key)
+        if isinstance(v, list) and v:
+            return v
+    # 嵌套一层 data
+    data = d.get('data')
+    if isinstance(data, dict):
+        for key in ('item_data_list', 'items', 'chapters', 'list'):
+            v = data.get(key)
+            if isinstance(v, list) and v:
+                return v
+    return []
+
+
 def show_book(bid, user='', pc=False):
     info = api(f'/api/v1/books/{bid}') or {}
     title = info.get('title') or info.get('book_name') or '小说目录'
     cover = info.get('thumb_url') or info.get('expand_thumb_url') or info.get('detail_page_thumb_url') or ''
     d = api(f'/api/v1/books/{bid}/directory') or {}
-    items = d.get('item_data_list') or []
+    items = _extract_items(d)
     rows = []
     for it in items:
+        if not isinstance(it, dict):
+            continue
         iid, name = it.get('item_id', ''), it.get('title', '未命名')
         if pc:
             rows.append(f'<a class="pc-card" href="/read/{bid}/{iid}"><div class="t">{html.escape(str(name))}</div></a>')
@@ -1256,7 +1351,9 @@ def read_chapter(bid, iid, user='', pc=False):
         return pc_page(str(title), body, '', user)
     cache_btn = (f'<a class="nav" id="cachebtn" href="javascript:void(0)" style="background:#5a7a9a" '
                  f'onclick="cacheChapter(\'{bid}\',\'{iid}\',\'{_jst}\',document.getElementById(\'rbody\').innerHTML);'
-                 f'this.textContent=\'✓ 已缓存本章\';this.style.background=\'#7a8fa8\'">⬇ 缓存本章（离线可看）</a>')
+                 f'this.textContent=\'✓ 已缓存本章\';this.style.background=\'#7a8fa8\'">⬇ 缓存本章（离线可看）</a>'
+                 f'<a class="nav" id="cachebook" href="javascript:void(0)" style="background:#8a9a6a" '
+                 f'onclick="cacheBook(\'{bid}\',{len(items)});return false;">💾 缓存全书（{len(items)}章）</a>')
     body = (f'<a class="nav" href="/listen/{bid}/{iid}" style="background:#7a9a6a">♪ 听这一章</a>'
             f'<div class="art"><h2>{html.escape(str(title))}</h2><div class="body" id="rbody">{paras or "<p>加载失败</p>"}</div></div>'
             f'{prev_link}{next_link}{cache_btn}<a class="nav" href="/book/{bid}" style="background:#8A6A52">返回目录</a>'
@@ -1415,9 +1512,9 @@ def linkstar_qq_page(user='', pc=False, base=''):
 
     steps = ('<b>应用内登录步骤：</b>'
              '<ol style="text-align:left;display:inline-block;text-align:left;">'
-             '<li>安装完成后打开「Fengyue QQ」应用。</li>'
-             '<li>登录页 neronet 地址已预填 <b>ls.148368.xyz</b>，端口 <b>3001</b>，Token 亦预填。</li>'
-             '<li>输入 QQ 帐号与密码，点「连接并登录 QQ」。</li>'
+'<li>安装完成后打开「Fengyue QQ」应用。</li>'
+'<li>登录页 neronet 地址填你的电脑公网 IP 或域名（如 ls.148368.xyz），端口 <b>3001</b>，Token 亦预填。（不要填 localhost，手机上的 localhost 指手机自己，连不到电脑）</li>'
+'<li>输入 QQ 帐号与密码，点「连接并登录 QQ」。</li>'
              '<li>登录成功后，在「联系人」查看好友与群聊，点击进入「消息」页收发消息。</li>'
              '</ol>')
 
@@ -1969,7 +2066,7 @@ def install_qq_page(user='', pc=False, base=''):
             '<b>使用说明：</b>'
             '<ol style="text-align:left;display:inline-block;text-align:left;">'
             '<li>点击「一键安装 QQ IPA」，弹出时点「安装」。</li>'
-            '<li>打开应用，填写 neronet 地址（localhost:3001）、OneBot Token、QQ 帐号与密码，点「连接并登录 QQ」。</li>'
+            '<li>打开应用，填写 neronet 地址（你的电脑公网 IP 或域名，端口 3001，例如 ls.148368.xyz）、OneBot Token、QQ 帐号与密码，点「连接并登录 QQ」。</li>'
             '<li>登录成功后，在「联系人」查看好友与群聊列表，点击进入「消息」页收发消息（支持 CQ 码）。</li>'
             '<li>iPhone 4s（iOS 6/9）越狱后，用 AppSync + iFunBox/iTools 也可手动拖入安装。</li>'
             '</ol>'

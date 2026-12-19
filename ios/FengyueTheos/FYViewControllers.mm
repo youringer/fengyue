@@ -551,7 +551,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
             c.selectionStyle = UITableViewCellSelectionStyleDefault;
         }
     } else {
-        c.textLabel.text = @"枫阅 v0.3.0 原生版（iPhone 4s）";
+        c.textLabel.text = @"枫阅 v0.3.2 原生版（iPhone 4s）";
         c.detailTextLabel.text = @"番茄音色听书";
     }
     c.textLabel.textColor = [FYTheme ink];
@@ -676,7 +676,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     // 目录
     [FYNetwork getData:[NSString stringWithFormat:@"/api/v1/books/%@/directory", _bid] params:nil
                success:^(id d) {
-        _items = [[(NSDictionary *)d objectForKey:@"item_data_list"] ?: @[] retain];
+        _items = [[FYNetwork extractDirectoryItems:d] retain];
         [self.tableView reloadData];
     } failure:^(NSError *e) { }];
     // 评论
