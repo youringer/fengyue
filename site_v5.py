@@ -230,28 +230,28 @@ a{color:inherit;text-decoration:none;-webkit-tap-highlight-color:transparent;}
 /* 页面容器 */
 .wrap{padding:10px 10px 70px;min-height:420px;}
 /* 页头 */
-header{background:linear-gradient(90deg,#F56245,#DC3B26);color:#fff;padding:12px 12px 10px;
- box-shadow:0 2px 8px rgba(190,61,38,.22);display:-webkit-box;-webkit-box-align:center;position:relative;z-index:30;}
-header a{color:#fff!important;text-decoration:none;}
-.logo{display:-webkit-box;-webkit-box-align:center;gap:8px;text-decoration:none;color:#fff;flex:0 0 auto;}
-.logo-mark{width:34px;height:34px;border-radius:9px;background:#FFFFFF;display:-webkit-box;-webkit-box-align:center;-webkit-box-pack:center;flex:0 0 34px;box-shadow:0 2px 5px rgba(120,20,10,.28);position:relative;}
-.logo-mark .lmi{display:block;width:18px;height:15px;position:relative;border-left:3px solid #EF5038;border-right:3px solid #EF5038;}
-.logo-mark .lmi:before,.logo-mark .lmi:after{content:"";position:absolute;top:0;width:9px;height:15px;border-top:3px solid #EF5038;}
-.logo-mark .lmi:before{left:0;border-left:3px solid #EF5038;border-radius:3px 0 0 0;}
-.logo-mark .lmi:after{right:0;border-right:3px solid #EF5038;border-radius:0 3px 0 0;}
+header{background:#FFFFFF;color:#262522;padding:12px 12px 10px;
+ box-shadow:0 2px 8px rgba(90,58,38,.10);display:-webkit-box;-webkit-box-align:center;position:relative;z-index:30;}
+header a{color:#262522!important;text-decoration:none;}
+.logo{display:-webkit-box;-webkit-box-align:center;gap:8px;text-decoration:none;color:#262522;flex:0 0 auto;}
+.logo-mark{width:34px;height:34px;border-radius:9px;background:#EF5038;display:-webkit-box;-webkit-box-align:center;-webkit-box-pack:center;flex:0 0 34px;box-shadow:0 2px 5px rgba(120,20,10,.18);position:relative;}
+.logo-mark .lmi{display:block;width:18px;height:15px;position:relative;border-left:3px solid #FFFFFF;border-right:3px solid #FFFFFF;}
+.logo-mark .lmi:before,.logo-mark .lmi:after{content:"";position:absolute;top:0;width:9px;height:15px;border-top:3px solid #FFFFFF;}
+.logo-mark .lmi:before{left:0;border-left:3px solid #FFFFFF;border-radius:3px 0 0 0;}
+.logo-mark .lmi:after{right:0;border-right:3px solid #FFFFFF;border-radius:0 3px 0 0;}
 .logo-name{font-size:18px;font-weight:800;letter-spacing:1px;white-space:nowrap;}
 .logo-sub{font-size:9px;opacity:.85;letter-spacing:.5px;}
 header .hdr-spacer{-webkit-box-flex:1;}
 /* 返回按钮 */
-.hdr-back{display:none;-webkit-box-flex:0;flex:0 0 auto;color:#fff;font-size:15px;font-weight:bold;padding:7px 12px;
- margin-right:8px;white-space:nowrap;border-radius:16px;background:rgba(255,255,255,.22);text-shadow:0 1px 2px rgba(0,0,0,.3);}
+.hdr-back{display:none;-webkit-box-flex:0;flex:0 0 auto;color:#262522;font-size:15px;font-weight:bold;padding:7px 12px;
+ margin-right:8px;white-space:nowrap;border-radius:16px;background:#F4F3EF;}
 .hdr-back.show{display:block;}
-.hdr-back i{display:inline-block;width:8px;height:8px;border-left:2px solid #fff;border-bottom:2px solid #fff;
+.hdr-back i{display:inline-block;width:8px;height:8px;border-left:2px solid #262522;border-bottom:2px solid #262522;
  -webkit-transform:rotate(45deg);transform:rotate(45deg);margin-right:5px;vertical-align:middle;}
 /* 右上角菜单 */
 .hdr-menu{position:relative;-webkit-box-flex:0;}
-.hdr-menu-btn{display:block;color:#fff;font-size:15px;font-weight:bold;padding:7px 12px;border:1px solid rgba(255,255,255,.85);
- border-radius:16px;background:rgba(255,255,255,.22);white-space:nowrap;text-shadow:0 1px 2px rgba(0,0,0,.3);}
+.hdr-menu-btn{display:block;color:#262522;font-size:15px;font-weight:bold;padding:7px 12px;border:1px solid #EDE9E2;
+ border-radius:16px;background:#F4F3EF;white-space:nowrap;}
 .hdr-menu-pop{display:none;position:absolute;right:0;top:42px;background:#FFFFFF;border:1px solid #EDE9E2;
  border-radius:12px;min-width:150px;box-shadow:0 4px 12px rgba(90,58,38,.10);z-index:50;overflow:hidden;}
 .hdr-menu-pop.open{display:block;}
@@ -802,21 +802,21 @@ PC_CSS = '''
 a{color:inherit;text-decoration:none;}
 body{background:#F5F4F0;font-family:-webkit-system-font,"Helvetica Neue",Helvetica,Arial,sans-serif;color:#262522;font-size:15px;line-height:1.5;}
 .wrap{max-width:1200px;margin:0 auto;padding:0;}
-header{position:sticky;top:0;z-index:20;background:linear-gradient(90deg,#F56245,#DC3B26);box-shadow:0 2px 10px rgba(190,61,38,.22);
- display:flex;align-items:center;gap:18px;padding:10px 24px;flex-wrap:nowrap;color:#fff;}
-header a{color:#fff!important;text-decoration:none;}
-.hdr-back{display:none;flex:0 0 auto;color:#fff;font-size:14px;padding:8px 10px 8px 8px;
- margin-right:6px;white-space:nowrap;border-radius:16px;background:rgba(255,255,255,.12);}
+header{position:sticky;top:0;z-index:20;background:#FFFFFF;box-shadow:0 2px 10px rgba(90,58,38,.10);
+ display:flex;align-items:center;gap:18px;padding:10px 24px;flex-wrap:nowrap;color:#262522;}
+header a{color:#262522!important;text-decoration:none;}
+.hdr-back{display:none;flex:0 0 auto;color:#262522;font-size:14px;padding:8px 10px 8px 8px;
+ margin-right:6px;white-space:nowrap;border-radius:16px;background:#F4F3EF;}
 .hdr-back.show{display:block;}
-.hdr-back:hover{background:rgba(255,255,255,.2);}
-.hdr-back i{display:inline-block;width:9px;height:9px;border-left:2px solid #fff;
- border-bottom:2px solid #fff;-webkit-transform:rotate(45deg);transform:rotate(45deg);
+.hdr-back:hover{background:#EAE6DF;}
+.hdr-back i{display:inline-block;width:9px;height:9px;border-left:2px solid #262522;
+ border-bottom:2px solid #262522;-webkit-transform:rotate(45deg);transform:rotate(45deg);
  margin-right:6px;vertical-align:middle;}
-.logo{display:flex;align-items:center;gap:10px;color:#fff;flex:0 0 auto;}
-.logo-mark{width:38px;height:38px;border-radius:11px;background:#FFEAA7;color:#EF5038;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:800;flex:0 0 38px;}
+.logo{display:flex;align-items:center;gap:10px;color:#262522;flex:0 0 auto;}
+.logo-mark{width:38px;height:38px;border-radius:11px;background:#EF5038;color:#fff;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:800;flex:0 0 38px;}
 .logo-name{font-size:19px;font-weight:bold;letter-spacing:2px;white-space:nowrap;}
 .logo-sub{display:none;}
-header .sub{font-size:11px;text-align:center;color:rgba(255,255,255,.85);}
+header .sub{font-size:11px;text-align:center;color:#8A7E72;}
 .pc-nav{display:flex;overflow-x:auto;gap:4px;flex:1 1 auto;min-width:0;scrollbar-width:none;-ms-overflow-style:none;}
 .pc-nav::-webkit-scrollbar{display:none;}
 .pc-nav a{padding:8px 13px;color:rgba(255,255,255,.95);text-decoration:none;font-size:14px;white-space:nowrap;
@@ -2390,6 +2390,50 @@ class Handler(BaseHTTPRequestHandler):
                 p = path.split('/')
                 tone = qs.get('tone', qs.get('v', ['4'])[0])[0]
                 self.resp(listen_page(p[2], p[3], tone, user, pc))
+            elif path == '/tts/stream':
+                # 番茄音频本地流式代理：解决 iOS Safari 跨域/证书导致的"无法播放"
+                sbid = qs.get('bid', [''])[0]
+                siid = qs.get('iid', [''])[0]
+                stone = qs.get('tone', ['4'])[0]
+                remote = get_tts_url(sbid, siid, stone)
+                if not remote:
+                    self.send_error(502)
+                    return
+                # 透传 Range 头（iOS <audio> 拖动进度需要）
+                rng = self.headers.get('Range', '')
+                creq = urllib.request.Request(remote, headers={
+                    'User-Agent': 'Mozilla/5.0',
+                    'Range': rng or 'bytes=0-',
+                })
+                try:
+                    rresp = urllib.request.urlopen(creq, timeout=25)
+                except Exception:
+                    self.send_error(502)
+                    return
+                try:
+                    ctype = rresp.headers.get('Content-Type', 'audio/mp4')
+                    self.send_response(rresp.status)
+                    self.send_header('Content-Type', ctype)
+                    self.send_header('Accept-Ranges', 'bytes')
+                    crange = rresp.headers.get('Content-Range')
+                    clen = rresp.headers.get('Content-Length')
+                    if crange:
+                        self.send_header('Content-Range', crange)
+                    if clen:
+                        self.send_header('Content-Length', clen)
+                    self.send_header('Cache-Control', 'public, max-age=3600')
+                    self.end_headers()
+                    # 分块流式转发（4s 内存友好：不整段读入内存）
+                    while True:
+                        chunk = rresp.read(32768)
+                        if not chunk:
+                            break
+                        try:
+                            self.wfile.write(chunk)
+                        except Exception:
+                            break
+                finally:
+                    rresp.close()
             elif path.startswith('/audio/'):
                 name = urllib.parse.unquote(path[7:])
                 if '/' in name or '\\' in name or not name.endswith('.mp3'):
@@ -2733,6 +2777,27 @@ def browsers_page(user='', pc=False, base=''):
     return page('iOS6 浏览器 - 枫阅', body, tab='app', user=user, pc=pc)
 
 
+def get_tts_url(bid, iid, tone='4'):
+    """取番茄真人音色音频直链（失败返回空串）。供听书页与流代理共用。"""
+    tone_ids = [str(tone)] if tone else ['4']
+    tone_ids += ['4', '1', '5', '74', '2', '6']
+    seen = set()
+    for tid in tone_ids:
+        if tid in seen:
+            continue
+        seen.add(tid)
+        try:
+            pi = api(f'/api/v1/audio/books/{bid}/chapters/{iid}', tone_id=tid) or {}
+            arr = pi if isinstance(pi, list) else (pi.get('data') or [])
+            if arr:
+                u = arr[0].get('backup_url') or arr[0].get('url') or ''
+                if u:
+                    return u
+        except Exception:
+            pass
+    return ''
+
+
 def listen_page(bid, iid, tone='4', user='', pc=False):
     """番茄真人音色听书：走官方音频链路，不用本地合成。"""
     title = '章节'
@@ -2789,15 +2854,18 @@ def listen_page(bid, iid, tone='4', user='', pc=False):
     # 明确标注音源：番茄官方真人朗读 / edge-tts 合成（仅番茄无音频时）
     if source == '番茄真人音色':
         hint = '<div class="tip" style="color:#2E7D32;">✓ 正在使用番茄小说官方真人音色朗读</div>'
+        # 走本地流代理，解决 iOS Safari 跨域/证书导致的无法播放
+        play_url = f'/tts/stream?bid={urllib.parse.quote(str(bid))}&iid={urllib.parse.quote(str(iid))}&tone={urllib.parse.quote(str(used_tone))}'
     else:
         hint = f'<div class="tip" style="color:#D9412A;">{html.escape(source)}</div>'
+        play_url = audio_url  # 本地合成音频直接播放
     if pc:
         body = (f'<h2 class="pc-head">♪ {html.escape(str(title))}</h2>'
-                f'<div class="pc-art">{hint}<audio controls autoplay style="width:100%" src="{html.escape(audio_url)}"></audio></div>'
+                f'<div class="pc-art">{hint}<audio controls autoplay style="width:100%" src="{html.escape(play_url)}"></audio></div>'
                 f'{voices}<a class="pc-btn gray" href="/read/{bid}/{iid}">返回阅读</a>')
         return pc_page('听书 - 枫阅', body, '', user)
     body = (f'<div class="art"><h2>♪ {html.escape(str(title))}</h2>{hint}</div>'
-            f'<div class="art" style="margin-top:12px"><audio controls autoplay preload="none" style="width:100%" src="{html.escape(audio_url)}">不支持</audio></div>'
+            f'<div class="art" style="margin-top:12px"><audio controls autoplay preload="none" style="width:100%" src="{html.escape(play_url)}">不支持</audio></div>'
             f'{voices}<a class="nav" href="/read/{bid}/{iid}" style="background:#8A6A52">返回阅读</a>')
     return page('听书 - 枫阅', body, user=user)
 
