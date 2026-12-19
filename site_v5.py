@@ -499,13 +499,13 @@ body.pm-green .hdr-menu-pop a:active{background:#c8dcc8!important;}
 .tabbar{position:fixed;bottom:0;left:0;right:0;height:62px;background:#FFFFFF;
  border-top:1px solid #EDE9E2;display:-webkit-box;-webkit-box-orient:horizontal;z-index:50;
  box-shadow:0 -2px 8px rgba(90,58,38,.08);}
-tabbar-item{-webkit-box-flex:1;width:25%;min-width:0;display:-webkit-box;-webkit-box-orient:vertical;
+.tabbar a{-webkit-box-flex:1;width:25%;min-width:0;display:-webkit-box;-webkit-box-orient:vertical;
  -webkit-box-align:center;-webkit-box-pack:center;text-align:center;text-decoration:none;color:#8A7E72;
- font-size:11px;padding-top:8px;display:-webkit-box;}
-tabbar-item:active{opacity:.7;background:#FAF8F4;}
-tabbar-item.on{color:#EF5038;}
-tabbar-item .ti{font-size:26px;line-height:1;display:block;margin-bottom:2px;font-weight:700;}
-tabbar-item.on .ti{filter:drop-shadow(0 0 2px rgba(239,80,56,.5));}
+ font-size:11px;padding-top:8px;}
+.tabbar a:active{opacity:.7;}
+.tabbar a.on{color:#EF5038;}
+.tabbar .ti{font-size:26px;line-height:1;display:block;margin-bottom:2px;font-weight:700;}
+.tabbar a.on .ti{filter:drop-shadow(0 0 2px rgba(239,80,56,.5));}
 /* 夜间模式 */
 body.night{background:#1c1a18!important;color:#d9cfc4!important;}
 body.night header{background:linear-gradient(90deg,#3E322A,#2E2822)!important;}
@@ -722,7 +722,6 @@ form.search{max-width:560px;margin:16px auto 8px;display:flex;}
 form.search input[type=text]{flex:1;padding:12px 16px;border:1px solid #EDE9E2;border-radius:20px 0 0 20px;font-size:16px;outline:none;-webkit-appearance:none;background:#fff;}
 form.search input[type=submit]{width:110px;padding:12px 0;border:0;border-radius:0 20px 20px 0;background:#D9412A;color:#fff;font-size:16px;font-weight:bold;cursor:pointer;-webkit-appearance:none;}
 .tabbar{display:none;}
-tabbar-item{display:none;}
 .pc-backbar{display:none;margin:14px 0 0;}
 .pc-backbar.show{display:block;}
 .loadmore a.nav,.loadmore a.pc-btn{display:inline-block;background:#EF5038;color:#fff;text-decoration:none;
@@ -856,12 +855,12 @@ def page(title, body, tab='', user='', pc=False, show_userbar=True):
 <div class="hdr-spacer"></div>{menu}
 </header>
 <div class="wrap">{userbar}{body}</div>
-<tabbar>
-<tabbar-item id="tab-store" href="/" icon="🏠">书城</tabbar-item>
-<tabbar-item id="tab-rank" href="/rank" icon="🔥">排行</tabbar-item>
-<tabbar-item id="tab-shelf" href="/shelf" icon="📚">书架</tabbar-item>
-<tabbar-item id="tab-app" href="/app" icon="👤">我的</tabbar-item>
-</tabbar></body></html>'''
+<div class="tabbar">
+<a id="tab-store" href="/"><span class="ti">🏠</span>书城</a>
+<a id="tab-rank" href="/rank"><span class="ti">🔥</span>排行</a>
+<a id="tab-shelf" href="/shelf"><span class="ti">📚</span>书架</a>
+<a id="tab-app" href="/app"><span class="ti">👤</span>我的</a>
+</div></body></html>'''
 
 
 def pc_page(title, body, tab, user):
