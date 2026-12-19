@@ -1,11 +1,24 @@
 #import "FYAppDelegate.h"
 #import "FYViewControllers.h"
+#import "FYTheme.h"
 
 @implementation FYAppDelegate
 
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)launchOptions
 {
     self.window = [[[UIWindow alloc] initWithFrame:[[UIScreen mainScreen] bounds]] autorelease];
+
+    // ===== 全局外观统一（对齐 fqapp：橙色主色 + 米白纸张底）=====
+    // iOS6 兼容： tintColor 自 iOS5 起可用；iOS6 下 UIBarButtonItem 的 tintColor 用 UIAppearance
+    UIColor *accent = [FYTheme accent];
+    [[UITabBar appearance] setTintColor:accent];
+    [[UINavigationBar appearance] setTintColor:accent];
+    if ([[UINavigationBar appearance] respondsToSelector:@selector(setBarTintColor:)]) {
+        [[UINavigationBar appearance] setBarTintColor:[FYTheme canvas]];
+    }
+    if ([[UITabBar appearance] respondsToSelector:@selector(setBarTintColor:)]) {
+        [[UITabBar appearance] setBarTintColor:[FYTheme surface]];
+    }
 
     // fqapp 风格底部主导航：书城 / 排行 / 书架 / 我的（搜索作为书城内 push）
     FYBookStoreVC *store = [[[FYBookStoreVC alloc] init] autorelease];

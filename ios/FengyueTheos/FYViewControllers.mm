@@ -506,6 +506,59 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     }
     return self;
 }
+- (void)viewDidLoad
+{
+    [super viewDidLoad];
+    self.view.backgroundColor = FYPaper();
+    self.tableView.backgroundColor = FYPaper();
+    // fqapp 风格顶部用户卡片：橙色底 + 圆形头像 + 昵称/登录提示
+    NSString *uname = [FYOfflineStore userName];
+    UIView *head = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, 320, 96)] autorelease];
+    head.backgroundColor = [FYTheme powerSaveEnabled] ? [UIColor whiteColor] : [FYTheme accent];
+    UIView *avatar = [[[UIView alloc] initWithFrame:CGRectMake(16, 22, 52, 52)] autorelease];
+    avatar.layer.cornerRadius = 26;
+    avatar.backgroundColor = [FYTheme powerSaveEnabled] ? [UIColor blackColor] : [UIColor colorWithWhite:1 alpha:0.9];
+    avatar.layer.borderWidth = 2;
+    avatar.layer.borderColor = [[FYTheme powerSaveEnabled] ? [UIColor blackColor] : [UIColor whiteColor] CGColor];
+    UILabel *av = [[[UILabel alloc] initWithFrame:avatar.bounds] autorelease];
+    av.text = uname.length ? [uname substringToIndex:1] : @"阅";
+    av.textAlignment = NSTextAlignmentCenter;
+    av.font = [UIFont boldSystemFontOfSize:24];
+    av.textColor = [FYTheme powerSaveEnabled] ? [UIColor whiteColor] : [FYTheme accent];
+    av.backgroundColor = [UIColor clearColor];
+    [avatar addSubview:av];
+    [head addSubview:avatar];
+    UILabel *nm = [[[UILabel alloc] initWithFrame:CGRectMake(82, 30, 210, 24)] autorelease];
+    nm.text = uname.length ? uname : @"点击登录，同步你的书架";
+    nm.font = [UIFont boldSystemFontOfSize:16];
+    nm.textColor = [FYTheme powerSaveEnabled] ? [UIColor blackColor] : [UIColor whiteColor];
+    nm.backgroundColor = [UIColor clearColor];
+    [head addSubview:nm];
+    UILabel *sub = [[[UILabel alloc] initWithFrame:CGRectMake(82, 55, 210, 18)] autorelease];
+    sub.text = uname.length ? @"枫阅 · 阅读每一天" : @"登录后多设备书架同步";
+    sub.font = [UIFont systemFontOfSize:12];
+    sub.textColor = [FYTheme powerSaveEnabled] ? [UIColor darkGrayColor] : [UIColor colorWithWhite:1 alpha:0.8];
+    sub.backgroundColor = [UIColor clearColor];
+    [head addSubview:sub];
+    self.tableView.tableHeaderView = head;
+}
+- (void)viewWillAppear:(BOOL)animated
+{
+    [super viewWillAppear:animated];
+    // 登录状态变化时刷新头部卡片
+    NSString *uname = [FYOfflineStore userName];
+    UIView *head = self.tableView.tableHeaderView;
+    if (head && head.subviews.count >= 3) {
+        // subviews 顺序：avatar(0), nm(1), sub(2)
+        for (UIView *v in head.subviews) {
+            if ([v isKindOfClass:[UILabel class]] && v.frame.origin.y < 40) {
+                ((UILabel *)v).text = uname.length ? uname : @"点击登录，同步你的书架";
+                break;
+            }
+        }
+    }
+    [self.tableView reloadData];
+}
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tv { return 5; }
 - (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s
 {

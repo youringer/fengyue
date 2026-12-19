@@ -1420,10 +1420,14 @@ def show_book(bid, user='', pc=False):
     d = api(f'/api/v1/books/{bid}/directory') or {}
     items = _extract_items(d)
     rows = []
-    for it in items:
+    for idx, it in enumerate(items):
         if not isinstance(it, dict):
             continue
-        iid, name = it.get('item_id', ''), it.get('title', '未命名')
+        iid = it.get('item_id', '')
+        name = it.get('title') or ''
+        # 脏数据兜底：章节标题为空、或等于书名（聚合站仿冒书只有1章且章节名=书名）时，用「第N章」
+        if (not name.strip()) or str(name).strip() == str(title).strip():
+            name = f'第{idx + 1}章'
         if pc:
             rows.append(f'<a class="pc-card" href="/read/{bid}/{iid}"><div class="t">{html.escape(str(name))}</div></a>')
         else:
@@ -1614,7 +1618,7 @@ def settings_page(user='', pc=False):
 def _mrow(href, icon, name, sub=''):
     """fqapp 风格我的页：一行功能项（图标 + 名称 + 副说明 + 箭头）。"""
     sub_html = f'<div class="mr-sub">{html.escape(sub)}</div>' if sub else ''
-    return (f'<a class="mrow" href="{href}">'
+    return (f'<a class="m-row" href="{href}">'
             f'<span class="mr-ico">{icon}</span>'
             f'<span class="mr-txt"><span class="mr-name">{html.escape(name)}</span>{sub_html}</span>'
             f'<span class="mr-arrow">›</span></a>')
@@ -1649,9 +1653,9 @@ def app_page(user=''):
         _mrow('/about', 'ℹ️', '关于枫阅', '版本与合规说明'),
     ])
     body = (acct
-            + f'<div class="mgroup"><div class="mgt">阅读</div>{g_read}</div>'
-            + f'<div class="mgroup"><div class="mgt">设备安装</div>{g_install}</div>'
-            + f'<div class="mgroup"><div class="mgt">其他</div>{g_about}</div>'
+            + '<div class="section-title">阅读</div>' + f'<div class="m-group">{g_read}</div>'
+            + '<div class="section-title">设备安装</div>' + f'<div class="m-group">{g_install}</div>'
+            + '<div class="section-title">其他</div>' + f'<div class="m-group">{g_about}</div>'
             + '<div class="mtip">iPhone4s 用 Safari 打开 →「分享」→「添加到主屏幕」，即可全屏使用。</div>')
     return page('枫阅 · 我的', body, tab='app', user=user, show_userbar=False)
 
