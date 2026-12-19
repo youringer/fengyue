@@ -2,7 +2,72 @@
 
 static NSString *gBaseURL = @"http://novel.148368.xyz";
 
+// API 307/302 重定向地址缓存：path -> 最终落地主机前缀(scheme://host:port)，避免每次打开书/章节都走一次重定向往返
+// 注意：变量名与函数名不能同名（否则 "redefinition as different kind of symbol" 编译失败）
+static NSMutableDictionary *gRedirectCacheDict = nil;
+
+static NSMutableDictionary *RedirectCache(void)
+{
+    if (!gRedirectCacheDict) gRedirectCacheDict = [[NSMutableDictionary alloc] init];
+    return gRedirectCacheDict;
+}
+
+// 从落地 URL 中提取主机前缀（scheme://host:port），用于后续同 path 请求直连
+static NSString *FYURLBasePrefix(NSURL *url)
+{
+    if (!url) return nil;
+    NSString *scheme = url.scheme;
+    NSString *host = url.host;
+    if (!scheme.length || !host.length) return nil;
+    NSNumber *port = url.port;
+    if (port) return [NSString stringWithFormat:@"%@://%@:%@", scheme, host, port];
+    return [NSString stringWithFormat:@"%@://%@", scheme, host];
+}
+
+static id FYJSONSafe(id v)
+{
+    if (!v || v == [NSNull null]) return nil;
+    if ([v isKindOfClass:[NSString class]] || [v isKindOfClass:[NSNumber class]]) return v;
+    if ([v isKindOfClass:[NSDictionary class]]) {
+        NSMutableDictionary *o = [NSMutableDictionary dictionary];
+        for (id k in (NSDictionary *)v) {
+            if (![k isKindOfClass:[NSString class]]) continue;
+            id s = FYJSONSafe([(NSDictionary *)v objectForKey:k]);
+            if (s) [o setObject:s forKey:k];
+        }
+        return o;
+    }
+    if ([v isKindOfClass:[NSArray class]]) {
+        NSMutableArray *o = [NSMutableArray array];
+        for (id item in (NSArray *)v) {
+            id s = FYJSONSafe(item);
+            if (s) [o addObject:s];
+        }
+        return o;
+    }
+    return nil;
+}
+
 @implementation FYNetwork
+
+// 从目录接口返回中容错提取章节列表（兼容 item_data_list / items / chapters / list / data）
++ (NSArray *)extractDirectoryItems:(id)dirJson
+{
+    if (![dirJson isKindOfClass:[NSDictionary class]]) return @[];
+    NSArray *keys = @[@"item_data_list", @"items", @"chapters", @"list", @"data"];
+    for (NSString *k in keys) {
+        NSArray *v = [dirJson objectForKey:k];
+        if ([v isKindOfClass:[NSArray class]] && v.count) return v;
+    }
+    NSDictionary *data = [dirJson objectForKey:@"data"];
+    if ([data isKindOfClass:[NSDictionary class]]) {
+        for (NSString *k in keys) {
+            NSArray *v = [data objectForKey:k];
+            if ([v isKindOfClass:[NSArray class]] && v.count) return v;
+        }
+    }
+    return @[];
+}
 
 + (NSString *)baseURL { return gBaseURL; }
 + (void)setBaseURL:(NSString *)url { if (url.length) gBaseURL = [url copy]; }
@@ -31,15 +96,51 @@ static NSString *gBaseURL = @"http://novel.148368.xyz";
 + (void)get:(NSString *)path params:(NSDictionary *)params
     success:(void (^)(id json))success failure:(void (^)(NSError *error))failure
 {
-    NSString *full = [NSString stringWithFormat:@"%@%@%@", gBaseURL, path, [self queryString:params]];
+    // 优先用缓存的重定向后主机前缀，避免每次打开书/章节都走一次 307 重定向往返
+    // 注意：缓存的是主机前缀(scheme://host:port)，不是完整URL，再拼 path 才正确
+    NSString *cached = [RedirectCache() objectForKey:path];
+    NSString *base = cached ?: gBaseURL;
+    NSString *full = [NSString stringWithFormat:@"%@%@%@", base, path, [self queryString:params]];
     NSURLRequest *req = [NSURLRequest requestWithURL:[NSURL URLWithString:full]
-                                        cachePolicy:NSURLRequestReloadIgnoringLocalCacheData
-                                    timeoutInterval:25];
+                                    cachePolicy:NSURLRequestReloadIgnoringLocalCacheData
+                                timeoutInterval:25];
     [NSURLConnection sendAsynchronousRequest:req queue:[NSOperationQueue mainQueue]
-                           completionHandler:^(NSURLResponse *resp, NSData *data, NSError *err) {
-        if (err || !data) { if (failure) failure(err); return; }
+                       completionHandler:^(NSURLResponse *resp, NSData *data, NSError *err) {
+        if (err || !data) {
+            // 当前地址连不上，尝试另一套地址重试（缓存地址失效时回退到原始地址）
+            if (cached) {
+                NSString *full2 = [NSString stringWithFormat:@"%@%@%@", gBaseURL, path, [self queryString:params]];
+                NSURLRequest *req2 = [NSURLRequest requestWithURL:[NSURL URLWithString:full2]
+                                            cachePolicy:NSURLRequestReloadIgnoringLocalCacheData
+                                        timeoutInterval:25];
+                [NSURLConnection sendAsynchronousRequest:req2 queue:[NSOperationQueue mainQueue]
+                                       completionHandler:^(NSURLResponse *resp2, NSData *data2, NSError *err2) {
+                    if (err2 || !data2) { if (failure) failure(err2); return; }
+                    id json2 = [NSJSONSerialization JSONObjectWithData:data2 options:0 error:nil];
+                    if (json2) { id safe2 = FYJSONSafe(json2); if (success) success(safe2 ?: json2); }
+                    else if (failure) failure([NSError errorWithDomain:@"FYNetwork" code:-1 userInfo:nil]);
+                }];
+            } else {
+                if (failure) failure(err);
+            }
+            return;
+        }
+        // 记录重定向后的主机前缀到缓存，下次直连不再走 307
+        // 关键：只缓存 scheme://host:port，不能缓存完整URL（否则再拼 path 会路径叠加）
+        if (!cached) {
+            NSURL *finalURL = resp.URL;
+            NSString *prefix = FYURLBasePrefix(finalURL);
+            NSString *origPrefix = FYURLBasePrefix([NSURL URLWithString:gBaseURL]);
+            if (prefix.length && ![prefix isEqualToString:origPrefix]) {
+                [RedirectCache() setObject:prefix forKey:path];
+                NSLog(@"FYNetwork: 缓存重定向主机 %@ -> %@", path, prefix);
+            }
+        }
         id json = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
-        if (json) { if (success) success(json); }
+        if (json) {
+            id safe = FYJSONSafe(json);  // 剔除 NSNull，全面防止 ?: 失效与 plist 写入失败
+            if (success) success(safe ?: json);
+        }
         else if (failure) failure([NSError errorWithDomain:@"FYNetwork" code:-1 userInfo:nil]);
     }];
 }
@@ -284,7 +385,7 @@ static NSString *gBaseURL = @"http://novel.148368.xyz";
         NSString *title = [info objectForKey:@"title"] ?: [info objectForKey:@"book_name"] ?: @"未知";
         [self getData:[NSString stringWithFormat:@"/api/v1/books/%@/directory", bid] params:nil
           success:^(id dirJson) {
-            NSArray *items = [dirJson isKindOfClass:[NSDictionary class]] ? ([dirJson objectForKey:@"item_data_list"] ?: @[]) : @[];
+            NSArray *items = [self extractDirectoryItems:dirJson];
             NSMutableArray *ids = [NSMutableArray array];
             for (NSDictionary *it in items) {
                 id iid = [it objectForKey:@"item_id"];

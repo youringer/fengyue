@@ -2,33 +2,28 @@
 
 static NSString *gBaseURL = @"http://novel.148368.xyz";
 
-// API 307/302 重定向地址缓存：path -> 最终落地URL，避免每次打开书/章节都走一次重定向往返
-static NSMutableDictionary *gRedirectCache = nil;
+// API 307/302 重定向地址缓存：path -> 最终落地主机前缀(scheme://host:port)，避免每次打开书/章节都走一次重定向往返
+// 注意：变量名与函数名不能同名（否则 "redefinition as different kind of symbol" 编译失败）
+static NSMutableDictionary *gRedirectCacheDict = nil;
 
-static NSMutableDictionary *gRedirectCache(void)
+static NSMutableDictionary *RedirectCache(void)
 {
-    if (!gRedirectCache) gRedirectCache = [[NSMutableDictionary alloc] init];
-    return gRedirectCache;
+    if (!gRedirectCacheDict) gRedirectCacheDict = [[NSMutableDictionary alloc] init];
+    return gRedirectCacheDict;
 }
 
-+ (NSArray *)extractDirectoryItems:(id)dirJson
+// 从落地 URL 中提取主机前缀（scheme://host:port），用于后续同 path 请求直连
+static NSString *FYURLBasePrefix(NSURL *url)
 {
-    if (![dirJson isKindOfClass:[NSDictionary class]]) return @[];
-    NSArray *keys = @[@"item_data_list", @"items", @"chapters", @"list", @"data"];
-    for (NSString *k in keys) {
-        NSArray *v = [dirJson objectForKey:k];
-        if ([v isKindOfClass:[NSArray class]] && v.count) return v;
-    }
-    // 嵌套一层 data
-    NSDictionary *data = [dirJson objectForKey:@"data"];
-    if ([data isKindOfClass:[NSDictionary class]]) {
-        for (NSString *k in keys) {
-            NSArray *v = [data objectForKey:k];
-            if ([v isKindOfClass:[NSArray class]] && v.count) return v;
-        }
-    }
-    return @[];
+    if (!url) return nil;
+    NSString *scheme = url.scheme;
+    NSString *host = url.host;
+    if (!scheme.length || !host.length) return nil;
+    NSNumber *port = url.port;
+    if (port) return [NSString stringWithFormat:@"%@://%@:%@", scheme, host, port];
+    return [NSString stringWithFormat:@"%@://%@", scheme, host];
 }
+
 static id FYJSONSafe(id v)
 {
     if (!v || v == [NSNull null]) return nil;
@@ -54,6 +49,25 @@ static id FYJSONSafe(id v)
 }
 
 @implementation FYNetwork
+
+// 从目录接口返回中容错提取章节列表（兼容 item_data_list / items / chapters / list / data）
++ (NSArray *)extractDirectoryItems:(id)dirJson
+{
+    if (![dirJson isKindOfClass:[NSDictionary class]]) return @[];
+    NSArray *keys = @[@"item_data_list", @"items", @"chapters", @"list", @"data"];
+    for (NSString *k in keys) {
+        NSArray *v = [dirJson objectForKey:k];
+        if ([v isKindOfClass:[NSArray class]] && v.count) return v;
+    }
+    NSDictionary *data = [dirJson objectForKey:@"data"];
+    if ([data isKindOfClass:[NSDictionary class]]) {
+        for (NSString *k in keys) {
+            NSArray *v = [data objectForKey:k];
+            if ([v isKindOfClass:[NSArray class]] && v.count) return v;
+        }
+    }
+    return @[];
+}
 
 + (NSString *)baseURL { return gBaseURL; }
 + (void)setBaseURL:(NSString *)url { if (url.length) gBaseURL = [url copy]; }
@@ -82,8 +96,9 @@ static id FYJSONSafe(id v)
 + (void)get:(NSString *)path params:(NSDictionary *)params
     success:(void (^)(id json))success failure:(void (^)(NSError *error))failure
 {
-    // 优先用缓存的重定向后地址，避免每次打开书/章节都走一次 307 重定向往返
-    NSString *cached = [gRedirectCache() objectForKey:path];
+    // 优先用缓存的重定向后主机前缀，避免每次打开书/章节都走一次 307 重定向往返
+    // 注意：缓存的是主机前缀(scheme://host:port)，不是完整URL，再拼 path 才正确
+    NSString *cached = [RedirectCache() objectForKey:path];
     NSString *base = cached ?: gBaseURL;
     NSString *full = [NSString stringWithFormat:@"%@%@%@", base, path, [self queryString:params]];
     NSURLRequest *req = [NSURLRequest requestWithURL:[NSURL URLWithString:full]
@@ -110,12 +125,15 @@ static id FYJSONSafe(id v)
             }
             return;
         }
-        // 记录重定向后的最终地址到缓存，下次直连不再走 307
+        // 记录重定向后的主机前缀到缓存，下次直连不再走 307
+        // 关键：只缓存 scheme://host:port，不能缓存完整URL（否则再拼 path 会路径叠加）
         if (!cached) {
             NSURL *finalURL = resp.URL;
-            if (finalURL && ![finalURL.absoluteString isEqualToString:full]) {
-                [gRedirectCache() setObject:finalURL.absoluteString forKey:path];
-                NSLog(@"FYNetwork: 缓存重定向 %@ -> %@", path, finalURL.absoluteString);
+            NSString *prefix = FYURLBasePrefix(finalURL);
+            NSString *origPrefix = FYURLBasePrefix([NSURL URLWithString:gBaseURL]);
+            if (prefix.length && ![prefix isEqualToString:origPrefix]) {
+                [RedirectCache() setObject:prefix forKey:path];
+                NSLog(@"FYNetwork: 缓存重定向主机 %@ -> %@", path, prefix);
             }
         }
         id json = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
