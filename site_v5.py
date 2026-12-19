@@ -1962,7 +1962,7 @@ class Handler(BaseHTTPRequestHandler):
                         self.resp(json.dumps({'code': -2, 'msg': '语音生成失败'}), ctype='application/json; charset=utf-8')
             elif path == '/api/update':
                 # 原生 App / 网页 追更更新检测：返回当前版本与是否有新版
-                self.resp(json.dumps({'code': 0, 'current': '0.3.3', 'new_version': None,
+                self.resp(json.dumps({'code': 0, 'current': '0.3.5', 'new_version': None,
                                       'msg': '已是最新版本', 'ipa_url': 'https://v4.gh-proxy.org/https://github.com/youringer/fengyue/releases/download/v0.3.5/Fengyue.ipa'}),
                           ctype='application/json; charset=utf-8')
             elif path == '/api/dlstatus':
@@ -2247,7 +2247,7 @@ def install_qq_page(user='', pc=False, base=''):
     return page('安装 QQ 客户端 - 枫阅', body, tab='app', user=user, pc=pc)
 
 
-def manifest_plist(ipa_url, bundle_id='com.fengyue.reader', bundle_version='0.3.3', title='枫阅'):
+def manifest_plist(ipa_url, bundle_id='com.fengyue.reader', bundle_version='0.3.5', title='枫阅'):
     """itms-services manifest.plist，供 iOS 一键安装读取。"""
     return f'''<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
