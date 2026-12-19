@@ -1590,7 +1590,8 @@ def history_page(user='', pc=False):
 
 def settings_page(user='', pc=False):
     """阅读设置页：分组+紧凑布局，避免单列过长；把相关项合并成行。"""
-    panel = ('<div class="settings-box">'
+    acct_label = html.escape(user) if user else '未登录'
+    panel = (f'<div class="settings-box">'
              '<div class="set-group"><div class="set-title">阅读偏好</div>'
              '<div class="readset">'
              '<div class="row"><span>字号</span><div class="btns">'
@@ -1607,7 +1608,7 @@ def settings_page(user='', pc=False):
              '<div class="set-group"><div class="set-title">账号与设备</div>'
              '<div class="readset">'
              '<div class="row"><span>登录状态</span><div class="btns">'
-             '<a id="acctbtn" href="javascript:toggleAcct()">未登录</a></div></div>'
+             '<a id="acctbtn" href="javascript:toggleAcct()">__ACCT__</a></div></div>'
              '<div class="row"><span>追更更新</span><div class="btns">'
              '<a id="updbtn" href="javascript:checkUpdate()">检查更新</a>'
              '<span id="updmsg" style="font-size:12px;color:#8A6A52;"></span></div></div>'
@@ -1636,9 +1637,10 @@ def settings_page(user='', pc=False):
              'catch(e){m.textContent="检查失败";b.textContent="检查更新";}};'
              'x.open("GET","/api/update?t="+new Date().getTime(),true);x.send();}'
              '</script></div>')
+    panel = panel.replace('__ACCT__', acct_label)
     if pc:
         return pc_page('阅读设置 - 枫阅', f'<h2 class="pc-head">阅读设置</h2>{panel}', 'settings', user)
-    return page('阅读设置 - 枫阅', '<div class="section-title">阅读偏好</div>' + panel, tab='app', user=user)
+    return page('阅读设置 - 枫阅', panel, tab='app', user=user)
 
 
 def _mrow(href, icon, name, sub=''):
