@@ -1522,7 +1522,7 @@ def read_chapter(bid, iid, user='', pc=False):
                  f'onclick="cacheChapter(\'{bid}\',\'{iid}\',\'{_jst}\',document.getElementById(\'rbody\').innerHTML);'
                  f'this.textContent=\'✓ 已缓存本章\';this.style.background=\'#7a8fa8\'">⬇ 缓存本章（离线可看）</a>'
                  f'<a class="nav" id="cachebook" href="javascript:void(0)" style="background:#8a9a6a" '
-                 f'onclick="cacheBook(\'{bid}\',{len(items)});return false;">💾 缓存全书（{len(items)}章）</a>')
+                 f'onclick="cacheBook(\'{bid}\',{len(ids)});return false;">💾 缓存全书（{len(ids)}章）</a>')
     body = (f'<a class="nav" href="/listen/{bid}/{iid}" style="background:#7a9a6a">♪ 听这一章</a>'
             f'<div class="art"><h2>{html.escape(str(title))}</h2><div class="body" id="rbody">{paras or "<p>加载失败</p>"}</div></div>'
             f'{prev_link}{next_link}{cache_btn}<a class="nav" href="/book/{bid}" style="background:#8A6A52">返回目录</a>'
