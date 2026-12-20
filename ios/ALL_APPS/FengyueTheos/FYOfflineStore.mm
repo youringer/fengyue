@@ -236,6 +236,62 @@ static id FYPlistSafe(id v)
     return nil;
 }
 
+// 合并云端书架：云端项 {id,name,cover,finish} -> 本地 {bid,name,cover,finish}
+// 只补本地缺失的书（按 bid 去重），不覆盖本地已有项。返回是否有新增。
++ (BOOL)mergeCloudShelf:(NSArray *)cloudItems
+{
+    if (![cloudItems isKindOfClass:[NSArray class]] || !cloudItems.count) return NO;
+    NSMutableArray *local = [NSMutableArray arrayWithArray:[self favorites]];
+    NSMutableSet *ids = [NSMutableSet set];
+    for (NSDictionary *d in local) {
+        id b = [d objectForKey:@"bid"];
+        if (b) [ids addObject:[NSString stringWithFormat:@"%@", b]];
+    }
+    BOOL added = NO;
+    for (id raw in cloudItems) {
+        if (![raw isKindOfClass:[NSDictionary class]]) continue;
+        NSDictionary *it = (NSDictionary *)raw;
+        id iid = [it objectForKey:@"id"] ?: [it objectForKey:@"bid"];
+        if (!iid) continue;
+        NSString *bid = [NSString stringWithFormat:@"%@", iid];
+        if ([ids containsObject:bid]) continue;
+        NSMutableDictionary *e = [NSMutableDictionary dictionary];
+        [e setObject:bid forKey:@"bid"];
+        NSString *nm = [it objectForKey:@"name"];
+        [e setObject:(nm.length ? nm : @"未知") forKey:@"name"];
+        id cov = [it objectForKey:@"cover"];
+        if (cov) [e setObject:cov forKey:@"cover"];
+        id fin = [it objectForKey:@"finish"];
+        if (fin) [e setObject:fin forKey:@"finish"];
+        [local addObject:e];
+        [ids addObject:bid];
+        added = YES;
+    }
+    if (added) {
+        [[NSUserDefaults standardUserDefaults] setObject:local forKey:[self favKey]];
+        [[NSUserDefaults standardUserDefaults] synchronize];
+    }
+    return added;
+}
+
+// 导出本地书架为云端格式 {id,name,cover,finish}
++ (NSArray *)favoritesForCloud
+{
+    NSMutableArray *out = [NSMutableArray array];
+    for (NSDictionary *d in [self favorites]) {
+        NSMutableDictionary *e = [NSMutableDictionary dictionary];
+        id bid = [d objectForKey:@"bid"];
+        [e setObject:(bid ?: @"") forKey:@"id"];
+        [e setObject:([d objectForKey:@"name"] ?: @"未知") forKey:@"name"];
+        id cov = [d objectForKey:@"cover"];
+        if (cov) [e setObject:cov forKey:@"cover"];
+        id fin = [d objectForKey:@"finish"];
+        if (fin) [e setObject:fin forKey:@"finish"];
+        [out addObject:e];
+    }
+    return out;
+}
+
 #pragma mark - 阅读历史
 + (NSString *)historyKey { return @"fy_history_v1"; }
 + (NSArray *)history

@@ -43,6 +43,10 @@
 + (void)loginUser:(NSString *)uname password:(NSString *)pw
           success:(void (^)(NSDictionary *user))success failure:(void (^)(NSError *error))failure;
 
+// 书架云端同步：登录后从云端拉取/上传收藏
++ (void)fetchShelf:(NSString *)user success:(void (^)(NSArray *items))success failure:(void (^)(NSError *error))failure;
++ (void)syncShelf:(NSString *)user items:(NSArray *)items success:(void (^)(void))success failure:(void (^)(NSError *error))failure;
+
 // 番茄真人音色列表 -> @{@"id":..., @"title":...} 数组
 + (void)tonesForBook:(NSString *)bid success:(void (^)(NSArray *tones))success failure:(void (^)(NSError *error))failure;
 

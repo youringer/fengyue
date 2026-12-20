@@ -382,6 +382,9 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 @end
 
 // ===== 书架 =====
+@interface FYShelfVC ()
+- (void)syncShelfToCloud;
+@end
 @implementation FYShelfVC
 {
     NSArray *_favs;
@@ -405,8 +408,24 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     [_offline release]; _offline = [[FYOfflineStore offlineBookIds] retain];
     self.view.backgroundColor = FYPaper();
     [self.tableView reloadData];
+    // 登录后从云端拉取书架（补本地缺失的书），与网页端共用 /api/shelf
+    NSString *uname = [FYOfflineStore userName];
+    if (uname.length) {
+        [FYNetwork fetchShelf:uname success:^(NSArray *items) {
+            if ([FYOfflineStore mergeCloudShelf:items]) {
+                [_favs release]; _favs = [[FYOfflineStore favorites] retain];
+                [self.tableView reloadData];
+            }
+        } failure:^(NSError *e) { /* 离线时用本地书架，不打扰用户 */ }];
+    }
 }
-- (void)viewDidDisappear:(BOOL)a { [super viewDidDisappear:a]; [_favs release]; _favs = nil; [_offline release]; _offline = nil; }
+- (void)viewDidDisappear:(BOOL)a
+{
+    [super viewDidDisappear:a];
+    [self syncShelfToCloud];  // 离开书架页时把本地收藏上传云端
+    [_favs release]; _favs = nil;
+    [_offline release]; _offline = nil;
+}
 - (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s { return (NSInteger)_favs.count; }
 - (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip
 {
@@ -458,6 +477,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         NSString *bid = [f objectForKey:@"bid"];
         [FYOfflineStore removeFavorite:bid];
         [FYOfflineStore removeBook:bid];
+        [self syncShelfToCloud];
         [_favs release]; _favs = [[FYOfflineStore favorites] retain];
         [_offline release]; _offline = [[FYOfflineStore offlineBookIds] retain];
         [tv deleteRowsAtIndexPaths:@[ip] withRowAnimation:UITableViewRowAnimationAutomatic];
@@ -465,6 +485,13 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     }
 }
 - (NSString *)tableView:(UITableView *)tv titleForDeleteConfirmationButtonForRowAtIndexPath:(NSIndexPath *)ip { return @"移除"; }
+- (void)syncShelfToCloud
+{
+    NSString *uname = [FYOfflineStore userName];
+    if (uname.length) {
+        [FYNetwork syncShelf:uname items:[FYOfflineStore favoritesForCloud] success:^{} failure:^(NSError *e) {}];
+    }
+}
 - (void)dealloc { [_favs release]; [_offline release]; [super dealloc]; }
 @end
 
@@ -479,12 +506,65 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     }
     return self;
 }
+- (void)viewDidLoad
+{
+    [super viewDidLoad];
+    self.view.backgroundColor = FYPaper();
+    self.tableView.backgroundColor = FYPaper();
+    // fqapp 风格顶部用户卡片：橙色底 + 圆形头像 + 昵称/登录提示
+    NSString *uname = [FYOfflineStore userName];
+    UIView *head = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, 320, 96)] autorelease];
+    head.backgroundColor = [FYTheme powerSaveEnabled] ? [UIColor whiteColor] : [FYTheme accent];
+    UIView *avatar = [[[UIView alloc] initWithFrame:CGRectMake(16, 22, 52, 52)] autorelease];
+    avatar.layer.cornerRadius = 26;
+    avatar.backgroundColor = [FYTheme powerSaveEnabled] ? [UIColor blackColor] : [UIColor colorWithWhite:1 alpha:0.9];
+    avatar.layer.borderWidth = 2;
+    avatar.layer.borderColor = [[FYTheme powerSaveEnabled] ? [UIColor blackColor] : [UIColor whiteColor] CGColor];
+    UILabel *av = [[[UILabel alloc] initWithFrame:avatar.bounds] autorelease];
+    av.text = uname.length ? [uname substringToIndex:1] : @"阅";
+    av.textAlignment = NSTextAlignmentCenter;
+    av.font = [UIFont boldSystemFontOfSize:24];
+    av.textColor = [FYTheme powerSaveEnabled] ? [UIColor whiteColor] : [FYTheme accent];
+    av.backgroundColor = [UIColor clearColor];
+    [avatar addSubview:av];
+    [head addSubview:avatar];
+    UILabel *nm = [[[UILabel alloc] initWithFrame:CGRectMake(82, 30, 210, 24)] autorelease];
+    nm.text = uname.length ? uname : @"点击登录，同步你的书架";
+    nm.font = [UIFont boldSystemFontOfSize:16];
+    nm.textColor = [FYTheme powerSaveEnabled] ? [UIColor blackColor] : [UIColor whiteColor];
+    nm.backgroundColor = [UIColor clearColor];
+    [head addSubview:nm];
+    UILabel *sub = [[[UILabel alloc] initWithFrame:CGRectMake(82, 55, 210, 18)] autorelease];
+    sub.text = uname.length ? @"枫阅 · 阅读每一天" : @"登录后多设备书架同步";
+    sub.font = [UIFont systemFontOfSize:12];
+    sub.textColor = [FYTheme powerSaveEnabled] ? [UIColor darkGrayColor] : [UIColor colorWithWhite:1 alpha:0.8];
+    sub.backgroundColor = [UIColor clearColor];
+    [head addSubview:sub];
+    self.tableView.tableHeaderView = head;
+}
+- (void)viewWillAppear:(BOOL)animated
+{
+    [super viewWillAppear:animated];
+    // 登录状态变化时刷新头部卡片
+    NSString *uname = [FYOfflineStore userName];
+    UIView *head = self.tableView.tableHeaderView;
+    if (head && head.subviews.count >= 3) {
+        // subviews 顺序：avatar(0), nm(1), sub(2)
+        for (UIView *v in head.subviews) {
+            if ([v isKindOfClass:[UILabel class]] && v.frame.origin.y < 40) {
+                ((UILabel *)v).text = uname.length ? uname : @"点击登录，同步你的书架";
+                break;
+            }
+        }
+    }
+    [self.tableView reloadData];
+}
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tv { return 5; }
 - (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s
 {
     if (s == 0) return 2;   // 账号：登录/注册（已登录则 用户名+退出）
     if (s == 1) return 2;   // 省电 + 服务器
-    if (s == 2) return 1;   // 阅读历史
+    if (s == 2) return 2;   // 阅读历史 + 消息中心
     if (s == 3) return 3;   // 听书音色 + 离线书籍 + 清除
     return 1;               // 关于
 }
@@ -531,8 +611,13 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
             c.selectionStyle = UITableViewCellSelectionStyleDefault;
         }
     } else if (ip.section == 2) {
-        c.textLabel.text = @"阅读历史";
-        c.detailTextLabel.text = [NSString stringWithFormat:@"%lu 条", (unsigned long)[FYOfflineStore history].count];
+        if (ip.row == 0) {
+            c.textLabel.text = @"阅读历史";
+            c.detailTextLabel.text = [NSString stringWithFormat:@"%lu 条", (unsigned long)[FYOfflineStore history].count];
+        } else {
+            c.textLabel.text = @"💬 消息中心";
+            c.detailTextLabel.text = @"反馈问题 / 联系编译 agent";
+        }
         c.selectionStyle = UITableViewCellSelectionStyleDefault;
         c.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
     } else if (ip.section == 3) {
@@ -552,7 +637,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
             c.selectionStyle = UITableViewCellSelectionStyleDefault;
         }
     } else {
-        c.textLabel.text = @"枫阅 v0.3.5 原生版（iPhone 4s）";
+        c.textLabel.text = @"枫阅 v0.3.6 原生版（iPhone 4s）";
         c.detailTextLabel.text = @"番茄音色听书";
     }
     c.textLabel.textColor = [FYTheme ink];
@@ -589,9 +674,18 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         a.tag = 1;
         [a show]; [a release];
     } else if (ip.section == 2) {
-        FYHistoryVC *h = [[FYHistoryVC alloc] init];
-        [self.navigationController pushViewController:h animated:YES];
-        [h release];
+        if (ip.row == 0) {
+            FYHistoryVC *h = [[FYHistoryVC alloc] init];
+            [self.navigationController pushViewController:h animated:YES];
+            [h release];
+        } else {
+            // 消息中心：用系统浏览器打开网页版（iOS6 兼容，无需内嵌 WebView）
+            NSString *u = [NSString stringWithFormat:@"%@/messages", [FYNetwork baseURL]];
+            NSURL *url = [NSURL URLWithString:u];
+            if (url && [[UIApplication sharedApplication] canOpenURL:url]) {
+                [[UIApplication sharedApplication] openURL:url];
+            }
+        }
     } else if (ip.section == 3 && ip.row == 0) {
         // 听书音色选择（用默认书 id 拉音色列表；这里允许用户输入书号）
         UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"听书音色" message:@"输入任意小说ID查看番茄音色\n留空用通用音色" delegate:self cancelButtonTitle:@"取消" otherButtonTitles:@"查看", nil];
@@ -820,6 +914,9 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         else if (ip.row == 3) {
             if ([FYOfflineStore isFavorite:_bid]) [FYOfflineStore removeFavorite:_bid];
             else [FYOfflineStore addFavorite:_bid info:[self bookInfo]];
+            // 立即同步到云端，保证换设备书架一致
+            NSString *u = [FYOfflineStore userName];
+            if (u.length) [FYNetwork syncShelf:u items:[FYOfflineStore favoritesForCloud] success:^{} failure:^(NSError *e) {}];
             [tv reloadData];
         } else if (ip.row == 4) {
             UIActionSheet *s = [[UIActionSheet alloc] initWithTitle:@"听书 / 缓存" delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil

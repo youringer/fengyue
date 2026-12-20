@@ -30,6 +30,10 @@
 + (void)removeFavorite:(NSString *)bid;
 + (BOOL)isFavorite:(NSString *)bid;
 + (NSDictionary *)favoriteInfo:(NSString *)bid;
+// 合并云端书架（云端项 {id,name,cover,finish} -> 本地 {bid,name,cover,finish}），返回是否有新增
++ (BOOL)mergeCloudShelf:(NSArray *)cloudItems;
+// 导出本地书架为云端格式（供上传）
++ (NSArray *)favoritesForCloud;
 
 // 阅读历史（最近 50 本，按时间倒序）
 + (NSArray *)history;

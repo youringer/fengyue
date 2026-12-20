@@ -5,8 +5,10 @@
 <key>CFBundleIdentifier</key><string>com.fengyue.reader</string>
 <key>CFBundleName</key><string>枫阅</string>
 <key>CFBundleDisplayName</key><string>枫阅</string>
-<key>CFBundleVersion</key><string>0.3.5</string>
-<key>CFBundleShortVersionString</key><string>0.3.5</string>
+<key>CFBundleIconFile</key><string>Icon.png</string>
+<key>CFBundleIconFiles</key><array><string>Icon.png</string><string>Icon@2x.png</string><string>Icon-72.png</string></array>
+<key>CFBundleVersion</key><string>0.3.6</string>
+<key>CFBundleShortVersionString</key><string>0.3.6</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>LSRequiresIPhoneOS</key><true/>
 <key>UISupportedInterfaceOrientations</key><array><string>UIInterfaceOrientationPortrait</string></array>
