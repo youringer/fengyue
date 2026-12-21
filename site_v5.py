@@ -459,13 +459,17 @@ ul.list li a.bookrow .ttl,ul.list li a.bookrow .meta{display:block;}
 .msg-bar input[type=button]{width:21%;padding:9px 0;border:0;border-radius:16px;background:#EF5038;
  color:#fff;font-size:14px;font-weight:bold;-webkit-appearance:none;}
 .msg-empty{text-align:center;color:#A09589;font-size:13px;padding:30px 10px;line-height:1.7;}
-/* 版权公告弹窗（小屏友好、可滚动、按钮可点） */
-.notice-mask{position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,.5);z-index:200;overflow-y:auto;-webkit-overflow-scrolling:touch;}
-.notice-panel{position:relative;left:auto;right:auto;top:auto;width:86%;max-width:360px;margin:22vh auto 40px;background:#FFFFFF;border-radius:12px;padding:16px 16px 14px;z-index:201;box-shadow:0 4px 20px rgba(0,0,0,.2);}
-.notice-panel h3{font-size:16px;margin:0 0 10px;color:#262522;}
-.notice-btns{text-align:right;margin-top:14px;}
-.notice-btns a{display:inline-block;font-size:13px;color:#9A8E82;text-decoration:underline;padding:8px 10px;margin-left:8px;}
-.notice-btns a.nav{background:#EF5038;color:#FFFFFF;text-decoration:none;border-radius:8px;padding:9px 22px;margin-left:8px;font-weight:bold;font-size:14px;}
+/* 版权公告弹窗（iOS6 兼容：垂直居中，小屏完整显示） */
+.notice-mask{position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,.5);z-index:200;
+ display:-webkit-box;-webkit-box-align:center;-webkit-box-pack:center;overflow-y:auto;-webkit-overflow-scrolling:touch;
+ margin:0;padding:10px 0;}
+.notice-panel{width:90%;max-width:340px;background:#FFFFFF;border-radius:12px;padding:15px 15px 13px;
+ box-shadow:0 4px 20px rgba(0,0,0,.2);-webkit-box-sizing:border-box;box-sizing:border-box;}
+.notice-panel h3{font-size:15px;margin:0 0 8px;color:#262522;line-height:1.35;}
+.notice-panel .notice-txt{font-size:12px;color:#5A4E44;line-height:1.6;margin-bottom:9px;}
+.notice-btns{text-align:center;margin-top:10px;}
+.notice-btns a.nav{display:inline-block;background:#EF5038;color:#FFFFFF;text-decoration:none;border-radius:8px;
+ padding:10px 30px;font-weight:bold;font-size:14px;min-width:120px;}
 .notice-btns a.nav:active{opacity:.85;}
 /* 段评浮层（iOS6 兼容） */
 .pc-mask{display:none;position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,.45);z-index:100;}
@@ -821,28 +825,27 @@ window.onload=function(){
   // 首次进入弹出版权公告（localStorage 记录，只显示一次）
   try{showNotice();}catch(e){}
 };
-// ===== 版权公告弹窗（每次进入都弹，可"不再提示"）=====
-function closeNotice(forever){
+// ===== 版权公告弹窗（弹一次，关闭后永久不再弹）=====
+function closeNotice(){
   var m=document.getElementById('fyNoticeMask');
   if(m&&m.parentNode)m.parentNode.removeChild(m);   // 删除整个遮罩，不留黑屏
-  if(forever){try{localStorage.setItem('fy_notice_shown','1');}catch(e){}}
+  try{localStorage.setItem('fy_notice_shown_v2','1');}catch(e){}  // 以后不再弹
 }
 function showNotice(){
-  try{if(localStorage.getItem('fy_notice_shown')==='1')return;}catch(e){}
+  try{if(localStorage.getItem('fy_notice_shown_v2')==='1')return;}catch(e){}
   if(document.getElementById('fyNoticeMask'))return;
   var m=document.createElement('div');
   m.id='fyNoticeMask';m.className='notice-mask';
   m.innerHTML='<div class="notice-panel">'
-    +'<h3 style="margin:0 0 10px;font-size:16px;color:#262522;">📢 关于枫阅的版权说明</h3>'
-    +'<div style="font-size:13px;color:#5A4E44;line-height:1.7;margin-bottom:12px;">'
+    +'<h3>📢 关于枫阅的版权说明</h3>'
+    +'<div class="notice-txt">'
     +'枫阅的小说内容来自 <b>番茄（fanqie-lite-api）公开接口</b>，书源与章节数据由番茄小说平台提供。'
     +' 枫阅本身不存储、不上传任何小说文本，也不制作或分发版权内容。</div>'
-    +'<div style="font-size:13px;color:#5A4E44;line-height:1.7;">'
+    +'<div class="notice-txt" style="margin-bottom:0;">'
     +'如您是权利人，认为某本书籍侵犯了您的权益，请通过「意见反馈」联系我们，'
     +'提供权属证明与具体书籍信息，核实后我们将尽快下架。谢谢理解。</div>'
     +'<div class="notice-btns">'
-    +'<a href="javascript:;" onclick="closeNotice(true)">不再提示</a>'
-    +'<a class="nav" href="javascript:;" onclick="closeNotice(false)">我知道了</a>'
+    +'<a class="nav" href="javascript:;" onclick="closeNotice()">我知道了</a>'
     +'</div></div>';
   document.body.appendChild(m);
 }
