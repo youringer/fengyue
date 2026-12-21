@@ -9,6 +9,7 @@
 #import "FYReaderVC.h"
 #import "FYTheme.h"
 #import "FYBookCell.h"
+#import "FYGridCell.h"
 
 static UIColor *FYAccent(void) { return [FYTheme accent]; }
 static UIColor *FYPaper(void) { return [FYTheme canvas]; }
@@ -135,7 +136,9 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 - (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s
 {
     if (_selCat == 0 && s == 0) return (NSInteger)_rank.count;
-    return (NSInteger)_books.count + 1; // 第一行分类（仅推荐区）
+    // 推荐/分类区用两列网格：第一行分类，其后每 2 本一行
+    NSInteger gridRows = ((NSInteger)_books.count + 1) / 2;
+    return gridRows + 1;
 }
 - (UITableViewCell *)categoryCellForTableView:(UITableView *)tv
 {
@@ -194,18 +197,34 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 }
 - (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip
 {
-    static NSString *idn = @"fybookcell";
-    FYBookCell *c = (FYBookCell *)[tv dequeueReusableCellWithIdentifier:idn];
-    if (!c) c = [[[FYBookCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:idn] autorelease];
+    // 排行榜区：保留列表
     if (_selCat == 0 && ip.section == 0) {
-        NSDictionary *b = [_rank objectAtIndex:ip.row];
-        [self fillCell:c book:b index:ip.row];
+        static NSString *rid = @"fybookcell";
+        FYBookCell *c = (FYBookCell *)[tv dequeueReusableCellWithIdentifier:rid];
+        if (!c) c = [[[FYBookCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:rid] autorelease];
+        [self fillCell:c book:[_rank objectAtIndex:ip.row] index:ip.row];
         return c;
     }
+    // 第 0 行：分类横滑条
     if (ip.row == 0) return [self categoryCellForTableView:tv];
-    NSDictionary *b = [_books objectAtIndex:ip.row - 1];
-    [self fillCell:c book:b index:ip.row - 1];
-    return c;
+    // 其余行：fqapp 风格两列网格
+    static NSString *gid = @"fygridcell";
+    FYGridCell *g = (FYGridCell *)[tv dequeueReusableCellWithIdentifier:gid];
+    if (!g) g = [[[FYGridCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:gid] autorelease];
+    g.delegate = self;
+    NSInteger gi = (ip.row - 1) * 2;
+    NSDictionary *left = gi < (NSInteger)_books.count ? [_books objectAtIndex:gi] : nil;
+    NSDictionary *right = gi + 1 < (NSInteger)_books.count ? [_books objectAtIndex:gi + 1] : nil;
+    [g setLeft:left right:right];
+    return g;
+}
+// 网格点击：slot 0=左(gi), 1=右(gi+1)。由 didSelectRow 的 indexPath 换算行首索引
+- (void)gridCell:(FYGridCell *)cell didTapSlot:(NSInteger)slotIndex
+{
+    NSIndexPath *ip = [self.tableView indexPathForCell:cell];
+    if (!ip) return;
+    NSInteger gi = (ip.row - 1) * 2 + slotIndex;
+    if (gi >= 0 && gi < (NSInteger)_books.count) [self openBook:[_books objectAtIndex:gi]];
 }
 - (void)openBook:(NSDictionary *)b
 {
@@ -221,8 +240,16 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 {
     [tv deselectRowAtIndexPath:ip animated:YES];
     if (_selCat == 0 && ip.section == 0) { [self openBook:[_rank objectAtIndex:ip.row]]; return; }
-    if (ip.row == 0) return;
-    [self openBook:[_books objectAtIndex:ip.row - 1]];
+    // 推荐/分类区由 FYGridCell 的 tap 手势处理，避免双重打开
+}
+- (CGFloat)tableView:(UITableView *)tv heightForRowAtIndexPath:(NSIndexPath *)ip
+{
+    if (_selCat == 0 && ip.section == 0) return 98;   // 排行榜列表行
+    if (ip.row == 0) return 40;                        // 分类条
+    // 网格行高：与 FYGridCell 内部计算一致
+    CGFloat w = (320 - 8 * 2 - 8) / 2.0;
+    CGFloat ch = (w - 16) * 4.0 / 3.0;
+    return 6 + ch + 12 + 18 + 4 + 15 + 8 + 2;
 }
 - (void)dealloc { [_books release]; [_rank release]; [_cats release]; [super dealloc]; }
 @end

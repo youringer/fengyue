@@ -73,7 +73,7 @@ jobs:
           clang++ -target armv7-apple-ios6.0 -miphoneos-version-min=6.0 \
             -isysroot "$SDK" -I. -O2 \
             -c main.mm FYAppDelegate.mm FYNetwork.mm FYOfflineStore.mm \
-            FYViewControllers.mm FYReaderVC.mm FYTheme.mm FYBookCell.mm \
+            FYViewControllers.mm FYReaderVC.mm FYTheme.mm FYBookCell.mm FYGridCell.mm \
             || { echo "ERROR: compile failed"; exit 1; }
           ls -la *.o
 

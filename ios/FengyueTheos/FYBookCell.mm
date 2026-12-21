@@ -78,15 +78,17 @@
     _card.layer.borderColor = [[FYTheme line] CGColor];
     self.backgroundColor = [FYTheme canvas];
 
-    // 记录当前 URL；cell 复用时比对，避免旧请求回调覆盖新书封面
+    // 记录当前 URL；cell 复用时比对，避免旧请求回调覆盖新书封面。
+    // 注意：MRC 下 __block 不 retain 对象，用 weakSelf 会变野指针 → 滚动复用时封面错乱/重叠/崩溃。
+    // 正确做法：block 捕获 self（短暂 retain 到回调完成即释放，非循环引用），靠 _coverURL 比对防错图。
     [_coverURL release];
     _coverURL = [coverURL copy];
     if (!coverURL || !coverURL.length) return;
-    __block FYBookCell *weakSelf = self;  // MRC 下 block 不会 retain self，用 __block 避免循环引用
+    FYBookCell *strongSelf = self;  // block 会 retain 它，回调执行完自动释放
     [FYNetwork loadCover:coverURL targetSize:CGSizeMake(54, 72) completion:^(UIImage *img) {
         // 复用检查：当前 cell 已经显示另一本书了，忽略旧回调
-        if (!weakSelf || ![_coverURL isEqual:coverURL]) return;
-        if (img) weakSelf->_cover.image = img;
+        if (![_coverURL isEqual:coverURL]) return;
+        if (img) strongSelf->_cover.image = img;
     }];
 }
 - (void)setSelected:(BOOL)selected animated:(BOOL)animated
