@@ -189,7 +189,8 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     NSString *sub = [NSString stringWithFormat:@"%@ · %@字%@%@", author, words,
                      score.length ? [NSString stringWithFormat:@" · %@分", score] : @"",
                      read.length ? [NSString stringWithFormat:@" · %@", read] : @""];
-    [c setName:nm author:sub index:i progress:@"点击进入目录 →"];
+    NSString *coverURL = [FYNetwork coverURLFromBook:b];
+    [c setName:nm author:sub index:i progress:@"点击进入目录 →" coverURL:coverURL];
 }
 - (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip
 {
@@ -334,7 +335,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     NSDictionary *b = [_results objectAtIndex:ip.row];
     NSString *nm = FYStr([b objectForKey:@"book_name"], @"");
     NSString *sub = [NSString stringWithFormat:@"%@ · %@字", FYStr([b objectForKey:@"author"], @""), FYStr([b objectForKey:@"word_number"], @"")];
-    [c setName:nm author:sub index:ip.row progress:@"点击进入目录 →"];
+    [c setName:nm author:sub index:ip.row progress:@"点击进入目录 →" coverURL:[FYNetwork coverURLFromBook:b]];
     return c;
 }
 - (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip
@@ -441,7 +442,8 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         ? (last.length ? [NSString stringWithFormat:@"● 已缓存 · 读到 %@", last] : @"● 已离线缓存")
         : @"○ 在线阅读";
     NSString *author = [f objectForKey:@"author"] ?: @"";
-    [c setName:name author:author index:ip.row progress:prog];
+    NSString *cover = [f objectForKey:@"cover"] ?: [f objectForKey:@"thumb_url"];
+    [c setName:name author:author index:ip.row progress:prog coverURL:cover];
     return c;
 }
 - (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip
@@ -857,7 +859,13 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         NSDictionary *it = [_items objectAtIndex:ip.row];
         NSString *last = [FYOfflineStore lastChapterOfBook:_bid];
         NSString *iid = [NSString stringWithFormat:@"%@", [it objectForKey:@"item_id"] ?: @""];
-        c.textLabel.text = [it objectForKey:@"title"] ?: @"未命名";
+        // 章节标题为空/等于书名时用「第N章」兜底，避免显示"未命名"
+        NSString *ct = FYStr([it objectForKey:@"title"], @"");
+        NSString *bookTitle = _name ?: @"";
+        if (!ct.length || (bookTitle.length && [ct isEqualToString:bookTitle])) {
+            ct = [NSString stringWithFormat:@"第%ld章", (long)(ip.row + 1)];
+        }
+        c.textLabel.text = ct;
         c.textLabel.font = [UIFont systemFontOfSize:14];
         if ([iid isEqual:last]) { c.textLabel.textColor = FYAccent(); c.accessoryType = UITableViewCellAccessoryCheckmark; }
         else { c.textLabel.textColor = [FYTheme ink]; c.accessoryType = UITableViewCellAccessoryDisclosureIndicator; }
@@ -975,7 +983,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     if (!c) c = [[[FYBookCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:idn] autorelease];
     NSDictionary *h = [_items objectAtIndex:ip.row];
     NSString *prog = FYStr([h objectForKey:@"chapter"], @"继续阅读");
-    [c setName:FYStr([h objectForKey:@"name"], @"未知") author:@"" index:ip.row progress:prog];
+    [c setName:FYStr([h objectForKey:@"name"], @"未知") author:@"" index:ip.row progress:prog coverURL:[h objectForKey:@"cover"]];
     return c;
 }
 - (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip
@@ -1197,7 +1205,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     NSString *score = FYStr([b objectForKey:@"score"], @"");
     [c setName:FYStr([b objectForKey:@"book_name"], @"未知")
        author:[NSString stringWithFormat:@"No.%ld · %@%@", (long)ip.row + 1, FYStr([b objectForKey:@"author"], @""), score.length ? [NSString stringWithFormat:@" · %@分", score] : @""]
-       index:ip.row progress:@"点击进入 →"];
+       index:ip.row progress:@"点击进入 →" coverURL:[FYNetwork coverURLFromBook:b]];
     return c;
 }
 - (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip

@@ -1,6 +1,7 @@
 #import "FYBookCell.h"
 #import <QuartzCore/QuartzCore.h>
 #import "FYTheme.h"
+#import "FYNetwork.h"
 
 @implementation FYBookCell
 {
@@ -10,6 +11,7 @@
     UILabel *_progressL;
     UIView *_coverBox;
     UIView *_card;
+    NSString *_coverURL;   // 当前请求的封面 URL，用于 cell 复用时防错图
 }
 - (id)initWithStyle:(UITableViewCellStyle)style reuseIdentifier:(NSString *)rid
 {
@@ -55,6 +57,11 @@
 }
 - (void)setName:(NSString *)name author:(NSString *)author index:(NSInteger)index progress:(NSString *)progress
 {
+    [self setName:name author:author index:index progress:progress coverURL:nil];
+}
+
+- (void)setName:(NSString *)name author:(NSString *)author index:(NSInteger)index progress:(NSString *)progress coverURL:(NSString *)coverURL
+{
     NSString *safeName = [name isKindOfClass:[NSString class]] ? name : @"未知";
     NSString *safeAuthor = [author isKindOfClass:[NSString class]] ? author : @"";
     _nameL.text = safeName;
@@ -64,11 +71,23 @@
     _progressL.text = [NSString stringWithFormat:@"  %@", progress ?: @""];
     _progressL.textColor = [FYTheme accent];
 
-    UIImage *img = [FYTheme coverImageForName:name index:index size:CGSizeMake(54, 72)];
-    _cover.image = img;
+    // 先放本地占位图（保证列表滚动时不空白）
+    UIImage *placeholder = [FYTheme coverImageForName:name index:index size:CGSizeMake(54, 72)];
+    _cover.image = placeholder;
     _card.backgroundColor = [FYTheme surface];
     _card.layer.borderColor = [[FYTheme line] CGColor];
     self.backgroundColor = [FYTheme canvas];
+
+    // 记录当前 URL；cell 复用时比对，避免旧请求回调覆盖新书封面
+    [_coverURL release];
+    _coverURL = [coverURL copy];
+    if (!coverURL || !coverURL.length) return;
+    __block FYBookCell *weakSelf = self;  // MRC 下 block 不会 retain self，用 __block 避免循环引用
+    [FYNetwork loadCover:coverURL targetSize:CGSizeMake(54, 72) completion:^(UIImage *img) {
+        // 复用检查：当前 cell 已经显示另一本书了，忽略旧回调
+        if (!weakSelf || ![_coverURL isEqual:coverURL]) return;
+        if (img) weakSelf->_cover.image = img;
+    }];
 }
 - (void)setSelected:(BOOL)selected animated:(BOOL)animated
 {
@@ -78,6 +97,7 @@
 - (void)dealloc
 {
     [_cover release]; [_coverBox release]; [_nameL release]; [_authorL release]; [_progressL release]; [_card release];
+    [_coverURL release];
     [super dealloc];
 }
 @end

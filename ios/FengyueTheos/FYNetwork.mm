@@ -50,6 +50,76 @@ static id FYJSONSafe(id v)
 
 @implementation FYNetwork
 
+// ===== 网络封面加载（低内存）=====
+// NSCache 会在内存警告时自动丢弃对象；限制总代价，避免 4s 上 OOM
+static NSCache *gCoverCache = nil;
+static NSCache *CoverCache(void)
+{
+    if (!gCoverCache) {
+        gCoverCache = [[NSCache alloc] init];
+        [gCoverCache setTotalCostLimit:8 * 1024 * 1024];  // 最多约 8MB 缩略图
+        [gCoverCache setCountLimit:120];
+    }
+    return gCoverCache;
+}
+
+// 从 book dict 取封面 URL（番茄字段：thumb_url / expand_thumb_url / detail_page_thumb_url / cover）
++ (NSString *)coverURLFromBook:(NSDictionary *)b
+{
+    if (![b isKindOfClass:[NSDictionary class]]) return nil;
+    NSArray *keys = @[@"thumb_url", @"expand_thumb_url", @"detail_page_thumb_url", @"cover"];
+    for (NSString *k in keys) {
+        id v = [b objectForKey:k];
+        if ([v isKindOfClass:[NSString class]] && [(NSString *)v length] > 0) return v;
+    }
+    return nil;
+}
+
+// 按 targetSize 降采样（CGImageSource 逐次缩略，不把原图全程解码进内存）
+static UIImage *FYDownsample(NSData *data, CGSize targetSize)
+{
+    if (!data || targetSize.width <= 0 || targetSize.height <= 0) return nil;
+    CGFloat scale = [UIScreen mainScreen].scale;
+    CGFloat w = targetSize.width * scale, h = targetSize.height * scale;
+    NSDictionary *opts = [NSDictionary dictionaryWithObject:(__bridge id)kCFBooleanTrue
+                                                     forKey:(__bridge id)kCGImageSourceShouldCache];
+    CGImageSourceRef src = CGImageSourceCreateWithData((__bridge CFDataRef)data, (__bridge CFDictionaryRef)opts);
+    if (!src) return nil;
+    NSDictionary *thumbOpts = [NSDictionary dictionaryWithObjectsAndKeys:
+            (__bridge id)kCFBooleanTrue, (__bridge id)kCGImageSourceShouldCache,
+            (__bridge id)kCFBooleanTrue, (__bridge id)kCGImageSourceCreateThumbnailFromImageAlways,
+            [NSNumber numberWithFloat:MAX(w, h)], (__bridge id)kCGImageSourceThumbnailMaxPixelSize,
+            nil];
+    CGImageRef cg = CGImageSourceCreateThumbnailAtIndex(src, 0, (__bridge CFDictionaryRef)thumbOpts);
+    CFRelease(src);
+    if (!cg) return nil;
+    UIImage *img = [UIImage imageWithCGImage:cg scale:scale orientation:UIImageOrientationUp];
+    CGImageRelease(cg);
+    return img;
+}
+
++ (void)loadCover:(NSString *)url targetSize:(CGSize)size
+       completion:(void (^)(UIImage *img))completion
+{
+    if (!completion) return;
+    if (![url isKindOfClass:[NSString class]] || !url.length) { completion(nil); return; }
+    // 缓存 key 用 URL，value 是降采样后的小图；签名 URL 变了会重新下，但图片可复用
+    UIImage *cached = [CoverCache() objectForKey:url];
+    if (cached) { completion(cached); return; }
+    NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:url]
+                                                     cachePolicy:NSURLRequestUseProtocolCachePolicy
+                                                 timeoutInterval:12];
+    [req setHTTPShouldUsePipelining:YES];
+    [NSURLConnection sendAsynchronousRequest:req queue:[NSOperationQueue mainQueue]
+                           completionHandler:^(NSURLResponse *resp, NSData *data, NSError *err) {
+        UIImage *img = (err || !data) ? nil : FYDownsample(data, size);
+        if (img) {
+            [CoverCache() setObject:img forKey:url cost:img.size.width * img.size.height * 4];
+        }
+        completion(img);
+    }];
+}
+
 // 从目录接口返回中容错提取章节列表（兼容 item_data_list / items / chapters / list / data）
 + (NSArray *)extractDirectoryItems:(id)dirJson
 {

@@ -54,6 +54,14 @@
 + (void)audioForBook:(NSString *)bid chapter:(NSString *)iid tone:(NSString *)toneId
              success:(void (^)(NSDictionary *audio))success failure:(void (^)(NSError *error))failure;
 
+// 网络封面加载：异步下载缩略图，NSCache 缓存（内存警告自动清理），失败返回 nil。
+// targetSize 为像素尺寸（如 54x72），会按需降采样，避免原图占满内存。
+// 回调在主线程执行，直接设置 UIImageView.image 即可。
++ (void)loadCover:(NSString *)url targetSize:(CGSize)size
+         completion:(void (^)(UIImage *img))completion;
+// 从 book dict 里取封面 URL（兼容多个字段）
++ (NSString *)coverURLFromBook:(NSDictionary *)b;
+
 // 把 search/recommend 里的条目统一抽成 book_data 字典
 + (NSDictionary *)bookDataFromItem:(id)item;
 
