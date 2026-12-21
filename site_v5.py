@@ -399,6 +399,7 @@ ul.list li a.bookrow .ttl,ul.list li a.bookrow .meta{display:block;}
 .subhead{font-size:18px;font-weight:bold;color:#262522;margin:4px 2px 12px;}
 /* 无限滚动 */
 .loadmore{text-align:center;color:#A09589;font-size:13px;padding:16px 0 30px;}
+.loadmore a{color:#8A6A52;text-decoration:underline;}
 .loadmore .spin{display:inline-block;width:14px;height:14px;border:2px solid #EAD5CC;
  border-top-color:#EF5038;border-radius:50%;vertical-align:-2px;margin-right:6px;
  -webkit-animation:sp .7s linear infinite;}
@@ -829,10 +830,11 @@ window.onload=function(){
 function closeNotice(){
   var m=document.getElementById('fyNoticeMask');
   if(m&&m.parentNode)m.parentNode.removeChild(m);   // 删除整个遮罩，不留黑屏
-  try{localStorage.setItem('fy_notice_shown_v2','1');}catch(e){}  // 以后不再弹
 }
 function showNotice(){
   try{if(localStorage.getItem('fy_notice_shown_v2')==='1')return;}catch(e){}
+  // 弹窗一出现就写标记：即使没点按钮就切走/返回，下次也不会再弹
+  try{localStorage.setItem('fy_notice_shown_v2','1');}catch(e){}
   if(document.getElementById('fyNoticeMask'))return;
   var m=document.createElement('div');
   m.id='fyNoticeMask';m.className='notice-mask';
@@ -1440,8 +1442,8 @@ def home(user='', pc=False):
             for b in fd['books'])
         more = ''
         if fd['has_more']:
-            more = (f'<div class="pc-loadmore" style="text-align:center;margin:26px 0;">'
-                    f'<a class="pc-btn" href="/search?q=%E5%B0%8F%E8%AF%B4&offset={fd["next_offset"]}">加载更多</a></div>')
+            more = (f'<div class="loadmore" style="margin:26px 0;">'
+                    f'<a href="/search?q=%E5%B0%8F%E8%AF%B4&offset={fd["next_offset"]}">点击加载更多</a></div>')
         body = (f'<h2 class="pc-head">枫阅 · 发现好书</h2>'
                 f'<form class="search" action="/search" method="get">'
                 f'<input type="text" name="q" placeholder="搜索书名 / 作者">'
@@ -1680,34 +1682,35 @@ def show_book(bid, user='', pc=False):
     jumpbox = ''
     if items:
         _idjson = json.dumps(ids, ensure_ascii=False)
-        jumpbox = (f'<div class="jumpbox" style="margin:10px 0 6px 0;display:flex;-webkit-box-align:center;gap:6px;flex-wrap:wrap;">'
-                   f'<label style="font-size:13px;color:#8A7E72;white-space:nowrap;">跳转第</label>'
-                   f'<input type="text" id="jumpCh" placeholder="章号" style="width:46px;padding:5px 6px;font-size:13px;border:1px solid #EDE9E2;border-radius:8px;color:#262522;">'
-                   f'<label style="font-size:13px;color:#8A7E72;white-space:nowrap;">章</label>'
-                   f'<a id="jumpGo" class="nav" style="background:#EF5038;padding:5px 12px;font-size:13px;">跳转</a>'
+        jumpbox = (f'<div class="jumpbox" style="margin:10px 0 6px 0;display:-webkit-box;-webkit-box-align:center;">'
+                   f'<span style="font-size:13px;color:#8A7E72;white-space:nowrap;">跳转第</span>'
+                   f'<input type="text" id="jumpCh" placeholder="章号" style="width:46px;padding:5px 6px;margin:0 5px;font-size:13px;border:1px solid #EDE9E2;border-radius:8px;color:#262522;-webkit-appearance:none;">'
+                   f'<span style="font-size:13px;color:#8A7E72;white-space:nowrap;">章</span>'
+                   f'<a id="jumpGo" href="javascript:;" style="display:inline-block;background:#EF5038;color:#fff;padding:6px 14px;margin-left:8px;border-radius:8px;font-size:13px;font-weight:bold;">跳转</a>'
                    f'</div>'
                    f'<script>var __jumpIds={_idjson};document.getElementById(\'jumpGo\')&&(document.getElementById(\'jumpGo\').onclick=function(){{var v=document.getElementById(\'jumpCh\').value||0;var n=parseInt(v,10);if(!n||n<1||n>{len(ids)}){{alert(\'请输入 1~{len(ids)} 之间的章号\');return;}}location.href=\'/read/{bid}/\'+__jumpIds[n-1];}};document.getElementById(\'jumpCh\')&&(document.getElementById(\'jumpCh\').onkeydown=function(e){{if(e.keyCode===13){{document.getElementById(\'jumpGo\').click();}}}});</script>')
     dir_list = (f'<ul id="dirList" style="margin-top:12px">{"".join(visible_rows)}</ul>' if visible_rows else '<div class="empty">目录加载失败</div>')
     dir_more = ''
     if len(ids) > DIR_PER_PAGE:
-        dir_more = (f'<div class="loadmore" style="text-align:center;margin:12px 0;">'
-                    f'<a id="dirMoreBtn" class="nav" href="javascript:;" style="background:#EF5038;padding:6px 16px;font-size:13px;">加载更多章节</a>'
-                    f'<script>var __dirStart={DIR_PER_PAGE};var __dirTotal={len(ids)};var __dirBid="{html.escape(str(bid))}";'
+        dir_more = (f'<div class="loadmore" id="dirMore">'
+                    f'<a id="dirMoreBtn" href="javascript:;"><span class="spin"></span>点击加载更多章节</a></div>'
+                    f'<script>var __dirStart={DIR_PER_PAGE};var __dirTotal={len(ids)};var __dirBid="{html.escape(str(bid))}";var __dirLoading=false;'
                     f'document.getElementById("dirMoreBtn").onclick=function(){{\n'
-                    f'  var btn=this;btn.textContent="加载中…";'
+                    f'  if(__dirLoading)return;__dirLoading=true;'
+                    f'  setMore("dirMore","<span class=spin></span>加载中…");'
                     f'  var x=new XMLHttpRequest();'
                     f'  x.open("GET","/api/bookdir?bid="+encodeURIComponent(__dirBid)+"&start="+__dirStart+"&count=20",true);'
                     f'  x.onreadystatechange=function(){{if(x.readyState!==4)return;'
-                    f'  if(x.status!==200){{btn.textContent="加载失败，点此重试";return;}}'
+                    f'  __dirLoading=false;'
+                    f'  if(x.status!==200){{setMore("dirMore","<a href=javascript:; onclick=\'document.getElementById(\\\"dirMoreBtn\\\").click()\'>加载失败，点此重试</a>");return;}}'
                     f'  var box=document.getElementById("dirList");'
                     f'  var m=x.responseText.match(/<ul[^>]*>([\\s\\S]*?)<\\/ul>/);'
                     f'  if(m&&m[1]){{box.innerHTML+=m[1];}}'
                     f'  var mark=x.responseText.match(/data-hasmore="([01])"/);'
                     f'  __dirStart+=20;'
-                    f'  if(!mark||mark[1]!=="1"||__dirStart>=__dirTotal){{btn.style.display="none";}}'
-                    f'  else{{btn.textContent="加载更多章节";}}'
-                    f'}};x.send();}};</script>'
-                    f'</div>')
+                    f'  if(!mark||mark[1]!=="1"||__dirStart>=__dirTotal){{setMore("dirMore","— 已经到底啦 —");}}'
+                    f'  else{{setMore("dirMore","<a href=javascript:; onclick=\'document.getElementById(\\\"dirMoreBtn\\\").click()\'>点击加载更多章节</a>");}}'
+                    f'}};x.send();}};</script>')
     body = (f'<div class="art"><h2>{html.escape(str(title))}</h2><div class="meta">共 {len(items)} 章</div></div>'
             + resume + fav_script + jumpbox +
             '<div class="btn-row">'
