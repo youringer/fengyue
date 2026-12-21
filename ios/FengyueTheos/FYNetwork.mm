@@ -504,12 +504,20 @@ static UIImage *FYDownsample(NSData *data, CGSize targetSize)
                 NSString *joined = [batch componentsJoinedByString:@","];
                 [self get:@"/api/v1/chapters/full" params:@{@"book_id": bid, @"item_ids": joined}
                   success:^(id j) {
-                    NSDictionary *infos = [j objectForKey:@"item_infos"] ?: @{};
+                    // 兼容两种结构：网关转发回来是 {code,data:{item_infos}}，
+                    // 直连后端是 {item_infos}。必须剥掉 data 层，否则取不到 content。
+                    NSDictionary *body = [j isKindOfClass:[NSDictionary class]] ? j : @{};
+                    NSDictionary *wrapped = [body objectForKey:@"data"];
+                    if ([wrapped isKindOfClass:[NSDictionary class]]) body = wrapped;
+                    NSDictionary *infos = [body objectForKey:@"item_infos"] ?: @{};
                     for (NSString *cid in batch) {
                         NSDictionary *c = [infos objectForKey:cid] ?: @{};
+                        // 保持与目录顺序一一对应（row 直接索引 all），不能跳过空章
+                        NSString *ct = [c objectForKey:@"title"] ?: @"";
+                        NSString *cv = [c objectForKey:@"content"] ?: @"";
                         [all addObject:@{@"iid": cid,
-                                         @"title": [c objectForKey:@"title"] ?: @"未命名",
-                                         @"content": [c objectForKey:@"content"] ?: @""}];
+                                         @"title": ct.length ? ct : @"正文",
+                                         @"content": cv.length ? cv : @"（本章暂时没有内容）"}];
                     }
                     idx = end;
                     if (progress) progress((NSInteger)idx, (NSInteger)ids.count);

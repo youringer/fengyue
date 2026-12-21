@@ -904,11 +904,15 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     NSString *ctitle = [it objectForKey:@"title"] ?: @"正文";
     [FYNetwork getData:@"/api/v1/chapters/full" params:@{@"book_id": _bid, @"item_ids": iid}
                success:^(id d) {
-        NSDictionary *infos = [(NSDictionary *)d objectForKey:@"item_infos"] ?: @{};
+        NSDictionary *body = [d isKindOfClass:[NSDictionary class]] ? d : @{};
+        NSDictionary *wrapped = [body objectForKey:@"data"];
+        if ([wrapped isKindOfClass:[NSDictionary class]]) body = wrapped;
+        NSDictionary *infos = [body objectForKey:@"item_infos"] ?: @{};
         NSDictionary *ch = [infos objectForKey:iid] ?: @{};
+        NSString *cv = [ch objectForKey:@"content"] ?: @"";
         NSArray *chs = [NSArray arrayWithObject:@{@"iid": iid,
                           @"title": [ch objectForKey:@"title"] ?: ctitle,
-                          @"content": [ch objectForKey:@"content"] ?: @""}];
+                          @"content": cv.length ? cv : @"（本章暂时没有内容）"}];
         FYReaderVC *r = [[FYReaderVC alloc] initWithBookId:_bid chapters:chs index:0 offline:NO];
         [self.navigationController pushViewController:r animated:YES];
         [r release];
