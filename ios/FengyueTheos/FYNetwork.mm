@@ -1,4 +1,6 @@
 #import "FYNetwork.h"
+#import <UIKit/UIKit.h>
+#import <ImageIO/ImageIO.h>
 
 static NSString *gBaseURL = @"http://novel.148368.xyz";
 

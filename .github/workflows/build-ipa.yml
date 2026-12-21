@@ -83,7 +83,7 @@ jobs:
             -isysroot "$SDK" \
             -F"$SDK/System/Library/Frameworks" \
             -framework UIKit -framework Foundation -framework CoreGraphics \
-            -framework QuartzCore -framework CoreFoundation \
+            -framework QuartzCore -framework CoreFoundation -framework ImageIO \
             -lobjc -lc++ \
             *.o -o Fengyue \
             || { echo "ERROR: link failed"; exit 1; }

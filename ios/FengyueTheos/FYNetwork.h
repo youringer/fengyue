@@ -1,5 +1,7 @@
 #import <Foundation/Foundation.h>
 
+@class UIImage;
+
 @interface FYNetwork : NSObject
 
 + (NSString *)baseURL;
