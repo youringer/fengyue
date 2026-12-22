@@ -43,13 +43,13 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
         _chapters = [chapters retain];
         _idx = idx;
         _offline = offline;
-        _fontSize = [FYTheme fontSize];
+        _fontSize = MAX(20, [FYTheme fontSize]);
         _lineSpacing = [FYTheme lineSpacing];
         _night = [FYTheme nightMode];
         _page = 0;
-        // 读取用户偏好的翻页模式，默认滚动
+        // fqapp 风格默认覆盖翻页：左右点击翻页，可切仿真/滚动
         _pageMode = [[NSUserDefaults standardUserDefaults] stringForKey:kPageModeKey];
-        if (!_pageMode.length) _pageMode = @"scroll";
+        if (!_pageMode.length) _pageMode = @"page";
     }
     return self;
 }
@@ -61,7 +61,9 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
     CGFloat top = 0, bottom = 44;
     if ([[[UIDevice currentDevice] systemVersion] floatValue] >= 7.0) { top = 20; }
 
-    _text = [[UITextView alloc] initWithFrame:CGRectMake(12, top + 34, 296, self.view.bounds.size.height - top - 34 - bottom - 12)];
+    CGFloat vw = self.view.bounds.size.width;
+    _text = [[UITextView alloc] initWithFrame:CGRectMake(12, top + 34, vw - 24, self.view.bounds.size.height - top - 34 - bottom - 12)];
+    _text.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     _text.backgroundColor = [UIColor clearColor];
     _text.editable = NO;
     _text.font = [UIFont systemFontOfSize:_fontSize];
@@ -75,7 +77,8 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
     titleL.tag = 10;
     [self.view addSubview:titleL];
 
-    _pageInfo = [[[UILabel alloc] initWithFrame:CGRectMake(236, top + 8, 72, 22)] autorelease];
+    _pageInfo = [[[UILabel alloc] initWithFrame:CGRectMake(vw - 92, top + 8, 80, 22)] autorelease];
+    _pageInfo.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin;
     _pageInfo.font = [UIFont systemFontOfSize:12];
     _pageInfo.textAlignment = NSTextAlignmentRight;
     _pageInfo.backgroundColor = [UIColor clearColor];
@@ -98,14 +101,14 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
     [self.view addGestureRecognizer:swipeR];
 
     // 底部工具条（跟网页版/阅读APP一致：目录、缓存、模式、设置）
-    UIToolbar *bar = [[[UIToolbar alloc] initWithFrame:CGRectMake(0, self.view.bounds.size.height - 44, 320, 44)] autorelease];
-    UIBarButtonItem *back = [[[UIBarButtonItem alloc] initWithTitle:@"目录" style:UIBarButtonItemStylePlain target:self action:@selector(back)] autorelease];
-    UIBarButtonItem *space1 = [[[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemFlexibleSpace target:nil action:nil] autorelease];
-    UIBarButtonItem *dl = [[[UIBarButtonItem alloc] initWithTitle:@"缓存" style:UIBarButtonItemStylePlain target:self action:@selector(cacheBook)] autorelease];
-    UIBarButtonItem *pm = [[[UIBarButtonItem alloc] initWithTitle:@"模式" style:UIBarButtonItemStylePlain target:self action:@selector(togglePageMode)] autorelease];
-    UIBarButtonItem *space2 = [[[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemFlexibleSpace target:nil action:nil] autorelease];
+    UIToolbar *bar = [[[UIToolbar alloc] initWithFrame:CGRectMake(0, self.view.bounds.size.height - 44, vw, 44)] autorelease];
+    bar.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleTopMargin;
+    UIBarButtonItem *back = [[[UIBarButtonItem alloc] initWithTitle:@"‹ 返回" style:UIBarButtonItemStylePlain target:self action:@selector(back)] autorelease];
+    UIBarButtonItem *sp = [[[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemFlexibleSpace target:nil action:nil] autorelease];
+    UIBarButtonItem *prev = [[[UIBarButtonItem alloc] initWithTitle:@"上一章" style:UIBarButtonItemStylePlain target:self action:@selector(prevChapter)] autorelease];
+    UIBarButtonItem *next = [[[UIBarButtonItem alloc] initWithTitle:@"下一章" style:UIBarButtonItemStylePlain target:self action:@selector(nextChapter)] autorelease];
     UIBarButtonItem *set = [[[UIBarButtonItem alloc] initWithTitle:@"设置" style:UIBarButtonItemStylePlain target:self action:@selector(showSettings)] autorelease];
-    [bar setItems:[NSArray arrayWithObjects:back, space1, dl, pm, space2, set, nil]];
+    [bar setItems:[NSArray arrayWithObjects:back, sp, prev, sp, next, sp, set, nil]];
     [self.view addSubview:bar];
 
     // 准备段落（按需读取：离线时只把当前章正文读入内存，避免整本书常驻）
@@ -215,6 +218,26 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
 }
 - (void)swipeLeft:(id)s { if (![_pageMode isEqualToString:@"scroll"]) [self nextPage]; }
 - (void)swipeRight:(id)s { if (![_pageMode isEqualToString:@"scroll"]) [self prevPage]; }
+- (void)nextChapter
+{
+    if (_idx + 1 < (NSInteger)_chapters.count) {
+        _idx++; _page = 0;
+        [self loadChapterAtIndex:_idx];
+    } else {
+        UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"已经是最后一章" message:nil delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
+        [a show]; [a release];
+    }
+}
+- (void)prevChapter
+{
+    if (_idx > 0) {
+        _idx--; _page = 0;
+        [self loadChapterAtIndex:_idx];
+    } else {
+        UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"已经是第一章" message:nil delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
+        [a show]; [a release];
+    }
+}
 - (void)nextPage
 {
     if ([_pageMode isEqualToString:@"scroll"]) return;

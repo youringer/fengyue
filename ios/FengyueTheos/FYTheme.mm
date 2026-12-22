@@ -20,7 +20,7 @@ static NSString *kReadThemeKey = @"fy_read_theme_v1";
     [[NSUserDefaults standardUserDefaults] synchronize];
 }
 
-+ (NSInteger)fontSize { return [[NSUserDefaults standardUserDefaults] integerForKey:kFontSizeKey] ?: 18; }
++ (NSInteger)fontSize { return [[NSUserDefaults standardUserDefaults] integerForKey:kFontSizeKey] ?: 20; }
 + (void)setFontSize:(NSInteger)s { [[NSUserDefaults standardUserDefaults] setInteger:MAX(12, MIN(40,s)) forKey:kFontSizeKey]; [[NSUserDefaults standardUserDefaults] synchronize]; }
 + (CGFloat)lineSpacing { return [[NSUserDefaults standardUserDefaults] floatForKey:kLineKey] ?: 1.7; }
 + (void)setLineSpacing:(CGFloat)s { [[NSUserDefaults standardUserDefaults] setFloat:MAX(1.2, MIN(3.0,s)) forKey:kLineKey]; [[NSUserDefaults standardUserDefaults] synchronize]; }
@@ -183,11 +183,12 @@ static NSString *kReadThemeKey = @"fy_read_theme_v1";
 // 书城顶部 Masthead 背景（纯色 + 分隔线，v0.2.1 已验证的简单绘制）
 + (UIImage *)mastheadImage
 {
-    CGRect r = CGRectMake(0, 0, 320, 96);
+    CGFloat w = [[UIScreen mainScreen] bounds].size.width;
+    CGRect r = CGRectMake(0, 0, w, 96);
     UIGraphicsBeginImageContext(r.size);
     if ([self powerSaveEnabled]) {
         [[UIColor whiteColor] setFill]; UIRectFill(r);
-        [[UIColor blackColor] setFill]; UIRectFill(CGRectMake(0, 95, 320, 1));
+        [[UIColor blackColor] setFill]; UIRectFill(CGRectMake(0, 95, w, 1));
     } else {
         [[self accent] setFill]; UIRectFill(r);
     }

@@ -81,6 +81,17 @@ static NSString *FYGridStr(id v, NSString *def) { return [v isKindOfClass:[NSStr
         [self release];
     }];
 }
+- (void)layoutSubviews
+{
+    [super layoutSubviews];
+    CGFloat w = self.bounds.size.width;
+    if (w < 10) return;
+    CGFloat cw = w - 16;
+    CGFloat ch = cw * 4.0 / 3.0;
+    _cover.frame = CGRectMake(8, 8, cw, ch);
+    _nameL.frame = CGRectMake(8, ch + 12, cw, 18);
+    _scoreL.frame = CGRectMake(8, ch + 30, cw, 15);
+}
 - (void)tapped
 {
     FYGridCell *cell = (FYGridCell *)self.owner;
@@ -103,18 +114,34 @@ static NSString *FYGridStr(id v, NSString *def) { return [v isKindOfClass:[NSStr
     self = [super initWithStyle:style reuseIdentifier:rid];
     if (self) {
         self.backgroundColor = [FYTheme canvas];
+        self.autoresizingMask = UIViewAutoresizingFlexibleWidth;
         CGFloat gap = 8, margin = 8;
-        CGFloat w = (320 - margin * 2 - gap) / 2.0;
+        CGFloat vw = [[UIScreen mainScreen] bounds].size.width;
+        CGFloat w = (vw - margin * 2 - gap) / 2.0;
         CGFloat ch = (w - 16) * 4.0 / 3.0;
         CGFloat cellH = 8 + ch + 12 + 18 + 4 + 15 + 8;
         _left = [[FYGridSlot alloc] initWithFrame:CGRectMake(margin, 6, w, cellH)];
         _right = [[FYGridSlot alloc] initWithFrame:CGRectMake(margin + w + gap, 6, w, cellH)];
+        _left.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+        _right.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleWidth;
         _left.owner = self;
         _right.owner = self;
         [self.contentView addSubview:_left];
         [self.contentView addSubview:_right];
     }
     return self;
+}
+- (void)layoutSubviews
+{
+    [super layoutSubviews];
+    CGFloat vw = self.contentView.bounds.size.width;
+    if (vw < 10) return;
+    CGFloat gap = 8, margin = 8;
+    CGFloat w = (vw - margin * 2 - gap) / 2.0;
+    CGFloat ch = (w - 16) * 4.0 / 3.0;
+    CGFloat cellH = 8 + ch + 12 + 18 + 4 + 15 + 8;
+    _left.frame = CGRectMake(margin, 6, w, cellH);
+    _right.frame = CGRectMake(margin + w + gap, 6, w, cellH);
 }
 - (void)setLeft:(NSDictionary *)left right:(NSDictionary *)right
 {
