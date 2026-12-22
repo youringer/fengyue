@@ -1615,8 +1615,10 @@ def drama_detail(sid, user='', pc=False):
     ep_links = []
     for i, e in enumerate(eps[:200]):
         vid = str(e.get('vid') or '')
-        label = str(e.get('title') or f'第{i + 1}集')
-        ep_links.append(f'<a href="javascript:;" onclick="playDrama(\'{html.escape(vid)}\',this)" class="ep-btn">{html.escape(label)}</a>')
+        # 上游 title 字段是整段简介（每集都一样），用 vid_index 作集号
+        idx = e.get('vid_index') or (i + 1)
+        label = f'第{idx}集'
+        ep_links.append(f'<a href="javascript:;" onclick="playDrama(\'{html.escape(vid)}\',this)" class="ep-btn">{label}</a>')
     ep_html = ''.join(ep_links) or '<div class="empty">暂无选集</div>'
     script = ('<script>function playDrama(vid,el){var v=document.getElementById(\'dramaVideo\');'
               'if(!v)return;v.src=\'/src/\'+vid+\'.mp4\';v.play();'
