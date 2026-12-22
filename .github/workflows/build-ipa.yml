@@ -63,6 +63,9 @@ jobs:
           git clone --depth 1 https://github.com/theos/sdks.git /tmp/theos-sdks
           cp -r /tmp/theos-sdks/iPhoneOS9.3.sdk /tmp/
           test -d /tmp/iPhoneOS9.3.sdk/System/Library/Frameworks/UIKit.framework || { echo "iOS9.3 SDK missing"; exit 1; }
+          # 老 SDK 缺 liblaunch.tbd，用 libcache.tbd 补一份（否则链接报 liblaunch.dylib not found）
+          cp /tmp/iPhoneOS9.3.sdk/usr/lib/system/libcache.tbd /tmp/iPhoneOS9.3.sdk/usr/lib/liblaunch.tbd 2>/dev/null || true
+          sed -i '' 's|/usr/lib/system/libcache.dylib|/usr/lib/system/liblaunch.dylib|g' /tmp/iPhoneOS9.3.sdk/usr/lib/liblaunch.tbd 2>/dev/null || true
           echo "iOS9.3 SDK ready"
 
       - name: Compile and Link with clang++
