@@ -1,0 +1,243 @@
+#import "FYAudioPlayerVC.h"
+#import <QuartzCore/QuartzCore.h>
+#import "FYNetwork.h"
+#import "FYTheme.h"
+#import "FYOfflineStore.h"
+
+@implementation FYAudioPlayerVC
+{
+    NSString *_bid;
+    NSString *_iid;
+    NSString *_tone;
+    MPMoviePlayerController *_player;
+    NSArray *_chapters;          // 目录（iid/title）
+    NSInteger _idx;
+    UILabel *_titleL, *_chapterL, *_rateL, *_sleepL;
+    UIButton *_playB;
+    UIProgressView *_progress;
+    NSTimer *_timer, *_sleepTimer;
+    NSInteger _sleepSec;
+    float _rate;
+}
+
+- (id)initWithBookId:(NSString *)bid chapter:(NSString *)iid tone:(NSString *)toneId
+{
+    self = [super init];
+    if (self) {
+        _bid = [bid copy];
+        _iid = [iid copy];
+        _tone = [toneId copy];
+        _rate = 1.0;
+        self.title = @"听书";
+    }
+    return self;
+}
+
+- (void)viewDidLoad
+{
+    [super viewDidLoad];
+    self.view.backgroundColor = [FYTheme canvas];
+    CGFloat vw = self.view.bounds.size.width;
+
+    // 内嵌播放器（隐藏视频画面，只出声）
+    _player = [[MPMoviePlayerController alloc] initWithContentURL:nil];
+    _player.controlStyle = MPMovieControlStyleNone;
+    _player.movieSourceType = MPMovieSourceTypeStreaming;
+    _player.shouldAutoplay = YES;
+    _player.view.frame = CGRectMake(0, 0, 1, 1);   // 极小的隐藏视图
+    _player.view.alpha = 0.01;
+    [self.view addSubview:_player.view];
+
+    // 章节标题
+    _titleL = [[UILabel alloc] initWithFrame:CGRectMake(14, 20, vw - 28, 24)];
+    _titleL.font = [UIFont boldSystemFontOfSize:16];
+    _titleL.textColor = [FYTheme ink];
+    _titleL.backgroundColor = [UIColor clearColor];
+    _titleL.textAlignment = NSTextAlignmentCenter;
+    [self.view addSubview:_titleL];
+    _chapterL = [[UILabel alloc] initWithFrame:CGRectMake(14, 48, vw - 28, 22)];
+    _chapterL.font = [UIFont systemFontOfSize:13];
+    _chapterL.textColor = [FYTheme inkSub];
+    _chapterL.backgroundColor = [UIColor clearColor];
+    _chapterL.textAlignment = NSTextAlignmentCenter;
+    [self.view addSubview:_chapterL];
+
+    // 大播放/暂停按钮
+    _playB = [UIButton buttonWithType:UIButtonTypeRoundedRect];
+    _playB.frame = CGRectMake(vw/2 - 60, 100, 120, 48);
+    [_playB setTitle:@"▶ 播放" forState:UIControlStateNormal];
+    [_playB.titleLabel setFont:[UIFont systemFontOfSize:18]];
+    [_playB addTarget:self action:@selector(togglePlay) forControlEvents:UIControlEventTouchUpInside];
+    [self.view addSubview:_playB];
+
+    // 上一章 / 下一章
+    UIButton *prev = [UIButton buttonWithType:UIButtonTypeRoundedRect];
+    prev.frame = CGRectMake(20, 100, 84, 48);
+    [prev setTitle:@"‹ 上一章" forState:UIControlStateNormal];
+    [prev.titleLabel setFont:[UIFont systemFontOfSize:14]];
+    [prev addTarget:self action:@selector(prevChapter) forControlEvents:UIControlEventTouchUpInside];
+    [self.view addSubview:prev];
+    UIButton *next = [UIButton buttonWithType:UIButtonTypeRoundedRect];
+    next.frame = CGRectMake(vw - 104, 100, 84, 48);
+    [next setTitle:@"下一章 ›" forState:UIControlStateNormal];
+    [next.titleLabel setFont:[UIFont systemFontOfSize:14]];
+    [next addTarget:self action:@selector(nextChapter) forControlEvents:UIControlEventTouchUpInside];
+    [self.view addSubview:next];
+
+    // 进度条
+    _progress = [[UIProgressView alloc] initWithProgressViewStyle:UIProgressViewStyleDefault];
+    _progress.frame = CGRectMake(20, 168, vw - 40, 8);
+    [self.view addSubview:_progress];
+
+    // 倍速 / 定时 / 音色
+    NSArray *labels = [NSArray arrayWithObjects:@"倍速", @"定时关闭", @"音色", nil];
+    for (int i = 0; i < 3; i++) {
+        UIButton *b = [UIButton buttonWithType:UIButtonTypeRoundedRect];
+        CGFloat bw = (vw - 60) / 3;
+        b.frame = CGRectMake(20 + i * (bw + 10), 190, bw, 42);
+        [b setTitle:[labels objectAtIndex:i] forState:UIControlStateNormal];
+        [b.titleLabel setFont:[UIFont systemFontOfSize:14]];
+        b.tag = 200 + i;
+        [b addTarget:self action:@selector(action:) forControlEvents:UIControlEventTouchUpInside];
+        [self.view addSubview:b];
+    }
+    _rateL = [[UILabel alloc] initWithFrame:CGRectMake(20, 240, (vw - 60)/3, 20)];
+    _rateL.font = [UIFont systemFontOfSize:12];
+    _rateL.textColor = [FYTheme inkSub];
+    _rateL.textAlignment = NSTextAlignmentCenter;
+    _rateL.backgroundColor = [UIColor clearColor];
+    _rateL.text = @"1.0x";
+    [self.view addSubview:_rateL];
+    _sleepL = [[UILabel alloc] initWithFrame:CGRectMake(20 + (vw - 60)/3 + 10, 240, (vw - 60)/3, 20)];
+    _sleepL.font = [UIFont systemFontOfSize:12];
+    _sleepL.textColor = [FYTheme inkSub];
+    _sleepL.textAlignment = NSTextAlignmentCenter;
+    _sleepL.backgroundColor = [UIColor clearColor];
+    [self.view addSubview:_sleepL];
+
+    // 拉目录（用于上下章）
+    [FYNetwork getData:[NSString stringWithFormat:@"/api/v1/books/%@/directory", _bid]
+                params:nil success:^(id d) {
+        NSArray *items = [FYNetwork extractDirectoryItems:d];
+        [_chapters release]; _chapters = [items copy];
+        _idx = 0;
+        for (int i = 0; i < (int)_chapters.count; i++) {
+            if ([[[_chapters objectAtIndex:i] objectForKey:@"item_id"] isEqual:_iid]) { _idx = i; break; }
+        }
+        [self updateLabels];
+    } failure:^(NSError *e) { }];
+    [self updateLabels];
+    [self playCurrent];
+    _timer = [NSTimer scheduledTimerWithTimeInterval:1 target:self selector:@selector(tick:) userInfo:nil repeats:YES];
+}
+
+- (void)updateLabels
+{
+    NSDictionary *info = [FYOfflineStore favoriteInfo:_bid];
+    _titleL.text = [info objectForKey:@"name"] ?: [FYOfflineStore titleOfBook:_bid] ?: @"听书";
+    NSDictionary *ch = _idx < (NSInteger)_chapters.count ? [_chapters objectAtIndex:_idx] : nil;
+    _chapterL.text = [ch objectForKey:@"title"] ?: @"正在加载目录…";
+    if (!_iid.length && ch) {
+        [_iid release]; _iid = [[ch objectForKey:@"item_id"] copy];
+    }
+}
+
+- (void)playCurrent
+{
+    if (!_iid.length) return;
+    [FYNetwork audioForBook:_bid chapter:_iid tone:_tone ?: @"4" success:^(NSDictionary *audio) {
+        NSString *url = [audio objectForKey:@"url"];
+        if (!url.length) return;
+        NSURL *u = [NSURL URLWithString:url];
+        if (!u) return;
+        [_player setContentURL:u];
+        [_player setCurrentPlaybackTime:0];
+        [_player play];
+        [_player setPlaybackRate:_rate];
+        [_playB setTitle:@"⏸ 暂停" forState:UIControlStateNormal];
+    } failure:^(NSError *e) {
+        [_playB setTitle:@"▶ 重试" forState:UIControlStateNormal];
+    }];
+}
+
+- (void)togglePlay
+{
+    if ([_player playbackState] == MPMoviePlaybackStatePlaying) {
+        [_player pause];
+        [_playB setTitle:@"▶ 播放" forState:UIControlStateNormal];
+    } else {
+        [_player play];
+        [_player setPlaybackRate:_rate];
+        [_playB setTitle:@"⏸ 暂停" forState:UIControlStateNormal];
+    }
+}
+- (void)prevChapter
+{
+    if (_idx > 0) { _idx--; [self updateLabels]; [_iid release]; _iid = [[[_chapters objectAtIndex:_idx] objectForKey:@"item_id"] copy]; [self playCurrent]; }
+}
+- (void)nextChapter
+{
+    if (_idx + 1 < (NSInteger)_chapters.count) { _idx++; [self updateLabels]; [_iid release]; _iid = [[[_chapters objectAtIndex:_idx] objectForKey:@"item_id"] copy]; [self playCurrent]; }
+}
+- (void)action:(UIButton *)b
+{
+    NSInteger k = b.tag - 200;
+    if (k == 0) {
+        UIActionSheet *s = [[UIActionSheet alloc] initWithTitle:@"播放倍速" delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
+                                       otherButtonTitles:@"0.75x", @"1.0x", @"1.25x", @"1.5x", @"2.0x", nil];
+        s.tag = 1; [s showInView:self.view]; [s release];
+    } else if (k == 1) {
+        UIActionSheet *s = [[UIActionSheet alloc] initWithTitle:@"定时关闭" delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
+                                       otherButtonTitles:@"15 分钟", @"30 分钟", @"60 分钟", @"关闭定时", nil];
+        s.tag = 2; [s showInView:self.view]; [s release];
+    } else {
+        [self.navigationController popViewControllerAnimated:YES];  // 返回音色选择页
+    }
+}
+- (void)actionSheet:(UIActionSheet *)s clickedButtonAtIndex:(NSInteger)b
+{
+    if (s.tag == 1 && b < 5) {
+        NSArray *rates = [NSArray arrayWithObjects:[NSNumber numberWithFloat:.75], [NSNumber numberWithFloat:1.0],
+                          [NSNumber numberWithFloat:1.25], [NSNumber numberWithFloat:1.5], [NSNumber numberWithFloat:2.0], nil];
+        _rate = [[rates objectAtIndex:b] floatValue];
+        _rateL.text = [NSString stringWithFormat:@"%.2fx", _rate];
+        [_player setPlaybackRate:_rate];
+    } else if (s.tag == 2) {
+        [_sleepTimer invalidate]; _sleepTimer = nil; _sleepSec = 0;
+        if (b < 3) {
+            _sleepSec = (b == 0 ? 15 : (b == 1 ? 30 : 60)) * 60;
+            _sleepTimer = [NSTimer scheduledTimerWithTimeInterval:1 target:self selector:@selector(sleepTick:) userInfo:nil repeats:YES];
+        }
+        _sleepL.text = _sleepSec > 0 ? [NSString stringWithFormat:@"%ld分", (long)(_sleepSec/60)] : @"关闭";
+    }
+}
+- (void)sleepTick:(NSTimer *)t
+{
+    _sleepSec--;
+    if (_sleepSec <= 0) {
+        [_sleepTimer invalidate]; _sleepTimer = nil;
+        [_player stop];
+        [_playB setTitle:@"▶ 播放" forState:UIControlStateNormal];
+        _sleepL.text = @"已停止";
+        UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"定时已到" message:@"听书已停止" delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
+        [a show]; [a release];
+    } else {
+        _sleepL.text = [NSString stringWithFormat:@"%ld分", (long)(_sleepSec/60 + 1)];
+    }
+}
+- (void)tick:(NSTimer *)t
+{
+    if ([_player playbackState] == MPMoviePlaybackStatePlaying && _player.duration > 0) {
+        [_progress setProgress:(_player.currentPlaybackTime / _player.duration) animated:NO];
+    }
+}
+- (void)dealloc
+{
+    [_timer invalidate]; [_sleepTimer invalidate];
+    [_player stop]; [_player release];
+    [_bid release]; [_iid release]; [_tone release]; [_chapters release];
+    [_titleL release]; [_chapterL release]; [_rateL release]; [_sleepL release]; [_progress release];
+    [super dealloc];
+}
+- (void)viewWillDisappear:(BOOL)a { [super viewWillDisappear:a]; [_player pause]; }
+@end

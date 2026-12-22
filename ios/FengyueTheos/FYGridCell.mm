@@ -51,6 +51,10 @@ static NSString *FYGridStr(id v, NSString *def) { return [v isKindOfClass:[NSStr
         UITapGestureRecognizer *tap = [[[UITapGestureRecognizer alloc] initWithTarget:self
                                           action:@selector(tapped)] autorelease];
         [self addGestureRecognizer:tap];
+        UILongPressGestureRecognizer *lp = [[[UILongPressGestureRecognizer alloc] initWithTarget:self
+                                          action:@selector(longPressed:)] autorelease];
+        lp.minimumPressDuration = 0.6;
+        [self addGestureRecognizer:lp];
         self.userInteractionEnabled = YES;
     }
     return self;
@@ -96,6 +100,13 @@ static NSString *FYGridStr(id v, NSString *def) { return [v isKindOfClass:[NSStr
 {
     FYGridCell *cell = (FYGridCell *)self.owner;
     if (cell.delegate) [cell.delegate gridCell:cell didTapSlot:_slot];
+}
+- (void)longPressed:(UILongPressGestureRecognizer *)g
+{
+    if (g.state != UIGestureRecognizerStateBegan) return;
+    FYGridCell *cell = (FYGridCell *)self.owner;
+    if (cell.delegate && [cell.delegate respondsToSelector:@selector(gridCell:didLongPressSlot:)])
+        [cell.delegate gridCell:cell didLongPressSlot:_slot];
 }
 - (void)dealloc
 {

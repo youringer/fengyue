@@ -7,6 +7,9 @@
 @protocol FYGridCellDelegate <NSObject>
 // slotIndex: 0=左, 1=右（VC 自己换算成全局书籍索引）
 - (void)gridCell:(FYGridCell *)cell didTapSlot:(NSInteger)slotIndex;
+@optional
+// 长按二级菜单：加入书架 / 缓存 / 听书 / 分享
+- (void)gridCell:(FYGridCell *)cell didLongPressSlot:(NSInteger)slotIndex;
 @end
 
 @interface FYGridCell : UITableViewCell

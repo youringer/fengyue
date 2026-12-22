@@ -8,6 +8,7 @@
 #import "FYOfflineStore.h"
 #import "FYReaderVC.h"
 #import "FYDramaVC.h"
+#import "FYAudioPlayerVC.h"
 #import "FYTheme.h"
 #import "FYBookCell.h"
 #import "FYGridCell.h"
@@ -29,6 +30,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     NSArray *_cats;
     NSInteger _selCat;
     BOOL _loaded;
+    NSDictionary *_menuBook;   // 二级菜单当前书
 }
 - (id)init
 {
@@ -246,6 +248,61 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     if (!ip) return;
     NSInteger gi = (ip.row - 1) * 2 + slotIndex;
     if (gi >= 0 && gi < (NSInteger)_books.count) [self openBook:[_books objectAtIndex:gi]];
+}
+// 书籍二级菜单（长按封面）：加入书架 / 缓存 / 听书 / 分享 / 查看详情
+- (void)gridCell:(FYGridCell *)cell didLongPressSlot:(NSInteger)slotIndex
+{
+    NSIndexPath *ip = [self.tableView indexPathForCell:cell];
+    if (!ip) return;
+    NSInteger gi = (ip.row - 1) * 2 + slotIndex;
+    if (gi < 0 || gi >= (NSInteger)_books.count) return;
+    NSDictionary *b = [_books objectAtIndex:gi];
+    _menuBook = [b retain];
+    UIActionSheet *s = [[UIActionSheet alloc] initWithTitle:[b objectForKey:@"book_name"] ?: @"书籍操作"
+                                        delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
+                                        otherButtonTitles:@"📚 加入书架", @"⬇ 缓存全书", @"♪ 听书", @"↗ 分享", @"查看详情", nil];
+    s.tag = 10;
+    [s showInView:self.view];
+    [s release];
+}
+- (void)didLongPressAtBook:(NSDictionary *)b
+{
+    _menuBook = [b retain];
+    UIActionSheet *s = [[UIActionSheet alloc] initWithTitle:[b objectForKey:@"book_name"] ?: @"书籍操作"
+                                        delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
+                                        otherButtonTitles:@"📚 加入书架", @"⬇ 缓存全书", @"♪ 听书", @"↗ 分享", @"查看详情", nil];
+    s.tag = 10;
+    [s showInView:self.view];
+    [s release];
+}
+- (void)actionSheet:(UIActionSheet *)s clickedButtonAtIndex:(NSInteger)b
+{
+    if (s.tag != 10 || !_menuBook) return;
+    NSString *bid = [NSString stringWithFormat:@"%@", [_menuBook objectForKey:@"book_id"] ?: @""];
+    NSString *name = [_menuBook objectForKey:@"book_name"] ?: @"未知";
+    if (b == 0) {
+        // 加入书架（本地 + 云端）
+        [FYOfflineStore addFavorite:bid info:_menuBook];
+        NSString *u = [FYOfflineStore userName];
+        if (u.length) [FYNetwork uploadSync:u shelf:[FYOfflineStore favoritesForCloud] progress:[FYOfflineStore allProgressForSync] success:^{} failure:^(NSError *e) {}];
+        UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"已加入书架" message:name delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
+        [a show]; [a release];
+    } else if (b == 1) {
+        // 进详情页缓存（缓存逻辑在 FYReaderVC）
+        FYBookDetailVC *d = [[FYBookDetailVC alloc] initWithBookId:bid name:name info:_menuBook];
+        [self.navigationController pushViewController:d animated:YES];
+        [d release];
+    } else if (b == 2) {
+        FYToneVC *t = [[FYToneVC alloc] initWithBookId:bid chapter:@""];
+        [self.navigationController pushViewController:t animated:YES];
+        [t release];
+    } else if (b == 3) {
+        UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"分享书籍" message:[NSString stringWithFormat:@"%@/book/%@", [FYNetwork baseURL], bid] delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
+        [a show]; [a release];
+    } else if (b == 4) {
+        [self openBook:_menuBook];
+    }
+    [_menuBook release]; _menuBook = nil;
 }
 - (void)openBook:(NSDictionary *)b
 {
@@ -1340,15 +1397,10 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     [FYOfflineStore setToneId:tid];
     [tv reloadData];
     if (!_iid.length) return;
-    // 拉音频直链并播放
-    [FYNetwork audioForBook:_bid chapter:_iid tone:tid success:^(NSDictionary *audio) {
-        NSString *url = [audio objectForKey:@"url"];
-        if (!url.length) return;
-        NSURL *u = [NSURL URLWithString:url];
-        if (!u) return;
-        // 用 MobileSafari 播放（iOS6 兼容性最好）
-        [[UIApplication sharedApplication] openURL:u];
-    } failure:^(NSError *e) { }];
+    // 进内嵌播放器：倍速 / 上下章 / 定时真正停止（不再跳 Safari）
+    FYAudioPlayerVC *p = [[FYAudioPlayerVC alloc] initWithBookId:_bid chapter:_iid tone:tid];
+    [self.navigationController pushViewController:p animated:YES];
+    [p release];
 }
 
 - (void)sleepTick:(NSTimer *)t
