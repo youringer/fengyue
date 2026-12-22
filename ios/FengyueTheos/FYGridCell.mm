@@ -65,7 +65,7 @@ static NSString *FYGridStr(id v, NSString *def) { return [v isKindOfClass:[NSStr
     NSString *nm = FYGridStr([b objectForKey:@"book_name"], @"未知");
     NSString *score = FYGridStr([b objectForKey:@"score"], @"");
     _nameL.text = nm;
-    _scoreL.text = score.length ? [NSString stringWithFormat:@"★ %@分", score] : @"";
+    _scoreL.text = score.length ? [NSString stringWithFormat:@"评分 %@分", score] : @"";
     UIImage *ph = [FYTheme coverImageForName:nm index:s size:_cover.frame.size];
     _cover.image = ph;
     NSString *url = [FYNetwork coverURLFromBook:b];

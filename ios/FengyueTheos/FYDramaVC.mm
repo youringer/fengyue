@@ -75,10 +75,16 @@
     // 顶部透明栏
     UIButton *back = [UIButton buttonWithType:UIButtonTypeCustom];
     back.frame = CGRectMake(12, 22, 80, 34);
-    [back setTitle:@"‹ 书城" forState:UIControlStateNormal];
+    [back setTitle:@"‹ 返回" forState:UIControlStateNormal];
     back.titleLabel.font = [UIFont systemFontOfSize:15];
     [back addTarget:self action:@selector(goBack) forControlEvents:UIControlEventTouchUpInside];
     [self.view addSubview:back];
+    UIButton *close = [UIButton buttonWithType:UIButtonTypeCustom];
+    close.frame = CGRectMake(vw - 52, 22, 40, 34);
+    [close setTitle:@"X" forState:UIControlStateNormal];
+    close.titleLabel.font = [UIFont systemFontOfSize:19];
+    [close addTarget:self action:@selector(goBack) forControlEvents:UIControlEventTouchUpInside];
+    [self.view addSubview:close];
     UILabel *top = [[[UILabel alloc] initWithFrame:CGRectMake(vw/2 - 50, 24, 100, 30)] autorelease];
     top.text = @"推荐";
     top.textColor = [UIColor whiteColor];
@@ -106,7 +112,7 @@
     [self.view addSubview:_metaL];
 
     // 右侧操作栏
-    NSArray *titles = [NSArray arrayWithObjects:@"♥\n点赞", @"☆\n收藏", @"↗\n分享", @"≡\n选集", nil];
+    NSArray *titles = [NSArray arrayWithObjects:@"赞\n点赞", @"藏\n收藏", @"享\n分享", @"集\n选集", nil];
     for (int i = 0; i < 4; i++) {
         UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
         b.frame = CGRectMake(vw - 58, vh - 230 + i * 54, 48, 50);
@@ -169,7 +175,7 @@
     _descL.text = [d objectForKey:@"desc"] ?: @"";
     NSMutableArray *meta = [NSMutableArray array];
     NSString *score = [d objectForKey:@"score"] ?: @"";
-    if (score.length) [meta addObject:[NSString stringWithFormat:@"★%@", score]];
+    if (score.length) [meta addObject:[NSString stringWithFormat:@"%@分", score]];
     id eps = [d objectForKey:@"episodes"];
     if (eps) [meta addObject:[NSString stringWithFormat:@"%@集", eps]];
     _metaL.text = [meta componentsJoinedByString:@" · "];

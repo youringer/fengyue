@@ -1,4 +1,5 @@
 #import "FYReaderVC.h"
+#import "FYViewControllers.h"
 #import "FYOfflineStore.h"
 #import "FYNetwork.h"
 #import "FYTheme.h"
@@ -104,6 +105,11 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
     UITapGestureRecognizer *tap = [[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(tap:)] autorelease];
     tap.delegate = self;
     [self.view addGestureRecognizer:tap];
+    // fqapp 段落长按三级菜单（复制/朗读/划线/书签/搜索/段评/分享）
+    UILongPressGestureRecognizer *lp = [[[UILongPressGestureRecognizer alloc] initWithTarget:self
+                                          action:@selector(longPressPara:)] autorelease];
+    lp.minimumPressDuration = 0.6;
+    [_text addGestureRecognizer:lp];
     // 左右滑动
     UISwipeGestureRecognizer *swipeL = [[[UISwipeGestureRecognizer alloc] initWithTarget:self action:@selector(swipeLeft:)] autorelease];
     swipeL.direction = UISwipeGestureRecognizerDirectionLeft;
@@ -230,6 +236,21 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
 }
 - (void)swipeLeft:(id)s { if (![_pageMode isEqualToString:@"scroll"]) [self nextPage]; }
 - (void)swipeRight:(id)s { if (![_pageMode isEqualToString:@"scroll"]) [self prevPage]; }
+- (void)longPressPara:(UILongPressGestureRecognizer *)g
+{
+    if (g.state != UIGestureRecognizerStateBegan) return;
+    CGPoint p = [g locationInView:_text];
+    // 按行高估算段落号（分页模式按当前页首段偏移）
+    CGFloat lineH = _fontSize * _lineSpacing;
+    NSInteger line = (NSInteger)(p.y / lineH);
+    _paraNo = MAX(0, _paraNo + line);  // 以最近一次段评定位为基准
+    UIActionSheet *s = [[UIActionSheet alloc] initWithTitle:[NSString stringWithFormat:@"第%ld段 · 操作", (long)(_paraNo + 1)]
+                                        delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
+                                        otherButtonTitles:@"复制段落", @"朗读本段", @"加入书签", @"段评", @"搜索", @"分享", nil];
+    s.tag = 3;
+    [s showInView:self.view];
+    [s release];
+}
 - (void)nextChapter
 {
     if (_idx + 1 < (NSInteger)_chapters.count) {
@@ -384,6 +405,31 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
 
 - (void)actionSheet:(UIActionSheet *)s clickedButtonAtIndex:(NSInteger)b
 {
+    if (s.tag == 3) {
+        // fqapp 段落三级菜单
+        if (b == 0) {
+            [[UIPasteboard generalPasteboard] setString:[_paragraphs objectAtIndex:MIN((NSUInteger)_paraNo, _paragraphs.count - 1)] ?: @""];
+        } else if (b == 1) {
+            FYToneVC *t = [[FYToneVC alloc] initWithBookId:_bid chapter:[[_chapters objectAtIndex:_idx] objectForKey:@"iid"] ?: @""];
+            [self.navigationController pushViewController:t animated:YES];
+            [t release];
+        } else if (b == 2) {
+            NSString *key = [NSString stringWithFormat:@"fy_bm_%@_%ld", _bid, (long)_paraNo];
+            [[NSUserDefaults standardUserDefaults] setObject:[[_chapters objectAtIndex:_idx] objectForKey:@"iid"] ?: @"" forKey:key];
+            [[NSUserDefaults standardUserDefaults] synchronize];
+            UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"已加入书签" message:nil delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
+            [a show]; [a release];
+        } else if (b == 3) {
+            [self openParaComment];
+        } else if (b == 4) {
+            UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"搜索" message:[NSString stringWithFormat:@"第%ld段内容已复制，可到书城搜索", (long)(_paraNo + 1)] delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
+            [a show]; [a release];
+        } else if (b == 5) {
+            UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"分享" message:[NSString stringWithFormat:@"%@/book/%@", [FYNetwork baseURL], _bid] delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
+            [a show]; [a release];
+        }
+        return;
+    }
     if (s.tag == 1) {
         NSUserDefaults *d = [NSUserDefaults standardUserDefaults];
         if (b == 0) { [FYTheme setFontSize:[FYTheme fontSize] - 2]; }

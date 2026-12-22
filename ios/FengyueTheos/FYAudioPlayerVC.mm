@@ -65,7 +65,7 @@
     // 大播放/暂停按钮
     _playB = [UIButton buttonWithType:UIButtonTypeRoundedRect];
     _playB.frame = CGRectMake(vw/2 - 60, 100, 120, 48);
-    [_playB setTitle:@"▶ 播放" forState:UIControlStateNormal];
+    [_playB setTitle:@"播放" forState:UIControlStateNormal];
     [_playB.titleLabel setFont:[UIFont systemFontOfSize:18]];
     [_playB addTarget:self action:@selector(togglePlay) forControlEvents:UIControlEventTouchUpInside];
     [self.view addSubview:_playB];
@@ -73,13 +73,13 @@
     // 上一章 / 下一章
     UIButton *prev = [UIButton buttonWithType:UIButtonTypeRoundedRect];
     prev.frame = CGRectMake(20, 100, 84, 48);
-    [prev setTitle:@"‹ 上一章" forState:UIControlStateNormal];
+    [prev setTitle:@"上一章" forState:UIControlStateNormal];
     [prev.titleLabel setFont:[UIFont systemFontOfSize:14]];
     [prev addTarget:self action:@selector(prevChapter) forControlEvents:UIControlEventTouchUpInside];
     [self.view addSubview:prev];
     UIButton *next = [UIButton buttonWithType:UIButtonTypeRoundedRect];
     next.frame = CGRectMake(vw - 104, 100, 84, 48);
-    [next setTitle:@"下一章 ›" forState:UIControlStateNormal];
+    [next setTitle:@"下一章" forState:UIControlStateNormal];
     [next.titleLabel setFont:[UIFont systemFontOfSize:14]];
     [next addTarget:self action:@selector(nextChapter) forControlEvents:UIControlEventTouchUpInside];
     [self.view addSubview:next];
@@ -154,9 +154,9 @@
         [_player setCurrentPlaybackTime:0];
         [_player play];
         [_player setPlaybackRate:_rate];
-        [_playB setTitle:@"⏸ 暂停" forState:UIControlStateNormal];
+        [_playB setTitle:@"暂停" forState:UIControlStateNormal];
     } failure:^(NSError *e) {
-        [_playB setTitle:@"▶ 重试" forState:UIControlStateNormal];
+        [_playB setTitle:@"重试" forState:UIControlStateNormal];
     }];
 }
 
@@ -164,11 +164,11 @@
 {
     if ([_player playbackState] == MPMoviePlaybackStatePlaying) {
         [_player pause];
-        [_playB setTitle:@"▶ 播放" forState:UIControlStateNormal];
+        [_playB setTitle:@"播放" forState:UIControlStateNormal];
     } else {
         [_player play];
         [_player setPlaybackRate:_rate];
-        [_playB setTitle:@"⏸ 暂停" forState:UIControlStateNormal];
+        [_playB setTitle:@"暂停" forState:UIControlStateNormal];
     }
 }
 - (void)prevChapter
@@ -217,7 +217,7 @@
     if (_sleepSec <= 0) {
         [_sleepTimer invalidate]; _sleepTimer = nil;
         [_player stop];
-        [_playB setTitle:@"▶ 播放" forState:UIControlStateNormal];
+        [_playB setTitle:@"播放" forState:UIControlStateNormal];
         _sleepL.text = @"已停止";
         UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"定时已到" message:@"听书已停止" delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
         [a show]; [a release];

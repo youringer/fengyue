@@ -370,10 +370,22 @@ ul.list li a.bookrow .ttl,ul.list li a.bookrow .meta{display:block;}
 .pc-btn.sel{background:#EF5038;color:#fff;border-color:#EF5038;}
 .empty{text-align:center;color:#A08E80;padding:50px 0;font-size:14px;}
 /* 文章/阅读页 */
-.art{background:#FFFFFF;border:1px solid #E7E2D8;border-radius:12px;padding:16px;}
-.art h2{font-size:19px;margin:0 0 6px 0;color:#262522;line-height:1.35;}
-.art .body{font-size:17px;line-height:1.9;color:#3a2d24;word-break:break-all;}
+.art{background:#FFFFFF;border:1px solid #E7E2D8;border-radius:12px;padding:14px 10px;}
+.art h2{font-size:20px;margin:0 0 8px 0;color:#262522;line-height:1.35;}
+.art .body{font-size:19px;line-height:1.85;color:#3a2d24;word-break:break-all;}
 .art .body p{margin:0 0 1em 0;text-indent:2em;}
+.pc-art .body{font-size:19px;line-height:1.9;color:#3a2d24;word-break:break-all;}
+.bk-intro{background:#FBF8F2;border-left:3px solid #EF5038;padding:9px 10px;margin:8px 0;font-size:12px;
+ color:#7A6A5C;line-height:1.6;border-radius:4px;}
+.jump-item{display:block;padding:9px 12px;border-bottom:1px solid #F0EDE7;color:#3A332A;font-size:13px;text-decoration:none;}
+.jump-item:active{background:#FAF2EC;}
+.fmore{position:absolute;right:8px;top:8px;width:28px;height:28px;line-height:26px;text-align:center;
+ background:rgba(255,255,255,.88);border:1px solid #E7E2D8;border-radius:50%;color:#8A6A52;font-size:18px;font-weight:bold;z-index:3;}
+.bkmenu-mask{position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,.45);z-index:140;display:none;}
+.bkmenu{position:fixed;left:50%;margin-left:-130px;bottom:0;width:260px;background:#fff;border-radius:12px 12px 0 0;z-index:150;display:none;color:#262522;}
+.bkmenu h3{margin:0;padding:14px;font-size:15px;border-bottom:1px solid #F0EDE7;text-align:center;}
+.bkmenu a{display:block;padding:13px 16px;font-size:15px;color:#3A332A;border-bottom:1px solid #F0EDE7;text-decoration:none;text-align:center;}
+.bkmenu a:active{background:#FAF2EC;}
 /* 通用按钮 */
 .nav{display:block;background:#EF5038;color:#fff;text-align:center;padding:11px;
  border-radius:10px;text-decoration:none;margin-top:10px;font-size:15px;font-weight:bold;}
@@ -426,7 +438,8 @@ ul.list li a.bookrow .ttl,ul.list li a.bookrow .meta{display:block;}
 .dy-actions{position:absolute;right:10px;bottom:110px;z-index:4;}
 .dy-act{display:block;width:48px;margin-bottom:16px;padding:0;border:0;background:none;color:#fff;
  text-align:center;font-size:13px;}
-.dy-act .ico{display:block;font-size:30px;line-height:34px;text-shadow:0 1px 4px rgba(0,0,0,.6);}
+.dy-act .ico{display:block;width:38px;height:38px;line-height:38px;margin:0 auto;border:1px solid rgba(255,255,255,.75);
+ border-radius:50%;font-size:16px;font-weight:bold;text-shadow:0 1px 3px rgba(0,0,0,.6);background:rgba(0,0,0,.22);}
 .dy-act small{display:block;font-size:11px;margin-top:2px;}
 .dy-act.on .ico{color:#EF5038;}
 .dy-bar{position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(255,255,255,.25);z-index:5;}
@@ -694,7 +707,7 @@ body.powersave .pagemode .pop h3{color:#fff!important;}
 body.powersave .pagemode .pop a{background:#222!important;color:#fff!important;border-color:#444!important;}
 body.powersave .pagemode .pop a.sel{background:#EF5038!important;color:#fff!important;}
 body.powersave .pagemode .pop a.close{background:#222!important;color:#888!important;}
-@media (max-width:320px){header h1{font-size:17px;} .art .body{font-size:16px;}}
+@media (max-width:320px){header h1{font-size:17px;} .art .body{font-size:18px;}}
 '''
 
 JS = r'''
@@ -1030,7 +1043,7 @@ ul.list li a:active{background:#FAF8F4;}
 .dy-ep{display:inline-block;margin-top:10px;padding:6px 16px;border:1px solid rgba(255,255,255,.7);border-radius:18px;color:#fff;text-decoration:none;font-size:13px;}
 .dy-actions{position:absolute;right:28px;bottom:70px;z-index:4;}
 .dy-act{display:block;width:56px;margin-bottom:18px;padding:0;border:0;background:none;color:#fff;text-align:center;font-size:13px;cursor:pointer;}
-.dy-act .ico{display:block;font-size:34px;line-height:38px;}
+.dy-act .ico{display:block;width:38px;height:38px;line-height:38px;margin:0 auto;border:1px solid rgba(255,255,255,.75);border-radius:50%;font-size:16px;font-weight:bold;background:rgba(0,0,0,.22);}
 .dy-act small{display:block;font-size:11px;margin-top:2px;}
 .dy-act.on .ico{color:#EF5038;}
 .dy-bar{position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(255,255,255,.25);z-index:5;}
@@ -1132,18 +1145,18 @@ def page(title, body, tab='', user='', pc=False, show_userbar=False):
     menu = ('<div class="hdr-menu">'
             '<a href="javascript:void(0)" onclick="toggleMobileMenu(event);return false;" class="hdr-menu-btn">☰ 菜单</a>'
             '<div class="hdr-menu-pop" id="hdrMenuPop">'
-            '<a href="/">🏠 书城</a>'
-            '<a href="/drama">🎬 短剧</a>'
-            '<a href="/rank">🔥 排行</a>'
-            '<a href="/shelf">📚 书架</a>'
-            '<a href="/settings">⚙️ 阅读设置</a>'
-            '<a href="/messages">💬 消息中心</a>'
-            '<a href="/feedback">📝 意见反馈</a>'
-            '<a href="/install">📱 安装枫阅 IPA</a>'
-            '<a href="/qq">💬 QQ 客户端</a>'
-            '<a href="/installremote">🔗 远程安装</a>'
-            '<a href="/browsers">🌐 iOS6 浏览器</a>'
-            '<a href="/dl/FinkReader-1.0.3-x64.Setup.exe">💻 桌面端下载</a>'
+            '<a href="/">书城</a>'
+            '<a href="/drama">短剧</a>'
+            '<a href="/rank">排行榜</a>'
+            '<a href="/shelf">书架</a>'
+            '<a href="/settings">阅读设置</a>'
+            '<a href="/messages">消息中心</a>'
+            '<a href="/feedback">意见反馈</a>'
+            '<a href="/install">安装枫阅 IPA</a>'
+            '<a href="/qq">QQ 客户端</a>'
+            '<a href="/installremote">远程安装</a>'
+            '<a href="/browsers">iOS6 浏览器</a>'
+            '<a href="/dl/FinkReader-1.0.4-x64.Setup.exe">桌面端下载</a>'
             + menu_acct +
             '</div></div>')
     return f'''<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
@@ -1159,11 +1172,59 @@ def page(title, body, tab='', user='', pc=False, show_userbar=False):
 <div class="hdr-spacer"></div>{menu}
 </header>
 <div class="wrap">{userbar}{body}</div>
+<div class="bkmenu-mask" id="bkMask" onclick="closeBookMenu()"></div>
+<div class="bkmenu" id="bkMenu"><h3 id="bkMenuTitle">书籍操作</h3><div id="bkMenuBody"></div></div>
+<script>
+var BK_BID="",BK_NAME="";
+function openBookMenu(e,bid,name){{
+ if(e){{e.stopPropagation();e.preventDefault();}}
+ BK_BID=bid;BK_NAME=name;
+ document.getElementById("bkMenuTitle").textContent=name;
+ document.getElementById("bkMenuBody").innerHTML=
+  '<a href="javascript:;" onclick="bookMenuLv2(&quot;add&quot;)">加入书架</a>'+
+  '<a href="javascript:;" onclick="bookMenuLv2(&quot;listen&quot;)">听书</a>'+
+  '<a href="javascript:;" onclick="bookMenuLv2(&quot;share&quot;)">分享</a>'+
+  '<a href="/book/'+bid+'">查看详情</a>';
+ document.getElementById("bkMask").style.display="block";
+ document.getElementById("bkMenu").style.display="block";
+}}
+function bookMenuLv2(act){{
+ var box=document.getElementById("bkMenuBody");
+ if(act==="add"){{
+  document.getElementById("bkMenuTitle").textContent="加入书架 · 选分组";
+  box.innerHTML='<a href="javascript:;" onclick="bookMenuLv3(&quot;grp&quot;,&quot;默认&quot;)">默认</a>'+
+   '<a href="javascript:;" onclick="bookMenuLv3(&quot;grp&quot;,&quot;正在读&quot;)">正在读</a>'+
+   '<a href="javascript:;" onclick="bookMenuLv3(&quot;grp&quot;,&quot;想读&quot;)">想读</a>'+
+   '<a href="javascript:;" onclick="bookMenuLv3(&quot;grp&quot;,&quot;已读完&quot;)">已读完</a>';
+ }}else if(act==="share"){{
+  document.getElementById("bkMenuTitle").textContent="分享 · 选方式";
+  box.innerHTML='<a href="javascript:;" onclick="bookMenuLv3(&quot;copy&quot;,&quot;&quot;)">复制链接</a>'+
+   '<a href="sms:?body='+encodeURIComponent(location.origin+"/book/"+BK_BID)+'">短信分享</a>';
+ }}else if(act==="listen"){{
+  location.href="/book/"+BK_BID;
+ }}else{{closeBookMenu();}}
+}}
+function bookMenuLv3(act,v){{
+ if(act==="grp"){{
+  try{{var g=JSON.parse(localStorage.getItem("fy_grp")||"{{}}");g[BK_BID]=v;localStorage.setItem("fy_grp",JSON.stringify(g));}}catch(e){{}}
+  try{{var s=JSON.parse(localStorage.getItem("fy_shelf")||"[]");if(!s.some(function(x){{return x.id===BK_BID;}})){{s.unshift({{id:BK_BID,name:BK_NAME,group:v}});localStorage.setItem("fy_shelf",JSON.stringify(s));}}}}catch(e){{}}
+  alert("已加入书架（"+v+"）");
+ }}else if(act==="copy"){{
+  var u=location.origin+"/book/"+BK_BID;
+  try{{prompt("复制链接",u);}}catch(e){{alert(u);}}
+ }}
+ closeBookMenu();
+}}
+function closeBookMenu(){{
+ document.getElementById("bkMask").style.display="none";
+ document.getElementById("bkMenu").style.display="none";
+}}
+</script>
 <div class="tabbar">
-<a id="tab-store" href="/"><span class="ti">🏠</span>书城</a>
-<a id="tab-drama" href="/drama"><span class="ti">🎬</span>短剧</a>
-<a id="tab-shelf" href="/shelf"><span class="ti">📚</span>书架</a>
-<a id="tab-app" href="/app"><span class="ti">👤</span>我的</a>
+<a id="tab-store" href="/"><span class="ti">书</span>书城</a>
+<a id="tab-drama" href="/drama"><span class="ti">剧</span>短剧</a>
+<a id="tab-shelf" href="/shelf"><span class="ti">架</span>书架</a>
+<a id="tab-app" href="/app"><span class="ti">我</span>我的</a>
 </div></body></html>'''
 
 
@@ -1175,7 +1236,7 @@ def pc_page(title, body, tab, user):
                 ('/settings', '设置', 'settings'), ('/feedback', '反馈', 'feedback')]
     more_nav = [('/qq', '🤖 QQ OneBot 安装'), ('/install', '📱 安装 IPA'),
                 ('/installremote', '🔗 远程安装 IPA'), ('/browsers', '🌐 iOS6 浏览器'),
-                ('/dl/FinkReader-1.0.3-x64.Setup.exe', '💻 桌面端下载')]
+                ('/dl/FinkReader-1.0.4-x64.Setup.exe', '💻 桌面端下载')]
     def pclink(href):
         return href + ('&' if '?' in href else '?') + 'pc=1'
     links = ''
@@ -1509,12 +1570,15 @@ def feed_card_html(b):
         pass
     if b.get('shelf'):
         tags += f'<span class="ftag">{b.get("shelf")}人在读</span>'
-    return (f'<a class="feed" href="/book/{b.get("id","")}">'
+    bid = html.escape(str(b.get('id', '')))
+    jname = html.escape(name).replace(chr(39), chr(92) + chr(39))
+    return (f'<a class="feed" href="/book/{bid}" style="position:relative">'
             f'<div class="fcov" style="{("background-image:url("+html.escape(b.get("cover",""))+")" if b.get("cover") else "background:"+c)}">{first if not b.get("cover") else ""}</div>'
             f'<div class="fbody"><div class="frow1"><span class="fname">{name}</span>{score}</div>'
             f'<div class="fauthor">{author}</div>'
             f'<div class="fabs">{abstract}</div>'
-            f'<div class="ftags">{tags}</div></div></a>')
+            f'<div class="ftags">{tags}</div></div>'
+            f'<span class="fmore" onclick="openBookMenu(event,\'{bid}\',\'{jname}\')">+</span></a>')
 
 
 def topbar_html(active='store'):
@@ -1666,14 +1730,13 @@ def drama_page(user='', pc=False, offset=0):
     body = (
         '<div class="dy-wrap" id="dyWrap">'
         '<div class="dy-top">'
-        '<a href="/" class="dy-back">‹ 返回</a>'
+        '<a href="/" class="dy-back">✕ 返回</a>'
         '<div class="dy-tabs"><span class="on">推荐</span><a href="/drama?tab=fav" onclick="return false">收藏</a></div>'
-        '<a href="/drama?view=list" class="dy-listbtn">▦ 列表</a>'
+        '<a href="/drama?view=list" class="dy-listbtn">列表</a>'
         '</div>'
         '<div class="dy-stage" id="dyStage">'
         '<video id="dyVideo" class="dy-video" playsinline webkit-playsinline autoplay loop '
-        'poster="' + html.escape(first.get('cover', '')) + '" '
-        'src="' + (f'/src/{html.escape(first["vid"])}.mp4' if first.get('vid') else '') + '"></video>'
+        'poster="' + html.escape(first.get('cover', '')) + '"></video>'
         '<div class="dy-mask"></div>'
         '<div class="dy-info">'
         '<div class="dy-title" id="dyTitle">' + html.escape(first.get('title', '')) + '</div>'
@@ -1682,10 +1745,10 @@ def drama_page(user='', pc=False, offset=0):
         '<a class="dy-ep" id="dyEp" href="javascript:;" onclick="openDramaEps()">选集 ›</a>'
         '</div>'
         '<div class="dy-actions">'
-        '<button class="dy-act" id="dyDigg" onclick="dyDigg()"><span class="ico">♥</span><small>点赞</small></button>'
-        '<button class="dy-act" id="dyFav" onclick="dyFav()"><span class="ico">☆</span><small>收藏</small></button>'
-        '<button class="dy-act" onclick="dyShare()"><span class="ico">↗</span><small>分享</small></button>'
-        '<button class="dy-act" onclick="openDramaEps()"><span class="ico">≡</span><small>选集</small></button>'
+        '<button class="dy-act" id="dyDigg" onclick="dyDigg()"><span class="ico">赞</span><small>点赞</small></button>'
+        '<button class="dy-act" id="dyFav" onclick="dyFav()"><span class="ico">藏</span><small>收藏</small></button>'
+        '<button class="dy-act" onclick="dyShare()"><span class="ico">享</span><small>分享</small></button>'
+        '<button class="dy-act" onclick="openDramaEps()"><span class="ico">集</span><small>选集</small></button>'
         '</div>'
         '<div class="dy-bar"><i id="dyBar"></i></div>'
         '<div class="dy-tip" id="dyTip" style="display:none">首次播放需转码，请稍候…</div>'
@@ -2080,7 +2143,11 @@ def read_chapter(bid, iid, user='', pc=False):
                     f'{html.escape(l.strip())}</p>'
                     for i, l in enumerate(x for x in content.splitlines() if x.strip()))
     dd = api(f'/api/v1/books/{bid}/directory') or {}
-    ids = [str(x.get('item_id', '')) for x in _extract_items(dd)]
+    _ditems = _extract_items(dd)
+    ids = [str(x.get('item_id', '')) for x in _ditems]
+    _intro = ((dd.get('book_info') or {}).get('abstract') or '').strip()
+    _intro_html = (f'<div class="bk-intro">简介：{html.escape(_intro[:140])}'
+                   + ('…' if len(_intro) > 140 else '') + '</div>') if _intro else ''
     prev_link = next_link = ''
     if str(iid) in ids:
         i = ids.index(str(iid))
@@ -2109,7 +2176,7 @@ def read_chapter(bid, iid, user='', pc=False):
                f'localStorage.setItem("fy_hist",JSON.stringify(h));'
                f'var p=JSON.parse(localStorage.getItem("fy_prog")||"{{}}");'
                f'var old=p["{bid}"]||{{}};'
-               f'p["{bid}"]={{iid:"{iid}",t:"{_jst}",para:old.para||0,at:Date.now()}};'
+               f'p["{bid}"]={{iid:"{iid}",t:"{_jst}",para:(old.iid=="{iid}"?old.para:0),at:Date.now()}};'
                f'localStorage.setItem("fy_prog",JSON.stringify(p));}}catch(e){{}}</script>')
     # 段落级进度：滚动时记录当前可见段落（节流，4s 省电）
     para_track = (
@@ -2154,11 +2221,36 @@ def read_chapter(bid, iid, user='', pc=False):
     # 跳到底部 / 最后一章按钮（章节列表超长时常用）
     to_bottom = (f'<a class="nav" href="/read/{bid}/{last_id}" style="background:#5a7a9a">⏩ 跳到最后一章</a>'
                  if len(ids) > 1 else '')
-    body = (f'<a class="nav" href="/listen/{bid}/{iid}" style="background:#7a9a6a">♪ 听这一章</a>'
-            f'{book_bar}'
+    _jump_links = ''.join(
+        f'<a class="jump-item" href="/read/{bid}/{html.escape(str(x.get("item_id", "")))}">'
+        f'{i + 1}. {html.escape(str(x.get("title") or "正文"))}</a>'
+        for i, x in enumerate(_ditems[:80]))
+    _jump_panel = (
+        '<div class="pc-mask" id="jmask" onclick="toggleJump()"></div>'
+        '<div class="pc-panel" id="jpanel" style="max-height:72%;overflow:auto;">'
+        f'<h3>目录 · 共 {len(ids)} 章</h3>'
+        '<div style="padding:8px 12px;border-bottom:1px solid #F0EDE7;">'
+        '<input type="text" id="jnum" placeholder="输入章号快捷跳转" style="width:60%;padding:7px;border:1px solid #DDD5CB;border-radius:6px;font-size:13px;">'
+        f'<input type="button" value="跳转" onclick="jumpToNum({len(ids)}, \'/read/{bid}/\')" '
+        'style="padding:7px 14px;margin-left:6px;background:#EF5038;color:#fff;border:0;border-radius:6px;font-size:13px;">'
+        '</div>'
+        + _jump_links + '</div>')
+    _jump_js = (
+        '<script>function toggleJump(){var p=document.getElementById("jpanel"),m=document.getElementById("jmask");'
+        'if(!p)return;var on=p.style.display==="block";p.style.display=on?"none":"block";'
+        'm.style.display=on?"none":"block";}'
+        'function jumpToNum(n,pre){var e=document.getElementById("jnum");if(!e)return;'
+        'var k=parseInt(e.value,10);if(isNaN(k)||k<1||k>n){alert("请输入 1 - "+n+" 之间的章号");return;}'
+        'var a=document.querySelectorAll("#jpanel a.jump-item");'
+        'if(k-1<a.length&&a[k-1].href){location.href=a[k-1].href;return;}'
+        'location.href=pre+"__N__".replace("__N__",window.__fyIds?window.__fyIds[k-1]:"");}'
+        'window.__fyIds=' + json.dumps(ids[:400]) + ';</script>')
+    body = (f'<a class="nav" href="javascript:toggleJump()" style="background:#8A6A52">☰ 目录 / 快捷跳转</a>'
+            f'<a class="nav" href="/listen/{bid}/{iid}" style="background:#7a9a6a">♪ 听这一章</a>'
+            f'{book_bar}{_intro_html}'
             f'<div class="art"><h2>{html.escape(str(title))}</h2><div class="body" id="rbody">{paras or "<p>加载失败</p>"}</div></div>'
             f'{prev_link}{next_link}{to_bottom}{cache_btn}<a class="nav" href="/book/{bid}" style="background:#8A6A52">返回目录</a>'
-            f'{settings}{js_hist}{para_track}{para_panel}')
+            f'{settings}{js_hist}{para_track}{para_panel}{_jump_panel}{_jump_js}')
     # 打开章节时，若有保存的段落进度且大于 0，自动滚动到上次读到的段落（iOS6 兼容纯 JS）
     _jump_script = ('<script>(function(){var p=JSON.parse(localStorage.getItem("fy_prog")||"{}")["'
                     + str(bid) + '"];if(p&&p.iid=="' + str(iid) + '"&&p.para>0){'
@@ -2262,7 +2354,7 @@ def settings_page(user='', pc=False):
              '</div></div>'
              '<div class="set-group"><div class="set-title">关于</div>'
              '<div class="readset"><div class="row"><span>版本</span><div class="btns">'
-             '<a class="sel">枫阅 v0.5.1</a></div></div></div></div>'
+             '<a class="sel">枫阅 v0.5.3</a></div></div></div></div>'
              '<script>'
              'function togglePowerSave(){var b=document.getElementById("psbtn");'
              'var on=b.textContent==="开启";b.textContent=on?"关闭":"开启";'
@@ -2802,7 +2894,7 @@ class Handler(BaseHTTPRequestHandler):
                         self.resp(json.dumps({'code': -2, 'msg': '语音生成失败'}), ctype='application/json; charset=utf-8')
             elif path == '/api/update':
                 # 原生 App / 网页 追更更新检测：客户端传 ?current= 版本号，低于最新则提示升级
-                LATEST = '0.5.1'
+                LATEST = '0.5.3'
                 cur = qs.get('current', [''])[0].strip() or LATEST
                 def _vt(s):
                     try:
@@ -3193,7 +3285,7 @@ class Handler(BaseHTTPRequestHandler):
                     '首次生成需几十秒，之后缓存秒开。'], user, pc))
             elif path == '/about':
                 self.resp(simple_page('关于 - 枫阅', '关于枫阅', [
-                    '<b>枫阅 Fengyue</b> · v0.5.1 · 原生小说阅读器。',
+                    '<b>枫阅 Fengyue</b> · v0.5.3 · 原生小说阅读器。',
                     '网页版 + 原生 iOS App + 桌面端三端，兼容 iPhone 4s。',
                     '小说数据后端基于开源项目 fanqie-lite-api 搭建，前端与客户端为原生开发。',
                     '仅供个人学习阅读使用。'], user, pc))
@@ -3212,7 +3304,7 @@ class Handler(BaseHTTPRequestHandler):
             elif path == '/browsers':
                 self.resp(browsers_page(user, pc, base))
             elif path == '/manifest.plist':
-                ipa_url = qs.get('url', ['/ipa/Fengyue-v0.5.1.ipa'])[0]
+                ipa_url = qs.get('url', ['/ipa/Fengyue-v0.5.3.ipa'])[0]
                 if ipa_url.startswith('/'):
                     ipa_url = base + ipa_url
                 self.resp(manifest_plist(ipa_url), ctype='application/xml; charset=utf-8')
@@ -3279,21 +3371,21 @@ class Handler(BaseHTTPRequestHandler):
 
 def install_page(user='', pc=False, base=''):
     """IPA 安装页：类 88ipa 一键安装，iOS 通过 itms-services 协议下载安装。"""
-    ipa_url = '/ipa/Fengyue-v0.5.1.ipa'
+    ipa_url = '/ipa/Fengyue-v0.5.3.ipa'
     # iOS itms-services 要求 plist 与 IPA 均为绝对 URL
-    plist_url = base + '/manifest.plist?v=0.5.1&url=' + urllib.parse.quote(base + ipa_url, safe='')
+    plist_url = base + '/manifest.plist?v=0.5.3&url=' + urllib.parse.quote(base + ipa_url, safe='')
     install_link = f'itms-services://?action=download-manifest&url={urllib.parse.quote(plist_url, safe="")}'
-    direct_link = '/ipa/Fengyue-v0.5.1.ipa'
-    desktop_link = '/dl/FinkReader-1.0.3-x64.Setup.exe'
+    direct_link = '/ipa/Fengyue-v0.5.3.ipa'
+    desktop_link = '/dl/FinkReader-1.0.4-x64.Setup.exe'
     desktop_block = (
         '<div style="margin-top:16px;padding:14px;background:#f4f1ee;border-radius:8px;">'
         '<h3 style="font-size:15px;margin-bottom:8px;">桌面端（Windows）</h3>'
         '<div class="meta">无需 .NET，Rust + GPUI 原生窗口，Win7 Aero / Win10 Fluent 双主题</div>'
-        f'<a class="nav pc-btn red" href="{desktop_link}" style="display:block;width:220px;margin:10px auto 0;text-align:center;">下载桌面版 v1.0.3</a>'
+        f'<a class="nav pc-btn red" href="{desktop_link}" style="display:block;width:220px;margin:10px auto 0;text-align:center;">下载桌面版 v1.0.4</a>'
         '</div>')
     body = ('<div class="art">'
             '<h2>枫阅 iOS 安装</h2>'
-            '<div class="meta">枫阅 · v0.5.1 · armv7 · iOS 6.0+</div>'
+            '<div class="meta">枫阅 · v0.5.3 · armv7 · iOS 6.0+</div>'
             f'<a class="nav pc-btn red" href="{install_link}" style="display:block;width:220px;margin:16px auto;text-align:center;">一键安装 IPA（iPhone/iPad）</a>'
             f'<a class="nav pc-btn gray" href="{direct_link}" style="display:block;width:220px;margin:0 auto;text-align:center;">直接下载 IPA 文件</a>'
             '<div class="tip" style="margin-top:14px;">'
@@ -3344,7 +3436,7 @@ def install_qq_page(user='', pc=False, base=''):
     return page('安装 QQ 客户端 - 枫阅', body, tab='app', user=user, pc=pc)
 
 
-def manifest_plist(ipa_url, bundle_id='com.fengyue.reader', bundle_version='0.5.1', title='枫阅'):
+def manifest_plist(ipa_url, bundle_id='com.fengyue.reader', bundle_version='0.5.3', title='枫阅'):
     """itms-services manifest.plist，供 iOS 一键安装读取。"""
     return f'''<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -3392,7 +3484,7 @@ def install_remote_page(user='', pc=False, base=''):
             '2. 点「生成一键安装链接」，将出现 itms-services 安装地址。<br>'
             '3. 在 iPhone/iPad Safari 点击该地址，即可一键下载安装该 IPA。<br>'
             '<b>内置 IPA 地址：</b><br>'
-            f'<a class="nav pc-btn gray" href="https://v4.gh-proxy.org/https://github.com/youringer/fengyue/releases/download/v0.5.1/Fengyue.ipa" style="display:inline-block;margin:6px 6px 0 0;">枫阅 v0.5.1 IPA 直链</a>'
+            f'<a class="nav pc-btn gray" href="https://v4.gh-proxy.org/https://github.com/youringer/fengyue/releases/download/v0.5.3/Fengyue.ipa" style="display:inline-block;margin:6px 6px 0 0;">枫阅 v0.5.3 IPA 直链</a>'
             '</div>'
             '<script>'
             'function installRemote(){'
