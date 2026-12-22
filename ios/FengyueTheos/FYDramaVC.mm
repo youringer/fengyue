@@ -1,4 +1,5 @@
 #import "FYDramaVC.h"
+#import <QuartzCore/QuartzCore.h>
 #import "FYNetwork.h"
 #import "FYTheme.h"
 #import "FYOfflineStore.h"
@@ -82,7 +83,7 @@
     top.text = @"推荐";
     top.textColor = [UIColor whiteColor];
     top.font = [UIFont boldSystemFontOfSize:17];
-    top.textAlignment = UITextAlignmentCenter;
+    top.textAlignment = NSTextAlignmentCenter;
     top.backgroundColor = [UIColor clearColor];
     [self.view addSubview:top];
 
