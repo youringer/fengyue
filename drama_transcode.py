@@ -85,9 +85,9 @@ def _convert(vid):
         # 2. HEVC -> H.264 baseline level3.0，兼容 iOS6 / iPhone 4s / 普通浏览器
         cmd = [FFMPEG, '-y', '-loglevel', 'error', '-i', src, '-f', 'mp4',
                '-map', '0:v:0', '-map', '0:a:0?',
-               '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '26',
+               '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '28',
                '-profile:v', 'baseline', '-level', '3.0', '-pix_fmt', 'yuv420p',
-               '-vf', 'scale=min(720\\,iw):-2',
+               '-vf', 'scale=min(540\\,iw):-2',
                '-c:a', 'aac', '-b:a', '96k', '-ar', '44100', '-ac', '2',
                '-movflags', '+faststart', tmp]
         subprocess.run(cmd, check=True, timeout=300)

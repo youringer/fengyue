@@ -16,10 +16,10 @@ AUDIO_DIR = os.path.join(BASE, 'audio')
 TMP_DIR = os.path.join(BASE, 'tmp')
 LOG = os.path.join(BASE, 'cleanup.log')
 
-DRAMA_TTL = 24 * 3600
-DRAMA_MAX = 500 * 1024 * 1024
-AUDIO_TTL = 24 * 3600
-AUDIO_MAX = 200 * 1024 * 1024
+DRAMA_TTL = 12 * 3600
+DRAMA_MAX = 200 * 1024 * 1024
+AUDIO_TTL = 12 * 3600
+AUDIO_MAX = 100 * 1024 * 1024
 TMP_TTL = 3600
 INTERVAL = 3600
 

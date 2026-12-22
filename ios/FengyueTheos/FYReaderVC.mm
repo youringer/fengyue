@@ -14,7 +14,7 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
 @implementation FYReaderVC
 {
     NSString *_bid;
-    NSArray *_chapters;
+    NSMutableArray *_chapters;   // 在线模式只保留滑动窗口内的正文，避免整本书常驻内存
     NSInteger _idx;
     BOOL _offline;
     UITextView *_text;
@@ -40,9 +40,21 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
     self = [super init];
     if (self) {
         _bid = [bid copy];
-        _chapters = [chapters retain];
+        _chapters = [[NSMutableArray alloc] initWithArray:chapters];
         _idx = idx;
         _offline = offline;
+        // 在线模式裁剪正文：只留当前章前后 2 章，其余仅留 iid/title（长篇不 OOM）
+        if (!offline) {
+            for (NSInteger i = 0; i < (NSInteger)_chapters.count; i++) {
+                NSInteger d = i - idx;
+                if (d < -2 || d > 2) {
+                    NSDictionary *c = [_chapters objectAtIndex:i];
+                    NSMutableDictionary *m = [NSMutableDictionary dictionaryWithDictionary:c];
+                    [m removeObjectForKey:@"content"];
+                    [_chapters replaceObjectAtIndex:i withObject:m];
+                }
+            }
+        }
         _fontSize = MAX(20, [FYTheme fontSize]);
         _lineSpacing = [FYTheme lineSpacing];
         _night = [FYTheme nightMode];
@@ -269,10 +281,51 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
     return [c objectForKey:@"content"] ?: @"";
 }
 
+// 只保留当前章前后 3 章正文，其余释放（iPhone 4s 256MB RAM 友好）
+- (void)pruneChapterMemory
+{
+    if (_offline) return;
+    for (NSInteger i = 0; i < (NSInteger)_chapters.count; i++) {
+        NSInteger d = i - _idx;
+        if (d < -3 || d > 3) {
+            NSDictionary *c = [_chapters objectAtIndex:i];
+            if ([c objectForKey:@"content"]) {
+                NSMutableDictionary *m = [NSMutableDictionary dictionaryWithDictionary:c];
+                [m removeObjectForKey:@"content"];
+                [_chapters replaceObjectAtIndex:i withObject:m];
+            }
+        }
+    }
+}
+
 - (void)loadChapterAtIndex:(NSInteger)i
 {
+    if (i < 0 || i >= (NSInteger)_chapters.count) return;
+    _idx = i;
+    [self pruneChapterMemory];
     NSDictionary *c = [_chapters objectAtIndex:i];
     NSString *content = [self contentOfChapterAtIndex:i];
+    if (!_offline && !content.length) {
+        // 按需拉单章正文（滑动窗口外的章节不会常驻内存）
+        NSString *iid = [c objectForKey:@"iid"] ?: @"";
+        __block FYReaderVC *me = self;
+        [FYNetwork getData:@"/api/v1/chapters/full" params:@{@"book_id": _bid, @"item_ids": iid}
+                   success:^(id d) {
+            NSDictionary *body = [d isKindOfClass:[NSDictionary class]] ? d : @{};
+            NSDictionary *wrapped = [body objectForKey:@"data"];
+            if ([wrapped isKindOfClass:[NSDictionary class]]) body = wrapped;
+            NSDictionary *infos = [body objectForKey:@"item_infos"] ?: @{};
+            NSDictionary *ch = [infos objectForKey:iid] ?: @{};
+            NSString *cv = [ch objectForKey:@"content"] ?: @"";
+            if (me && i == me->_idx) {
+                NSMutableDictionary *m = [NSMutableDictionary dictionaryWithDictionary:[me->_chapters objectAtIndex:i]];
+                [m setObject:(cv.length ? cv : @"（本章暂时没有内容）") forKey:@"content"];
+                [me->_chapters replaceObjectAtIndex:i withObject:m];
+                [me loadChapterAtIndex:i];
+            }
+        } failure:^(NSError *e) { }];
+        content = @"正在加载本章…";
+    }
     NSMutableArray *ps = [NSMutableArray array];
     for (NSString *line in [content componentsSeparatedByString:@"\n"]) {
         NSString *t = [line stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
