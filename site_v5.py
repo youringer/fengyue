@@ -1139,7 +1139,7 @@ def page(title, body, tab='', user='', pc=False, show_userbar=False):
             '<a href="/qq">💬 QQ 客户端</a>'
             '<a href="/installremote">🔗 远程安装</a>'
             '<a href="/browsers">🌐 iOS6 浏览器</a>'
-            '<a href="/dl/FinkReader-1.0.2-x64.Setup.exe">💻 桌面端下载</a>'
+            '<a href="/dl/FinkReader-1.0.3-x64.Setup.exe">💻 桌面端下载</a>'
             + menu_acct +
             '</div></div>')
     return f'''<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
@@ -1171,7 +1171,7 @@ def pc_page(title, body, tab, user):
                 ('/settings', '设置', 'settings'), ('/feedback', '反馈', 'feedback')]
     more_nav = [('/qq', '🤖 QQ OneBot 安装'), ('/install', '📱 安装 IPA'),
                 ('/installremote', '🔗 远程安装 IPA'), ('/browsers', '🌐 iOS6 浏览器'),
-                ('/dl/FinkReader-1.0.2-x64.Setup.exe', '💻 桌面端下载')]
+                ('/dl/FinkReader-1.0.3-x64.Setup.exe', '💻 桌面端下载')]
     def pclink(href):
         return href + ('&' if '?' in href else '?') + 'pc=1'
     links = ''
@@ -3267,7 +3267,7 @@ def install_page(user='', pc=False, base=''):
     plist_url = base + '/manifest.plist?url=' + urllib.parse.quote(base + ipa_url, safe='')
     install_link = f'itms-services://?action=download-manifest&url={urllib.parse.quote(plist_url, safe="")}'
     direct_link = '/ipa/Fengyue-v0.3.8.ipa'
-    desktop_link = '/dl/FinkReader-1.0.2-x64.Setup.exe'
+    desktop_link = '/dl/FinkReader-1.0.3-x64.Setup.exe'
     desktop_block = (
         '<div style="margin-top:16px;padding:14px;background:#f4f1ee;border-radius:8px;">'
         '<h3 style="font-size:15px;margin-bottom:8px;">桌面端（Windows）</h3>'
