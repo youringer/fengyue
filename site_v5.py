@@ -400,6 +400,20 @@ ul.list li a.bookrow .ttl,ul.list li a.bookrow .meta{display:block;}
 /* 无限滚动 */
 .loadmore{text-align:center;color:#A09589;font-size:13px;padding:16px 0 30px;}
 .loadmore a{color:#8A6A52;text-decoration:underline;}
+/* 短剧 */
+.drama-grid{display:-webkit-box;-webkit-box-orient:horizontal;-webkit-box-wrap:wrap;-webkit-box-align:start;}
+.drama-card{width:48%;margin:0 1% 14px;display:block;text-decoration:none;color:#262522;}
+.drama-cov{position:relative;width:100%;height:150px;border-radius:10px;background:#EF5038;}
+.drama-play{position:absolute;left:50%;top:50%;margin:-18px 0 0 -18px;width:36px;height:36px;border-radius:50%;
+ background:rgba(0,0,0,.5);color:#fff;font-size:14px;line-height:36px;text-align:center;}
+.drama-title{font-size:13px;font-weight:bold;margin-top:6px;line-height:1.3;
+ overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.drama-meta{font-size:11px;color:#A09589;margin-top:3px;}
+.drama-intro{font-size:13px;color:#6B625A;line-height:1.6;margin:10px 2px;}
+.ep-grid{display:-webkit-box;-webkit-box-orient:horizontal;-webkit-box-wrap:wrap;}
+.ep-btn{display:block;width:20%;margin:0 1.5% 8px;padding:8px 0;text-align:center;font-size:12px;
+ background:#F4F1EE;color:#5A524B;border-radius:6px;text-decoration:none;}
+.ep-btn.sel{background:#EF5038;color:#fff;}
 .loadmore .spin{display:inline-block;width:14px;height:14px;border:2px solid #EAD5CC;
  border-top-color:#EF5038;border-radius:50%;vertical-align:-2px;margin-right:6px;
  -webkit-animation:sp .7s linear infinite;}
@@ -952,6 +966,18 @@ ul.list li a:active{background:#FAF8F4;}
 .pc-btn:active{opacity:.85;}
 .section-title{font-size:13px;color:#8a7668;margin:26px 0 12px;font-weight:bold;letter-spacing:1px;}
 .empty{text-align:center;color:#A08E80;padding:60px 0;font-size:14px;}
+/* 短剧（PC） */
+.drama-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:18px;}
+.drama-card{display:block;text-decoration:none;color:#262522;}
+.drama-cov{position:relative;width:100%;height:220px;border-radius:10px;background:#EF5038;}
+.drama-play{position:absolute;left:50%;top:50%;margin:-22px 0 0 -22px;width:44px;height:44px;border-radius:50%;
+ background:rgba(0,0,0,.5);color:#fff;font-size:18px;line-height:44px;text-align:center;}
+.drama-title{font-size:14px;font-weight:bold;margin-top:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.drama-meta{font-size:12px;color:#A09589;margin-top:4px;}
+.ep-grid{display:grid;grid-template-columns:repeat(10,1fr);gap:8px;}
+.ep-btn{padding:8px 0;text-align:center;font-size:13px;background:#F4F1EE;color:#5A524B;border-radius:6px;text-decoration:none;}
+.ep-btn.sel{background:#EF5038;color:#fff;}
+.drama-intro{font-size:14px;color:#6B625A;line-height:1.7;margin:14px 0;}
 .appitem a{padding:20px 8px;}
 .ico{font-size:34px;}
 .lbl{font-size:14px;}
@@ -1066,27 +1092,30 @@ def page(title, body, tab='', user='', pc=False, show_userbar=False):
 
 def pc_page(title, body, tab, user):
     # 主导航：直接放在 header 里横向滚动；次要功能收进「更多」下拉
-    main_nav = [('/', '首页', 'search'), ('/search?q=%E5%B0%8F%E8%AF%B4', '书城', ''),
+    # 书城 = 首页信息流（带频道/封面书卡），不再误指搜索"小说"结果页
+    main_nav = [('/', '书城', 'search'), ('/drama', '短剧', 'drama'), ('/rank', '排行', 'rank'),
                 ('/shelf', '书架', 'shelf'), ('/history', '历史', 'history'),
                 ('/settings', '设置', 'settings'), ('/feedback', '反馈', 'feedback')]
     more_nav = [('/qq', '🤖 QQ OneBot 安装'), ('/install', '📱 安装 IPA'),
                 ('/installremote', '🔗 远程安装 IPA'), ('/browsers', '🌐 iOS6 浏览器'),
                 ('/dl/FinkReader-1.0.2-x64.Setup.exe', '💻 桌面端下载')]
+    def pclink(href):
+        return href + ('&' if '?' in href else '?') + 'pc=1'
     links = ''
     for href, name, key in main_nav:
         cls = ' class="on"' if key and tab == key else ''
-        links += f'<a href="{href}"{cls}>{name}</a>'
+        links += f'<a href="{pclink(href)}"{cls}>{name}</a>'
     if user:
-        links += f'<a href="/logout">👤 {html.escape(user)} · 退出</a>'
+        links += f'<a href="{pclink("/logout")}">👤 {html.escape(user)} · 退出</a>'
     else:
-        links += '<a href="/login">登录</a><a href="/register">注册</a>'
-    more_links = ''.join(f'<a href="{href}">{name}</a>' for href, name in more_nav)
+        links += f'<a href="{pclink("/login")}">登录</a><a href="{pclink("/register")}">注册</a>'
+    more_links = ''.join(f'<a href="{pclink(href)}">{name}</a>' for href, name in more_nav)
     nav_html = (
         f'<header>'
-        f'<a href="javascript:history.back()" class="hdr-back" id="hdrBack"><i></i>返回</a>'
-        f'<a href="/" class="logo"><div class="logo-mark"><i class="lmi"></i></div><div class="logo-name">枫阅</div></a>'
+        f'<a href="{pclink("/")}" class="logo"><div class="logo-mark"><i class="lmi"></i></div><div class="logo-name">枫阅</div></a>'
         f'<nav class="pc-nav">{links}</nav>'
         f'<form class="pc-hsearch" action="/search" method="get">'
+        f'<input type="hidden" name="pc" value="1">'
         f'<input type="text" name="q" placeholder="搜索书名 / 作者">'
         f'<input type="submit" value="搜索"></form>'
         f'<div class="pc-more" id="pcMore" onclick="togglePcMore(event)">更多 ▾'
@@ -1413,7 +1442,7 @@ def feed_card_html(b):
 
 def topbar_html(active='store'):
     """一级导航 Tab（吸顶）。"""
-    tabs = [('store', '/', '书城'), ('rank', '/rank', '排行'),
+    tabs = [('store', '/', '书城'), ('drama', '/drama', '短剧'), ('rank', '/rank', '排行'),
             ('shelf', '/shelf', '书架'), ('app', '/app', '更多')]
     links = ''.join(f'<a href="{href}"{" class=\"on\"" if key == active else ""}>{name}</a>'
                     for key, href, name in tabs)
@@ -1489,6 +1518,118 @@ def rank_page(user='', pc=False):
         sections.append(f'<div class="subhead">{ch} · 热门榜</div>{cards}')
     body = '<div class="subhead">排行榜</div>' + ''.join(sections) + '<div class="loadmore">— 榜单每日更新 —</div>'
     return page('排行榜 - 枫阅', body, tab='rank', user=user, show_userbar=False)
+
+
+# ===== 短剧（番茄官方 series-feed，直连上游，不落地内容） =====
+DRAMA_CELL_ID = '6952850996422770718'  # 看剧 tab 的短剧中台 cell
+_drama_cache = {}
+_DRAMA_CACHE_TTL = 300
+
+def drama_feed(offset=0, count=12):
+    """短剧feed：官方单条刷结构，逐 offset 拉取后去重；5分钟缓存。"""
+    now = time.time()
+    key = (offset, count)
+    c = _drama_cache.get(key)
+    if c and now - c[0] < _DRAMA_CACHE_TTL:
+        return c[1]
+    out, seen = [], set()
+    for i in range(offset, offset + count):
+        d = api('/api/v1/recommend/series-feed', cell_id=DRAMA_CELL_ID, offset=i)
+        vd = ((d or {}).get('cell_view') or {}).get('video_data') or []
+        if not vd:
+            continue
+        v = vd[0]
+        sid = str(v.get('series_id') or '')
+        if not sid or sid in seen:
+            continue
+        seen.add(sid)
+        play = v.get('show_play_cnt')
+        if isinstance(play, bool) or play is None:
+            play = v.get('play_cnt') or ''
+        out.append({
+            'id': sid,
+            'title': str(v.get('title') or '未命名短剧'),
+            'cover': str(v.get('cover') or v.get('horiz_cover') or ''),
+            'score': str(v.get('score') or ''),
+            'episodes': v.get('episode_cnt') or 0,
+            'play': str(play) if isinstance(play, (str, int, float)) else '',
+            'desc': str(v.get('video_desc') or v.get('sub_title') or ''),
+            'vid': str(v.get('vid') or ''),
+        })
+    _drama_cache[key] = (now, out)
+    return out
+
+
+def drama_card_html(d):
+    cov = (f'background-image:url({html.escape(d["cover"])})' if d['cover'] else 'background:' + COVER_COLORS[0])
+    meta = []
+    if d['score']:
+        meta.append('★' + html.escape(d['score']))
+    if d['episodes']:
+        meta.append(f'{d["episodes"]}集')
+    if d['play']:
+        try:
+            n = int(d['play'])
+            play_txt = (f'{n / 10000:.1f}万次播放' if n >= 10000 else f'{n}次播放')
+        except (ValueError, TypeError):
+            play_txt = html.escape(d['play'])
+        meta.append(play_txt)
+    return (f'<a class="drama-card" href="/drama/{d["id"]}">'
+            f'<div class="drama-cov" style="{cov};background-size:cover;background-position:center">'
+            f'<span class="drama-play">▶</span></div>'
+            f'<div class="drama-title">{html.escape(d["title"])}</div>'
+            f'<div class="drama-meta">{" · ".join(meta)}</div></a>')
+
+
+def drama_page(user='', pc=False, offset=0):
+    """短剧频道页：竖版封面卡片网格 + 加载更多。"""
+    items = drama_feed(offset, 12)
+    cards = ''.join(drama_card_html(d) for d in items)
+    if not cards:
+        cards = '<div class="empty">暂时没有短剧数据，请稍后再试</div>'
+    more = f'<a class="nav" href="/drama?offset={offset + 12}">加载更多短剧</a>'
+    body = ('<div class="subhead">短剧 · 热播</div>'
+            '<div class="drama-grid">' + cards + '</div>'
+            '<div class="loadmore">' + more + '</div>')
+    if pc:
+        return pc_page('短剧 - 枫阅', f'<h2 class="pc-head">短剧</h2><div class="pc-art">{body}</div>', 'drama', user)
+    return page('短剧 - 枫阅', body, tab='drama', user=user, show_userbar=False)
+
+
+def drama_detail(sid, user='', pc=False):
+    """短剧播放页：官方详情（剧集列表）+ 竖屏视频播放 + 选集。"""
+    d = api(f'/api/v1/series/{sid}/detail') or {}
+    vd = d.get('video_data') or {}
+    title = str(vd.get('series_title') or '短剧')
+    cover = str(vd.get('series_cover') or '')
+    intro = str(vd.get('series_intro') or '')
+    eps = vd.get('video_list') or []
+    total = vd.get('episode_cnt') or len(eps)
+    # 首集播放地址（网关 /src/{vid}.mp4 转发，页面用 <video> 直接播）
+    first_vid = str(eps[0].get('vid') or '') if eps else ''
+    if not first_vid:
+        first_vid = str(vd.get('recommend_group_id') or '')
+    player = (f'<video id="dramaVideo" controls playsinline poster="{html.escape(cover)}" '
+              f'src="/src/{html.escape(first_vid)}.mp4" style="width:100%;max-height:70vh;background:#000"></video>'
+              if first_vid else '<div class="empty">暂时无法播放，请稍后再试</div>')
+    ep_links = []
+    for i, e in enumerate(eps[:200]):
+        vid = str(e.get('vid') or '')
+        label = str(e.get('title') or f'第{i + 1}集')
+        ep_links.append(f'<a href="javascript:;" onclick="playDrama(\'{html.escape(vid)}\',this)" class="ep-btn">{html.escape(label)}</a>')
+    ep_html = ''.join(ep_links) or '<div class="empty">暂无选集</div>'
+    script = ('<script>function playDrama(vid,el){var v=document.getElementById(\'dramaVideo\');'
+              'if(!v)return;v.src=\'/src/\'+vid+\'.mp4\';v.play();'
+              'var bs=document.querySelectorAll(\'.ep-btn\');for(var i=0;i<bs.length;i++)bs[i].className=\'ep-btn\';'
+              'el.className=\'ep-btn sel\';}</script>')
+    body = (f'<div class="subhead">{html.escape(title)} · 共{total}集</div>'
+            f'{player}'
+            f'<div class="drama-intro">{html.escape(intro)}</div>'
+            f'<div class="subhead">选集（前{len(eps[:200])}集）</div>'
+            f'<div class="ep-grid">{ep_html}</div>{script}')
+    if pc:
+        return pc_page(title, f'<h2 class="pc-head">{html.escape(title)}</h2><div class="pc-art">{body}</div>', 'drama', user)
+    return page(title, body, tab='drama', user=user, show_userbar=False)
 
 
 def do_search(q, offset=0, user='', pc=False, more=False):
@@ -2519,6 +2660,30 @@ class Handler(BaseHTTPRequestHandler):
                 fd = feed_data(channel, offset, query=query)
                 fd['code'] = 0
                 self.resp(json.dumps(fd, ensure_ascii=False), ctype='application/json; charset=utf-8')
+            elif path.startswith('/src/'):
+                # 短剧视频代理：转发到番茄官方媒体地址（带 token），支持 Range 边下边播
+                target = API + path
+                req = urllib.request.Request(target, headers={'Authorization': 'Bearer ' + TOKEN})
+                rng = self.headers.get('Range', '')
+                if rng:
+                    req.add_header('Range', rng)
+                try:
+                    with urllib.request.urlopen(req, timeout=60) as r:
+                        data = r.read()
+                        ctype = r.headers.get('Content-Type', 'video/mp4')
+                        status = getattr(r, 'status', 200)
+                    self.send_response(status)
+                    self.send_header('Content-Type', ctype)
+                    self.send_header('Accept-Ranges', 'bytes')
+                    self.send_header('Content-Length', str(len(data)))
+                    if rng:
+                        cr = getattr(r, 'headers', {}).get('Content-Range')
+                        if cr:
+                            self.send_header('Content-Range', cr)
+                    self.end_headers()
+                    self.wfile.write(data)
+                except Exception:
+                    self.send_error(404)
             elif path.startswith('/api/'):
                 # 原生 App API 网关：转发到本地后端并原样返回 JSON
                 target = API + path  # /api/v1/... 原样转发到后端
@@ -2535,6 +2700,16 @@ class Handler(BaseHTTPRequestHandler):
                 self.resp(home(user, pc))
             elif path == '/rank':
                 self.resp(rank_page(user, pc))
+            elif path.startswith('/drama'):
+                parts = path.split('/')
+                if len(parts) >= 3 and parts[2]:
+                    self.resp(drama_detail(parts[2], user, pc))
+                else:
+                    try:
+                        doff = max(0, int(qs.get('offset', ['0'])[0]))
+                    except ValueError:
+                        doff = 0
+                    self.resp(drama_page(user, pc, doff))
             elif path == '/search':
                 q = qs.get('q', [''])[0].strip()
                 if not q:
