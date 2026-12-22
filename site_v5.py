@@ -400,7 +400,43 @@ ul.list li a.bookrow .ttl,ul.list li a.bookrow .meta{display:block;}
 /* 无限滚动 */
 .loadmore{text-align:center;color:#A09589;font-size:13px;padding:16px 0 30px;}
 .loadmore a{color:#8A6A52;text-decoration:underline;}
-/* 短剧 */
+/* 短剧 · 抖音式全屏沉浸流 */
+.dy-wrap{position:fixed;left:0;top:0;right:0;bottom:0;background:#000;z-index:100;overflow:hidden;}
+.dy-top{position:absolute;left:0;top:0;right:0;z-index:5;display:-webkit-box;-webkit-box-align:center;
+ -webkit-box-pack:justify;padding:10px 14px;color:#fff;font-size:15px;}
+.dy-top a{color:#fff;text-decoration:none;}
+.dy-tabs{display:-webkit-box;-webkit-box-align:center;font-size:16px;font-weight:bold;}
+.dy-tabs .on{color:#fff;border-bottom:2px solid #fff;padding-bottom:2px;margin-right:22px;}
+.dy-tabs a{opacity:.7;}
+.dy-stage{position:absolute;left:0;top:0;right:0;bottom:0;background:#000;}
+.dy-video{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;background:#000;}
+.dy-mask{position:absolute;left:0;top:0;right:0;bottom:0;
+ background:-webkit-gradient(linear,left top,left bottom,from(rgba(0,0,0,.35)),color-stop(0.55,rgba(0,0,0,0)),to(rgba(0,0,0,.75)));}
+.dy-info{position:absolute;left:14px;bottom:34px;right:76px;color:#fff;z-index:3;}
+.dy-title{font-size:17px;font-weight:bold;line-height:1.35;text-shadow:0 1px 3px rgba(0,0,0,.6);}
+.dy-desc{font-size:12px;line-height:1.45;margin-top:5px;opacity:.9;max-height:38px;overflow:hidden;}
+.dy-meta{font-size:12px;opacity:.85;margin-top:5px;}
+.dy-ep{display:inline-block;margin-top:8px;padding:5px 12px;border:1px solid rgba(255,255,255,.7);
+ border-radius:16px;color:#fff;text-decoration:none;font-size:12px;}
+.dy-actions{position:absolute;right:10px;bottom:80px;z-index:4;}
+.dy-act{display:block;width:48px;margin-bottom:16px;padding:0;border:0;background:none;color:#fff;
+ text-align:center;font-size:13px;}
+.dy-act .ico{display:block;font-size:30px;line-height:34px;text-shadow:0 1px 4px rgba(0,0,0,.6);}
+.dy-act small{display:block;font-size:11px;margin-top:2px;}
+.dy-act.on .ico{color:#EF5038;}
+.dy-bar{position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(255,255,255,.25);z-index:5;}
+.dy-bar i{display:block;height:100%;width:0;background:#EF5038;}
+.dy-hint{position:absolute;left:0;right:0;bottom:8px;text-align:center;color:rgba(255,255,255,.6);font-size:11px;z-index:4;}
+.dy-sheet{position:fixed;left:0;right:0;bottom:0;max-height:65%;background:#fff;z-index:110;
+ border-radius:14px 14px 0 0;display:none;color:#262522;}
+.dy-sheet.show{display:block;}
+.dy-sheet-hd{padding:14px;font-size:15px;font-weight:bold;border-bottom:1px solid #EDE9E2;}
+.dy-sheet-bd{padding:10px;max-height:46vh;overflow:auto;display:-webkit-box;-webkit-box-orient:horizontal;
+ -webkit-box-wrap:wrap;}
+.dy-sheet-bd a{display:block;width:20%;margin:1.5%;padding:9px 0;text-align:center;font-size:13px;
+ background:#F4F1EE;color:#5A524B;border-radius:6px;text-decoration:none;}
+.dy-sheet-ft{padding:12px;text-align:center;color:#8A6A52;border-top:1px solid #EDE9E2;font-size:14px;}
+/* 旧卡片样式保留供列表页兼容 */
 .drama-grid{display:-webkit-box;-webkit-box-orient:horizontal;-webkit-box-wrap:wrap;-webkit-box-align:start;}
 .drama-card{width:48%;margin:0 1% 14px;display:block;text-decoration:none;color:#262522;}
 .drama-cov{position:relative;width:100%;height:150px;border-radius:10px;background:#EF5038;}
@@ -966,7 +1002,36 @@ ul.list li a:active{background:#FAF8F4;}
 .pc-btn:active{opacity:.85;}
 .section-title{font-size:13px;color:#8a7668;margin:26px 0 12px;font-weight:bold;letter-spacing:1px;}
 .empty{text-align:center;color:#A08E80;padding:60px 0;font-size:14px;}
-/* 短剧（PC） */
+/* 短剧（PC · 抖音式全屏，居中竖屏） */
+.dy-wrap{position:fixed;left:0;top:0;right:0;bottom:0;background:#000;z-index:100;overflow:hidden;}
+.dy-top{position:absolute;left:0;top:0;right:0;z-index:5;display:flex;align-items:center;justify-content:space-between;padding:14px 28px;color:#fff;font-size:15px;}
+.dy-top a{color:#fff;text-decoration:none;}
+.dy-tabs{display:flex;align-items:center;font-size:17px;font-weight:bold;}
+.dy-tabs .on{color:#fff;border-bottom:2px solid #fff;padding-bottom:2px;margin-right:28px;}
+.dy-tabs a{opacity:.7;}
+.dy-stage{position:absolute;left:0;top:0;right:0;bottom:0;background:#000;display:flex;align-items:center;justify-content:center;}
+.dy-video{position:relative;left:auto;top:auto;width:auto;height:100%;max-width:100%;object-fit:contain;background:#000;}
+.dy-mask{position:absolute;left:0;top:0;right:0;bottom:0;
+ background:linear-gradient(to bottom,rgba(0,0,0,.3),rgba(0,0,0,0) 50%,rgba(0,0,0,.7));pointer-events:none;}
+.dy-info{position:absolute;left:calc(50% - 26vh);bottom:60px;width:46vh;max-width:520px;color:#fff;z-index:3;}
+.dy-title{font-size:20px;font-weight:bold;}
+.dy-desc{font-size:13px;line-height:1.6;margin-top:8px;opacity:.9;max-height:60px;overflow:hidden;}
+.dy-meta{font-size:13px;opacity:.8;margin-top:8px;}
+.dy-ep{display:inline-block;margin-top:10px;padding:6px 16px;border:1px solid rgba(255,255,255,.7);border-radius:18px;color:#fff;text-decoration:none;font-size:13px;}
+.dy-actions{position:absolute;right:28px;bottom:70px;z-index:4;}
+.dy-act{display:block;width:56px;margin-bottom:18px;padding:0;border:0;background:none;color:#fff;text-align:center;font-size:13px;cursor:pointer;}
+.dy-act .ico{display:block;font-size:34px;line-height:38px;}
+.dy-act small{display:block;font-size:11px;margin-top:2px;}
+.dy-act.on .ico{color:#EF5038;}
+.dy-bar{position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(255,255,255,.25);z-index:5;}
+.dy-bar i{display:block;height:100%;width:0;background:#EF5038;}
+.dy-hint{position:absolute;left:0;right:0;bottom:8px;text-align:center;color:rgba(255,255,255,.6);font-size:12px;z-index:4;}
+.dy-sheet{position:fixed;left:50%;margin-left:-320px;bottom:0;width:640px;max-height:65%;background:#fff;z-index:110;border-radius:14px 14px 0 0;display:none;color:#262522;}
+.dy-sheet.show{display:block;}
+.dy-sheet-hd{padding:16px;font-size:16px;font-weight:bold;border-bottom:1px solid #EDE9E2;}
+.dy-sheet-bd{padding:12px;max-height:46vh;overflow:auto;display:grid;grid-template-columns:repeat(8,1fr);gap:8px;}
+.dy-sheet-bd a{padding:8px 0;text-align:center;font-size:13px;background:#F4F1EE;color:#5A524B;border-radius:6px;text-decoration:none;}
+.dy-sheet-ft{padding:14px;text-align:center;color:#8A6A52;border-top:1px solid #EDE9E2;font-size:14px;cursor:pointer;}
 .drama-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:18px;}
 .drama-card{display:block;text-decoration:none;color:#262522;}
 .drama-cov{position:relative;width:100%;height:220px;border-radius:10px;background:#EF5038;}
@@ -1582,17 +1647,110 @@ def drama_card_html(d):
 
 
 def drama_page(user='', pc=False, offset=0):
-    """短剧频道页：竖版封面卡片网格 + 加载更多。"""
-    items = drama_feed(offset, 12)
-    cards = ''.join(drama_card_html(d) for d in items)
-    if not cards:
-        cards = '<div class="empty">暂时没有短剧数据，请稍后再试</div>'
-    more = f'<a class="nav" href="/drama?offset={offset + 12}">加载更多短剧</a>'
-    body = ('<div class="subhead">短剧 · 热播</div>'
-            '<div class="drama-grid">' + cards + '</div>'
-            '<div class="loadmore">' + more + '</div>')
+    """抖音式全屏竖屏沉浸刷剧：上下滑切换、右侧点赞/收藏/分享/选集、透明顶栏。"""
+    items = drama_feed(offset, 16)
+    first = items[0] if items else {}
+    init_json = json.dumps(items, ensure_ascii=False).replace('</', '<\\/')
+    body = (
+        '<div class="dy-wrap" id="dyWrap">'
+        '<div class="dy-top">'
+        '<a href="/" class="dy-back">‹ 返回</a>'
+        '<div class="dy-tabs"><span class="on">推荐</span><a href="/drama?tab=fav" onclick="return false">收藏</a></div>'
+        '<a href="/drama?view=list" class="dy-listbtn">▦ 列表</a>'
+        '</div>'
+        '<div class="dy-stage" id="dyStage">'
+        '<video id="dyVideo" class="dy-video" playsinline webkit-playsinline autoplay loop '
+        'poster="' + html.escape(first.get('cover', '')) + '" '
+        'src="' + (f'/src/{html.escape(first["vid"])}.mp4' if first.get('vid') else '') + '"></video>'
+        '<div class="dy-mask"></div>'
+        '<div class="dy-info">'
+        '<div class="dy-title" id="dyTitle">' + html.escape(first.get('title', '')) + '</div>'
+        '<div class="dy-desc" id="dyDesc">' + html.escape(first.get('desc', '')) + '</div>'
+        '<div class="dy-meta" id="dyMeta"></div>'
+        '<a class="dy-ep" id="dyEp" href="javascript:;" onclick="openDramaEps()">选集 ›</a>'
+        '</div>'
+        '<div class="dy-actions">'
+        '<button class="dy-act" id="dyDigg" onclick="dyDigg()"><span class="ico">♥</span><small>点赞</small></button>'
+        '<button class="dy-act" id="dyFav" onclick="dyFav()"><span class="ico">☆</span><small>收藏</small></button>'
+        '<button class="dy-act" onclick="dyShare()"><span class="ico">↗</span><small>分享</small></button>'
+        '<button class="dy-act" onclick="openDramaEps()"><span class="ico">≡</span><small>选集</small></button>'
+        '</div>'
+        '<div class="dy-bar"><i id="dyBar"></i></div>'
+        '<div class="dy-hint">↑ 上一条 · ↓ 下一条 · 点屏暂停</div>'
+        '</div>'
+        '<div class="dy-sheet" id="dySheet"><div class="dy-sheet-hd" id="dySheetTitle">选集</div>'
+        '<div class="dy-sheet-bd" id="dySheetBody"></div>'
+        '<div class="dy-sheet-ft" onclick="closeDramaEps()">关闭</div></div>'
+        '</div>'
+        '<script>'
+        'var DY_ITEMS=' + init_json + ',DY_IDX=0,DY_OFFSET=16,DY_BUSY=false,DY_SID="";'
+        'function dyCur(){return DY_ITEMS[DY_IDX]||{};}'
+        'function dyRender(){'
+        'var d=dyCur(),v=document.getElementById("dyVideo");'
+        'DY_SID=d.id||"";'
+        'document.getElementById("dyTitle").textContent=d.title||"";'
+        'document.getElementById("dyDesc").textContent=d.desc||"";'
+        'var m=[];if(d.score)m.push("★"+d.score);if(d.episodes)m.push("共"+d.episodes+"集");'
+        'if(d.play)m.push(d.play);document.getElementById("dyMeta").textContent=m.join(" · ");'
+        'v.poster=d.cover||"";if(d.vid){v.src="/src/"+d.vid+".mp4";v.load();v.play();}'
+        'var k="dy_"+d.id;'
+        'document.getElementById("dyDigg").className="dy-act"+((localStorage.getItem(k+"_d")=="1")?" on":"");'
+        'document.getElementById("dyFav").className="dy-act"+((localStorage.getItem(k+"_f")=="1")?" on":"");'
+        'if(DY_IDX>=DY_ITEMS.length-3)dyMore();'
+        '}'
+        'function dyMore(){'
+        'if(DY_BUSY)return;DY_BUSY=true;'
+        'var x=new XMLHttpRequest();x.open("GET","/api/drama/feed?offset="+DY_OFFSET,true);'
+        'x.onreadystatechange=function(){if(x.readyState!=4)return;DY_BUSY=false;'
+        'try{var j=JSON.parse(x.responseText);var arr=j.items||[];'
+        'var has={};for(var i=0;i<DY_ITEMS.length;i++)has[DY_ITEMS[i].id]=1;'
+        'for(var i=0;i<arr.length;i++)if(!has[arr[i].id]){DY_ITEMS.push(arr[i]);has[arr[i].id]=1;}'
+        'DY_OFFSET+=16;}catch(e){}};x.send();'
+        '}'
+        'function dyStep(n){var t=DY_IDX+n;if(t<0||t>=DY_ITEMS.length)return;DY_IDX=t;dyRender();}'
+        'function dyDigg(){var k="dy_"+dyCur().id+"_d",on=localStorage.getItem(k)=="1";'
+        'localStorage.setItem(k,on?"0":"1");document.getElementById("dyDigg").className="dy-act"+(on?"":" on");}'
+        'function dyFav(){var k="dy_"+dyCur().id+"_f",on=localStorage.getItem(k)=="1";'
+        'localStorage.setItem(k,on?"0":"1");document.getElementById("dyFav").className="dy-act"+(on?"":" on");}'
+        'function dyShare(){var d=dyCur();var u=location.origin+"/drama/"+d.id;'
+        'if(prompt("复制短剧链接：",u)){} }'
+        'function openDramaEps(){if(!DY_SID)return;'
+        'document.getElementById("dySheet").className="dy-sheet show";'
+        'document.getElementById("dySheetBody").innerHTML="加载中…";'
+        'var x=new XMLHttpRequest();x.open("GET","/api/drama/eps?sid="+DY_SID,true);'
+        'x.onreadystatechange=function(){if(x.readyState!=4)return;'
+        'var b=document.getElementById("dySheetBody");'
+        'try{var j=JSON.parse(x.responseText);document.getElementById("dySheetTitle").textContent=(j.title||"选集")+" · 共"+j.total+"集";'
+        'var h="";var eps=j.eps||[];for(var i=0;i<eps.length;i++){'
+        'h+=\'<a href="javascript:;" data-vid="\'+eps[i].vid+\'" onclick="dyPlayVid(this)">第\'+eps[i].index+\'集</a>\';}'
+        'b.innerHTML=h||"暂无选集";}catch(e){b.innerHTML="加载失败";}};x.send();'
+        '}'
+        'function dyPlayVid(el){closeDramaEps();var v=document.getElementById("dyVideo");'
+        'v.src="/src/"+el.getAttribute("data-vid")+".mp4";v.load();v.play();}'
+        'function closeDramaEps(){document.getElementById("dySheet").className="dy-sheet";}'
+        '(function(){'
+        'var st=0,scrolled=false;'
+        'document.getElementById("dyStage").addEventListener("touchstart",function(e){st=e.touches[0].clientY;scrolled=false;},false);'
+        'document.getElementById("dyStage").addEventListener("touchmove",function(e){'
+        'if(Math.abs(e.touches[0].clientY-st)>30)scrolled=true;},false);'
+        'document.getElementById("dyStage").addEventListener("touchend",function(e){'
+        'var dy=e.changedTouches[0].clientY-st;if(Math.abs(dy)>60)dyStep(dy<0?1:-1);'
+        'else if(!scrolled){var v=document.getElementById("dyVideo");if(v.paused)v.play();else v.pause();}},false);'
+        'document.getElementById("dyStage").addEventListener("wheel",function(e){'
+        'if(Math.abs(e.deltaY)>20)dyStep(e.deltaY>0?1:-1);},false);'
+        'document.addEventListener("keydown",function(e){'
+        'if(e.keyCode==27)closeDramaEps();'
+        'else if(e.keyCode==38)dyStep(-1);else if(e.keyCode==40)dyStep(1);'
+        'else if(e.keyCode==32){var v=document.getElementById("dyVideo");if(v.paused)v.play();else v.pause();}},false);'
+        'var v=document.getElementById("dyVideo");'
+        'v.addEventListener("timeupdate",function(){if(v.duration>0)'
+        'document.getElementById("dyBar").style.width=(v.currentTime/v.duration*100)+"%";},false);'
+        'v.addEventListener("ended",function(){dyStep(1);},false);'
+        'dyRender();'
+        '})();'
+        '</script>')
     if pc:
-        return pc_page('短剧 - 枫阅', f'<h2 class="pc-head">短剧</h2><div class="pc-art">{body}</div>', 'drama', user)
+        return pc_page('短剧 - 枫阅', body, 'drama', user)
     return page('短剧 - 枫阅', body, tab='drama', user=user, show_userbar=False)
 
 
@@ -2686,6 +2844,27 @@ class Handler(BaseHTTPRequestHandler):
                     self.wfile.write(data)
                 except Exception:
                     self.send_error(404)
+            elif path == '/api/drama/feed':
+                try:
+                    doff = max(0, int(qs.get('offset', ['0'])[0]))
+                except ValueError:
+                    doff = 0
+                items = drama_feed(doff, 16)
+                self.resp(json.dumps({'code': 0, 'items': items}, ensure_ascii=False),
+                          ctype='application/json; charset=utf-8')
+            elif path == '/api/drama/eps':
+                sid = qs.get('sid', [''])[0]
+                d = api(f'/api/v1/series/{sid}/detail') or {}
+                vd = d.get('video_data') or {}
+                eps = []
+                for i, e in enumerate(vd.get('video_list') or []):
+                    eps.append({'index': e.get('vid_index') or (i + 1),
+                                'vid': str(e.get('vid') or ''),
+                                'cover': str(e.get('episode_cover') or '')})
+                self.resp(json.dumps({'code': 0, 'title': vd.get('series_title') or '',
+                                      'total': vd.get('episode_cnt') or len(eps),
+                                      'eps': eps}, ensure_ascii=False),
+                          ctype='application/json; charset=utf-8')
             elif path.startswith('/api/'):
                 # 原生 App API 网关：转发到本地后端并原样返回 JSON
                 target = API + path  # /api/v1/... 原样转发到后端
@@ -2711,7 +2890,16 @@ class Handler(BaseHTTPRequestHandler):
                         doff = max(0, int(qs.get('offset', ['0'])[0]))
                     except ValueError:
                         doff = 0
-                    self.resp(drama_page(user, pc, doff))
+                    if qs.get('view', [''])[0] == 'list':
+                        items = drama_feed(doff, 12)
+                        cards = ''.join(drama_card_html(d) for d in items)
+                        body = ('<div class="subhead">短剧 · 全部剧集</div>'
+                                '<div class="drama-grid">' + (cards or '<div class="empty">暂无数据</div>') + '</div>'
+                                '<div class="loadmore"><a class="nav" href="/drama?view=list&offset=' + str(doff + 12) + '">加载更多</a></div>')
+                        self.resp(pc_page('短剧列表 - 枫阅', body, 'drama', user) if pc
+                                  else page('短剧列表 - 枫阅', body, tab='drama', user=user))
+                    else:
+                        self.resp(drama_page(user, pc, doff))
             elif path == '/search':
                 q = qs.get('q', [''])[0].strip()
                 if not q:
