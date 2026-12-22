@@ -30,18 +30,9 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
     NSString *_pageMode;   // @"scroll" @"page" @"book"
 }
 
-// 省电模式强制纯白黑字（墨水屏/OLED 最省电），否则跟随夜间设置
-- (UIColor *)pageBackground
-{
-    if ([FYTheme powerSaveEnabled]) return [UIColor whiteColor];
-    return _night ? [UIColor colorWithRed:0.11 green:0.10 blue:0.09 alpha:1] : [FYTheme canvas];
-}
-
-- (UIColor *)pageForeground
-{
-    if ([FYTheme powerSaveEnabled]) return [UIColor blackColor];
-    return _night ? [UIColor colorWithRed:0.85 green:0.82 blue:0.78 alpha:1] : [UIColor colorWithRed:0.23 green:0.18 blue:0.14 alpha:1];
-}
+// 省电模式强制纯白黑字；否则用 4 主题（纸白/夜间/sepia/绿色，对齐网页版）
+- (UIColor *)pageBackground { return [FYTheme readBackground]; }
+- (UIColor *)pageForeground { return [FYTheme readForeground]; }
 
 - (id)initWithBookId:(NSString *)bid chapters:(NSArray *)chapters index:(NSInteger)idx offline:(BOOL)offline
 {
@@ -270,7 +261,7 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
 {
     UIActionSheet *s = [[[UIActionSheet alloc] initWithTitle:@"阅读设置"
                             delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
-                            otherButtonTitles:@"字号 -", @"字号 +", @"行距切换", @"对齐方式切换", @"夜间/日间", @"翻页模式切换", nil] autorelease];
+                            otherButtonTitles:@"字号 -", @"字号 +", @"行距切换", @"对齐方式切换", @"背景主题(4种)", @"翻页模式切换", nil] autorelease];
     s.tag = 1;
     [s showInView:self.view];
 }
@@ -295,8 +286,9 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
         else if (b == 2) { [FYTheme setLineSpacing:[FYTheme lineSpacing] > 1.8 ? 1.4 : ([FYTheme lineSpacing] < 1.6 ? 1.9 : 1.7)]; }
         else if (b == 3) { [FYTheme setTextAlignment:[FYTheme textAlignment] == 0 ? 1 : 0]; }
         else if (b == 4) {
-            if ([FYTheme powerSaveEnabled]) return;  // 省电模式禁用夜间切换
-            [FYTheme setNightMode:[FYTheme nightMode] == NO];
+            if ([FYTheme powerSaveEnabled]) return;  // 省电模式禁用主题切换
+            // 循环 4 主题：纸白→夜间→sepia护眼→绿色→纸白
+            [FYTheme setReadTheme:([FYTheme readTheme] + 1) % 4];
         }
         else if (b == 5) { [self togglePageMode]; }
         else return;

@@ -15,6 +15,11 @@
 + (void)setTextAlignment:(NSUInteger)a;
 + (BOOL)nightMode;
 + (void)setNightMode:(BOOL)on;
+// 阅读页背景主题：0=纸白 1=夜间 2=sepia护眼 3=绿色（对齐网页版 4 主题）
++ (NSInteger)readTheme;
++ (void)setReadTheme:(NSInteger)t;
++ (UIColor *)readBackground;
++ (UIColor *)readForeground;
 
 // palette
 + (UIColor *)accent;        // #EF5038，省电模式返回黑

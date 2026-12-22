@@ -5,6 +5,7 @@ static NSString *kFontSizeKey = @"fy_font_v1";
 static NSString *kLineKey = @"fy_line_v1";
 static NSString *kAlignKey = @"fy_align_v1";
 static NSString *kNightKey = @"fy_night_v1";
+static NSString *kReadThemeKey = @"fy_read_theme_v1";
 
 @implementation FYTheme
 
@@ -27,6 +28,38 @@ static NSString *kNightKey = @"fy_night_v1";
 + (void)setTextAlignment:(NSUInteger)a { [[NSUserDefaults standardUserDefaults] setInteger:a forKey:kAlignKey]; [[NSUserDefaults standardUserDefaults] synchronize]; }
 + (BOOL)nightMode { return [[NSUserDefaults standardUserDefaults] boolForKey:kNightKey]; }
 + (void)setNightMode:(BOOL)on { [[NSUserDefaults standardUserDefaults] setBool:on forKey:kNightKey]; [[NSUserDefaults standardUserDefaults] synchronize]; }
+
+// 阅读页 4 主题（对齐网页版 normal/night/sepia/green）
++ (NSInteger)readTheme
+{
+    NSInteger t = [[NSUserDefaults standardUserDefaults] integerForKey:kReadThemeKey];
+    return MAX(0, MIN(3, t));
+}
++ (void)setReadTheme:(NSInteger)t
+{
+    [[NSUserDefaults standardUserDefaults] setInteger:MAX(0, MIN(3, t)) forKey:kReadThemeKey];
+    [[NSUserDefaults standardUserDefaults] synchronize];
+}
++ (UIColor *)readBackground
+{
+    if ([self powerSaveEnabled]) return [UIColor whiteColor];
+    switch ([self readTheme]) {
+        case 1: return [UIColor colorWithRed:0.11 green:0.10 blue:0.09 alpha:1];  // 夜间
+        case 2: return [UIColor colorWithRed:0.96 green:0.91 blue:0.79 alpha:1];  // sepia 护眼
+        case 3: return [UIColor colorWithRed:0.85 green:0.93 blue:0.84 alpha:1];  // 绿色
+        default: return [UIColor colorWithRed:0xFA/255.0 green:0xF8/255.0 blue:0xF3/255.0 alpha:1]; // 纸白
+    }
+}
++ (UIColor *)readForeground
+{
+    if ([self powerSaveEnabled]) return [UIColor blackColor];
+    switch ([self readTheme]) {
+        case 1: return [UIColor colorWithRed:0.85 green:0.82 blue:0.78 alpha:1];  // 夜间
+        case 2: return [UIColor colorWithRed:0.32 green:0.26 blue:0.18 alpha:1];  // sepia
+        case 3: return [UIColor colorWithRed:0.15 green:0.28 blue:0.15 alpha:1];  // 绿色
+        default: return [UIColor colorWithRed:0.23 green:0.18 blue:0.14 alpha:1]; // 纸白
+    }
+}
 
 + (UIColor *)accent
 {
