@@ -115,17 +115,27 @@ clang++ -target armv7-apple-ios6.0 -miphoneos-version-min=6.0 \
 
 ### 5.2 链接生成可执行文件
 
+> **重要（iOS6 闪退根因）**：不要使用 `-Wl,-undefined,dynamic_lookup`。
+> 该选项会让 dyld 在运行时把 `NSMutableURLRequest` 等 Objective-C 类符号错误绑定到
+> CFNetwork，导致 iOS 6.1 真机一启动就 SIGTRAP 崩溃。必须用**显式框架绑定** +
+> cctools-port 自建的 ld64 链接器。
+
 ```bash
-clang++ -target armv7-apple-ios6.0 -miphoneos-version-min=6.0 \
-  -isysroot "$SDK" \
-  -F"$SDK/System/Library/Frameworks" \
+# 先解压仓库自带的 iOS6 工具链（ld64 + ldid + 依赖 so）
+TC="$PWD/ios/toolchain/ios6-toolchain-unpacked"
+mkdir -p "$TC" && tar xzf ios/toolchain/ios6-toolchain.tar.gz -C "$TC"
+export LD_LIBRARY_PATH="$TC/lib"
+LD="$TC/bin/arm-apple-darwin11-ld"
+
+clang++ -target armv7-apple-ios6.0 -miphoneos-version-min=6.0 -arch armv7 \
+  -isysroot "$SDK" -F"$SDK/System/Library/Frameworks" -fuse-ld="$LD" \
   -framework UIKit -framework Foundation -framework CoreGraphics \
-  -lobjc -lc++ \
-  *.o -o Fengyue \
-  -Wl,-undefined,dynamic_lookup
+  -framework QuartzCore -framework CoreFoundation -framework ImageIO \
+  -lobjc -lc++ *.o -o Fengyue
 ```
 
-预期输出：生成 `Fengyue` 可执行文件（ARMv7 Mach-O）。
+预期输出：生成 `Fengyue` 可执行文件（ARMv7 Mach-O）。可用
+`$TC/bin/arm-apple-darwin11-otool -L Fengyue` 确认符号都绑定到 Foundation/UIKit 而非 CFNetwork。
 
 验证：
 ```bash
@@ -264,5 +274,23 @@ fengyue/
 2. 编译日志（如有错误）
 3. `manifest.plist` 内容（如需在线安装）
 
+## 11. GitHub Actions CI（与本地相同的 Ubuntu 配置）
+
+`.github/workflows/build-ipa.yml` 与 `build-qq.yml` 已改为 **`ubuntu-24.04`**，
+使用与本地验证完全一致的工具链，CI 直接产出可在 iOS 6.1.3 真机运行的包：
+
+| 项 | 配置 |
+|----|------|
+| Runner | `ubuntu-24.04`（自带 clang-18） |
+| SDK | `itsMaz1n/ios-sdk` 稀疏克隆 `iPhoneOS6.1.sdk` |
+| 链接器 | 仓库自带 `ios/toolchain/ios6-toolchain.tar.gz`（自建 cctools-port ld64 + ldid） |
+| 编译 | `clang++-18 -target armv7-apple-ios6.0 -miphoneos-version-min=6.0 -arch armv7 -fobjc-abi-version=2` |
+| 链接 | 显式框架 + `-fuse-ld=<ld64>`，**无 `-undefined dynamic_lookup`** |
+| 签名 | `ldid -S` 伪签名 |
+| 版本 | 从 `Info.plist` 的 `CFBundleVersion` 动态读取，作为 Release tag |
+
+这样 CI 产物与本地交付版二进制级一致（枫阅 SHA `88603aaa...`、QQ `e3b46904...`），
+不再需要构建后手动覆盖 Release 资产。
+
 ---
-文档版本：1.0（2026-12-17）
+文档版本：1.1（2026-12-22，CI 改用 Ubuntu 同款 iOS6 工具链）
