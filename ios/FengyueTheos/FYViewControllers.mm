@@ -486,7 +486,14 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         ? [NSString stringWithFormat:@"● 已更新 · %@", [meta objectForKey:@"last_title"] ?: @"有新章节"]
         : (off ? (last.length ? [NSString stringWithFormat:@"● 已缓存 · 读到 %@", last] : @"● 已离线缓存")
                : @"○ 在线阅读");
-    NSString *author = [f objectForKey:@"author"] ?: @"";
+    // 连载/完结状态（对齐网页版书架角标；云端同步已带 finish 字段）
+    id finVal = [f objectForKey:@"finish"];
+    if (![finVal isKindOfClass:[NSNumber class]] && ![finVal isKindOfClass:[NSString class]]) finVal = [f objectForKey:@"status"];
+    BOOL finished = NO;
+    if ([finVal isKindOfClass:[NSNumber class]]) finished = [finVal integerValue] == 1;
+    else if ([finVal isKindOfClass:[NSString class]]) finished = [finVal isEqualToString:@"1"] || [finVal rangeOfString:@"完结"].location != NSNotFound;
+    NSString *statusTxt = finished ? @"完结" : @"连载";
+    NSString *author = [NSString stringWithFormat:@"[%@] %@", statusTxt, FYStr([f objectForKey:@"author"], @"")];
     NSString *cover = [f objectForKey:@"cover"] ?: [f objectForKey:@"thumb_url"];
     [c setName:name author:author index:ip.row progress:prog coverURL:cover];
     return c;
