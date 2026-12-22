@@ -251,11 +251,11 @@ def unread_messages(user):
 
 
 # ---------- progress（段落级） ----------
-def save_progress(user, bid, iid, para, title):
+def save_progress(user, bid, iid, para, title, ts=None):
     c = _conn()
     with _WLOCK:
         c.execute('INSERT OR REPLACE INTO progress(username,bid,iid,para,title,ts) VALUES(?,?,?,?,?,?)',
-                  (user, bid, iid, int(para or 0), title or '', int(time.time())))
+                  (user, bid, iid, int(para or 0), title or '', int(ts or time.time())))
         c.commit()
 
 
@@ -264,6 +264,39 @@ def get_progress(user, bid):
     r = c.execute('SELECT iid,para,title,ts FROM progress WHERE username=? AND bid=?',
                   (user, bid)).fetchone()
     return dict(r) if r else None
+
+
+def get_latest_progress(user):
+    """每本书取最新一条阅读进度（按 ts），供三端同步。"""
+    c = _conn()
+    rows = c.execute(
+        'SELECT bid,iid,para,title,ts FROM progress WHERE username=? '
+        'ORDER BY ts ASC', (user,)).fetchall()
+    out = {}
+    for r in rows:
+        out[r['bid']] = {'iid': r['iid'], 'para': r['para'], 'title': r['title'], 'ts': r['ts']}
+    return out
+
+
+def merge_progress(user, items):
+    """合并上传阅读进度，按 ts 取新。items: [{bid,iid,para,title,ts}]"""
+    if not isinstance(items, list):
+        return 0
+    n = 0
+    for it in items:
+        if not isinstance(it, dict):
+            continue
+        bid = str(it.get('bid') or '').strip()
+        iid = str(it.get('iid') or '').strip()
+        if not bid or not iid:
+            continue
+        ts = int(it.get('ts') or time.time())
+        old = get_progress(user, bid)
+        if old and int(old.get('ts') or 0) > ts:
+            continue
+        save_progress(user, bid, iid, int(it.get('para') or 0), it.get('title') or '', ts)
+        n += 1
+    return n
 
 
 # ---------- 段评 ----------

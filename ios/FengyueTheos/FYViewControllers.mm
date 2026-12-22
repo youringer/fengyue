@@ -447,10 +447,11 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
             [self.tableView reloadData];
         } failure:^(NSError *e) {}];
     }
-    // 登录后从云端拉取书架（补本地缺失的书），与网页端共用 /api/shelf
+    // 登录后从云端统一同步（书架 + 阅读进度），与桌面端/网页端共用 /api/sync
     NSString *uname = [FYOfflineStore userName];
     if (uname.length) {
-        [FYNetwork fetchShelf:uname success:^(NSArray *items) {
+        [FYNetwork fetchSync:uname success:^(NSArray *items, NSDictionary *progress) {
+            [FYOfflineStore mergeCloudProgress:progress];
             if ([FYOfflineStore mergeCloudShelf:items]) {
                 [_favs release]; _favs = [[FYOfflineStore favorites] retain];
                 [self.tableView reloadData];
@@ -461,7 +462,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 - (void)viewDidDisappear:(BOOL)a
 {
     [super viewDidDisappear:a];
-    [self syncShelfToCloud];  // 离开书架页时把本地收藏上传云端
+    [self syncShelfToCloud];  // 离开书架页时把本地收藏+阅读进度上传云端
     [_favs release]; _favs = nil;
     [_offline release]; _offline = nil;
     [_updates release]; _updates = nil;
@@ -543,7 +544,8 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 {
     NSString *uname = [FYOfflineStore userName];
     if (uname.length) {
-        [FYNetwork syncShelf:uname items:[FYOfflineStore favoritesForCloud] success:^{} failure:^(NSError *e) {}];
+        [FYNetwork uploadSync:uname shelf:[FYOfflineStore favoritesForCloud]
+                     progress:[FYOfflineStore allProgressForSync] success:^{} failure:^(NSError *e) {}];
     }
 }
 - (void)dealloc { [_favs release]; [_offline release]; [_updates release]; [super dealloc]; }

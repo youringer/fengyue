@@ -116,6 +116,37 @@ static UIImage *FYDownsample(NSData *data, CGSize targetSize)
     } failure:failure];
 }
 
++ (void)fetchSync:(NSString *)user success:(void (^)(NSArray *, NSDictionary *))success failure:(void (^)(NSError *))failure
+{
+    [self get:@"/api/sync" params:@{@"user": user ?: @""} success:^(id j) {
+        NSDictionary *d = [j isKindOfClass:[NSDictionary class]] ? j : @{};
+        if ([[d objectForKey:@"code"] integerValue] != 0) { if (failure) failure(nil); return; }
+        NSArray *shelf = [d objectForKey:@"shelf"] ?: @[];
+        NSDictionary *prog = [d objectForKey:@"progress"] ?: @{};
+        if (success) success(shelf, prog);
+    } failure:failure];
+}
+
++ (void)uploadSync:(NSString *)user shelf:(NSArray *)shelf progress:(NSArray *)progress success:(void (^)(void))success failure:(void (^)(NSError *))failure
+{
+    NSData *sj = [NSJSONSerialization dataWithJSONObject:shelf ?: @[] options:0 error:nil];
+    NSData *pj = [NSJSONSerialization dataWithJSONObject:progress ?: @[] options:0 error:nil];
+    NSString *ss = sj ? [[NSString alloc] initWithData:sj encoding:NSUTF8StringEncoding] : @"[]";
+    NSString *ps = pj ? [[NSString alloc] initWithData:pj encoding:NSUTF8StringEncoding] : @"[]";
+    NSString *body = [NSString stringWithFormat:@"user=%@&shelf=%@&progress=%@",
+                      [self encode:user ?: @""], [self encode:ss], [self encode:ps]];
+    NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:[NSString stringWithFormat:@"%@/api/sync", gBaseURL]]
+                                                     cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:25];
+    [req setHTTPMethod:@"POST"];
+    [req setHTTPBody:[body dataUsingEncoding:NSUTF8StringEncoding]];
+    [req setValue:@"application/x-www-form-urlencoded" forHTTPHeaderField:@"Content-Type"];
+    [NSURLConnection sendAsynchronousRequest:req queue:[NSOperationQueue mainQueue]
+                           completionHandler:^(NSURLResponse *resp, NSData *data, NSError *err) {
+        if (err || !data) { if (failure) failure(err); return; }
+        if (success) success();
+    }];
+}
+
 + (void)fetchMessages:(NSString *)user success:(void (^)(NSArray *))success failure:(void (^)(NSError *))failure
 {
     [self get:@"/api/messages" params:@{@"user": user ?: @"guest"} success:^(id j) {

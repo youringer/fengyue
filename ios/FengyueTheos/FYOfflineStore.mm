@@ -1,5 +1,9 @@
 #import "FYOfflineStore.h"
 
+static NSString *FYStoreStr(id v, NSString *def) {
+    return [v isKindOfClass:[NSString class]] ? v : (def ?: @"");
+}
+
 @implementation FYOfflineStore
 
 + (NSString *)docsDir
@@ -124,6 +128,48 @@
     [p setObject:@{@"iid": iid ?: @"", @"title": t ?: @"", @"at": [NSNumber numberWithDouble:[[NSDate date] timeIntervalSince1970]]} forKey:bid];
     [[NSUserDefaults standardUserDefaults] setObject:p forKey:[self progressKey]];
     [[NSUserDefaults standardUserDefaults] synchronize];
+}
+
++ (NSArray *)allProgressForSync
+{
+    NSDictionary *p = [[NSUserDefaults standardUserDefaults] dictionaryForKey:[self progressKey]] ?: @{};
+    NSMutableArray *out = [NSMutableArray array];
+    for (NSString *bid in p) {
+        NSDictionary *e = [p objectForKey:bid];
+        if (![e isKindOfClass:[NSDictionary class]]) continue;
+        NSString *iid = FYStoreStr([e objectForKey:@"iid"], @"");
+        if (!iid.length) continue;
+        [out addObject:@{@"bid": bid, @"iid": iid, @"para": @0,
+                         @"title": FYStoreStr([e objectForKey:@"title"], @""),
+                         @"ts": @((long long)([[e objectForKey:@"at"] doubleValue] ?: [[NSDate date] timeIntervalSince1970]))}];
+    }
+    return out;
+}
+
++ (void)mergeCloudProgress:(NSDictionary *)prog
+{
+    if (![prog isKindOfClass:[NSDictionary class]] || !prog.count) return;
+    NSMutableDictionary *p = [NSMutableDictionary dictionaryWithDictionary:
+                              [[NSUserDefaults standardUserDefaults] dictionaryForKey:[self progressKey]] ?: @{}];
+    BOOL changed = NO;
+    for (NSString *bid in prog) {
+        NSDictionary *c = [prog objectForKey:bid];
+        if (![c isKindOfClass:[NSDictionary class]]) continue;
+        NSString *iid = FYStoreStr([c objectForKey:@"iid"], @"");
+        if (!iid.length) continue;
+        long long cts = [[c objectForKey:@"ts"] longLongValue];
+        NSDictionary *local = [p objectForKey:bid];
+        long long lts = [[local objectForKey:@"at"] longLongValue];
+        if (!local || cts > lts) {
+            [p setObject:@{@"iid": iid, @"title": FYStoreStr([c objectForKey:@"title"], @""),
+                           @"at": [NSNumber numberWithLongLong:cts ?: (long long)[[NSDate date] timeIntervalSince1970]]} forKey:bid];
+            changed = YES;
+        }
+    }
+    if (changed) {
+        [[NSUserDefaults standardUserDefaults] setObject:p forKey:[self progressKey]];
+        [[NSUserDefaults standardUserDefaults] synchronize];
+    }
 }
 
 + (NSDictionary *)progressOfBook:(NSString *)bid

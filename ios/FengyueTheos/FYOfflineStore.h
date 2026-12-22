@@ -20,6 +20,8 @@
 
 // 阅读进度
 + (void)setProgress:(NSString *)iid forBook:(NSString *)bid chapterTitle:(NSString *)t;
++ (NSArray *)allProgressForSync;
++ (void)mergeCloudProgress:(NSDictionary *)prog;
 + (NSString *)lastChapterOfBook:(NSString *)bid;
 + (NSString *)lastChapterTitleOfBook:(NSString *)bid;
 

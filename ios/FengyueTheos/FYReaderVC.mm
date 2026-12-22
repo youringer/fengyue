@@ -122,6 +122,15 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
     NSString *ct = [[_chapters objectAtIndex:_idx] objectForKey:@"iid"] ?: @"";
     NSString *ctitle = [[_chapters objectAtIndex:_idx] objectForKey:@"title"] ?: @"正文";
     [FYOfflineStore setProgress:ct forBook:_bid chapterTitle:ctitle];
+    // 登录后即时上传阅读进度到云端（桌面端/网页版可接着读）
+    NSString *syncUser = [FYOfflineStore userName];
+    if (syncUser.length && ct.length) {
+        [FYNetwork uploadSync:syncUser shelf:[FYOfflineStore favoritesForCloud]
+                     progress:@[@{@"bid": _bid, @"iid": ct, @"para": @0,
+                                  @"title": ctitle,
+                                  @"ts": @((long long)[[NSDate date] timeIntervalSince1970])}]
+                      success:^{} failure:^(NSError *e) {}];
+    }
     NSString *bname = [FYOfflineStore favoriteInfo:_bid] ? [[FYOfflineStore favoriteInfo:_bid] objectForKey:@"name"] : nil;
     if (!bname.length) bname = [FYOfflineStore titleOfBook:_bid];
     [FYOfflineStore addHistory:_bid name:bname ?: @"未知书" chapter:ctitle];
