@@ -94,18 +94,18 @@
     [self.view addSubview:top];
 
     // 左下信息
-    _titleL = [[UILabel alloc] initWithFrame:CGRectMake(14, vh - 118, vw - 88, 22)];
+    _titleL = [[UILabel alloc] initWithFrame:CGRectMake(14, vh - 106, vw - 72, 20)];
     _titleL.font = [UIFont boldSystemFontOfSize:17];
     _titleL.textColor = [UIColor whiteColor];
     _titleL.backgroundColor = [UIColor clearColor];
     [self.view addSubview:_titleL];
-    _descL = [[UILabel alloc] initWithFrame:CGRectMake(14, vh - 92, vw - 88, 34)];
+    _descL = [[UILabel alloc] initWithFrame:CGRectMake(14, vh - 84, vw - 72, 30)];
     _descL.font = [UIFont systemFontOfSize:12];
     _descL.textColor = [UIColor colorWithWhite:1 alpha:.85];
     _descL.numberOfLines = 2;
     _descL.backgroundColor = [UIColor clearColor];
     [self.view addSubview:_descL];
-    _metaL = [[UILabel alloc] initWithFrame:CGRectMake(14, vh - 56, vw - 88, 18)];
+    _metaL = [[UILabel alloc] initWithFrame:CGRectMake(14, vh - 52, vw - 72, 16)];
     _metaL.font = [UIFont systemFontOfSize:12];
     _metaL.textColor = [UIColor colorWithWhite:1 alpha:.8];
     _metaL.backgroundColor = [UIColor clearColor];
@@ -113,9 +113,11 @@
 
     // 右侧操作栏
     NSArray *titles = [NSArray arrayWithObjects:@"赞\n点赞", @"藏\n收藏", @"享\n分享", @"集\n选集", nil];
+    // 4s（480高）空间紧张：按钮压到右上下方，避开左下文案区
+    CGFloat btnTop = vh - 190;
     for (int i = 0; i < 4; i++) {
         UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
-        b.frame = CGRectMake(vw - 58, vh - 230 + i * 54, 48, 50);
+        b.frame = CGRectMake(vw - 52, btnTop + i * 44, 44, 40);
         [[b titleLabel] setNumberOfLines:2];
         b.titleLabel.font = [UIFont systemFontOfSize:12];
         [b setTitle:[titles objectAtIndex:i] forState:UIControlStateNormal];

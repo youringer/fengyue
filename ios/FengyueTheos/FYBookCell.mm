@@ -25,8 +25,6 @@
         _card.autoresizingMask = UIViewAutoresizingFlexibleWidth;
         _card.backgroundColor = [FYTheme surface];
         _card.layer.cornerRadius = 10;
-        _card.layer.borderWidth = 1;
-        _card.layer.borderColor = [[FYTheme line] CGColor];
         [self.contentView addSubview:_card];
 
         // 封面 54x72，圆角
@@ -80,7 +78,6 @@
     UIImage *placeholder = [FYTheme coverImageForName:name index:index size:CGSizeMake(54, 72)];
     _cover.image = placeholder;
     _card.backgroundColor = [FYTheme surface];
-    _card.layer.borderColor = [[FYTheme line] CGColor];
     self.backgroundColor = [FYTheme canvas];
 
     // 记录当前 URL；cell 复用时比对，避免旧请求回调覆盖新书封面。
