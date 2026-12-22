@@ -103,7 +103,8 @@ static UIImage *FYDownsample(NSData *data, CGSize targetSize)
 + (void)checkUpdate:(void (^)(NSString *, NSString *, NSString *))success
            failure:(void (^)(NSError *))failure
 {
-    [self get:@"/api/update" params:nil success:^(id j) {
+    NSString *cur = [[[NSBundle mainBundle] infoDictionary] objectForKey:@"CFBundleShortVersionString"] ?: @"0.0.0";
+    [self get:@"/api/update" params:@{@"current": cur} success:^(id j) {
         NSDictionary *d = [j isKindOfClass:[NSDictionary class]] ? j : @{};
         NSDictionary *wrapped = [d objectForKey:@"data"];
         if ([wrapped isKindOfClass:[NSDictionary class]]) d = wrapped;

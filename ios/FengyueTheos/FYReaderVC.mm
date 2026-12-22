@@ -250,23 +250,42 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
         [a show]; [a release];
     }
 }
+// fqapp 仿真翻页动画：book 模式卷曲翻页，page 模式覆盖翻页（无动画）
+- (void)animateCurl:(BOOL)forward
+{
+    if (![_pageMode isEqualToString:@"book"]) return;
+    [UIView beginAnimations:nil context:nil];
+    [UIView setAnimationDuration:0.45];
+    [UIView setAnimationCurve:UIViewAnimationCurveEaseOut];
+    [UIView setAnimationTransition:(forward ? UIViewAnimationTransitionCurlUp
+                                            : UIViewAnimationTransitionCurlDown)
+                          forView:_text cache:YES];
+}
+- (void)finishCurl
+{
+    if ([_pageMode isEqualToString:@"book"]) [UIView commitAnimations];
+}
 - (void)nextPage
 {
     if ([_pageMode isEqualToString:@"scroll"]) return;
+    [self animateCurl:YES];
     if (_page + 1 < _pagesCount) { _page++; [self renderPage]; }
     else if (_idx + 1 < (NSInteger)_chapters.count) {
         _idx++; _page = 0;
         [self loadChapterAtIndex:_idx];
     }
+    [self finishCurl];
 }
 - (void)prevPage
 {
     if ([_pageMode isEqualToString:@"scroll"]) return;
+    [self animateCurl:NO];
     if (_page > 0) { _page--; [self renderPage]; }
     else if (_idx > 0) {
         _idx--; _page = 0;
         [self loadChapterAtIndex:_idx];
     }
+    [self finishCurl];
 }
 // 按需读取第 i 章的正文：离线时从磁盘单章读取（_chapters 为索引数组，不含 content），
 // 在线时从已缓存到内存的章节数组读取。这样离线阅读不再把整本书正文常驻内存。

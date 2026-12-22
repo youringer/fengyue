@@ -1,5 +1,6 @@
 #import "FYAppDelegate.h"
 #import "FYViewControllers.h"
+#import "FYDramaVC.h"
 #import "FYTheme.h"
 
 @implementation FYAppDelegate
@@ -20,14 +21,14 @@
         [[UITabBar appearance] setBarTintColor:[FYTheme surface]];
     }
 
-    // fqapp 风格底部主导航：书城 / 排行 / 书架 / 我的（搜索作为书城内 push）
+    // fqapp 风格底部主导航：书城 / 短剧 / 书架 / 我的（搜索与排行作为书城内 push）
     FYBookStoreVC *store = [[[FYBookStoreVC alloc] init] autorelease];
-    FYRanksVC *ranks = [[[FYRanksVC alloc] init] autorelease];
+    FYDramaVC *drama = [[[FYDramaVC alloc] init] autorelease];
     FYShelfVC *shelf = [[[FYShelfVC alloc] init] autorelease];
     FYProfileVC *profile = [[[FYProfileVC alloc] init] autorelease];
 
     UINavigationController *n1 = [[[UINavigationController alloc] initWithRootViewController:store] autorelease];
-    UINavigationController *n2 = [[[UINavigationController alloc] initWithRootViewController:ranks] autorelease];
+    UINavigationController *n2 = [[[UINavigationController alloc] initWithRootViewController:drama] autorelease];
     UINavigationController *n3 = [[[UINavigationController alloc] initWithRootViewController:shelf] autorelease];
     UINavigationController *n4 = [[[UINavigationController alloc] initWithRootViewController:profile] autorelease];
 

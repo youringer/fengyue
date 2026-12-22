@@ -7,6 +7,7 @@
 #import "FYNetwork.h"
 #import "FYOfflineStore.h"
 #import "FYReaderVC.h"
+#import "FYDramaVC.h"
 #import "FYTheme.h"
 #import "FYBookCell.h"
 #import "FYGridCell.h"
@@ -36,7 +37,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         self.title = @"书城";
         self.tabBarItem = [[[UITabBarItem alloc] initWithTabBarSystemItem:UITabBarSystemItemFeatured tag:0] autorelease];
         // fqapp 顶栏七分类：推荐/小说/短剧/漫剧/漫画/听书/短篇
-        _cats = [[NSArray alloc] initWithObjects:@"推荐", @"小说", @"短剧", @"漫剧", @"漫画", @"听书", @"短篇", nil];
+        _cats = [[NSArray alloc] initWithObjects:@"推荐", @"小说", @"短剧", @"排行", @"漫画", @"听书", @"短篇", nil];
         _selCat = 0;
         _books = [[NSArray alloc] init];
         _rank = [[NSArray alloc] init];
@@ -132,9 +133,14 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 {
     NSInteger idx = b.tag;
     if (idx < (NSInteger)_cats.count && [[_cats objectAtIndex:idx] isEqualToString:@"短剧"]) {
-        // 短剧走网页端抖音式全屏流（iOS 首版无原生视频播放器）
-        NSURL *u = [NSURL URLWithString:[NSString stringWithFormat:@"%@/drama", [FYNetwork baseURL]]];
-        if (u && [[UIApplication sharedApplication] canOpenURL:u]) [[UIApplication sharedApplication] openURL:u];
+        // 原生沉浸式短剧播放器（与底部「短剧」tab 同一页）
+        FYDramaVC *d = [[[FYDramaVC alloc] init] autorelease];
+        [self.navigationController pushViewController:d animated:YES];
+        return;
+    }
+    if (idx < (NSInteger)_cats.count && [[_cats objectAtIndex:idx] isEqualToString:@"排行"]) {
+        FYRanksVC *r = [[[FYRanksVC alloc] init] autorelease];
+        [self.navigationController pushViewController:r animated:YES];
         return;
     }
     _selCat = idx;
@@ -943,6 +949,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         _name = [name copy];
         _info = [info retain];
         self.title = name;
+        self.tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
     }
     return self;
 }
@@ -1067,14 +1074,18 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 }
 - (void)openChapter:(NSInteger)row
 {
-    // 在线阅读改为拉全书章节数组：这样阅读器可连续翻章，不再只读一章
-    [FYNetwork fetchAllChapters:_bid progress:nil success:^(NSArray *chs, NSString *title) {
-        if (!chs.count) { [self openChapterFallback:row]; return; }
-        NSInteger target = row < (NSInteger)chs.count ? row : 0;
-        FYReaderVC *r = [[FYReaderVC alloc] initWithBookId:_bid chapters:chs index:target offline:NO];
-        [self.navigationController pushViewController:r animated:YES];
-        [r release];
-    } failure:^(NSError *e) { [self openChapterFallback:row]; }];
+    // 秒开：用已加载的目录元数据立即进阅读页，正文章节由阅读器按需单章拉取。
+    // 旧实现 fetchAllChapters 会串行拉整本书正文（千章=上千次请求），点一章要等几十秒。
+    if (!_items.count) { [self openChapterFallback:row]; return; }
+    NSMutableArray *chs = [NSMutableArray arrayWithCapacity:_items.count];
+    for (NSDictionary *it in _items) {
+        [chs addObject:@{@"iid": FYStr([it objectForKey:@"item_id"], @""),
+                         @"title": FYStr([it objectForKey:@"title"], @"正文")}];
+    }
+    NSInteger target = row < (NSInteger)chs.count ? row : 0;
+    FYReaderVC *r = [[FYReaderVC alloc] initWithBookId:_bid chapters:chs index:target offline:NO];
+    [self.navigationController pushViewController:r animated:YES];
+    [r release];
 }
 
 // 拉全书失败时的回退：只拉当前一章（保证仍能阅读）
@@ -1157,7 +1168,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 - (id)init
 {
     self = [super initWithStyle:UITableViewStylePlain];
-    if (self) { self.title = @"阅读历史"; self.tableView.rowHeight = 98; }
+    if (self) { self.title = @"阅读历史"; self.tableView.rowHeight = 98; self.tableView.separatorStyle = UITableViewCellSeparatorStyleNone; }
     return self;
 }
 - (void)viewWillAppear:(BOOL)animated
@@ -1377,6 +1388,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     if (self) {
         self.title = @"排行榜";
         self.tableView.rowHeight = 78;
+        self.tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
         self.tabBarItem = [[[UITabBarItem alloc] initWithTabBarSystemItem:UITabBarSystemItemTopRated tag:1] autorelease];
     }
     return self;
