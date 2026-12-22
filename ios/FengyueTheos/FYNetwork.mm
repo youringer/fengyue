@@ -100,6 +100,22 @@ static UIImage *FYDownsample(NSData *data, CGSize targetSize)
     return img;
 }
 
++ (void)checkUpdate:(void (^)(NSString *, NSString *, NSString *))success
+           failure:(void (^)(NSError *))failure
+{
+    [self get:@"/api/update" params:nil success:^(id j) {
+        NSDictionary *d = [j isKindOfClass:[NSDictionary class]] ? j : @{};
+        NSDictionary *wrapped = [d objectForKey:@"data"];
+        if ([wrapped isKindOfClass:[NSDictionary class]]) d = wrapped;
+        id nv = [d objectForKey:@"new_version"];
+        if (nv == [NSNull null]) nv = nil;
+        NSString *newV = [nv isKindOfClass:[NSString class]] ? nv : nil;
+        NSString *url = [d objectForKey:@"ipa_url"] ?: @"";
+        NSString *msg = [d objectForKey:@"msg"] ?: @"";
+        if (success) success(newV, url, msg);
+    } failure:failure];
+}
+
 + (void)loadCover:(NSString *)url targetSize:(CGSize)size
        completion:(void (^)(UIImage *img))completion
 {

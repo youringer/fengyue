@@ -57,10 +57,18 @@ jobs:
             echo "WARNING: ldid not available, will skip code signing (unsigned IPA)"
           fi
 
+      - name: Install iOS 9.3 SDK (armv7 for iPhone 4s)
+        run: |
+          # Xcode 26 自带 SDK 已移除 armv7，必须用 theos 的 iOS9.3 SDK 链接
+          git clone --depth 1 https://github.com/theos/sdks.git /tmp/theos-sdks
+          cp -r /tmp/theos-sdks/iPhoneOS9.3.sdk /tmp/
+          test -d /tmp/iPhoneOS9.3.sdk/System/Library/Frameworks/UIKit.framework || { echo "iOS9.3 SDK missing"; exit 1; }
+          echo "iOS9.3 SDK ready"
+
       - name: Compile and Link with clang++
         run: |
           set -x
-          SDK=$(xcrun -sdk iphoneos -show-sdk-path)
+          SDK=/tmp/iPhoneOS9.3.sdk
           echo "SDK=$SDK"
 
           cd ios/FengyueTheos

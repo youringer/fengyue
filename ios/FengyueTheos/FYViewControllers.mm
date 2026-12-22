@@ -587,6 +587,20 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         }
     }
     [self.tableView reloadData];
+    // 进「我的」页自动检查一次更新（同一版本只提示一次，避免反复打扰）
+    static NSString *lastPrompted = nil;
+    if (![lastPrompted isEqualToString:@"0.3.6"]) {
+        [FYNetwork checkUpdate:^(NSString *newV, NSString *ipaURL, NSString *msg) {
+            if (newV.length && ![lastPrompted isEqualToString:newV]) {
+                lastPrompted = [newV copy];
+                UIAlertView *a = [[UIAlertView alloc] initWithTitle:[NSString stringWithFormat:@"发现新版本 %@", newV]
+                    message:@"点击「去官网下载」前往安装页更新" delegate:self cancelButtonTitle:@"稍后"
+                    otherButtonTitles:@"去官网下载", nil];
+                a.tag = 200;
+                [a show]; [a release];
+            }
+        } failure:^(NSError *e) {}];
+    }
 }
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tv { return 5; }
 - (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s
@@ -595,7 +609,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     if (s == 1) return 2;   // 省电 + 服务器
     if (s == 2) return 2;   // 阅读历史 + 消息中心
     if (s == 3) return 3;   // 听书音色 + 离线书籍 + 清除
-    return 1;               // 关于
+    return 3;               // 网站版 + 检查更新 + 应用介绍
 }
 - (NSString *)tableView:(UITableView *)tv titleForHeaderInSection:(NSInteger)s
 {
@@ -603,7 +617,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     if (s == 1) return @"阅读偏好";
     if (s == 2) return @"阅读";
     if (s == 3) return @"听书与离线";
-    return @"";
+    return @"关于枫阅";
 }
 - (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip
 {
@@ -666,8 +680,18 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
             c.selectionStyle = UITableViewCellSelectionStyleDefault;
         }
     } else {
-        c.textLabel.text = @"枫阅 v0.3.6 原生版（iPhone 4s）";
-        c.detailTextLabel.text = @"番茄音色听书";
+        if (ip.row == 0) {
+            c.textLabel.text = @"🌐 网站版（可下载小说）";
+            c.detailTextLabel.text = @"浏览器打开 · 支持整本下载";
+        } else if (ip.row == 1) {
+            c.textLabel.text = @"检查更新";
+            c.detailTextLabel.text = @"当前 v0.3.6";
+        } else {
+            c.textLabel.text = @"应用介绍";
+            c.detailTextLabel.text = @"功能与版权说明";
+        }
+        c.selectionStyle = UITableViewCellSelectionStyleDefault;
+        c.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
     }
     c.textLabel.textColor = [FYTheme ink];
     c.detailTextLabel.textColor = [FYTheme inkSub];
@@ -724,13 +748,63 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     } else if (ip.section == 3 && ip.row == 2) {
         UIActionSheet *s = [[UIActionSheet alloc] initWithTitle:@"确定清除所有离线缓存？" delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:@"清除" otherButtonTitles:nil];
         s.tag = 2; [s showInView:self.view]; [s release];
+    } else if (ip.section == 4) {
+        if (ip.row == 0) {
+            // 跳转网站版（可下载小说 EPUB）
+            NSString *u = [NSString stringWithFormat:@"%@/", [FYNetwork baseURL]];
+            NSURL *url = [NSURL URLWithString:u];
+            if (url && [[UIApplication sharedApplication] canOpenURL:url]) {
+                [[UIApplication sharedApplication] openURL:url];
+            }
+        } else if (ip.row == 1) {
+            [self checkForUpdate];
+        } else {
+            UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"枫阅 · 应用介绍"
+                message:@"枫阅 Fengyue v0.3.6，专为 iPhone 4s / iOS 6 打造的原生小说阅读器（ARMv7）。\n\n"
+                        "· 书城 / 搜索 / 书架 / 我的，网格书卡，真实封面\n"
+                        "· 原生分页阅读：字号 / 行距 / 夜间 / 省电模式\n"
+                        "· 离线缓存整本，断网也能读\n"
+                        "· 番茄音色听书，书架云端同步\n"
+                        "· 网站版支持下载 EPUB 小说（见「网站版」入口）\n\n"
+                        "小说内容来源于番茄小说公开接口，版权归原权利人所有。\n"
+                        "如您是权利人，请通过网站「意见反馈」联系我们。"
+                delegate:nil cancelButtonTitle:@"知道了" otherButtonTitles:nil];
+            [a show]; [a release];
+        }
     }
+}
+- (void)checkForUpdate
+{
+    [FYNetwork checkUpdate:^(NSString *newV, NSString *ipaURL, NSString *msg) {
+        if (newV.length) {
+            UIAlertView *a = [[UIAlertView alloc] initWithTitle:[NSString stringWithFormat:@"发现新版本 %@", newV]
+                message:[NSString stringWithFormat:@"当前版本 v0.3.6，有新版本可用。\n点击「去官网下载」前往安装页更新。\n\n%@", msg.length ? msg : @""]
+                delegate:self cancelButtonTitle:@"稍后" otherButtonTitles:@"去官网下载", nil];
+            a.tag = 200;
+            [a show]; [a release];
+        } else {
+            UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"检查更新"
+                message:@"已是最新版本 v0.3.6" delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
+            [a show]; [a release];
+        }
+    } failure:^(NSError *e) {
+        UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"检查更新"
+            message:@"网络异常，暂时无法检查更新" delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
+        [a show]; [a release];
+    }];
 }
 - (void)alertView:(UIAlertView *)a clickedButtonAtIndex:(NSInteger)b
 {
     if (a.tag == 1 && b == 1) {
         NSString *u = [[a textFieldAtIndex:0] text];
         if (u.length) { [FYNetwork setBaseURL:u]; [self.tableView reloadData]; }
+    } else if (a.tag == 200 && b == 1) {
+        // 有更新 -> 打开官网安装页（itms-services 一键安装）
+        NSString *u = [NSString stringWithFormat:@"%@/install", [FYNetwork baseURL]];
+        NSURL *url = [NSURL URLWithString:u];
+        if (url && [[UIApplication sharedApplication] canOpenURL:url]) {
+            [[UIApplication sharedApplication] openURL:url];
+        }
     } else if (a.tag == 3 && b == 1) {
         NSString *bid = [[a textFieldAtIndex:0] text];
         if (!bid.length) bid = @"7237397843521047567";

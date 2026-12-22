@@ -64,6 +64,10 @@
 // 从 book dict 里取封面 URL（兼容多个字段）
 + (NSString *)coverURLFromBook:(NSDictionary *)b;
 
+// 检查更新：GET /api/update -> (newVersion, ipaURL, msg)；newVersion 为 nil 表示已是最新
++ (void)checkUpdate:(void (^)(NSString *newVersion, NSString *ipaURL, NSString *msg))success
+           failure:(void (^)(NSError *error))failure;
+
 // 把 search/recommend 里的条目统一抽成 book_data 字典
 + (NSDictionary *)bookDataFromItem:(id)item;
 
