@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-13
+    runs-on: macos-15
     timeout-minutes: 30
     steps:
       - name: Checkout
@@ -57,11 +57,18 @@ jobs:
             echo "WARNING: ldid not available, will skip code signing (unsigned IPA)"
           fi
 
+      - name: Install iOS 9.3 SDK (armv7 headers)
+        run: |
+          # macos-13 已下线、Xcode16+ SDK 移除 armv7，只能用 theos 的 iOS9.3 SDK
+          git clone --depth 1 https://github.com/theos/sdks.git /tmp/theos-sdks
+          cp -r /tmp/theos-sdks/iPhoneOS9.3.sdk /tmp/
+          test -d /tmp/iPhoneOS9.3.sdk/System/Library/Frameworks/UIKit.framework || { echo "SDK missing"; exit 1; }
+          echo "iOS9.3 SDK ready"
+
       - name: Compile and Link with clang++
         run: |
           set -x
-          # macos-13 的 Xcode 14 SDK 仍含 armv7；theos 的 iOS9.3 SDK tbd 是 Simulator 版会链接失败
-          SDK=$(xcrun -sdk iphoneos -show-sdk-path)
+          SDK=/tmp/iPhoneOS9.3.sdk
           echo "SDK=$SDK"
 
           cd ios/FengyueTheos
@@ -86,6 +93,7 @@ jobs:
             -framework UIKit -framework Foundation -framework CoreGraphics \
             -framework QuartzCore -framework CoreFoundation -framework ImageIO \
             -lobjc -lc++ \
+            -Wl,-undefined,dynamic_lookup \
             *.o -o Fengyue \
             || { echo "ERROR: link failed"; exit 1; }
           ls -la Fengyue
