@@ -614,7 +614,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     [self.tableView reloadData];
     // 进「我的」页自动检查一次更新（同一版本只提示一次，避免反复打扰）
     static NSString *lastPrompted = nil;
-    if (![lastPrompted isEqualToString:@"0.3.6"]) {
+    if (![lastPrompted isEqualToString:@"0.3.7"]) {
         [FYNetwork checkUpdate:^(NSString *newV, NSString *ipaURL, NSString *msg) {
             if (newV.length && ![lastPrompted isEqualToString:newV]) {
                 lastPrompted = [newV copy];
@@ -710,7 +710,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
             c.detailTextLabel.text = @"浏览器打开 · 支持整本下载";
         } else if (ip.row == 1) {
             c.textLabel.text = @"检查更新";
-            c.detailTextLabel.text = @"当前 v0.3.6";
+            c.detailTextLabel.text = @"当前 v0.3.7";
         } else {
             c.textLabel.text = @"应用介绍";
             c.detailTextLabel.text = @"功能与版权说明";
@@ -785,7 +785,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
             [self checkForUpdate];
         } else {
             UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"枫阅 · 应用介绍"
-                message:@"枫阅 Fengyue v0.3.6，专为 iPhone 4s / iOS 6 打造的原生小说阅读器（ARMv7）。\n\n"
+                message:@"枫阅 Fengyue v0.3.7，专为 iPhone 4s / iOS 6 打造的原生小说阅读器（ARMv7）。\n\n"
                         "· 书城 / 搜索 / 书架 / 我的，网格书卡，真实封面\n"
                         "· 原生分页阅读：字号 / 行距 / 夜间 / 省电模式\n"
                         "· 离线缓存整本，断网也能读\n"
@@ -803,13 +803,13 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     [FYNetwork checkUpdate:^(NSString *newV, NSString *ipaURL, NSString *msg) {
         if (newV.length) {
             UIAlertView *a = [[UIAlertView alloc] initWithTitle:[NSString stringWithFormat:@"发现新版本 %@", newV]
-                message:[NSString stringWithFormat:@"当前版本 v0.3.6，有新版本可用。\n点击「去官网下载」前往安装页更新。\n\n%@", msg.length ? msg : @""]
+                message:[NSString stringWithFormat:@"当前版本 v0.3.7，有新版本可用。\n点击「去官网下载」前往安装页更新。\n\n%@", msg.length ? msg : @""]
                 delegate:self cancelButtonTitle:@"稍后" otherButtonTitles:@"去官网下载", nil];
             a.tag = 200;
             [a show]; [a release];
         } else {
             UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"检查更新"
-                message:@"已是最新版本 v0.3.6" delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
+                message:@"已是最新版本 v0.3.7" delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
             [a show]; [a release];
         }
     } failure:^(NSError *e) {

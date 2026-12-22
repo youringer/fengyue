@@ -68,10 +68,17 @@ static NSString *FYGridStr(id v, NSString *def) { return [v isKindOfClass:[NSStr
     [_coverURL release];
     _coverURL = [url copy];
     if (!url.length) return;
-    FYGridSlot *strongSelf = self;  // block retain 到回调完成，非循环引用
+    // MRC 下 block 不会自动 retain 捕获的 OC 对象：显式 retain self 直到回调完成，
+    // 避免 cell 复用/页面关闭后 slot 已释放、异步回调访问 self 造成 EXC_BAD_ACCESS。
+    // url 也 copy 一份供 block 独占持有（原 url 是 autorelease，异步回调时可能已释放）。
+    NSString *reqURL = [url copy];
+    [self retain];
     [FYNetwork loadCover:url targetSize:_cover.frame.size completion:^(UIImage *img) {
-        if (![_coverURL isEqual:url]) return;  // 复用防错图
-        if (img) strongSelf->_cover.image = img;
+        BOOL stillValid = [_coverURL isEqual:reqURL];  // 复用防错图
+        [reqURL release];
+        if (!stillValid) { [self release]; return; }
+        if (img) _cover.image = img;
+        [self release];
     }];
 }
 - (void)tapped

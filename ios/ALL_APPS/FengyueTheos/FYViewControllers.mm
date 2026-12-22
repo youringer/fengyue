@@ -637,7 +637,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
             c.selectionStyle = UITableViewCellSelectionStyleDefault;
         }
     } else {
-        c.textLabel.text = @"枫阅 v0.3.6 原生版（iPhone 4s）";
+        c.textLabel.text = @"枫阅 v0.3.7 原生版（iPhone 4s）";
         c.detailTextLabel.text = @"番茄音色听书";
     }
     c.textLabel.textColor = [FYTheme ink];

@@ -99,8 +99,8 @@ jobs:
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.1.0
-          name: Fengyue QQ 第三方客户端 v0.1.0
+          tag_name: v0.1.7
+          name: Fengyue QQ 第三方客户端 v0.1.7
           body: |
             基于 OneBot / neronet 的第三方 QQ iOS 客户端，兼容 iPhone 4s (iOS 6/9, ARMv7)。
             - 应用内登录：账号密码登录 QQ
