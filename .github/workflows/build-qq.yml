@@ -1,4 +1,4 @@
-name: Build QQ Client IPA
+name: Build QQ Client IPA (iOS6 / Ubuntu)
 
 on:
   push:
@@ -10,105 +10,105 @@ permissions:
 
 jobs:
   build:
-    # 注意：macos-13 的 Xcode 14 自带 SDK 已移除 armv7，必须用 theos 的 iOS 9.3 SDK
-    runs-on: macos-13
-    timeout-minutes: 30
+    # 与枫阅、与本地验证环境完全一致：Ubuntu + clang-18 + 自建 ld64 + iOS6.1 SDK
+    # 显式框架绑定，不使用 -undefined dynamic_lookup（否则 iOS6 真机启动 SIGTRAP：
+    # NSMutableURLRequest 等符号会被 dyld 错误绑定到 CFNetwork）
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Install iOS 9.3 SDK (armv7 / iPhone 4s)
+      - name: Install build dependencies
         run: |
-          mkdir -p "$HOME/theos/sdks"
-          git clone --depth 1 https://github.com/theos/sdks.git /tmp/sdks
-          cp -r /tmp/sdks/iPhoneOS9.3.sdk "$HOME/theos/sdks/"
-          SDK="$HOME/theos/sdks/iPhoneOS9.3.sdk"
-          test -d "$SDK" || { echo "iOS 9.3 SDK not found"; exit 1; }
-          echo "SDK_PATH=$SDK" >> $GITHUB_ENV
-          echo "SDK=$SDK"
+          sudo apt-get update
+          sudo apt-get install -y clang-18 libtinfo6 libssl3 zlib1g-dev
+          clang++-18 --version
 
-      - name: Install ldid (for code signing)
-        run: |
-          brew install ldid 2>&1 | tail -20 || true
-          if which ldid >/dev/null 2>&1; then
-            echo "ldid ready: $(ldid -V 2>&1)"
-          else
-            echo "WARNING: ldid not available, IPA will be unsigned (AppSync required)"
-          fi
-
-      - name: Compile & link QQClient (armv7)
+      - name: Fetch iOS 6.1 SDK (armv7 / iPhone 4s)
         run: |
           set -e
-          SDK="$SDK_PATH"
+          git clone --depth 1 --filter=blob:none --sparse \
+            https://github.com/itsMaz1n/ios-sdk.git "$RUNNER_TEMP/ios-sdk"
+          cd "$RUNNER_TEMP/ios-sdk"
+          git sparse-checkout set iPhoneOS6.1.sdk
+          SDK="$RUNNER_TEMP/ios-sdk/iPhoneOS6.1.sdk"
+          test -d "$SDK/System/Library/Frameworks/UIKit.framework" || { echo "SDK 不完整: UIKit 缺失"; exit 1; }
+          test -f "$SDK/usr/lib/libobjc.dylib" || { echo "SDK 不完整: libobjc 缺失"; exit 1; }
+          echo "SDK=$SDK" >> "$GITHUB_ENV"
+          echo "SDK 就绪: $(du -sh "$SDK" | cut -f1)"
+
+      - name: Prepare iOS6 toolchain (ld64 + ldid)
+        run: |
+          set -e
+          TC="$RUNNER_TEMP/ios6-toolchain"
+          mkdir -p "$TC"
+          tar xzf ios/toolchain/ios6-toolchain.tar.gz -C "$TC"
+          echo "TOOLCHAIN=$TC" >> "$GITHUB_ENV"
+          echo "LD_LIBRARY_PATH=$TC/lib" >> "$GITHUB_ENV"
+          export LD_LIBRARY_PATH="$TC/lib"
+          echo -n "ld64: "; "$TC/bin/arm-apple-darwin11-ld" -v 2>&1 | head -1
+          echo -n "ldid: "; "$TC/bin/ldid" -V 2>&1 | head -1
+
+      - name: Compile & link QQClient (clang18 + 自建ld64, 显式框架, 无dynamic_lookup)
+        run: |
+          set -e
+          SDK="$SDK"; TC="$TOOLCHAIN"; LD="$TC/bin/arm-apple-darwin11-ld"
+          OUT="$RUNNER_TEMP/qqbuild"; rm -rf "$OUT"; mkdir -p "$OUT"
           cd ios/QQClient
-
-          # 老 SDK 缺失 liblaunch.tbd，用 libcache.tbd 复制改名补齐
-          cp "$SDK/usr/lib/system/libcache.tbd" "$SDK/usr/lib/liblaunch.tbd" 2>/dev/null || true
-          sed -i '' 's|/usr/lib/system/libcache.dylib|/usr/lib/system/liblaunch.dylib|g' "$SDK/usr/lib/liblaunch.tbd" 2>/dev/null || true
-
-          FLAGS="-target armv7-apple-ios6.0 -miphoneos-version-min=6.0 -arch armv7 \
-            -isysroot $SDK -I. -O2 -fobjc-abi-version=2"
-          for f in main.mm AppDelegate.mm QQLoginVC.mm QQNetwork.mm QQContactVC.mm QQChatVC.mm QQMessage.mm; do
-            echo "CC $f"
-            clang++ $FLAGS -c "$f" -o "${f%.mm}.o"
+          for f in main AppDelegate QQLoginVC QQNetwork QQContactVC QQChatVC QQMessage; do
+            echo "CC $f.mm"
+            clang++-18 -target armv7-apple-ios6.0 -miphoneos-version-min=6.0 -arch armv7 \
+              -isysroot "$SDK" -I. -O2 -fobjc-abi-version=2 \
+              -c "$f.mm" -o "$OUT/$f.o"
           done
+          cd "$OUT"
+          clang++-18 -target armv7-apple-ios6.0 -miphoneos-version-min=6.0 -arch armv7 \
+            -isysroot "$SDK" -F"$SDK/System/Library/Frameworks" -fuse-ld="$LD" \
+            -framework UIKit -framework Foundation -framework CoreGraphics \
+            -framework QuartzCore -framework CoreFoundation \
+            -framework CFNetwork -framework Security -framework SystemConfiguration \
+            -lobjc -lc++ *.o -o QQClient
+          file QQClient
+          echo "QQ_BUILD=$OUT" >> "$GITHUB_ENV"
 
-          echo "=== Linking ==="
-          clang++ -target armv7-apple-ios6.0 -miphoneos-version-min=6.0 -arch armv7 \
-            -isysroot "$SDK" \
-            -F"$SDK/System/Library/Frameworks" -L"$SDK/usr/lib" \
-            -framework UIKit -framework Foundation -framework CoreGraphics -framework CFNetwork -framework Security \
-            -framework SystemConfiguration -framework QuartzCore -framework CoreFoundation \
-            -lobjc -lc++ \
-            *.o -o QQClient \
-            || { echo "ERROR: link failed"; exit 1; }
-          ls -la QQClient
-          file QQClient 2>/dev/null || true
-          echo "QQClient_BINARY_OK" >> $GITHUB_ENV
-
-      - name: Sign executable with ldid
+      - name: Sign & package IPA
         run: |
-          cd ios/QQClient
-          if command -v ldid >/dev/null 2>&1; then
-            echo "Signing QQClient with ldid"
-            ldid -S QQClient || echo "WARNING: ldid sign failed, unsigned IPA"
-          else
-            echo "WARNING: ldid not available, skipping code signing"
-          fi
-
-      - name: Package IPA
-        run: |
-          cd ios/QQClient
-          rm -rf ../Payload && mkdir -p ../Payload/QQClient.app
-          cp QQClient ../Payload/QQClient.app/QQClient
-          cp Resources/Info.plist ../Payload/QQClient.app/Info.plist
-          chmod +x ../Payload/QQClient.app/QQClient
-          ls -la ../Payload/QQClient.app/
-          zip -qr QQClient.ipa ../Payload
-          mkdir -p ../out && cp QQClient.ipa ../out/
-          ls -la ../out/
+          set -e
+          OUT="$QQ_BUILD"; TC="$TOOLCHAIN"; SRC="$GITHUB_WORKSPACE/ios/QQClient"
+          "$TC/bin/ldid" -S "$OUT/QQClient"
+          cd "$OUT"
+          rm -rf Payload; mkdir -p Payload/QQClient.app
+          cp QQClient Payload/QQClient.app/QQClient
+          cp "$SRC/Resources/Info.plist" Payload/QQClient.app/Info.plist
+          chmod +x Payload/QQClient.app/QQClient
+          zip -qr QQClient.ipa Payload
+          mkdir -p "$GITHUB_WORKSPACE/ios/out"
+          cp QQClient.ipa "$GITHUB_WORKSPACE/ios/out/"
+          VERSION=$(python3 -c "import plistlib; print(plistlib.load(open('Payload/QQClient.app/Info.plist','rb'))['CFBundleVersion'])")
+          echo "QQ_VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "打包完成 v$VERSION: $(stat -c%s QQClient.ipa) bytes"
+          echo "SHA256: $(sha256sum QQClient.ipa | cut -d' ' -f1)"
 
       - name: Upload QQClient IPA artifact
         uses: actions/upload-artifact@v4
         with:
           name: QQClient-IPA
-          path: ios/QQClient/out/*.ipa
+          path: ios/out/*.ipa
           if-no-files-found: error
 
       - name: Create Release
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.1.7
-          name: Fengyue QQ 第三方客户端 v0.1.7
+          tag_name: v${{ env.QQ_VERSION }}
+          name: Fengyue QQ 第三方客户端 v${{ env.QQ_VERSION }}
           body: |
-            基于 OneBot / neronet 的第三方 QQ iOS 客户端，兼容 iPhone 4s (iOS 6/9, ARMv7)。
-            - 应用内登录：账号密码登录 QQ
-            - 联系人列表：好友 + 群聊
-            - 聊天页面：收发消息，支持 CQ 码
-            - 正向 WebSocket 连接 neronet (ws://host:3001)
-            - HTTP API 发送消息
-            - 需要越狱机 + AppSync 安装
-          files: ios/QQClient/out/*.ipa
+            基于 OneBot / neronet 的第三方 QQ iOS 客户端，兼容 iPhone 4s（iOS 6.1+，ARMv7）。
+            由 Ubuntu + clang-18 + 自建 ld64 + iOS6.1 SDK 构建，显式框架绑定，无 dynamic_lookup。
+            - 应用内登录、联系人列表（好友+群聊）、聊天收发消息（CQ 码）
+            - 正向 WebSocket 连接 neronet (ws://host:3001)，HTTP API 发送消息
+            - 需越狱机 + AppSync 安装
+          files: ios/out/*.ipa
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

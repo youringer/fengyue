@@ -1,4 +1,4 @@
-name: Build Fengyue IPA
+name: Build Fengyue IPA (iOS6 / Ubuntu)
 
 on:
   push:
@@ -10,124 +10,85 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-15
-    timeout-minutes: 30
+    # 与本地验证环境完全一致：Ubuntu + clang-18 + 自建 cctools-port ld64 + iOS6.1 SDK
+    # 关键：显式框架绑定，不使用 -undefined dynamic_lookup（该选项会让 dyld 把
+    # NSMutableURLRequest 等符号错误绑定到 CFNetwork，导致 iOS6 真机启动 SIGTRAP）
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Check Xcode version
+      - name: Install build dependencies
         run: |
-          xcodebuild -version
-          SDK=$(xcrun -sdk iphoneos -show-sdk-path)
-          echo "iOS SDK: $SDK"
-          test -d "$SDK" || { echo "iOS SDK not found"; exit 1; }
+          sudo apt-get update
+          sudo apt-get install -y clang-18 libtinfo6 libssl3 zlib1g-dev
+          clang++-18 --version
 
-      - name: Install ldid (for code signing)
+      - name: Fetch iOS 6.1 SDK (armv7 / iPhone 4s)
         run: |
-          LDID_READY=0
-          if which ldid >/dev/null 2>&1; then
-            echo "ldid already installed: $(ldid -V)"
-            LDID_READY=1
-          else
-            echo "Trying brew install ldid..."
-            brew install ldid 2>&1 | tail -20 || true
-            if which ldid >/dev/null 2>&1; then
-              echo "ldid installed via brew: $(ldid -V)"
-              LDID_READY=1
-            else
-              echo "brew install ldid failed, trying direct download..."
-              curl -L --fail -o /usr/local/bin/ldid \
-                "https://v4.gh-proxy.org/https://github.com/icyer/ldid/releases/download/v1.5.2/ldid-macos-x86_64" \
-                || curl -L --fail -o /usr/local/bin/ldid \
-                "https://v4.gh-proxy.org/https://github.com/icyer/ldid/releases/download/v1.5.2/ldid-macos-arm64" \
-                || true
-              if [ -f /usr/local/bin/ldid ]; then
-                chmod +x /usr/local/bin/ldid
-                if /usr/local/bin/ldid -V >/dev/null 2>&1; then
-                  echo "ldid downloaded OK: $(/usr/local/bin/ldid -V)"
-                  LDID_READY=1
-                fi
-              fi
-            fi
-          fi
-          if [ "$LDID_READY" = "1" ]; then
-            echo "ldid ready for signing"
-          else
-            echo "WARNING: ldid not available, will skip code signing (unsigned IPA)"
-          fi
+          set -e
+          git clone --depth 1 --filter=blob:none --sparse \
+            https://github.com/itsMaz1n/ios-sdk.git "$RUNNER_TEMP/ios-sdk"
+          cd "$RUNNER_TEMP/ios-sdk"
+          git sparse-checkout set iPhoneOS6.1.sdk
+          SDK="$RUNNER_TEMP/ios-sdk/iPhoneOS6.1.sdk"
+          test -d "$SDK/System/Library/Frameworks/UIKit.framework" || { echo "SDK 不完整: UIKit 缺失"; exit 1; }
+          test -f "$SDK/usr/lib/libobjc.dylib" || { echo "SDK 不完整: libobjc 缺失"; exit 1; }
+          echo "SDK=$SDK" >> "$GITHUB_ENV"
+          echo "SDK 就绪: $(du -sh "$SDK" | cut -f1)"
 
-      - name: Install iOS 9.3 SDK (armv7 headers)
+      - name: Prepare iOS6 toolchain (ld64 + ldid)
         run: |
-          # macos-13 已下线、Xcode16+ SDK 移除 armv7，只能用 theos 的 iOS9.3 SDK
-          git clone --depth 1 https://github.com/theos/sdks.git /tmp/theos-sdks
-          cp -r /tmp/theos-sdks/iPhoneOS9.3.sdk /tmp/
-          test -d /tmp/iPhoneOS9.3.sdk/System/Library/Frameworks/UIKit.framework || { echo "SDK missing"; exit 1; }
-          # 老 SDK 缺 liblaunch.tbd，用 libcache.tbd 补一份（否则链接报 liblaunch.dylib not found）
-          cp /tmp/iPhoneOS9.3.sdk/usr/lib/system/libcache.tbd /tmp/iPhoneOS9.3.sdk/usr/lib/liblaunch.tbd 2>/dev/null || true
-          sed -i '' 's|/usr/lib/system/libcache.dylib|/usr/lib/system/liblaunch.dylib|g' /tmp/iPhoneOS9.3.sdk/usr/lib/liblaunch.tbd 2>/dev/null || true
-          echo "iOS9.3 SDK ready"
+          set -e
+          TC="$RUNNER_TEMP/ios6-toolchain"
+          mkdir -p "$TC"
+          tar xzf ios/toolchain/ios6-toolchain.tar.gz -C "$TC"
+          echo "TOOLCHAIN=$TC" >> "$GITHUB_ENV"
+          echo "LD_LIBRARY_PATH=$TC/lib" >> "$GITHUB_ENV"
+          export LD_LIBRARY_PATH="$TC/lib"
+          echo -n "ld64: "; "$TC/bin/arm-apple-darwin11-ld" -v 2>&1 | head -1
+          echo -n "ldid: "; "$TC/bin/ldid" -V 2>&1 | head -1
 
-      - name: Compile and Link with clang++
+      - name: Compile & link (clang18 + 自建ld64, 显式框架, 无dynamic_lookup)
         run: |
-          set -x
-          SDK=/tmp/iPhoneOS9.3.sdk
-          echo "SDK=$SDK"
-
+          set -e
+          SDK="$SDK"; TC="$TOOLCHAIN"; LD="$TC/bin/arm-apple-darwin11-ld"
+          OUT="$RUNNER_TEMP/fybuild"; rm -rf "$OUT"; mkdir -p "$OUT"
           cd ios/FengyueTheos
-
-          echo "=== Source files ==="
-          ls -la *.mm *.h 2>/dev/null
-
-          # Compile all source files at once
-          echo "=== Compiling ==="
-          clang++ -target armv7-apple-ios6.0 -miphoneos-version-min=6.0 \
-            -isysroot "$SDK" -I. -O2 \
-            -c main.mm FYAppDelegate.mm FYNetwork.mm FYOfflineStore.mm \
-            FYViewControllers.mm FYReaderVC.mm FYTheme.mm FYBookCell.mm FYGridCell.mm \
-            || { echo "ERROR: compile failed"; exit 1; }
-          ls -la *.o
-
-          # Link
-          echo "=== Linking ==="
-          clang++ -target armv7-apple-ios6.0 -miphoneos-version-min=6.0 \
-            -isysroot "$SDK" \
-            -F"$SDK/System/Library/Frameworks" \
+          for f in main FYAppDelegate FYNetwork FYOfflineStore FYViewControllers FYReaderVC FYTheme FYBookCell FYGridCell; do
+            echo "CC $f.mm"
+            clang++-18 -target armv7-apple-ios6.0 -miphoneos-version-min=6.0 -arch armv7 \
+              -isysroot "$SDK" -I. -O2 -fobjc-abi-version=2 \
+              -c "$f.mm" -o "$OUT/$f.o"
+          done
+          cd "$OUT"
+          clang++-18 -target armv7-apple-ios6.0 -miphoneos-version-min=6.0 -arch armv7 \
+            -isysroot "$SDK" -F"$SDK/System/Library/Frameworks" -fuse-ld="$LD" \
             -framework UIKit -framework Foundation -framework CoreGraphics \
             -framework QuartzCore -framework CoreFoundation -framework ImageIO \
-            -lobjc -lc++ \
-            -Wl,-undefined,dynamic_lookup \
-            *.o -o Fengyue \
-            || { echo "ERROR: link failed"; exit 1; }
-          ls -la Fengyue
-          file Fengyue 2>/dev/null || true
+            -lobjc -lc++ *.o -o Fengyue
+          file Fengyue
+          echo "FY_BUILD=$OUT" >> "$GITHUB_ENV"
 
-      - name: Sign executable with ldid
+      - name: Sign & package IPA
         run: |
-          cd ios/FengyueTheos
-          if command -v ldid >/dev/null 2>&1; then
-            echo "Signing Fengyue with ldid"
-            ldid -S Fengyue || { echo "ERROR: ldid signing failed"; exit 1; }
-            ls -la Fengyue
-          else
-            echo "WARNING: ldid not available, skipping code signing (unsigned IPA)"
-          fi
-
-      - name: Package IPA
-        run: |
-          cd ios/FengyueTheos
-          rm -rf ../Payload && mkdir -p ../Payload/Fengyue.app
-          cp Fengyue ../Payload/Fengyue.app/Fengyue
-          cp Resources/Info.plist ../Payload/Fengyue.app/Info.plist
-          cp Resources/Icon*.png ../Payload/Fengyue.app/ 2>/dev/null || true
-          chmod +x ../Payload/Fengyue.app/Fengyue
-          echo "=== Payload 内容 ==="
-          ls -la ../Payload/Fengyue.app/
-          zip -qr Fengyue.ipa ../Payload
-          mkdir -p ../out
-          cp Fengyue.ipa ../out/
-          echo "=== 输出 ==="
-          ls -la ../out/
+          set -e
+          OUT="$FY_BUILD"; TC="$TOOLCHAIN"; SRC="$GITHUB_WORKSPACE/ios/FengyueTheos"
+          "$TC/bin/ldid" -S "$OUT/Fengyue"
+          cd "$OUT"
+          rm -rf Payload; mkdir -p Payload/Fengyue.app
+          cp Fengyue Payload/Fengyue.app/Fengyue
+          cp "$SRC/Resources/Info.plist" Payload/Fengyue.app/Info.plist
+          cp "$SRC/Resources"/Icon*.png Payload/Fengyue.app/ 2>/dev/null || true
+          chmod +x Payload/Fengyue.app/Fengyue
+          zip -qr Fengyue.ipa Payload
+          mkdir -p "$GITHUB_WORKSPACE/ios/out"
+          cp Fengyue.ipa "$GITHUB_WORKSPACE/ios/out/"
+          VERSION=$(python3 -c "import plistlib; print(plistlib.load(open('Payload/Fengyue.app/Info.plist','rb'))['CFBundleVersion'])")
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "打包完成 v$VERSION: $(stat -c%s Fengyue.ipa) bytes"
+          echo "SHA256: $(sha256sum Fengyue.ipa | cut -d' ' -f1)"
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
@@ -140,17 +101,16 @@ jobs:
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.3.7
-          name: 枫阅 IPA 原生版 v0.3.7
+          tag_name: v${{ env.VERSION }}
+          name: 枫阅 IPA 原生版 v${{ env.VERSION }}
           body: |
-            枫阅 iOS 原生版 v0.3.7（Objective-C UIKit，非套壳），兼容 iPhone 4s（iOS 6/9，ARMv7）。
+            枫阅 iOS 原生版 v${{ env.VERSION }}（Objective-C UIKit，非套壳），兼容 iPhone 4s（iOS 6.1+，ARMv7）。
+            由 Ubuntu + clang-18 + 自建 ld64 + iOS6.1 SDK 构建，显式框架绑定，无 dynamic_lookup。
             - fqapp 风格两列网格书卡，真实网络封面（NSCache 低内存）
-            - 修复阅读页无文字/未命名（网关 data 层解析）
-            - 修复封面回调野指针导致的滚动重叠
-            - 四 Tab：书城/搜索/书架/我的；我的页新增网站版入口、检查更新、应用介绍
-            - 原生分页阅读：字号/行距/夜间、进度记忆自动跳已读
+            - 修复阅读页无文字/未命名、封面回调野指针导致的滚动重叠
+            - 四 Tab：书城/搜索/书架/我的；原生分页阅读：字号/行距/夜间、进度记忆
             - 离线缓存整本书，断网可读；省电模式；番茄音色听书
-            - 可越狱机安装。服务器地址在「我的」里配置。
+            - 需越狱机 + AppSync 安装。服务器地址在「我的」里配置。
           files: ios/out/*.ipa
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
