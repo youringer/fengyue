@@ -69,6 +69,15 @@
 + (void)checkUpdate:(void (^)(NSString *newVersion, NSString *ipaURL, NSString *msg))success
            failure:(void (^)(NSError *error))failure;
 
+// 段评（对齐网页版）：读取/发送某章某段的评论
++ (void)paraComments:(NSString *)bid iid:(NSString *)iid para:(NSInteger)para
+            success:(void (^)(NSArray *comments))success failure:(void (^)(NSError *error))failure;
++ (void)sendParaComment:(NSString *)bid iid:(NSString *)iid para:(NSInteger)para text:(NSString *)text
+                success:(void (^)(void))success failure:(void (^)(NSError *error))failure;
+
+// 批量书籍最新章节元数据（书架"已更新"提醒用）：ids 逗号分隔 -> @{bid: @{last_iid,last_title}}
++ (void)bookMeta:(NSArray *)bids success:(void (^)(NSDictionary *meta))success failure:(void (^)(NSError *error))failure;
+
 // 把 search/recommend 里的条目统一抽成 book_data 字典
 + (NSDictionary *)bookDataFromItem:(id)item;
 

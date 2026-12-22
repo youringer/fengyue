@@ -116,6 +116,51 @@ static UIImage *FYDownsample(NSData *data, CGSize targetSize)
     } failure:failure];
 }
 
++ (void)bookMeta:(NSArray *)bids success:(void (^)(NSDictionary *))success failure:(void (^)(NSError *))failure
+{
+    if (!bids.count) { if (success) success(@{}); return; }
+    NSArray *lim = [bids subarrayWithRange:NSMakeRange(0, MIN((NSUInteger)30, bids.count))];
+    NSString *joined = [lim componentsJoinedByString:@","];
+    [self get:@"/api/bookmeta" params:@{@"ids": joined} success:^(id j) {
+        NSDictionary *d = [j isKindOfClass:[NSDictionary class]] ? j : @{};
+        NSDictionary *wrapped = [d objectForKey:@"data"];
+        if ([wrapped isKindOfClass:[NSDictionary class]]) d = wrapped;
+        NSDictionary *meta = [d objectForKey:@"meta"] ?: @{};
+        if (success) success(meta);
+    } failure:failure];
+}
+
++ (void)paraComments:(NSString *)bid iid:(NSString *)iid para:(NSInteger)para
+            success:(void (^)(NSArray *))success failure:(void (^)(NSError *))failure
+{
+    [self get:@"/api/parac" params:@{@"bid": bid ?: @"", @"iid": iid ?: @"", @"para": [NSNumber numberWithInteger:para]}
+      success:^(id j) {
+        NSDictionary *d = [j isKindOfClass:[NSDictionary class]] ? j : @{};
+        NSDictionary *wrapped = [d objectForKey:@"data"];
+        if ([wrapped isKindOfClass:[NSDictionary class]]) d = wrapped;
+        NSArray *cs = [d objectForKey:@"comments"] ?: @[];
+        if (success) success(cs);
+      } failure:failure];
+}
+
++ (void)sendParaComment:(NSString *)bid iid:(NSString *)iid para:(NSInteger)para text:(NSString *)text
+                success:(void (^)(void))success failure:(void (^)(NSError *))failure
+{
+    NSString *body = [NSString stringWithFormat:@"bid=%@&iid=%@&para=%ld&text=%@",
+                      [self encode:bid ?: @""], [self encode:iid ?: @""],
+                      (long)para, [self encode:text ?: @""]];
+    NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:[NSString stringWithFormat:@"%@/api/parac", gBaseURL]]
+                                                     cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:20];
+    [req setHTTPMethod:@"POST"];
+    [req setHTTPBody:[body dataUsingEncoding:NSUTF8StringEncoding]];
+    [req setValue:@"application/x-www-form-urlencoded" forHTTPHeaderField:@"Content-Type"];
+    [NSURLConnection sendAsynchronousRequest:req queue:[NSOperationQueue mainQueue]
+                           completionHandler:^(NSURLResponse *resp, NSData *data, NSError *err) {
+        if (err || !data) { if (failure) failure(err); return; }
+        if (success) success();
+    }];
+}
+
 + (void)loadCover:(NSString *)url targetSize:(CGSize)size
        completion:(void (^)(UIImage *img))completion
 {

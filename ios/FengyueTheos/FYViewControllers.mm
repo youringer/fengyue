@@ -417,11 +417,13 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 {
     NSArray *_favs;
     NSArray *_offline;
+    NSDictionary *_updates;   // bid -> {last_iid,last_title}，用于"已更新"提醒
 }
 - (id)init
 {
     self = [super initWithStyle:UITableViewStylePlain];
     if (self) {
+        _updates = [[NSDictionary alloc] init];
         self.title = @"书架";
         self.tabBarItem = [[[UITabBarItem alloc] initWithTabBarSystemItem:UITabBarSystemItemBookmarks tag:2] autorelease];
         self.tableView.rowHeight = 98;
@@ -436,6 +438,15 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     [_offline release]; _offline = [[FYOfflineStore offlineBookIds] retain];
     self.view.backgroundColor = FYPaper();
     [self.tableView reloadData];
+    // 批量拉最新章节元数据，标记"已更新"（对齐网页版，带缓存，轻量）
+    NSMutableArray *bids = [NSMutableArray array];
+    for (NSDictionary *f in _favs) { NSString *b = [f objectForKey:@"bid"]; if (b.length) [bids addObject:b]; }
+    if (bids.count) {
+        [FYNetwork bookMeta:bids success:^(NSDictionary *meta) {
+            [_updates release]; _updates = [meta copy];
+            [self.tableView reloadData];
+        } failure:^(NSError *e) {}];
+    }
     // 登录后从云端拉取书架（补本地缺失的书），与网页端共用 /api/shelf
     NSString *uname = [FYOfflineStore userName];
     if (uname.length) {
@@ -453,6 +464,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     [self syncShelfToCloud];  // 离开书架页时把本地收藏上传云端
     [_favs release]; _favs = nil;
     [_offline release]; _offline = nil;
+    [_updates release]; _updates = nil;
 }
 - (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s { return (NSInteger)_favs.count; }
 - (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip
@@ -465,9 +477,15 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     NSString *name = FYStr([f objectForKey:@"name"], @"未知");
     BOOL off = [_offline containsObject:bid];
     NSString *last = [FYOfflineStore lastChapterTitleOfBook:bid];
-    NSString *prog = off
-        ? (last.length ? [NSString stringWithFormat:@"● 已缓存 · 读到 %@", last] : @"● 已离线缓存")
-        : @"○ 在线阅读";
+    NSString *lastIid = [FYOfflineStore lastChapterOfBook:bid];
+    NSDictionary *meta = [_updates objectForKey:bid];
+    NSString *newIid = [meta objectForKey:@"last_iid"] ?: @"";
+    // 连载书 + 有进度 + 最新章 ≠ 读到的章 → 已更新（对齐网页版）
+    BOOL hasUpdate = lastIid.length && newIid.length && ![newIid isEqualToString:lastIid];
+    NSString *prog = hasUpdate
+        ? [NSString stringWithFormat:@"● 已更新 · %@", [meta objectForKey:@"last_title"] ?: @"有新章节"]
+        : (off ? (last.length ? [NSString stringWithFormat:@"● 已缓存 · 读到 %@", last] : @"● 已离线缓存")
+               : @"○ 在线阅读");
     NSString *author = [f objectForKey:@"author"] ?: @"";
     NSString *cover = [f objectForKey:@"cover"] ?: [f objectForKey:@"thumb_url"];
     [c setName:name author:author index:ip.row progress:prog coverURL:cover];
@@ -521,7 +539,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         [FYNetwork syncShelf:uname items:[FYOfflineStore favoritesForCloud] success:^{} failure:^(NSError *e) {}];
     }
 }
-- (void)dealloc { [_favs release]; [_offline release]; [super dealloc]; }
+- (void)dealloc { [_favs release]; [_offline release]; [_updates release]; [super dealloc]; }
 @end
 
 // ===== 我的 =====
@@ -1032,8 +1050,8 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
             if (u.length) [FYNetwork syncShelf:u items:[FYOfflineStore favoritesForCloud] success:^{} failure:^(NSError *e) {}];
             [tv reloadData];
         } else if (ip.row == 4) {
-            UIActionSheet *s = [[UIActionSheet alloc] initWithTitle:@"听书 / 缓存" delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
-                                                  otherButtonTitles:@"♪ 番茄音色听书", @"⬇ 缓存全书离线", nil];
+            UIActionSheet *s = [[UIActionSheet alloc] initWithTitle:@"听书 / 缓存 / 下载" delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
+                                                  otherButtonTitles:@"♪ 番茄音色听书", @"⬇ 缓存全书离线", @"📖 下载 EPUB（官网）", nil];
             s.tag = 20; [s showInView:self.view]; [s release];
         }
         return;
@@ -1056,6 +1074,13 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
                 UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"缓存完成" message:[NSString stringWithFormat:@"《%@》共 %lu 章", title, (unsigned long)chs.count] delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
                 [a show]; [a release];
             } failure:^(NSError *e) { }];
+        } else if (b == 2) {
+            // 下载 EPUB：打开官网下载页（网站版支持整本 EPUB 下载）
+            NSString *u = [NSString stringWithFormat:@"%@/download/%@", [FYNetwork baseURL], _bid ?: @""];
+            NSURL *url = [NSURL URLWithString:u];
+            if (url && [[UIApplication sharedApplication] canOpenURL:url]) {
+                [[UIApplication sharedApplication] openURL:url];
+            }
         }
     }
 }

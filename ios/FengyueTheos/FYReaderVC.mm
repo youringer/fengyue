@@ -28,6 +28,7 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
     UIView *_settingsPanel;
     UIAlertView *_progressAlert;
     NSString *_pageMode;   // @"scroll" @"page" @"book"
+    NSInteger _paraNo;     // 当前段评的段落号
 }
 
 // 省电模式强制纯白黑字；否则用 4 主题（纸白/夜间/sepia/绿色，对齐网页版）
@@ -261,7 +262,7 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
 {
     UIActionSheet *s = [[[UIActionSheet alloc] initWithTitle:@"阅读设置"
                             delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
-                            otherButtonTitles:@"字号 -", @"字号 +", @"行距切换", @"对齐方式切换", @"背景主题(4种)", @"翻页模式切换", nil] autorelease];
+                            otherButtonTitles:@"字号 -", @"字号 +", @"行距切换", @"对齐方式切换", @"背景主题(4种)", @"翻页模式切换", @"段评", nil] autorelease];
     s.tag = 1;
     [s showInView:self.view];
 }
@@ -291,6 +292,7 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
             [FYTheme setReadTheme:([FYTheme readTheme] + 1) % 4];
         }
         else if (b == 5) { [self togglePageMode]; }
+        else if (b == 6) { [self openParaComment]; }
         else return;
         [[NSUserDefaults standardUserDefaults] synchronize];
         _fontSize = [FYTheme fontSize];
@@ -332,6 +334,70 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
                             otherButtonTitles:@"缓存全书", nil] autorelease];
     s.tag = 2;
     [s showInView:self.view];
+}
+
+// ===== 段评（对齐网页版：读评论 + 发表） =====
+- (void)openParaComment
+{
+    NSInteger maxPara = (NSInteger)_paragraphs.count;
+    if (maxPara < 1) maxPara = 1;
+    NSString *iid = [[_chapters objectAtIndex:_idx] objectForKey:@"iid"] ?: @"";
+    UIAlertView *a = [[[UIAlertView alloc] initWithTitle:@"段评"
+        message:[NSString stringWithFormat:@"输入段落号（1~%ld），查看/发表该段评论", (long)maxPara]
+        delegate:self cancelButtonTitle:@"取消" otherButtonTitles:@"查看", nil] autorelease];
+    a.alertViewStyle = UIAlertViewStylePlainTextInput;
+    [[a textFieldAtIndex:0] setKeyboardType:UIKeyboardTypeNumberPad];
+    [[a textFieldAtIndex:0] setText:@"1"];
+    a.tag = 300;
+    [a show];
+}
+- (void)loadParaComments
+{
+    NSString *iid = [[_chapters objectAtIndex:_idx] objectForKey:@"iid"] ?: @"";
+    [FYNetwork paraComments:_bid iid:iid para:_paraNo success:^(NSArray *cs) {
+        NSMutableString *txt = [NSMutableString string];
+        if (!cs.count) [txt appendString:@"还没有段评，来说第一句吧"];
+        for (NSDictionary *c in cs) {
+            NSString *u = [c objectForKey:@"user"] ?: @"匿名";
+            NSString *t = [c objectForKey:@"text"] ?: @"";
+            [txt appendFormat:@"%@：%@\n\n", u, t];
+        }
+        UIAlertView *a = [[[UIAlertView alloc] initWithTitle:[NSString stringWithFormat:@"第%ld段 · 段评", (long)(_paraNo+1)]
+            message:txt delegate:self cancelButtonTitle:@"关闭" otherButtonTitles:@"发表评论", nil] autorelease];
+        a.tag = 301;
+        [a show];
+    } failure:^(NSError *e) {
+        UIAlertView *a = [[[UIAlertView alloc] initWithTitle:@"段评" message:@"加载失败，请检查网络" delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil] autorelease];
+        [a show];
+    }];
+}
+- (void)alertView:(UIAlertView *)a clickedButtonAtIndex:(NSInteger)b
+{
+    if (a.tag == 300 && b == 1) {
+        NSInteger p = [[[a textFieldAtIndex:0] text] integerValue];
+        NSInteger maxPara = (NSInteger)_paragraphs.count;
+        if (p < 1) p = 1;
+        if (maxPara > 0 && p > maxPara) p = maxPara;
+        _paraNo = p - 1;
+        [self loadParaComments];
+    } else if (a.tag == 301 && b == 1) {
+        UIAlertView *in = [[[UIAlertView alloc] initWithTitle:@"发表段评"
+            message:[NSString stringWithFormat:@"第%ld段", (long)(_paraNo+1)] delegate:self
+            cancelButtonTitle:@"取消" otherButtonTitles:@"发送", nil] autorelease];
+        in.alertViewStyle = UIAlertViewStylePlainTextInput;
+        in.tag = 302;
+        [in show];
+    } else if (a.tag == 302 && b == 1) {
+        NSString *text = [[a textFieldAtIndex:0] text];
+        if (!text.length) return;
+        NSString *iid = [[_chapters objectAtIndex:_idx] objectForKey:@"iid"] ?: @"";
+        [FYNetwork sendParaComment:_bid iid:iid para:_paraNo text:text success:^{
+            [self loadParaComments];  // 刷新列表
+        } failure:^(NSError *e) {
+            UIAlertView *x = [[[UIAlertView alloc] initWithTitle:@"段评" message:@"发送失败，请检查网络" delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil] autorelease];
+            [x show];
+        }];
+    }
 }
 
 - (void)dealloc
