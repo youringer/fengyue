@@ -1040,7 +1040,7 @@ def page(title, body, tab='', user='', pc=False, show_userbar=False):
             '<a href="/qq">💬 QQ 客户端</a>'
             '<a href="/installremote">🔗 远程安装</a>'
             '<a href="/browsers">🌐 iOS6 浏览器</a>'
-            '<a href="/dl/FinkReader-1.0.1-x64.Setup.exe">💻 桌面端下载</a>'
+            '<a href="/dl/FinkReader-1.0.2-x64.Setup.exe">💻 桌面端下载</a>'
             + menu_acct +
             '</div></div>')
     return f'''<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
@@ -1071,7 +1071,7 @@ def pc_page(title, body, tab, user):
                 ('/settings', '设置', 'settings'), ('/feedback', '反馈', 'feedback')]
     more_nav = [('/qq', '🤖 QQ OneBot 安装'), ('/install', '📱 安装 IPA'),
                 ('/installremote', '🔗 远程安装 IPA'), ('/browsers', '🌐 iOS6 浏览器'),
-                ('/dl/FinkReader-1.0.1-x64.Setup.exe', '💻 桌面端下载')]
+                ('/dl/FinkReader-1.0.2-x64.Setup.exe', '💻 桌面端下载')]
     links = ''
     for href, name, key in main_nav:
         cls = ' class="on"' if key and tab == key else ''
@@ -2804,7 +2804,7 @@ def install_page(user='', pc=False, base=''):
     plist_url = base + '/manifest.plist?url=' + urllib.parse.quote(base + ipa_url, safe='')
     install_link = f'itms-services://?action=download-manifest&url={urllib.parse.quote(plist_url, safe="")}'
     direct_link = '/ipa/Fengyue-v0.3.7.ipa'
-    desktop_link = '/dl/FinkReader-1.0.1-x64.Setup.exe'
+    desktop_link = '/dl/FinkReader-1.0.2-x64.Setup.exe'
     body = ('<div class="art">'
             '<h2>枫阅 iOS 安装</h2>'
             '<div class="meta">枫阅 · v0.3.7 · armv7 · iOS 6.0+</div>'
@@ -2823,7 +2823,7 @@ def install_page(user='', pc=False, base=''):
             '<div style="margin-top:16px;padding:14px;background:#f4f1ee;border-radius:8px;">'
             '<h3 style="font-size:15px;margin-bottom:8px;">💻 桌面端（Windows）</h3>'
             '<div class="meta">无需 .NET，Rust + GPUI 原生窗口，Win7 Aero / Win10 Fluent 双主题</div>'
-            f'<a class="nav pc-btn red" href="{desktop_link}" style="display:inline-block;margin:8px 8px 0 0;">⬇️ 下载 FinkReader-1.0.1-x64.Setup.exe</a>'
+            f'<a class="nav pc-btn red" href="{desktop_link}" style="display:inline-block;margin:8px 8px 0 0;">⬇️ 下载 FinkReader-1.0.2-x64.Setup.exe</a>'
             '</div>')
     if pc:
         body = (f'<h2 class="pc-head">枫阅 iOS 安装</h2>'
