@@ -4,6 +4,8 @@ __pycache__/
 data/
 downloads/
 audio/
+drama_cache/
+tmp/
 users.json
 sessions.json
 token.txt

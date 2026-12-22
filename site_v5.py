@@ -18,6 +18,7 @@ import urllib.parse
 import urllib.error
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import fydb  # SQLite 数据层（users/sessions/shelf/feedback/messages/progress）
+import drama_transcode  # 短剧 HEVC -> H.264 按需转码
 
 PORT = 8091
 API = 'http://127.0.0.1:18921'
@@ -144,6 +145,9 @@ def api(path, **params):
             except Exception:
                 pass
         return None
+
+
+drama_transcode.configure(api, TOKEN)
 
 
 # ===== 账户 =====
@@ -427,6 +431,8 @@ ul.list li a.bookrow .ttl,ul.list li a.bookrow .meta{display:block;}
 .dy-bar{position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(255,255,255,.25);z-index:5;}
 .dy-bar i{display:block;height:100%;width:0;background:#EF5038;}
 .dy-hint{position:absolute;left:0;right:0;bottom:8px;text-align:center;color:rgba(255,255,255,.6);font-size:11px;z-index:4;}
+.dy-tip{position:absolute;left:0;right:0;top:50%;margin-top:-22px;text-align:center;color:#fff;font-size:14px;
+ background:rgba(0,0,0,.65);padding:10px 16px;z-index:6;}
 .dy-sheet{position:fixed;left:0;right:0;bottom:0;max-height:65%;background:#fff;z-index:110;
  border-radius:14px 14px 0 0;display:none;color:#262522;}
 .dy-sheet.show{display:block;}
@@ -1026,6 +1032,7 @@ ul.list li a:active{background:#FAF8F4;}
 .dy-bar{position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(255,255,255,.25);z-index:5;}
 .dy-bar i{display:block;height:100%;width:0;background:#EF5038;}
 .dy-hint{position:absolute;left:0;right:0;bottom:8px;text-align:center;color:rgba(255,255,255,.6);font-size:12px;z-index:4;}
+.dy-tip{position:absolute;left:50%;margin-left:-140px;top:50%;margin-top:-22px;width:280px;text-align:center;color:#fff;font-size:14px;background:rgba(0,0,0,.65);padding:10px 16px;z-index:6;}
 .dy-sheet{position:fixed;left:50%;margin-left:-320px;bottom:0;width:640px;max-height:65%;background:#fff;z-index:110;border-radius:14px 14px 0 0;display:none;color:#262522;}
 .dy-sheet.show{display:block;}
 .dy-sheet-hd{padding:16px;font-size:16px;font-weight:bold;border-bottom:1px solid #EDE9E2;}
@@ -1676,6 +1683,7 @@ def drama_page(user='', pc=False, offset=0):
         '<button class="dy-act" onclick="openDramaEps()"><span class="ico">≡</span><small>选集</small></button>'
         '</div>'
         '<div class="dy-bar"><i id="dyBar"></i></div>'
+        '<div class="dy-tip" id="dyTip" style="display:none">首次播放需转码，请稍候…</div>'
         '<div class="dy-hint">↑ 上一条 · ↓ 下一条 · 点屏暂停</div>'
         '</div>'
         '<div class="dy-sheet" id="dySheet"><div class="dy-sheet-hd" id="dySheetTitle">选集</div>'
@@ -1685,6 +1693,18 @@ def drama_page(user='', pc=False, offset=0):
         '<script>'
         'var DY_ITEMS=' + init_json + ',DY_IDX=0,DY_OFFSET=16,DY_BUSY=false,DY_SID="";'
         'function dyCur(){return DY_ITEMS[DY_IDX]||{};}'
+        'function dyReadyAndPlay(vid){'
+        'if(!vid)return;var v=document.getElementById("dyVideo"),tip=document.getElementById("dyTip");'
+        'var x=new XMLHttpRequest();x.open("GET","/api/drama/ready?vid="+vid,true);'
+        'x.onreadystatechange=function(){if(x.readyState!=4)return;'
+        'try{var j=JSON.parse(x.responseText);'
+        'if(j.state=="ready"){if(tip)tip.style.display="none";'
+        'v.src="/src/"+vid+".mp4";v.load();v.play();}'
+        'else if(j.state=="error"){if(tip){tip.style.display="block";tip.textContent="片源不可用，正在切换下一条…";}'
+        'setTimeout(function(){dyStep(1);},1200);}'
+        'else{if(tip){tip.style.display="block";tip.textContent=j.msg||"转码中，请稍候…";}'
+        'setTimeout(function(){dyReadyAndPlay(vid);},2000);}}catch(e){}};x.send();'
+        '}'
         'function dyRender(){'
         'var d=dyCur(),v=document.getElementById("dyVideo");'
         'DY_SID=d.id||"";'
@@ -1692,7 +1712,7 @@ def drama_page(user='', pc=False, offset=0):
         'document.getElementById("dyDesc").textContent=d.desc||"";'
         'var m=[];if(d.score)m.push("★"+d.score);if(d.episodes)m.push("共"+d.episodes+"集");'
         'if(d.play)m.push(d.play);document.getElementById("dyMeta").textContent=m.join(" · ");'
-        'v.poster=d.cover||"";if(d.vid){v.src="/src/"+d.vid+".mp4";v.load();v.play();}'
+        'v.poster=d.cover||"";if(d.vid)dyReadyAndPlay(d.vid);'
         'var k="dy_"+d.id;'
         'document.getElementById("dyDigg").className="dy-act"+((localStorage.getItem(k+"_d")=="1")?" on":"");'
         'document.getElementById("dyFav").className="dy-act"+((localStorage.getItem(k+"_f")=="1")?" on":"");'
@@ -1725,8 +1745,7 @@ def drama_page(user='', pc=False, offset=0):
         'h+=\'<a href="javascript:;" data-vid="\'+eps[i].vid+\'" onclick="dyPlayVid(this)">第\'+eps[i].index+\'集</a>\';}'
         'b.innerHTML=h||"暂无选集";}catch(e){b.innerHTML="加载失败";}};x.send();'
         '}'
-        'function dyPlayVid(el){closeDramaEps();var v=document.getElementById("dyVideo");'
-        'v.src="/src/"+el.getAttribute("data-vid")+".mp4";v.load();v.play();}'
+        'function dyPlayVid(el){closeDramaEps();dyReadyAndPlay(el.getAttribute("data-vid"));}'
         'function closeDramaEps(){document.getElementById("dySheet").className="dy-sheet";}'
         '(function(){'
         'var st=0,scrolled=false;'
@@ -1746,6 +1765,7 @@ def drama_page(user='', pc=False, offset=0):
         'v.addEventListener("timeupdate",function(){if(v.duration>0)'
         'document.getElementById("dyBar").style.width=(v.currentTime/v.duration*100)+"%";},false);'
         'v.addEventListener("ended",function(){dyStep(1);},false);'
+        'v.addEventListener("error",function(){dyStep(1);},false);'
         'dyRender();'
         '})();'
         '</script>')
@@ -2820,8 +2840,49 @@ class Handler(BaseHTTPRequestHandler):
                 fd = feed_data(channel, offset, query=query)
                 fd['code'] = 0
                 self.resp(json.dumps(fd, ensure_ascii=False), ctype='application/json; charset=utf-8')
+            elif path == '/api/drama/ready':
+                vid = qs.get('vid', [''])[0]
+                st = drama_transcode.status(vid)
+                if st.get('state') == 'idle':
+                    st = drama_transcode.ensure(vid)
+                self.resp(json.dumps(st, ensure_ascii=False), ctype='application/json; charset=utf-8')
             elif path.startswith('/src/'):
-                # 短剧视频代理：转发到番茄官方媒体地址（带 token），支持 Range 边下边播
+                # 短剧视频：优先返回 H.264 转码缓存（HEVC 在 iPhone4s/多数浏览器无法解码）
+                vid = path[5:].split('.')[0]
+                h264 = drama_transcode.out_path(vid)
+                if drama_transcode.is_ready(vid):
+                    rng = self.headers.get('Range', '')
+                    size = os.path.getsize(h264)
+                    start, end = 0, size - 1
+                    status = 200
+                    if rng:
+                        m = re.search(r'bytes=(\d+)-(\d*)', rng)
+                        if m:
+                            start = int(m.group(1))
+                            end = int(m.group(2)) if m.group(2) else size - 1
+                            end = min(end, size - 1)
+                            status = 206
+                    self.send_response(status)
+                    self.send_header('Content-Type', 'video/mp4')
+                    self.send_header('Accept-Ranges', 'bytes')
+                    self.send_header('Content-Length', str(end - start + 1))
+                    if status == 206:
+                        self.send_header('Content-Range', f'bytes {start}-{end}/{size}')
+                    self.end_headers()
+                    with open(h264, 'rb') as f:
+                        f.seek(start)
+                        rem = end - start + 1
+                        while rem > 0:
+                            c = f.read(min(65536, rem))
+                            if not c:
+                                break
+                            self.wfile.write(c)
+                            rem -= len(c)
+                    return
+                # 未缓存：起后台转码并返回 503，前端轮询 /api/drama/ready 后重试
+                drama_transcode.ensure(vid)
+                self.send_error(503, '转码中')
+                return
                 target = API + path
                 req = urllib.request.Request(target, headers={'Authorization': 'Bearer ' + TOKEN})
                 rng = self.headers.get('Range', '')
