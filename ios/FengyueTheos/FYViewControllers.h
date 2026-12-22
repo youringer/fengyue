@@ -1,7 +1,7 @@
 #import <UIKit/UIKit.h>
 
 @protocol FYGridCellDelegate;
-@interface FYBookStoreVC : UITableViewController <FYGridCellDelegate>
+@interface FYBookStoreVC : UITableViewController <FYGridCellDelegate, UIActionSheetDelegate>
 @end
 
 @interface FYSearchVC : UITableViewController <UISearchBarDelegate, UIActionSheetDelegate>
