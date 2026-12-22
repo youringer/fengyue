@@ -2196,8 +2196,11 @@ def read_chapter(bid, iid, user='', pc=False):
         'window.onscroll=function(){if(!ticking){ticking=true;setTimeout(trackPara,400);}};'
         '})();</script>')
     if pc:
+        _pc_jump = (f'<a class="pc-btn" href="javascript:void(0)" onclick="window.location=\'/book/{bid}\'">目录(共{len(ids)}章)</a>'
+                    if ids else '')
         body = (f'<h2 class="pc-head">{html.escape(str(title))}</h2>'
-                f'<a class="pc-btn" href="/listen/{bid}/{iid}">♪ 听这一章</a>'
+                f'<a class="pc-btn" href="/listen/{bid}/{iid}">♪ 听这一章</a>{_pc_jump}'
+                f'{_intro_html}'
                 f'<div class="pc-art"><div class="body" id="rbody">{paras or "<p>加载失败</p>"}</div></div>'
                 f'{prev_link}{next_link}<a class="pc-btn gray" href="/book/{bid}">返回目录</a>'
                 f'{settings}{js_hist}')
@@ -3639,5 +3642,6 @@ def listen_page(bid, iid, tone='4', user='', pc=False):
 
 
 if __name__ == '__main__':
+    print('[site_v5] loaded from', __file__, flush=True)
     cleanup.start_daemon()
     ThreadingHTTPServer(('0.0.0.0', PORT), Handler).serve_forever()
