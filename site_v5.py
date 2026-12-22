@@ -2667,7 +2667,7 @@ class Handler(BaseHTTPRequestHandler):
                 if '/' in name or '\\' in name or not name.lower().endswith('.ipa'):
                     self.send_error(403)
                     return
-                fpath = os.path.join(BASE, name)
+                fpath = os.path.join(DL_DIR, name)
                 if not os.path.isfile(fpath):
                     self.send_error(404)
                     return
@@ -2805,29 +2805,31 @@ def install_page(user='', pc=False, base=''):
     install_link = f'itms-services://?action=download-manifest&url={urllib.parse.quote(plist_url, safe="")}'
     direct_link = '/ipa/Fengyue-v0.3.7.ipa'
     desktop_link = '/dl/FinkReader-1.0.2-x64.Setup.exe'
+    desktop_block = (
+        '<div style="margin-top:16px;padding:14px;background:#f4f1ee;border-radius:8px;">'
+        '<h3 style="font-size:15px;margin-bottom:8px;">桌面端（Windows）</h3>'
+        '<div class="meta">无需 .NET，Rust + GPUI 原生窗口，Win7 Aero / Win10 Fluent 双主题</div>'
+        f'<a class="nav pc-btn red" href="{desktop_link}" style="display:block;width:220px;margin:10px auto 0;text-align:center;">下载桌面版 v1.0.2</a>'
+        '</div>')
     body = ('<div class="art">'
             '<h2>枫阅 iOS 安装</h2>'
             '<div class="meta">枫阅 · v0.3.7 · armv7 · iOS 6.0+</div>'
-            f'<a class="nav pc-btn red" href="{install_link}" style="display:block;width:220px;margin:16px auto;text-align:center;">📱 一键安装 IPA（iPhone/iPad）</a>'
-            f'<a class="nav pc-btn gray" href="{direct_link}" style="display:block;width:220px;margin:0 auto;text-align:center;">⬇️ 直接下载 IPA 文件</a>'
+            f'<a class="nav pc-btn red" href="{install_link}" style="display:block;width:220px;margin:16px auto;text-align:center;">一键安装 IPA（iPhone/iPad）</a>'
+            f'<a class="nav pc-btn gray" href="{direct_link}" style="display:block;width:220px;margin:0 auto;text-align:center;">直接下载 IPA 文件</a>'
             '<div class="tip" style="margin-top:14px;">'
             '<b>安装步骤：</b>'
-            '<ol style="text-align:left;display:inline-block;text-align:left;">'
+            '<ol style="text-align:left;display:inline-block;">'
             '<li>点击「一键安装 IPA」，弹出时点「安装」。</li>'
             '<li>如提示「不受信任的开发者」，进入「设置 → 通用 → 设备管理」信任该证书。</li>'
             '<li>iPhone 4s（iOS 6/9）越狱后，用 AppSync + iFunBox/iTools 也可手动拖入安装。</li>'
             '</ol>'
-            '<div style="margin-top:8px;">'
-            f'<a class="nav pc-btn gray" href="/">返回首页</a>'
-            '</div></div>'
-            '<div style="margin-top:16px;padding:14px;background:#f4f1ee;border-radius:8px;">'
-            '<h3 style="font-size:15px;margin-bottom:8px;">💻 桌面端（Windows）</h3>'
-            '<div class="meta">无需 .NET，Rust + GPUI 原生窗口，Win7 Aero / Win10 Fluent 双主题</div>'
-            f'<a class="nav pc-btn red" href="{desktop_link}" style="display:inline-block;margin:8px 8px 0 0;">⬇️ 下载 FinkReader-1.0.2-x64.Setup.exe</a>'
-            '</div>')
+            '</div>'
+            + desktop_block +
+            '<div style="margin-top:12px;">'
+            f'<a class="nav pc-btn gray" href="/" style="display:block;width:220px;margin:0 auto;text-align:center;">返回首页</a>'
+            '</div></div>')
     if pc:
-        body = (f'<h2 class="pc-head">枫阅 iOS 安装</h2>'
-                f'<div class="pc-art">{body}</div>')
+        body = (f'<div class="pc-art">{body}</div>')
         return pc_page('安装 IPA - 枫阅', body, 'app', user)
     return page('安装 IPA - 枫阅', body, tab='app', user=user, pc=pc)
 

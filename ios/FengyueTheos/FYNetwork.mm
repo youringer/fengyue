@@ -116,6 +116,32 @@ static UIImage *FYDownsample(NSData *data, CGSize targetSize)
     } failure:failure];
 }
 
++ (void)fetchMessages:(NSString *)user success:(void (^)(NSArray *))success failure:(void (^)(NSError *))failure
+{
+    [self get:@"/api/messages" params:@{@"user": user ?: @"guest"} success:^(id j) {
+        NSDictionary *d = [j isKindOfClass:[NSDictionary class]] ? j : @{};
+        NSDictionary *wrapped = [d objectForKey:@"data"];
+        if ([wrapped isKindOfClass:[NSDictionary class]]) d = wrapped;
+        NSArray *ms = [d objectForKey:@"messages"] ?: @[];
+        if (success) success(ms);
+    } failure:failure];
+}
+
++ (void)sendMessage:(NSString *)text user:(NSString *)user success:(void (^)(void))success failure:(void (^)(NSError *))failure
+{
+    NSString *body = [NSString stringWithFormat:@"text=%@&user=%@", [self encode:text ?: @""], [self encode:user ?: @"guest"]];
+    NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:[NSString stringWithFormat:@"%@/api/message", gBaseURL]]
+                                                     cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:20];
+    [req setHTTPMethod:@"POST"];
+    [req setHTTPBody:[body dataUsingEncoding:NSUTF8StringEncoding]];
+    [req setValue:@"application/x-www-form-urlencoded" forHTTPHeaderField:@"Content-Type"];
+    [NSURLConnection sendAsynchronousRequest:req queue:[NSOperationQueue mainQueue]
+                           completionHandler:^(NSURLResponse *resp, NSData *data, NSError *err) {
+        if (err || !data) { if (failure) failure(err); return; }
+        if (success) success();
+    }];
+}
+
 + (void)bookMeta:(NSArray *)bids success:(void (^)(NSDictionary *))success failure:(void (^)(NSError *))failure
 {
     if (!bids.count) { if (success) success(@{}); return; }

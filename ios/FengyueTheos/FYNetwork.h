@@ -78,6 +78,10 @@
 // 批量书籍最新章节元数据（书架"已更新"提醒用）：ids 逗号分隔 -> @{bid: @{last_iid,last_title}}
 + (void)bookMeta:(NSArray *)bids success:(void (^)(NSDictionary *meta))success failure:(void (^)(NSError *error))failure;
 
+// 聊天式消息/反馈（对齐网页版 /api/messages 与 /api/message）
++ (void)fetchMessages:(NSString *)user success:(void (^)(NSArray *messages))success failure:(void (^)(NSError *error))failure;
++ (void)sendMessage:(NSString *)text user:(NSString *)user success:(void (^)(void))success failure:(void (^)(NSError *error))failure;
+
 // 把 search/recommend 里的条目统一抽成 book_data 字典
 + (NSDictionary *)bookDataFromItem:(id)item;
 

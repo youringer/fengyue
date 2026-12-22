@@ -757,12 +757,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
             [self.navigationController pushViewController:h animated:YES];
             [h release];
         } else {
-            // 消息中心：用系统浏览器打开网页版（iOS6 兼容，无需内嵌 WebView）
-            NSString *u = [NSString stringWithFormat:@"%@/messages", [FYNetwork baseURL]];
-            NSURL *url = [NSURL URLWithString:u];
-            if (url && [[UIApplication sharedApplication] canOpenURL:url]) {
-                [[UIApplication sharedApplication] openURL:url];
-            }
+            [self openMessages];
         }
     } else if (ip.section == 3 && ip.row == 0) {
         // 听书音色选择（用默认书 id 拉音色列表；这里允许用户输入书号）
@@ -798,6 +793,29 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         }
     }
 }
+- (void)openMessages
+{
+    NSString *uname = [FYOfflineStore userName];
+    if (!uname.length) uname = @"guest";
+    [FYNetwork fetchMessages:uname success:^(NSArray *ms) {
+        NSMutableString *txt = [NSMutableString string];
+        if (!ms.count) [txt appendString:@"还没有消息，点「发送消息」反馈问题或联系编译 agent"];
+        NSArray *recent = ms.count > 12 ? [ms subarrayWithRange:NSMakeRange(ms.count - 12, 12)] : ms;
+        for (NSDictionary *m in recent) {
+            NSString *who = [[m objectForKey:@"role"] isEqualToString:@"user"] ? @"我" : @"枫阅";
+            NSString *t = [m objectForKey:@"text"] ?: @"";
+            [txt appendFormat:@"%@：%@\n\n", who, t];
+        }
+        UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"消息中心 / 反馈"
+            message:txt delegate:self cancelButtonTitle:@"关闭" otherButtonTitles:@"发送消息", nil];
+        a.tag = 400;
+        [a show]; [a release];
+    } failure:^(NSError *e) {
+        UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"消息中心"
+            message:@"网络异常，暂时无法拉取消息" delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
+        [a show]; [a release];
+    }];
+}
 - (void)checkForUpdate
 {
     [FYNetwork checkUpdate:^(NSString *newV, NSString *ipaURL, NSString *msg) {
@@ -830,6 +848,23 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         if (url && [[UIApplication sharedApplication] canOpenURL:url]) {
             [[UIApplication sharedApplication] openURL:url];
         }
+    } else if (a.tag == 400 && b == 1) {
+        UIAlertView *in = [[UIAlertView alloc] initWithTitle:@"发送消息" message:@"反馈问题 / 联系编译 agent"
+            delegate:self cancelButtonTitle:@"取消" otherButtonTitles:@"发送", nil];
+        in.alertViewStyle = UIAlertViewStylePlainTextInput;
+        in.tag = 401;
+        [in show]; [in release];
+    } else if (a.tag == 401 && b == 1) {
+        NSString *text = [[a textFieldAtIndex:0] text];
+        if (!text.length) return;
+        NSString *uname = [FYOfflineStore userName];
+        [FYNetwork sendMessage:text user:uname.length ? uname : @"guest" success:^{
+            [self openMessages];
+        } failure:^(NSError *e) {
+            UIAlertView *x = [[UIAlertView alloc] initWithTitle:@"消息" message:@"发送失败，请检查网络"
+                delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
+            [x show]; [x release];
+        }];
     } else if (a.tag == 3 && b == 1) {
         NSString *bid = [[a textFieldAtIndex:0] text];
         if (!bid.length) bid = @"7237397843521047567";
