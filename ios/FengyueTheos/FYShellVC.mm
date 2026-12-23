@@ -34,26 +34,22 @@
     CGFloat vw = self.view.bounds.size.width;
     CGFloat vh = self.view.bounds.size.height;
 
-    // 手绘悬浮 dock：距底 8px，左右 10px，高 54px，圆角 16
-    CGFloat dockH = 54, margin = 10, bottom = 8;
-    _dock = [[UIView alloc] initWithFrame:CGRectMake(margin, vh - dockH - bottom, vw - margin * 2, dockH)];
+    // 贴底手绘 dock：4s 屏幕紧张，不留左右/底部空隙、不做阴影浮空
+    CGFloat dockH = 44;
+    _dock = [[UIView alloc] initWithFrame:CGRectMake(0, vh - dockH, vw, dockH)];
     _dock.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleTopMargin;
     _dock.backgroundColor = [FYTheme surface];
-    _dock.layer.cornerRadius = 16;
-    _dock.layer.borderWidth = 1;
-    _dock.layer.borderColor = [[FYTheme line] CGColor];
-    // iOS6 阴影用 layer（不依赖离屏渲染）
-    _dock.layer.shadowColor = [[UIColor colorWithWhite:0 alpha:.18] CGColor];
-    _dock.layer.shadowOffset = CGSizeMake(0, 2);
-    _dock.layer.shadowOpacity = 1;
-    _dock.layer.shadowRadius = 6;
+    // 仅顶部 1px 细线分区，不浮空
+    UIView *topLine = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, vw, 1)] autorelease];
+    topLine.backgroundColor = [FYTheme line];
+    topLine.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    [_dock addSubview:topLine];
 
     NSInteger n = _vcs.count;
     CGFloat iw = _dock.bounds.size.width / n;
-    // 高亮胶囊（滑到选中项）
-    _pill = [[UIView alloc] initWithFrame:CGRectMake(3, 4, iw - 6, dockH - 8)];
+    // 贴底高亮条（选中项底部橙色横条，省空间且清晰）
+    _pill = [[UIView alloc] initWithFrame:CGRectMake(0, dockH - 3, iw, 3)];
     _pill.backgroundColor = [FYTheme accent];
-    _pill.layer.cornerRadius = 12;
     [_dock addSubview:_pill];
 
     for (int i = 0; i < (int)n; i++) {
@@ -63,8 +59,8 @@
         b.titleLabel.font = [UIFont boldSystemFontOfSize:14];
         b.tag = i;
         [b setTitle:[_titles objectAtIndex:i] forState:UIControlStateNormal];
-        [b setTitleColor:[FYTheme ink] forState:UIControlStateNormal];
-        [b setTitleColor:[UIColor whiteColor] forState:UIControlStateSelected];
+        [b setTitleColor:[FYTheme inkSub] forState:UIControlStateNormal];
+        [b setTitleColor:[FYTheme accent] forState:UIControlStateSelected];
         [b addTarget:self action:@selector(tapTab:) forControlEvents:UIControlEventTouchUpInside];
         [_dock addSubview:b];
         [_items addObject:b];
@@ -103,14 +99,15 @@
     UIViewController *vc = [_vcs objectAtIndex:index];
     // 只挂载当前 tab，避免 4 个页面同时占内存
     for (int i = 0; i < (int)_vcs.count; i++) {
-        UIViewController *v = [_vcs objectAtIndex:i];
+        UINavigationController *v = [_vcs objectAtIndex:i];
         if (i == index) {
             if (v.view.superview != self.view) {
                 v.view.frame = CGRectMake(0, 0, self.view.bounds.size.width,
-                                          self.view.bounds.size.height - 62);
+                                          self.view.bounds.size.height - 44);
                 v.view.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
                 [self.view insertSubview:v.view belowSubview:_dock];
             }
+            [FYTopBarView installOn:[v topViewController]];
         } else if (v.view.superview == self.view) {
             [v.view removeFromSuperview];
         }
@@ -120,7 +117,7 @@
     [UIView beginAnimations:nil context:nil];
     [UIView setAnimationDuration:0.22];
     [UIView setAnimationCurve:UIViewAnimationCurveEaseOut];
-    _pill.frame = CGRectMake(index * iw + 3, 4, iw - 6, _dock.bounds.size.height - 8);
+    _pill.frame = CGRectMake(index * iw, _dock.bounds.size.height - 3, iw, 3);
     [UIView commitAnimations];
     for (int i = 0; i < (int)_items.count; i++) {
         [[_items objectAtIndex:i] setSelected:(i == index)];

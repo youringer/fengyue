@@ -49,13 +49,13 @@
     [self.view addSubview:_player.view];
 
     // 章节标题
-    _titleL = [[UILabel alloc] initWithFrame:CGRectMake(14, 20, vw - 28, 24)];
+    _titleL = [[UILabel alloc] initWithFrame:CGRectMake(14, 64, vw - 28, 22)];
     _titleL.font = [UIFont boldSystemFontOfSize:16];
     _titleL.textColor = [FYTheme ink];
     _titleL.backgroundColor = [UIColor clearColor];
     _titleL.textAlignment = NSTextAlignmentCenter;
     [self.view addSubview:_titleL];
-    _chapterL = [[UILabel alloc] initWithFrame:CGRectMake(14, 48, vw - 28, 22)];
+    _chapterL = [[UILabel alloc] initWithFrame:CGRectMake(14, 88, vw - 28, 20)];
     _chapterL.font = [UIFont systemFontOfSize:13];
     _chapterL.textColor = [FYTheme inkSub];
     _chapterL.backgroundColor = [UIColor clearColor];
@@ -64,7 +64,7 @@
 
     // 大播放/暂停按钮
     _playB = [UIButton buttonWithType:UIButtonTypeRoundedRect];
-    _playB.frame = CGRectMake(vw/2 - 60, 100, 120, 48);
+    _playB.frame = CGRectMake(vw/2 - 60, 124, 120, 44);
     [_playB setTitle:@"播放" forState:UIControlStateNormal];
     [_playB.titleLabel setFont:[UIFont systemFontOfSize:18]];
     [_playB addTarget:self action:@selector(togglePlay) forControlEvents:UIControlEventTouchUpInside];
@@ -72,13 +72,13 @@
 
     // 上一章 / 下一章
     UIButton *prev = [UIButton buttonWithType:UIButtonTypeRoundedRect];
-    prev.frame = CGRectMake(20, 100, 84, 48);
+    prev.frame = CGRectMake(12, 124, 80, 44);
     [prev setTitle:@"上一章" forState:UIControlStateNormal];
     [prev.titleLabel setFont:[UIFont systemFontOfSize:14]];
     [prev addTarget:self action:@selector(prevChapter) forControlEvents:UIControlEventTouchUpInside];
     [self.view addSubview:prev];
     UIButton *next = [UIButton buttonWithType:UIButtonTypeRoundedRect];
-    next.frame = CGRectMake(vw - 104, 100, 84, 48);
+    next.frame = CGRectMake(vw - 92, 124, 80, 44);
     [next setTitle:@"下一章" forState:UIControlStateNormal];
     [next.titleLabel setFont:[UIFont systemFontOfSize:14]];
     [next addTarget:self action:@selector(nextChapter) forControlEvents:UIControlEventTouchUpInside];
@@ -86,7 +86,7 @@
 
     // 进度条
     _progress = [[UIProgressView alloc] initWithProgressViewStyle:UIProgressViewStyleDefault];
-    _progress.frame = CGRectMake(20, 168, vw - 40, 8);
+    _progress.frame = CGRectMake(20, 184, vw - 40, 8);
     [self.view addSubview:_progress];
 
     // 倍速 / 定时 / 音色
@@ -94,21 +94,21 @@
     for (int i = 0; i < 3; i++) {
         UIButton *b = [UIButton buttonWithType:UIButtonTypeRoundedRect];
         CGFloat bw = (vw - 60) / 3;
-        b.frame = CGRectMake(20 + i * (bw + 10), 190, bw, 42);
+        b.frame = CGRectMake(20 + i * (bw + 10), 206, bw, 40);
         [b setTitle:[labels objectAtIndex:i] forState:UIControlStateNormal];
         [b.titleLabel setFont:[UIFont systemFontOfSize:14]];
         b.tag = 200 + i;
         [b addTarget:self action:@selector(action:) forControlEvents:UIControlEventTouchUpInside];
         [self.view addSubview:b];
     }
-    _rateL = [[UILabel alloc] initWithFrame:CGRectMake(20, 240, (vw - 60)/3, 20)];
+    _rateL = [[UILabel alloc] initWithFrame:CGRectMake(20, 252, (vw - 60)/3, 18)];
     _rateL.font = [UIFont systemFontOfSize:12];
     _rateL.textColor = [FYTheme inkSub];
     _rateL.textAlignment = NSTextAlignmentCenter;
     _rateL.backgroundColor = [UIColor clearColor];
     _rateL.text = @"1.0x";
     [self.view addSubview:_rateL];
-    _sleepL = [[UILabel alloc] initWithFrame:CGRectMake(20 + (vw - 60)/3 + 10, 240, (vw - 60)/3, 20)];
+    _sleepL = [[UILabel alloc] initWithFrame:CGRectMake(20 + (vw - 60)/3 + 10, 252, (vw - 60)/3, 18)];
     _sleepL.font = [UIFont systemFontOfSize:12];
     _sleepL.textColor = [FYTheme inkSub];
     _sleepL.textAlignment = NSTextAlignmentCenter;

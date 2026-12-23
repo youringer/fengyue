@@ -84,7 +84,7 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
 {
     [super viewDidLoad];
     self.view.backgroundColor = [self pageBackground];
-    CGFloat top = 0, bottom = 56;   // 给手绘悬浮底栏留空间
+    CGFloat top = 0, bottom = 44;   // 贴底手绘底栏
     if ([[[UIDevice currentDevice] systemVersion] floatValue] >= 7.0) { top = 20; }
 
     CGFloat vw = self.view.bounds.size.width;
@@ -132,18 +132,15 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
     swipeR.direction = UISwipeGestureRecognizerDirectionRight;
     [self.view addGestureRecognizer:swipeR];
 
-    // 手绘底部工具条（不用原生 UIToolbar）：悬浮圆角胶囊，与 fqapp dock 风格统一
-    CGFloat barH = 46, barMargin = 8;
-    UIView *bar = [[[UIView alloc] initWithFrame:CGRectMake(barMargin, self.view.bounds.size.height - barH - 6, vw - barMargin * 2, barH)] autorelease];
+    // 贴底手绘工具条（不用原生 UIToolbar，不浮空，省 4s 屏幕空间）
+    CGFloat barH = 44;
+    UIView *bar = [[[UIView alloc] initWithFrame:CGRectMake(0, self.view.bounds.size.height - barH, vw, barH)] autorelease];
     bar.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleTopMargin;
     bar.backgroundColor = [FYTheme surface];
-    bar.layer.cornerRadius = 14;
-    bar.layer.borderWidth = 1;
-    bar.layer.borderColor = [[FYTheme line] CGColor];
-    bar.layer.shadowColor = [[UIColor colorWithWhite:0 alpha:.15] CGColor];
-    bar.layer.shadowOffset = CGSizeMake(0, 2);
-    bar.layer.shadowOpacity = 1;
-    bar.layer.shadowRadius = 5;
+    UIView *topLine = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, vw, 1)] autorelease];
+    topLine.backgroundColor = [FYTheme line];
+    topLine.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    [bar addSubview:topLine];
     NSArray *titles = [NSArray arrayWithObjects:@"返回", @"目录", @"上一章", @"下一章", @"更多", nil];
     SEL sels[] = {@selector(back), @selector(openTOC), @selector(prevChapter), @selector(nextChapter), @selector(showMore)};
     CGFloat bw = bar.bounds.size.width / 5;
