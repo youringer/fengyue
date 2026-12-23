@@ -399,6 +399,16 @@ static id FYPlistSafe(id v)
     [[NSUserDefaults standardUserDefaults] synchronize];
 }
 
++ (NSInteger)apiMode
+{
+    return [[NSUserDefaults standardUserDefaults] integerForKey:@"fy_api_mode"];  // 0=枫阅API(默认)
+}
++ (void)setApiMode:(NSInteger)mode
+{
+    [[NSUserDefaults standardUserDefaults] setInteger:mode forKey:@"fy_api_mode"];
+    [[NSUserDefaults standardUserDefaults] synchronize];
+}
+
 #pragma mark - 账号
 + (NSString *)userName
 {

@@ -2,12 +2,16 @@
 #import "FYViewControllers.h"
 #import "FYDramaVC.h"
 #import "FYTheme.h"
+#import "FYOfflineStore.h"
+#import "FYNetwork.h"
 
 @implementation FYAppDelegate
 
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)launchOptions
 {
     self.window = [[[UIWindow alloc] initWithFrame:[[UIScreen mainScreen] bounds]] autorelease];
+    // API 模式：0=枫阅 API（默认），1=官方直连
+    if ([FYOfflineStore apiMode] == 1) [FYNetwork setBaseURL:@"https://api.fqnovel.com"];
 
     // ===== 全局外观统一（对齐 fqapp：橙色主色 + 米白纸张底）=====
     // iOS6 兼容： tintColor 自 iOS5 起可用；iOS6 下 UIBarButtonItem 的 tintColor 用 UIAppearance

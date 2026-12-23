@@ -51,6 +51,10 @@
 + (NSString *)toneId;
 + (void)setToneId:(NSString *)tid;
 
+// API 模式：0=枫阅 API 代理（默认，本站账号/书架/进度同步）；1=官方直连（无本站账号体系）
++ (NSInteger)apiMode;
++ (void)setApiMode:(NSInteger)mode;
+
 // 账号（token + 用户名）
 + (NSString *)userName;
 + (NSString *)authToken;

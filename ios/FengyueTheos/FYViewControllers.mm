@@ -803,16 +803,16 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tv { return 5; }
 - (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s
 {
-    if (s == 0) return 2;   // 账号：登录/注册（已登录则 用户名+退出）
-    if (s == 1) return 2;   // 省电 + 服务器
+    if (s == 0) return 3;   // 账号：登录/注册 + 账号说明
+    if (s == 1) return 3;   // 省电 + API模式 + 服务器
     if (s == 2) return 2;   // 阅读历史 + 消息中心
     if (s == 3) return 3;   // 听书音色 + 离线书籍 + 清除
     return 3;               // 网站版 + 检查更新 + 应用介绍
 }
 - (NSString *)tableView:(UITableView *)tv titleForHeaderInSection:(NSInteger)s
 {
-    if (s == 0) return @"账号";
-    if (s == 1) return @"阅读偏好";
+    if (s == 0) return @"账号（枫阅账号，非官方账号）";
+    if (s == 1) return @"阅读偏好 / API 模式";
     if (s == 2) return @"阅读";
     if (s == 3) return @"听书与离线";
     return @"关于枫阅";
@@ -830,6 +830,11 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         if (uname.length) {
             c.textLabel.text = uname;
             c.detailTextLabel.text = @"已登录 · 点击退出";
+        } else if (ip.row == 2) {
+            c.textLabel.text = @"账号说明";
+            c.detailTextLabel.text = @"枫阅账号 · 不同步官方账号";
+            c.selectionStyle = UITableViewCellSelectionStyleDefault;
+            c.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
         } else {
             c.textLabel.text = ip.row == 0 ? @"登录" : @"注册";
             c.detailTextLabel.text = ip.row == 0 ? @"已有账号" : @"创建新账号";
@@ -846,6 +851,12 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
             sw.tag = 777;
             [sw addTarget:self action:@selector(togglePowerSave:) forControlEvents:UIControlEventValueChanged];
             [c.contentView addSubview:sw];
+        } else if (ip.row == 1) {
+            c.textLabel.text = @"API 模式";
+            NSInteger m = [FYOfflineStore apiMode];
+            c.detailTextLabel.text = m == 0 ? @"枫阅 API（默认）" : @"官方直连";
+            c.selectionStyle = UITableViewCellSelectionStyleDefault;
+            c.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
         } else {
             c.textLabel.text = @"服务器地址";
             c.detailTextLabel.text = [FYNetwork baseURL];
@@ -906,6 +917,16 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 {
     [tv deselectRowAtIndexPath:ip animated:NO];
     if (ip.section == 0) {
+        if (ip.row == 2) {
+            UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"账号说明"
+                message:@"枫阅账号是本站账号，用于同步书架、阅读进度、反馈消息。\n\n"
+                        "· 与番茄官方账号互不通用，不会同步官方书架/进度\n"
+                        "· 官方直连模式下本站账号体系不可用\n"
+                        "· 建议长期用枫阅账号以保持多设备同步"
+                delegate:nil cancelButtonTitle:@"知道了" otherButtonTitles:nil];
+            [a show]; [a release];
+            return;
+        }
         if ([FYOfflineStore userName].length) {
             [FYOfflineStore logout];
             [tv reloadData];
@@ -919,6 +940,13 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
             [a show]; [a release];
         }
     } else if (ip.section == 1 && ip.row == 1) {
+        UIActionSheet *s = [[UIActionSheet alloc] initWithTitle:@"API 模式（默认：枫阅 API）"
+            delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
+            otherButtonTitles:@"枫阅 API（当前默认）", @"官方直连", nil];
+        s.tag = 30;
+        [s showInView:self.view];
+        [s release];
+    } else if (ip.section == 1 && ip.row == 2) {
         UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"服务器地址" message:@"输入枫阅服务器地址\n例如 http://192.168.1.5:8091" delegate:self cancelButtonTitle:@"取消" otherButtonTitles:@"保存", nil];
         a.alertViewStyle = UIAlertViewStylePlainTextInput;
         [[a textFieldAtIndex:0] setText:[FYNetwork baseURL]];
@@ -1067,6 +1095,22 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 {
     if (s.tag == 2 && b == 0) {
         for (NSString *bid in [FYOfflineStore offlineBookIds]) [FYOfflineStore removeBook:bid];
+        [self.tableView reloadData];
+    } else if (s.tag == 30 && b < 2) {
+        [FYOfflineStore setApiMode:b];
+        if (b == 0) {
+            [FYNetwork setBaseURL:@"http://novel.148368.xyz"];
+            UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"已切换：枫阅 API"
+                message:@"书城/搜索/书架/进度同步全功能可用；内容经本站代理，依赖本站服务器在线。\n\n账号为枫阅账号，不同步番茄官方账号。"
+                delegate:nil cancelButtonTitle:@"知道了" otherButtonTitles:nil];
+            [a show]; [a release];
+        } else {
+            [FYNetwork setBaseURL:@"https://api.fqnovel.com"];
+            UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"已切换：官方直连"
+                message:@"直连番茄官方接口，内容最新、不依赖本站服务器；\n\n弊：无枫阅账号/书架/进度云同步，无段评、听书增强、短剧转码；官方接口可能限频或变更导致不可用。"
+                delegate:nil cancelButtonTitle:@"知道了" otherButtonTitles:nil];
+            [a show]; [a release];
+        }
         [self.tableView reloadData];
     }
 }
