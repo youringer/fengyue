@@ -74,13 +74,13 @@
 
     // 顶部透明栏
     UIButton *back = [UIButton buttonWithType:UIButtonTypeCustom];
-    back.frame = CGRectMake(12, 22, 80, 34);
+    back.frame = CGRectMake(8, 18, 88, 40);
     [back setTitle:@"‹ 返回" forState:UIControlStateNormal];
     back.titleLabel.font = [UIFont systemFontOfSize:15];
     [back addTarget:self action:@selector(goBack) forControlEvents:UIControlEventTouchUpInside];
     [self.view addSubview:back];
     UIButton *close = [UIButton buttonWithType:UIButtonTypeCustom];
-    close.frame = CGRectMake(vw - 52, 22, 40, 34);
+    close.frame = CGRectMake(vw - 56, 18, 48, 40);
     [close setTitle:@"X" forState:UIControlStateNormal];
     close.titleLabel.font = [UIFont systemFontOfSize:19];
     [close addTarget:self action:@selector(goBack) forControlEvents:UIControlEventTouchUpInside];

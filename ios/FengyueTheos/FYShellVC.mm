@@ -92,7 +92,7 @@
     CGFloat vh = self.view.bounds.size.height;
 
     // 贴底手绘 dock（对齐 fqapp MinimalShellDock：顶部细线 + 图标/文字上下排，不浮空）
-    CGFloat dockH = 48;
+    CGFloat dockH = 52;
     _dock = [[UIView alloc] initWithFrame:CGRectMake(0, vh - dockH, vw, dockH)];
     _dock.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleTopMargin;
     _dock.backgroundColor = [FYTheme surface];
@@ -116,12 +116,14 @@
         [b setTitleColor:[FYTheme inkSub] forState:UIControlStateNormal];
         [b setTitleColor:[FYTheme accent] forState:UIControlStateSelected];
         b.titleLabel.font = [UIFont systemFontOfSize:11];
-        // 图标在上、文字在下（对齐 fqapp MinimalDockItem: Icon 20 + gap 3 + label 11）
+        // 整块矩形热区 + 手绘线框图标不拦截触摸（图标在上、文字在下）
+        b.backgroundColor = [UIColor clearColor];
         FYDockIconView *ico = [[[FYDockIconView alloc] initWithKind:i] autorelease];
-        ico.frame = CGRectMake(iw / 2 - 11, 4, 22, 22);
+        ico.frame = CGRectMake(iw / 2 - 11, 5, 22, 22);
         ico.tag = 99;
+        ico.userInteractionEnabled = NO;
         [b addSubview:ico];
-        [b setTitleEdgeInsets:UIEdgeInsetsMake(12, 0, 0, 0)];
+        [b setTitleEdgeInsets:UIEdgeInsetsMake(13, 0, 0, 0)];
         [b addTarget:self action:@selector(tapTab:) forControlEvents:UIControlEventTouchUpInside];
         [_dock addSubview:b];
         [_items addObject:b];
@@ -164,7 +166,7 @@
         if (i == index) {
             if (v.view.superview != self.view) {
                 v.view.frame = CGRectMake(0, 0, self.view.bounds.size.width,
-                                          self.view.bounds.size.height - 48);
+                                          self.view.bounds.size.height - 52);
                 v.view.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
                 [self.view insertSubview:v.view belowSubview:_dock];
             }
@@ -183,6 +185,7 @@
     for (int i = 0; i < (int)_items.count; i++) {
         UIButton *b = [_items objectAtIndex:i];
         [b setSelected:(i == index)];
+        b.backgroundColor = (i == index) ? [UIColor colorWithRed:1 green:.404 blue:.145 alpha:.07] : [UIColor clearColor];
         FYDockIconView *ico = (FYDockIconView *)[b viewWithTag:99];
         if ([ico isKindOfClass:[FYDockIconView class]]) [ico setSelectedIcon:(i == index)];
     }

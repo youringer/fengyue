@@ -225,7 +225,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     CGFloat x = 8;
     for (int i = 0; i < (int)_cats.count; i++) {
         UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
-        b.frame = CGRectMake(x, 6, 52, 28);
+        b.frame = CGRectMake(x, 5, 52, 34);
         [b setTitle:[_cats objectAtIndex:i] forState:UIControlStateNormal];
         b.titleLabel.font = [UIFont systemFontOfSize:13];
         b.tag = i;
@@ -234,12 +234,12 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         else { [b setBackgroundImage:[self solidImage:[FYTheme surface]] forState:UIControlStateNormal]; [b setTitleColor:[FYTheme inkSub] forState:UIControlStateNormal]; }
         b.layer.borderWidth = 1;
         b.layer.borderColor = [[FYTheme line] CGColor];
-        b.layer.cornerRadius = 14;
+        b.layer.cornerRadius = 17;
         [bar addSubview:b];
         x += 58;
     }
     UIButton *all = [UIButton buttonWithType:UIButtonTypeCustom];
-    all.frame = CGRectMake(x, 6, 76, 28);
+    all.frame = CGRectMake(x, 5, 76, 34);
     [all setTitle:@"全部分类 ›" forState:UIControlStateNormal];
     all.titleLabel.font = [UIFont boldSystemFontOfSize:13];
     [all setTitleColor:[FYTheme accent] forState:UIControlStateNormal];
@@ -698,7 +698,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         UITableViewCell *c = [tv dequeueReusableCellWithIdentifier:gid];
         if (!c) c = [[[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:gid] autorelease];
         [[c.contentView viewWithTag:777] removeFromSuperview];
-        UIScrollView *bar = [[[UIScrollView alloc] initWithFrame:CGRectMake(0, 0, tv.bounds.size.width, 40)] autorelease];
+        UIScrollView *bar = [[[UIScrollView alloc] initWithFrame:CGRectMake(0, 0, tv.bounds.size.width, 44)] autorelease];
         bar.tag = 777; bar.showsHorizontalScrollIndicator = NO;
         bar.autoresizingMask = UIViewAutoresizingFlexibleWidth;
         bar.backgroundColor = [FYTheme surface];
@@ -707,13 +707,13 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         for (NSString *g in gs) {
             CGFloat w = [g sizeWithFont:[UIFont systemFontOfSize:13]].width + 22;
             UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
-            b.frame = CGRectMake(x, 5, w, 30);
+            b.frame = CGRectMake(x, 5, w, 34);
             BOOL on = [_groupFilter isEqualToString:g] || (!_groupFilter.length && [g isEqualToString:@"全部"]);
             [b setTitle:g forState:UIControlStateNormal];
             b.titleLabel.font = [UIFont systemFontOfSize:13];
             [b setTitleColor:(on ? [UIColor whiteColor] : [FYTheme inkSub]) forState:UIControlStateNormal];
             b.backgroundColor = on ? [FYTheme accent] : [FYTheme canvas];
-            b.layer.cornerRadius = 15;
+            b.layer.cornerRadius = 17;
             [b addTarget:self action:@selector(tapGroup:) forControlEvents:UIControlEventTouchUpInside];
             [bar addSubview:b];
             x += w + 8;
@@ -856,6 +856,23 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     sub.backgroundColor = [UIColor clearColor];
     [head addSubview:sub];
     self.tableView.tableHeaderView = head;
+    // 顶部用户卡片整块矩形可点：未登录时走统一登录/注册入口
+    UITapGestureRecognizer *ht = [[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(tapHeaderCard)] autorelease];
+    head.userInteractionEnabled = YES;
+    [head addGestureRecognizer:ht];
+}
+- (void)tapHeaderCard
+{
+    if (![FYOfflineStore userName].length) [self showLoginOptions];
+}
+- (void)showLoginOptions
+{
+    UIActionSheet *s = [[UIActionSheet alloc] initWithTitle:@"枫阅账号"
+        delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
+        otherButtonTitles:@"登录", @"注册", nil];
+    s.tag = 40;
+    [s showInView:self.view];
+    [s release];
 }
 - (void)viewWillAppear:(BOOL)animated
 {
@@ -891,7 +908,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tv { return 5; }
 - (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s
 {
-    if (s == 0) return 3;   // 账号：登录/注册 + 账号说明
+    if (s == 0) return 2;   // 账号：统一登录/注册入口 + 账号说明
     if (s == 1) return 3;   // 省电 + API模式 + 服务器
     if (s == 2) return 4;   // 阅读历史 + 阅读统计 + 备份与导入 + 消息中心
     if (s == 3) return 3;   // 听书音色 + 离线书籍 + 清除
@@ -915,17 +932,15 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     [[c.contentView viewWithTag:777] removeFromSuperview];
     if (ip.section == 0) {
         NSString *uname = [FYOfflineStore userName];
-        if (uname.length) {
-            c.textLabel.text = uname;
-            c.detailTextLabel.text = @"已登录 · 点击退出";
-        } else if (ip.row == 2) {
+        if (ip.row == 1) {
             c.textLabel.text = @"账号说明";
             c.detailTextLabel.text = @"枫阅账号 · 不同步官方账号";
-            c.selectionStyle = UITableViewCellSelectionStyleDefault;
-            c.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
+        } else if (uname.length) {
+            c.textLabel.text = uname;
+            c.detailTextLabel.text = @"已登录 · 点击退出";
         } else {
-            c.textLabel.text = ip.row == 0 ? @"登录" : @"注册";
-            c.detailTextLabel.text = ip.row == 0 ? @"已有账号" : @"创建新账号";
+            c.textLabel.text = @"登录 / 注册";
+            c.detailTextLabel.text = @"同步书架与阅读进度";
         }
         c.textLabel.textColor = [FYTheme ink];
         c.selectionStyle = UITableViewCellSelectionStyleDefault;
@@ -1014,7 +1029,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 {
     [tv deselectRowAtIndexPath:ip animated:NO];
     if (ip.section == 0) {
-        if (ip.row == 2) {
+        if (ip.row == 1) {
             UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"账号说明"
                 message:@"枫阅账号是本站账号，用于同步书架、阅读进度、反馈消息。\n\n"
                         "· 与番茄官方账号互不通用，不会同步官方书架/进度\n"
@@ -1028,13 +1043,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
             [FYOfflineStore logout];
             [tv reloadData];
         } else {
-            UIAlertView *a = [[UIAlertView alloc] initWithTitle:(ip.row == 0 ? @"登录" : @"注册")
-                                                        message:(ip.row == 0 ? @"输入用户名和密码" : @"用户名至少2字，密码至少4位")
-                                                       delegate:self cancelButtonTitle:@"取消"
-                                              otherButtonTitles:(ip.row == 0 ? @"登录" : @"注册"), nil];
-            a.alertViewStyle = UIAlertViewStyleLoginAndPasswordInput;
-            a.tag = ip.row == 0 ? 100 : 101;
-            [a show]; [a release];
+            [self showLoginOptions];
         }
     } else if (ip.section == 1 && ip.row == 1) {
         UIActionSheet *s = [[UIActionSheet alloc] initWithTitle:@"API 模式（默认：枫阅 API）"
@@ -1067,11 +1076,11 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
             [self openMessages];
         }
     } else if (ip.section == 3 && ip.row == 0) {
-        // 听书音色选择（用默认书 id 拉音色列表；这里允许用户输入书号）
-        UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"听书音色" message:@"输入任意小说ID查看番茄音色\n留空用通用音色" delegate:self cancelButtonTitle:@"取消" otherButtonTitles:@"查看", nil];
-        a.alertViewStyle = UIAlertViewStylePlainTextInput;
-        a.tag = 3;
-        [a show]; [a release];
+        // 直接选择听书音色（不再要求输入小说 ID）
+        UIActionSheet *s = [[UIActionSheet alloc] initWithTitle:@"选择听书音色"
+            delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
+            otherButtonTitles:@"甜美少女音", @"成熟大叔音", @"开朗青年音", @"温柔知性音", @"活力少年音", nil];
+        s.tag = 41; [s showInView:self.view]; [s release];
     } else if (ip.section == 3 && ip.row == 1) {
         FYOfflineBooksVC *o = [[FYOfflineBooksVC alloc] init];
         [self.navigationController pushViewController:o animated:YES];
@@ -1210,7 +1219,22 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 }
 - (void)actionSheet:(UIActionSheet *)s clickedButtonAtIndex:(NSInteger)b
 {
-    if (s.tag == 2 && b == 0) {
+    if (s.tag == 41 && b < 5) {
+        NSArray *tids = [NSArray arrayWithObjects:@"1", @"4", @"5", @"2", @"3", nil];
+        NSArray *names = [NSArray arrayWithObjects:@"甜美少女音", @"成熟大叔音", @"开朗青年音", @"温柔知性音", @"活力少年音", nil];
+        [FYOfflineStore setToneId:[tids objectAtIndex:b]];
+        [[NSUserDefaults standardUserDefaults] setObject:[names objectAtIndex:b] forKey:@"fy_tone_name"];
+        [[NSUserDefaults standardUserDefaults] synchronize];
+        [self.tableView reloadData];
+    } else if (s.tag == 40 && b < 2) {
+        UIAlertView *a = [[UIAlertView alloc] initWithTitle:(b == 0 ? @"登录" : @"注册")
+                                                    message:(b == 0 ? @"输入用户名和密码" : @"用户名至少2字，密码至少4位")
+                                                   delegate:self cancelButtonTitle:@"取消"
+                                          otherButtonTitles:(b == 0 ? @"登录" : @"注册"), nil];
+        a.alertViewStyle = UIAlertViewStyleLoginAndPasswordInput;
+        a.tag = b == 0 ? 100 : 101;
+        [a show]; [a release];
+    } else if (s.tag == 2 && b == 0) {
         for (NSString *bid in [FYOfflineStore offlineBookIds]) [FYOfflineStore removeBook:bid];
         [self.tableView reloadData];
     } else if (s.tag == 31 && b < 2) {

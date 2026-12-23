@@ -317,5 +317,13 @@ def get_para_comments(bid, iid, para, limit=20):
     return [{'id': r['id'], 'user': r['username'] or '读者', 'text': r['text'], 'ts': r['ts']} for r in rows]
 
 
+def get_chapter_comment_counts(bid, iid):
+    """本章各段段评数量，用于正文段落右侧气泡。"""
+    c = _conn()
+    rows = c.execute('SELECT para, COUNT(*) AS n FROM para_comments '
+                     'WHERE bid=? AND iid=? GROUP BY para', (bid, iid)).fetchall()
+    return {int(r['para']): int(r['n']) for r in rows}
+
+
 # 初始化
 _init()

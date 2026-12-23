@@ -18,7 +18,8 @@
 
     vc.navigationController.navigationBarHidden = YES;
     CGFloat vw = vc.view.bounds.size.width;
-    FYTopBarView *bar = [[[FYTopBarView alloc] initWithFrame:CGRectMake(0, 0, vw, 44)] autorelease];
+    CGFloat top = ([[[UIDevice currentDevice] systemVersion] floatValue] >= 7.0) ? 20 : 0;
+    FYTopBarView *bar = [[[FYTopBarView alloc] initWithFrame:CGRectMake(0, top, vw, 44)] autorelease];
     bar->_owner = vc;
     bar.tag = kFYTopBarTag;
     bar.autoresizingMask = UIViewAutoresizingFlexibleWidth;
@@ -33,7 +34,8 @@
     BOOL canBack = vc.navigationController.viewControllers.count > 1;
     if (canBack) {
         UIButton *back = [UIButton buttonWithType:UIButtonTypeCustom];
-        back.frame = CGRectMake(6, 6, 68, 32);
+        back.frame = CGRectMake(0, 0, 80, 44);
+        back.backgroundColor = [UIColor clearColor];
         [back setTitle:@"‹ 返回" forState:UIControlStateNormal];
         back.titleLabel.font = [UIFont systemFontOfSize:15];
         [back setTitleColor:[FYTheme accent] forState:UIControlStateNormal];
@@ -59,26 +61,14 @@
     }
     [vc.view addSubview:bar];
 
-    // 让 tableView 内容从顶栏下方开始，并用 KVO 固定顶栏位置（滚动不跟着走）
+    // 顶栏固定在 vc.view 顶部，不随 tableView 滚动；只需把内容下推到顶栏下方
     if ([vc respondsToSelector:@selector(tableView)]) {
         UITableView *tv = [vc performSelector:@selector(tableView)];
         UIEdgeInsets in = tv.contentInset;
-        if (in.top < 44) {
-            in.top = 44;
+        if (in.top < top + 44) {
+            in.top = top + 44;
             tv.contentInset = in;
         }
-        bar->_observed = tv;
-        [tv addObserver:bar forKeyPath:@"contentOffset" options:NSKeyValueObservingOptionNew context:NULL];
-    }
-}
-
-- (void)observeValueForKeyPath:(NSString *)keyPath ofObject:(id)object change:(NSDictionary *)change context:(void *)context
-{
-    if ([keyPath isEqualToString:@"contentOffset"] && _observed) {
-        // 顶栏始终贴合可视区域顶部
-        CGRect f = self.frame;
-        f.origin.y = _observed.contentOffset.y;
-        self.frame = f;
     }
 }
 
@@ -89,8 +79,7 @@
 
 - (void)dealloc
 {
-    if (_observed) [_observed removeObserver:self forKeyPath:@"contentOffset"];
-    _owner = nil; _observed = nil;
+    _owner = nil;
     [super dealloc];
 }
 @end

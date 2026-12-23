@@ -68,7 +68,7 @@
         UITableViewCell *c = [tv dequeueReusableCellWithIdentifier:cid];
         if (!c) c = [[[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:cid] autorelease];
         [[c.contentView viewWithTag:888] removeFromSuperview];
-        UIScrollView *bar = [[[UIScrollView alloc] initWithFrame:CGRectMake(0, 0, tv.bounds.size.width, 40)] autorelease];
+        UIScrollView *bar = [[[UIScrollView alloc] initWithFrame:CGRectMake(0, 0, tv.bounds.size.width, 44)] autorelease];
         bar.tag = 888;
         bar.showsHorizontalScrollIndicator = NO;
         bar.autoresizingMask = UIViewAutoresizingFlexibleWidth;
@@ -77,13 +77,13 @@
         for (NSString *cat in _cats) {
             CGFloat w = [cat sizeWithFont:[UIFont systemFontOfSize:14]].width + 24;
             UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
-            b.frame = CGRectMake(x, 5, w, 30);
+            b.frame = CGRectMake(x, 5, w, 34);
             BOOL on = [cat isEqualToString:_sel];
             [b setTitle:cat forState:UIControlStateNormal];
             b.titleLabel.font = [UIFont systemFontOfSize:14];
             [b setTitleColor:(on ? [UIColor whiteColor] : [FYTheme inkSub]) forState:UIControlStateNormal];
             b.backgroundColor = on ? [FYTheme accent] : [FYTheme canvas];
-            b.layer.cornerRadius = 15;
+            b.layer.cornerRadius = 17;
             [b addTarget:self action:@selector(tapCat:) forControlEvents:UIControlEventTouchUpInside];
             [bar addSubview:b];
             x += w + 8;

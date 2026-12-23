@@ -7,7 +7,64 @@
 
 static NSString *kPageModeKey = @"fy_page_mode_v1";
 
-@interface FYReaderVC ()
+@protocol FYChapterListDelegate <NSObject>
+- (void)chapterListDidPick:(NSInteger)idx;
+@end
+
+@interface FYChapterListVC : UIViewController <UITableViewDataSource, UITableViewDelegate>
+{
+    NSArray *_chs;
+    NSInteger _cur;
+    id<FYChapterListDelegate> _del;
+}
+- (id)initWithChapters:(NSArray *)chs current:(NSInteger)cur delegate:(id<FYChapterListDelegate>)del;
+@end
+
+@implementation FYChapterListVC
+- (id)initWithChapters:(NSArray *)chs current:(NSInteger)cur delegate:(id<FYChapterListDelegate>)del
+{
+    self = [super init];
+    if (self) { _chs = [chs copy]; _cur = cur; _del = del; self.title = @"目录"; }
+    return self;
+}
+- (void)viewDidLoad
+{
+    [super viewDidLoad];
+    self.view.backgroundColor = [FYTheme canvas];
+    CGFloat top = ([[[UIDevice currentDevice] systemVersion] floatValue] >= 7.0) ? 20 : 0;
+    UITableView *tv = [[[UITableView alloc] initWithFrame:CGRectMake(0, top, self.view.bounds.size.width,
+                                                                    self.view.bounds.size.height - top)
+                                                     style:UITableViewStylePlain] autorelease];
+    tv.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    tv.dataSource = self; tv.delegate = self;
+    tv.backgroundColor = [FYTheme surface];
+    [self.view addSubview:tv];
+}
+- (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s { return (NSInteger)_chs.count; }
+- (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip
+{
+    static NSString *idn = @"chapcell";
+    UITableViewCell *c = [tv dequeueReusableCellWithIdentifier:idn];
+    if (!c) c = [[[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:idn] autorelease];
+    NSDictionary *ch = [_chs objectAtIndex:ip.row];
+    c.textLabel.text = [NSString stringWithFormat:@"%ld. %@", (long)(ip.row + 1),
+                        [ch objectForKey:@"title"] ?: @"正文"];
+    c.textLabel.font = [UIFont systemFontOfSize:14];
+    c.textLabel.textColor = ip.row == _cur ? [FYTheme accent] : [FYTheme ink];
+    c.accessoryType = ip.row == _cur ? UITableViewCellAccessoryCheckmark : UITableViewCellAccessoryDisclosureIndicator;
+    c.backgroundColor = [FYTheme surface];
+    return c;
+}
+- (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip
+{
+    [tv deselectRowAtIndexPath:ip animated:NO];
+    if ([_del respondsToSelector:@selector(chapterListDidPick:)]) [_del chapterListDidPick:ip.row];
+    [self.navigationController popViewControllerAnimated:YES];
+}
+- (void)dealloc { [_chs release]; _del = nil; [super dealloc]; }
+@end
+
+@interface FYReaderVC () <FYChapterListDelegate>
 - (void)renderPage;
 - (void)applyPageModeLayout;
 - (NSString *)contentOfChapterAtIndex:(NSInteger)i;
@@ -85,7 +142,7 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
 {
     [super viewDidLoad];
     self.view.backgroundColor = [self pageBackground];
-    CGFloat top = 0, bottom = 44;   // 贴底手绘底栏
+    CGFloat top = 0, bottom = 52;   // 贴底手绘底栏
     if ([[[UIDevice currentDevice] systemVersion] floatValue] >= 7.0) { top = 20; }
 
     CGFloat vw = self.view.bounds.size.width;
@@ -134,7 +191,7 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
     [self.view addGestureRecognizer:swipeR];
 
     // 贴底手绘工具条（不用原生 UIToolbar，不浮空，省 4s 屏幕空间）
-    CGFloat barH = 44;
+    CGFloat barH = 52;
     UIView *bar = [[[UIView alloc] initWithFrame:CGRectMake(0, self.view.bounds.size.height - barH, vw, barH)] autorelease];
     bar.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleTopMargin;
     bar.backgroundColor = [FYTheme surface];
@@ -147,7 +204,8 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
     CGFloat bw = bar.bounds.size.width / 5;
     for (int i = 0; i < 5; i++) {
         UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
-        b.frame = CGRectMake(i * bw, 4, bw, barH - 8);
+        b.frame = CGRectMake(i * bw, 1, bw, barH - 1);
+        b.backgroundColor = [UIColor clearColor];
         b.autoresizingMask = UIViewAutoresizingFlexibleWidth;
         [b setTitle:[titles objectAtIndex:i] forState:UIControlStateNormal];
         b.titleLabel.font = [UIFont boldSystemFontOfSize:13];
@@ -528,24 +586,23 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
 // fqapp 风格目录快捷跳转：UIActionSheet 列出前 24 章（4s 内存友好）
 - (void)openTOC
 {
-    NSInteger n = MIN((NSInteger)_chapters.count, 24);
-    if (!n) return;
-    UIActionSheet *s = [[UIActionSheet alloc] initWithTitle:@"目录 · 快捷跳转（前24章）"
-                                        delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
-                                        otherButtonTitles:nil];
-    for (NSInteger i = 0; i < n; i++) {
-        NSString *t = [[_chapters objectAtIndex:i] objectForKey:@"title"] ?: @"正文";
-        [s addButtonWithTitle:[NSString stringWithFormat:@"%ld. %@", (long)(i + 1), t]];
-    }
-    s.tag = 4;
-    [s showInView:self.view];
-    [s release];
+    if (!_chapters.count) return;
+    FYChapterListVC *l = [[FYChapterListVC alloc] initWithChapters:_chapters
+                                                           current:_idx delegate:self];
+    [self.navigationController pushViewController:l animated:YES];
+    [l release];
+}
+- (void)chapterListDidPick:(NSInteger)idx
+{
+    if (idx < 0 || idx >= (NSInteger)_chapters.count) return;
+    _idx = idx; _page = 0;
+    [self loadChapterAtIndex:_idx];
 }
 - (void)showMore
 {
     UIActionSheet *s = [[UIActionSheet alloc] initWithTitle:@"更多"
                             delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
-                            otherButtonTitles:@"书籍简介", @"阅读设置", @"自动滚动", nil];
+                            otherButtonTitles:@"书籍简介", @"阅读设置", @"自动滚动", @"跳转到指定章节", nil];
     s.tag = 5;
     [s showInView:self.view];
     [s release];
@@ -593,8 +650,14 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
         if (b == 0) [self showBookIntro];
         else if (b == 1) [self showSettings];
         else if (b == 2) {
-            // 自动滚动：滚动模式下定时下移，到章末自动接下一章
             [self toggleAutoScroll];
+        } else if (b == 3) {
+            UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"跳转到章节"
+                message:[NSString stringWithFormat:@"输入章号（1 ~ %ld）", (long)_chapters.count]
+                delegate:self cancelButtonTitle:@"取消" otherButtonTitles:@"跳转", nil];
+            a.alertViewStyle = UIAlertViewStylePlainTextInput;
+            a.tag = 303;
+            [a show]; [a release];
         }
         return;
     }
@@ -717,7 +780,10 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
 }
 - (void)alertView:(UIAlertView *)a clickedButtonAtIndex:(NSInteger)b
 {
-    if (a.tag == 300 && b == 1) {
+    if (a.tag == 303 && b == 1) {
+        NSInteger n = [[[a textFieldAtIndex:0] text] integerValue];
+        if (n >= 1 && n <= (NSInteger)_chapters.count) [self chapterListDidPick:n - 1];
+    } else if (a.tag == 300 && b == 1) {
         NSInteger p = [[[a textFieldAtIndex:0] text] integerValue];
         NSInteger maxPara = (NSInteger)_paragraphs.count;
         if (p < 1) p = 1;
