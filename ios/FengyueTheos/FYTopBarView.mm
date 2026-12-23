@@ -13,8 +13,9 @@
 {
     if (!vc || !vc.isViewLoaded) return;
     if ([vc.view viewWithTag:kFYTopBarTag]) return;
-    // 短剧页自带沉浸式顶栏，不覆盖
-    if ([NSStringFromClass([vc class]) isEqualToString:@"FYDramaVC"]) return;
+    // 短剧页/搜索页自带顶栏，不覆盖
+    NSString *cn = NSStringFromClass([vc class]);
+    if ([cn isEqualToString:@"FYDramaVC"] || [cn isEqualToString:@"FYSearchVC"]) return;
 
     vc.navigationController.navigationBarHidden = YES;
     CGFloat vw = vc.view.bounds.size.width;
@@ -73,7 +74,9 @@
         t.backgroundColor = [UIColor clearColor];
         [bar addSubview:t];
     }
-    [vc.view addSubview:bar];
+    // 必须加到 nav 容器的 view 上（vc.view 常是 UITableView，加在里面会随滚动漂移）
+    UIView *host = vc.view.superview ?: vc.view;
+    [host addSubview:bar];
 
     // 顶栏固定在 vc.view 顶部，不随 tableView 滚动；只需把内容下推到顶栏下方
     if ([vc respondsToSelector:@selector(tableView)]) {

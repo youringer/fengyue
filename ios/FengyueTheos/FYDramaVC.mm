@@ -1,18 +1,24 @@
 #import "FYDramaVC.h"
 #import <QuartzCore/QuartzCore.h>
+#import <AVFoundation/AVFoundation.h>
 #import "FYNetwork.h"
 #import "FYTheme.h"
 #import "FYOfflineStore.h"
 
 @interface FYDramaVC ()
 {
-    MPMoviePlayerController *_player;
+    AVPlayer *_player;
+    AVPlayerLayer *_playerLayer;
+    UIView *_videoHost;
+    UILabel *_loadL;
+    UILabel *_pauseL;
     NSMutableArray *_items;      // feed 列表
     NSInteger _idx;
     UIView *_coverLayer;         // 渐变遮罩
     UILabel *_titleL, *_descL, *_metaL;
     UIButton *_diggB, *_favB;
     NSArray *_eps;               // 当前剧的选集
+    NSInteger _epIdx;            // 当前集索引
     NSString *_sid;
     BOOL _loading;
     NSTimer *_readyTimer;
@@ -45,15 +51,35 @@
     CGFloat vw = self.view.bounds.size.width;
     CGFloat vh = self.view.bounds.size.height;
 
-    // 播放器（H.264 baseline，服务端已转码；无控制条，自己画 UI）
-    _player = [[MPMoviePlayerController alloc] initWithContentURL:nil];
-    _player.view.frame = CGRectMake(0, 0, vw, vh);
-    _player.view.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-    _player.controlStyle = MPMovieControlStyleNone;
-    _player.repeatMode = MPMovieRepeatModeOne;
-    _player.shouldAutoplay = YES;
-    _player.movieSourceType = MPMovieSourceTypeStreaming;
-    [self.view addSubview:_player.view];
+    // 自绘播放器：AVPlayer + AVPlayerLayer，完全无原生控件，aspectFill 铺满竖屏
+    _videoHost = [[UIView alloc] initWithFrame:CGRectMake(0, 0, vw, vh)];
+    _videoHost.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    _videoHost.backgroundColor = [UIColor blackColor];
+    _playerLayer = [[AVPlayerLayer playerLayerWithPlayer:nil] retain];
+    _playerLayer.frame = _videoHost.bounds;
+    _playerLayer.videoGravity = AVLayerVideoGravityResizeAspectFill;
+    [_videoHost.layer addSublayer:_playerLayer];
+    [self.view addSubview:_videoHost];
+
+    _loadL = [[UILabel alloc] initWithFrame:CGRectMake(vw/2 - 90, vh/2 - 16, 180, 32)];
+    _loadL.text = @"正在加载视频…";
+    _loadL.font = [UIFont systemFontOfSize:13];
+    _loadL.textColor = [UIColor whiteColor];
+    _loadL.textAlignment = NSTextAlignmentCenter;
+    _loadL.backgroundColor = [UIColor clearColor];
+    _loadL.hidden = YES;
+    [self.view addSubview:_loadL];
+    _pauseL = [[UILabel alloc] initWithFrame:CGRectMake(vw/2 - 40, vh/2 - 40, 80, 80)];
+    _pauseL.text = @"▶";
+    _pauseL.font = [UIFont boldSystemFontOfSize:40];
+    _pauseL.textColor = [UIColor colorWithWhite:1 alpha:.8];
+    _pauseL.textAlignment = NSTextAlignmentCenter;
+    _pauseL.backgroundColor = [UIColor colorWithWhite:0 alpha:.35];
+    _pauseL.layer.cornerRadius = 40;
+    _pauseL.hidden = YES;
+    [self.view addSubview:_pauseL];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(playDidEnd:)
+                                                 name:AVPlayerItemDidPlayToEndTimeNotification object:nil];
 
     // 渐变遮罩（上下黑，中间透明）
     _coverLayer = [[UIView alloc] initWithFrame:CGRectMake(0, 0, vw, vh)];
@@ -173,6 +199,8 @@
 {
     if (i < 0 || i >= (NSInteger)_items.count) return;
     _idx = i;
+    _epIdx = -1;
+    [_eps release]; _eps = nil;
     NSDictionary *d = [_items objectAtIndex:i];
     _sid = [d objectForKey:@"id"] ?: @"";
     _titleL.text = [d objectForKey:@"title"] ?: @"";
@@ -196,22 +224,60 @@
 {
     if (!vid.length) return;
     [_pendingVid release]; _pendingVid = [vid copy];
-    // 片源首次需服务端转码，先查状态；ready 再交给播放器
-    [FYNetwork get:@"/api/drama/ready" params:@{@"vid": vid} success:^(id j) {
+    _loadL.hidden = NO;
+    _loadL.text = @"正在加载 H.264 片源…";
+    [FYNetwork get:@"/api/drama/ready" params:@{@"vid": vid, @"q": @"720"} success:^(id j) {
+        if (![vid isEqualToString:_pendingVid]) return;
         NSDictionary *d = [j isKindOfClass:[NSDictionary class]] ? j : @{};
+        NSString *h264 = [d objectForKey:@"h264"] ?: @"";
         NSString *st = [d objectForKey:@"state"] ?: @"";
-        if ([st isEqualToString:@"ready"]) {
+        if (h264.length) {
             [_readyTimer invalidate]; _readyTimer = nil;
-            NSURL *u = [NSURL URLWithString:[NSString stringWithFormat:@"%@/src/%@.mp4", [FYNetwork baseURL], vid]];
-            [_player setContentURL:u];
-            [_player play];
+            _loadL.hidden = YES;
+            NSString *u = [h264 hasPrefix:@"http"] ? h264
+                          : [NSString stringWithFormat:@"%@%@", [FYNetwork baseURL], h264];
+            [self playURL:u];
         } else if ([st isEqualToString:@"error"]) {
-            [self swipeUp];  // 片源不可用，自动下一条
+            [_readyTimer invalidate]; _readyTimer = nil;
+            _loadL.hidden = YES;
+            [self swipeUp];
         } else {
-            if (!_readyTimer) _readyTimer = [NSTimer scheduledTimerWithTimeInterval:2 target:self
+            _loadL.text = [NSString stringWithFormat:@"转码中 %@，请稍候…", [d objectForKey:@"msg"] ?: @"…"];
+            if (!_readyTimer) _readyTimer = [NSTimer scheduledTimerWithTimeInterval:1.5 target:self
                                                     selector:@selector(retryReady) userInfo:nil repeats:NO];
         }
-    } failure:^(NSError *e) { }];
+    } failure:^(NSError *e) {
+        _loadL.hidden = YES;
+    }];
+}
+- (void)playURL:(NSString *)u
+{
+    NSURL *url = [NSURL URLWithString:u];
+    if (!url) return;
+    AVPlayerItem *it = [AVPlayerItem playerItemWithURL:url];
+    if (!_player) {
+        _player = [[AVPlayer alloc] initWithPlayerItem:it];
+        [_playerLayer setPlayer:_player];
+    } else {
+        [_player replaceCurrentItemWithPlayerItem:it];
+    }
+    _videoHost.alpha = .25;
+    [UIView beginAnimations:nil context:nil];
+    [UIView setAnimationDuration:.28];
+    [UIView setAnimationCurve:UIViewAnimationCurveEaseOut];
+    _videoHost.alpha = 1;
+    [UIView commitAnimations];
+    [_player play];
+    _pauseL.hidden = YES;
+}
+- (void)playDidEnd:(NSNotification *)n
+{
+    if (_eps.count && _epIdx + 1 < (NSInteger)_eps.count) {
+        _epIdx++;
+        [self playVid:[[_eps objectAtIndex:_epIdx] objectForKey:@"vid"] ?: @""];
+    } else {
+        [self swipeUp];
+    }
 }
 - (void)retryReady
 {
@@ -232,8 +298,14 @@
 - (void)swipeDown { if (_idx > 0) [self showItem:_idx - 1]; }
 - (void)tapScreen:(UITapGestureRecognizer *)g
 {
-    if ([_player playbackState] == MPMoviePlaybackStatePlaying) [_player pause];
-    else [_player play];
+    if (!_player) return;
+    if ([_player rate] > 0.01) {
+        [_player pause];
+        _pauseL.hidden = NO;
+    } else {
+        [_player play];
+        _pauseL.hidden = YES;
+    }
 }
 
 - (void)action:(UIButton *)b
@@ -266,6 +338,7 @@
         NSDictionary *d = [j isKindOfClass:[NSDictionary class]] ? j : @{};
         NSArray *es = [d objectForKey:@"eps"] ?: @[];
         [_eps release]; _eps = [es copy];
+        _epIdx = -1;
         if (!_eps.count) return;
         NSMutableArray *titles = [NSMutableArray array];
         NSInteger n = MIN((NSInteger)_eps.count, 24);
@@ -285,16 +358,19 @@
 - (void)actionSheet:(UIActionSheet *)s clickedButtonAtIndex:(NSInteger)b
 {
     if (s.tag == 1 && b > 0 && b <= (NSInteger)_eps.count) {
-        NSString *vid = [[_eps objectAtIndex:b - 1] objectForKey:@"vid"] ?: @"";
+        _epIdx = b - 1;
+        NSString *vid = [[_eps objectAtIndex:_epIdx] objectForKey:@"vid"] ?: @"";
         [self playVid:vid];
     }
 }
 
 - (void)dealloc
 {
+    [[NSNotificationCenter defaultCenter] removeObserver:self];
     [_readyTimer invalidate];
     [_pendingVid release];
-    [_player stop]; [_player release];
+    [_player pause]; [_player release];
+    [_playerLayer release]; [_videoHost release]; [_loadL release]; [_pauseL release];
     [_items release]; [_eps release];
     [_coverLayer release];
     [_titleL release]; [_descL release]; [_metaL release];
