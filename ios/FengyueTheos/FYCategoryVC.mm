@@ -12,6 +12,7 @@
     NSString *_sel;
     NSInteger _offset;
     BOOL _loading;
+    NSString *_author;   // 非空时为「作者作品」模式
 }
 
 - (id)init
@@ -23,6 +24,16 @@
                  @"玄幻", @"都市", @"言情", @"悬疑", @"历史", @"科幻",
                  @"仙侠", @"奇幻", @"校园", @"轻小说", @"职场", @"军事", nil];
         _sel = @"玄幻";
+        _offset = 0;
+    }
+    return self;
+}
+- (id)initWithAuthor:(NSString *)author
+{
+    self = [super initWithStyle:UITableViewStylePlain];
+    if (self) {
+        _author = [author copy];
+        self.title = [NSString stringWithFormat:@"%@ 的作品", author];
         _offset = 0;
     }
     return self;
@@ -39,7 +50,7 @@
 - (void)loadCat
 {
     _loading = YES;
-    [FYNetwork search:_sel offset:0 success:^(NSArray *books) {
+    [FYNetwork search:(_author.length ? _author : _sel) offset:0 success:^(NSArray *books) {
         _loading = NO;
         _offset = books.count;
         [_books release]; _books = [books copy];
@@ -48,11 +59,11 @@
 }
 - (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s
 {
-    return (_sel.length ? 1 : 0) + _books.count;
+    return (_author.length ? 0 : (_sel.length ? 1 : 0)) + _books.count;
 }
 - (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip
 {
-    if (_sel.length && ip.row == 0) {
+    if (!_author.length && _sel.length && ip.row == 0) {
         static NSString *cid = @"catbar";
         UITableViewCell *c = [tv dequeueReusableCellWithIdentifier:cid];
         if (!c) c = [[[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:cid] autorelease];
@@ -83,7 +94,7 @@
         c.selectionStyle = UITableViewCellSelectionStyleNone;
         return c;
     }
-    NSInteger bi = ip.row - (_sel.length ? 1 : 0);
+    NSInteger bi = ip.row - (_author.length ? 0 : (_sel.length ? 1 : 0));
     static NSString *idn = @"fybookcell";
     FYBookCell *c = (FYBookCell *)[tv dequeueReusableCellWithIdentifier:idn];
     if (!c) c = [[[FYBookCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:idn] autorelease];
@@ -94,7 +105,7 @@
 }
 - (CGFloat)tableView:(UITableView *)tv heightForRowAtIndexPath:(NSIndexPath *)ip
 {
-    return (_sel.length && ip.row == 0) ? 40 : 98;
+    return (!_author.length && _sel.length && ip.row == 0) ? 40 : 98;
 }
 - (void)tapCat:(UIButton *)b
 {
@@ -104,8 +115,8 @@
 - (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip
 {
     [tv deselectRowAtIndexPath:ip animated:YES];
-    if (_sel.length && ip.row == 0) return;
-    NSInteger bi = ip.row - (_sel.length ? 1 : 0);
+    if (!_author.length && _sel.length && ip.row == 0) return;
+    NSInteger bi = ip.row - (_author.length ? 0 : (_sel.length ? 1 : 0));
     NSDictionary *bk = [_books objectAtIndex:bi];
     FYBookDetailVC *d = [[FYBookDetailVC alloc] initWithBookId:[bk objectForKey:@"book_id"]
                                                           name:[bk objectForKey:@"book_name"] info:bk];
@@ -117,7 +128,7 @@
     if (_loading || !_books.count) return;
     if (sv.contentSize.height - sv.contentOffset.y - sv.bounds.size.height > 200) return;
     _loading = YES;
-    [FYNetwork search:_sel offset:_offset success:^(NSArray *books) {
+    [FYNetwork search:(_author.length ? _author : _sel) offset:_offset success:^(NSArray *books) {
         _loading = NO;
         if (!books.count) return;
         NSMutableArray *all = [NSMutableArray arrayWithArray:_books];
@@ -127,5 +138,5 @@
         [self.tableView reloadData];
     } failure:^(NSError *e) { _loading = NO; }];
 }
-- (void)dealloc { [_cats release]; [_books release]; [_sel release]; [super dealloc]; }
+- (void)dealloc { [_cats release]; [_books release]; [_sel release]; [_author release]; [super dealloc]; }
 @end

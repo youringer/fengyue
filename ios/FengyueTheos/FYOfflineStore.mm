@@ -442,6 +442,62 @@ static id FYPlistSafe(id v)
     }
     return n;
 }
++ (NSString *)exportBackupJSON
+{
+    NSMutableArray *shelf = [NSMutableArray array];
+    for (NSDictionary *f in [self favorites]) {
+        NSString *bid = [f objectForKey:@"bid"] ?: @"";
+        NSString *grp = [[NSUserDefaults standardUserDefaults] stringForKey:[@"fy_grp_" stringByAppendingString:bid]];
+        NSMutableDictionary *it = [NSMutableDictionary dictionaryWithDictionary:f];
+        if (grp.length) [it setObject:grp forKey:@"group"];
+        [shelf addObject:it];
+    }
+    NSDictionary *d = [NSDictionary dictionaryWithObjectsAndKeys:
+                       @1, @"version", @"枫阅", @"app",
+                       shelf, @"shelf", [self allProgressForSync], @"progress",
+                       [self history], @"history", nil];
+    NSData *j = [NSJSONSerialization dataWithJSONObject:d options:0 error:nil];
+    return j ? [[[NSString alloc] initWithData:j encoding:NSUTF8StringEncoding] autorelease] : @"";
+}
++ (BOOL)importBackupJSON:(NSString *)json
+{
+    if (!json.length) return NO;
+    NSData *data = [json dataUsingEncoding:NSUTF8StringEncoding];
+    NSDictionary *d = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
+    if (![d isKindOfClass:[NSDictionary class]]) return NO;
+    NSArray *shelf = [d objectForKey:@"shelf"];
+    if ([shelf isKindOfClass:[NSArray class]]) {
+        for (NSDictionary *f in shelf) {
+            if (![f isKindOfClass:[NSDictionary class]]) continue;
+            NSString *bid = [NSString stringWithFormat:@"%@", [f objectForKey:@"bid"] ?: @""];
+            if (!bid.length) continue;
+            [self addFavorite:bid info:f];
+            NSString *grp = [f objectForKey:@"group"];
+            if ([grp isKindOfClass:[NSString class]] && grp.length)
+                [[NSUserDefaults standardUserDefaults] setObject:grp forKey:[@"fy_grp_" stringByAppendingString:bid]];
+        }
+    }
+    NSArray *prog = [d objectForKey:@"progress"];
+    if ([prog isKindOfClass:[NSArray class]]) {
+        for (NSDictionary *p in prog) {
+            if (![p isKindOfClass:[NSDictionary class]]) continue;
+            NSString *bid = [NSString stringWithFormat:@"%@", [p objectForKey:@"bid"] ?: @""];
+            NSString *iid = [NSString stringWithFormat:@"%@", [p objectForKey:@"iid"] ?: @""];
+            if (bid.length && iid.length)
+                [self setProgress:iid forBook:bid chapterTitle:[p objectForKey:@"title"] ?: @"正文"];
+        }
+    }
+    NSArray *hist = [d objectForKey:@"history"];
+    if ([hist isKindOfClass:[NSArray class]]) {
+        for (NSDictionary *h in hist) {
+            if (![h isKindOfClass:[NSDictionary class]]) continue;
+            NSString *bid = [NSString stringWithFormat:@"%@", [h objectForKey:@"bid"] ?: @""];
+            if (bid.length) [self addHistory:bid name:[h objectForKey:@"name"] ?: @"未知" chapter:[h objectForKey:@"chapter"] ?: @""];
+        }
+    }
+    [[NSUserDefaults standardUserDefaults] synchronize];
+    return YES;
+}
 + (NSInteger)totalReadSeconds
 {
     return [[NSUserDefaults standardUserDefaults] integerForKey:@"fy_read_seconds"];

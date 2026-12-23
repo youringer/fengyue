@@ -563,7 +563,7 @@ ul.list li a.bookrow .ttl,ul.list li a.bookrow .meta{display:block;}
 .pm-grid .pm-sw{display:block;width:44px;height:44px;line-height:44px;margin:0 auto 5px;
  border-radius:50%;border:2px solid #EDE9E2;}
 .pm-grid a.sel{color:#FA6725;font-weight:bold;}
-.pm-grid a.sel .pm-sw{border-color:#FA6725;box-shadow:0 0 0 2px rgba(239,80,56,.2);}
+.pm-grid a.sel .pm-sw{border-color:#FA6725;box-shadow:0 0 0 2px rgba(250,103,37,.2);}
 /* 阅读页书名条（点进书可看详情） */
 .book-bar{display:block;background:#FFFFFF;border:1px solid #EFEBE4;border-radius:10px;
  padding:10px 14px;margin-top:10px;text-decoration:none;}
@@ -650,19 +650,18 @@ body.pm-green .hdr-menu-pop{background:#d8ecd8!important;border-color:#c8dcc8!im
 body.pm-green .hdr-menu-pop a{background:#d8ecd8!important;color:#2d5a2d!important;}
 body.pm-green .hdr-menu-pop a:active{background:#c8dcc8!important;}
 /* 底部 Tab 栏 */
-.tabbar{position:fixed;bottom:0;left:0;right:0;height:62px;background:#FFFFFF;
- border-top:1px solid #EDE9E2;display:-webkit-box;-webkit-box-orient:horizontal;z-index:120;
- box-shadow:0 -2px 8px rgba(90,58,38,.08);}
+.tabbar{position:fixed;bottom:0;left:0;right:0;height:48px;background:#FFFFFF;
+ border-top:1px solid #EDE9E2;display:-webkit-box;-webkit-box-orient:horizontal;z-index:120;}
 body.dy-mode .tabbar{background:rgba(0,0,0,.78)!important;border-top:1px solid rgba(255,255,255,.14)!important;}
 body.dy-mode .tabbar a{color:rgba(255,255,255,.8)!important;}
 body.dy-mode .tabbar a.on{color:#fff!important;}
 .tabbar a{-webkit-box-flex:1;width:25%;min-width:0;display:-webkit-box;-webkit-box-orient:vertical;
  -webkit-box-align:center;-webkit-box-pack:center;text-align:center;text-decoration:none;color:#8A7E72;
- font-size:11px;padding-top:8px;}
+ font-size:11px;padding-top:4px;}
 .tabbar a:active{opacity:.7;}
 .tabbar a.on{color:#FA6725;}
-.tabbar .ti{font-size:26px;line-height:1;display:block;margin-bottom:2px;font-weight:700;}
-.tabbar a.on .ti{filter:drop-shadow(0 0 2px rgba(239,80,56,.5));}
+.tabbar .ti{font-size:19px;line-height:1;display:block;margin-bottom:2px;font-weight:700;}
+.tabbar a.on .ti{filter:drop-shadow(0 0 2px rgba(250,103,37,.5));}
 /* 夜间模式 */
 body.night{background:#1c1a18!important;color:#d9cfc4!important;}
 body.night header{background:linear-gradient(90deg,#3E322A,#2E2822)!important;}
@@ -2195,6 +2194,13 @@ def read_chapter(bid, iid, user='', pc=False):
         '}catch(e){}}'
         'window.onscroll=function(){if(!ticking){ticking=true;setTimeout(trackPara,400);}};'
         '})();</script>')
+    # 阅读时长统计（对齐 App：累计秒数 + 当日秒数，供 /stats 展示）
+    read_time_js = (
+        '<script>(function(){try{var d=new Date(),dk=d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2);'
+        'var k="fy_read_day_"+dk;setInterval(function(){'
+        'localStorage.setItem("fy_read_sec",(parseInt(localStorage.getItem("fy_read_sec")||"0",10)||0)+1);'
+        'localStorage.setItem(k,(parseInt(localStorage.getItem(k)||"0",10)||0)+1);},1000);'
+        'window.onbeforeunload=function(){window.scrollTo(0,0);};}catch(e){}})();</script>')
     if pc:
         _pc_jump = (f'<a class="pc-btn" href="javascript:void(0)" onclick="window.location=\'/book/{bid}\'">目录(共{len(ids)}章)</a>'
                     if ids else '')
@@ -2253,7 +2259,7 @@ def read_chapter(bid, iid, user='', pc=False):
             f'{book_bar}{_intro_html}'
             f'<div class="art"><h2>{html.escape(str(title))}</h2><div class="body" id="rbody">{paras or "<p>加载失败</p>"}</div></div>'
             f'{prev_link}{next_link}{to_bottom}{cache_btn}<a class="nav" href="/book/{bid}" style="background:#8A6A52">返回目录</a>'
-            f'{settings}{js_hist}{para_track}{para_panel}{_jump_panel}{_jump_js}')
+            f'{settings}{js_hist}{para_track}{read_time_js}{para_panel}{_jump_panel}{_jump_js}')
     # 打开章节时，若有保存的段落进度且大于 0，自动滚动到上次读到的段落（iOS6 兼容纯 JS）
     _jump_script = ('<script>(function(){var p=JSON.parse(localStorage.getItem("fy_prog")||"{}")["'
                     + str(bid) + '"];if(p&&p.iid=="' + str(iid) + '"&&p.para>0){'
@@ -2319,6 +2325,55 @@ def history_page(user='', pc=False):
     return page('阅读历史 - 枫阅', body, tab='app', user=user)
 
 
+def stats_page(user='', pc=False):
+    """阅读统计（对齐 fqapp reading_statistics_page）：本地时长/在读/历史/常读榜。"""
+    body = (
+        '<div class="settings-box"><div class="set-group"><div class="set-title">阅读概览</div>'
+        '<div class="readset">'
+        '<div class="row"><span>累计阅读时长</span><div class="btns"><a class="sel" id="stDur">--</a></div></div>'
+        '<div class="row"><span>今日阅读</span><div class="btns"><a class="sel" id="stToday">--</a></div></div>'
+        '<div class="row"><span>在读进度</span><div class="btns"><a class="sel" id="stProg">--</a></div></div>'
+        '<div class="row"><span>阅读记录</span><div class="btns"><a class="sel" id="stHist">--</a></div></div>'
+        '</div></div>'
+        '<div class="set-group"><div class="set-title">常读 TOP 5</div>'
+        '<div class="readset" id="stTop">加载中…</div></div></div>'
+        '<script>(function(){'
+        'var sec=parseInt(localStorage.getItem("fy_read_sec")||"0",10)||0;'
+        'var mins=Math.floor(sec/60),dur=mins>=60?(Math.floor(mins/60)+" 小时 "+(mins%60)+" 分"):(mins+" 分钟");'
+        'document.getElementById("stDur").textContent=dur;'
+        'var d=new Date(),dk=d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2);'
+        'document.getElementById("stToday").textContent=Math.floor((parseInt(localStorage.getItem("fy_read_day_"+dk)||"0",10)||0)/60)+" 分钟";'
+        'var prog={};try{prog=JSON.parse(localStorage.getItem("fy_prog")||"{}");}catch(e){}'
+        'var hist=[];try{hist=JSON.parse(localStorage.getItem("fy_hist")||"[]");}catch(e){}'
+        'document.getElementById("stProg").textContent=Object.keys(prog).length+" 本";'
+        'document.getElementById("stHist").textContent=hist.length+" 本";'
+        'var cnt={},nm={};for(var i=0;i<hist.length;i++){var b=hist[i].bid||"";if(!b)continue;'
+        'cnt[b]=(cnt[b]||0)+1;nm[b]=hist[i].t||hist[i].name||"未知书";}'
+        'var ks=[];for(var k in cnt)ks.push(k);ks.sort(function(a,b){return cnt[b]-cnt[a];});'
+        'var box=document.getElementById("stTop");if(!ks.length){box.textContent="暂无阅读记录，去书城看看";return;}'
+        'var h="";for(var j=0;j<Math.min(5,ks.length);j++){var id=ks[j];'
+        'h+=\'<div class="row"><span>\'+(j+1)+". "+nm[id]+\'</span><div class="btns"><a href="/book/\'+id+\'">\'+cnt[id]+\' 次 ›</a></div></div>\';}'
+        'box.innerHTML=h;})();</script>'
+    )
+    return page('阅读统计 - 枫阅', body, user=user, pc=pc)
+
+
+def category_page(user='', pc=False):
+    """分类页（对齐 fqapp category_page）：热门标签 + 分类直达搜索。"""
+    cats = ['玄幻', '都市', '言情', '悬疑', '历史', '科幻', '仙侠', '奇幻',
+            '校园', '轻小说', '职场', '军事', '完结', '爽文', '系统', '重生']
+    chips = ''.join(
+        f'<a class="cat-chip" href="/search?q={urllib.parse.quote(c)}">{html.escape(c)}</a>'
+        for c in cats)
+    body = (f'<div class="settings-box"><div class="set-group"><div class="set-title">热门分类</div>'
+            f'<div class="cat-grid">{chips}</div></div></div>'
+            '<style>.cat-grid{padding:8px 4px 2px;font-size:0;}'
+            '.cat-chip{display:inline-block;margin:5px;padding:9px 14px;border-radius:16px;'
+            'background:#FAF9F6;border:1px solid #E5E2DC;color:#292724;font-size:14px;text-decoration:none;}'
+            '.cat-chip:active{background:#FA6725;color:#fff;border-color:#FA6725;}</style>')
+    return page('分类 - 枫阅', body, user=user, pc=pc)
+
+
 def settings_page(user='', pc=False):
     """阅读设置页：分组+紧凑布局，避免单列过长；把相关项合并成行。"""
     acct_label = html.escape(user) if user else '未登录'
@@ -2364,7 +2419,7 @@ def settings_page(user='', pc=False):
              '</div></div>'
              '<div class="set-group"><div class="set-title">关于</div>'
              '<div class="readset"><div class="row"><span>版本</span><div class="btns">'
-             '<a class="sel">枫阅 v0.6.3</a></div></div></div></div>'
+             '<a class="sel">枫阅 v0.6.4</a></div></div></div></div>'
              '<script>'
              'function togglePowerSave(){var b=document.getElementById("psbtn");'
              'var on=b.textContent==="开启";b.textContent=on?"关闭":"开启";'
@@ -2418,6 +2473,8 @@ def app_page(user=''):
     g_read = ''.join([
         _mrow('/shelf', '📚', '我的书架', '已收藏的小说'),
         _mrow('/history', '🕒', '阅读历史', '最近读过'),
+        _mrow('/stats', '📊', '阅读统计', '时长 / 藏书 / 常读榜'),
+        _mrow('/category', '🏷️', '全部分类', '按分类找书'),
         _mrow('/offline', '💾', '离线缓存', '断网也能读'),
         _mrow('/settings', '⚙️', '阅读设置', '字号 / 行距 / 夜间 / 省电'),
     ])
@@ -2904,7 +2961,7 @@ class Handler(BaseHTTPRequestHandler):
                         self.resp(json.dumps({'code': -2, 'msg': '语音生成失败'}), ctype='application/json; charset=utf-8')
             elif path == '/api/update':
                 # 原生 App / 网页 追更更新检测：客户端传 ?current= 版本号，低于最新则提示升级
-                LATEST = '0.6.3'
+                LATEST = '0.6.4'
                 cur = qs.get('current', [''])[0].strip() or LATEST
                 def _vt(s):
                     try:
@@ -3270,6 +3327,10 @@ class Handler(BaseHTTPRequestHandler):
                 self.resp(history_page(user, pc))
             elif path == '/settings':
                 self.resp(settings_page(user, pc))
+            elif path == '/stats':
+                self.resp(stats_page(user, pc))
+            elif path == '/category':
+                self.resp(category_page(user, pc))
             elif path == '/offline':
                 obody = ('<div class="section-title">离线缓存</div>'
                          '<div id="offlinebox"></div>'
@@ -3295,7 +3356,7 @@ class Handler(BaseHTTPRequestHandler):
                     '首次生成需几十秒，之后缓存秒开。'], user, pc))
             elif path == '/about':
                 self.resp(simple_page('关于 - 枫阅', '关于枫阅', [
-                    '<b>枫阅 Fengyue</b> · v0.6.3 · 原生小说阅读器。',
+                    '<b>枫阅 Fengyue</b> · v0.6.4 · 原生小说阅读器。',
                     '网页版 + 原生 iOS App + 桌面端三端，兼容 iPhone 4s。',
                     '小说数据后端基于开源项目 fanqie-lite-api 搭建，前端与客户端为原生开发。',
                     '仅供个人学习阅读使用。'], user, pc))
@@ -3314,7 +3375,7 @@ class Handler(BaseHTTPRequestHandler):
             elif path == '/browsers':
                 self.resp(browsers_page(user, pc, base))
             elif path == '/manifest.plist':
-                ipa_url = qs.get('url', ['/ipa/Fengyue-v0.6.3.ipa'])[0]
+                ipa_url = qs.get('url', ['/ipa/Fengyue-v0.6.4.ipa'])[0]
                 if ipa_url.startswith('/'):
                     ipa_url = base + ipa_url
                 self.resp(manifest_plist(ipa_url), ctype='application/xml; charset=utf-8')
@@ -3381,11 +3442,11 @@ class Handler(BaseHTTPRequestHandler):
 
 def install_page(user='', pc=False, base=''):
     """IPA 安装页：类 88ipa 一键安装，iOS 通过 itms-services 协议下载安装。"""
-    ipa_url = '/ipa/Fengyue-v0.6.3.ipa'
+    ipa_url = '/ipa/Fengyue-v0.6.4.ipa'
     # iOS itms-services 要求 plist 与 IPA 均为绝对 URL
-    plist_url = base + '/manifest.plist?v=0.6.3&url=' + urllib.parse.quote(base + ipa_url, safe='')
+    plist_url = base + '/manifest.plist?v=0.6.4&url=' + urllib.parse.quote(base + ipa_url, safe='')
     install_link = f'itms-services://?action=download-manifest&url={urllib.parse.quote(plist_url, safe="")}'
-    direct_link = '/ipa/Fengyue-v0.6.3.ipa'
+    direct_link = '/ipa/Fengyue-v0.6.4.ipa'
     desktop_link = '/dl/FinkReader-1.0.4-x64.Setup.exe'
     desktop_block = (
         '<div style="margin-top:16px;padding:14px;background:#f4f1ee;border-radius:8px;">'
@@ -3395,7 +3456,7 @@ def install_page(user='', pc=False, base=''):
         '</div>')
     body = ('<div class="art">'
             '<h2>枫阅 iOS 安装</h2>'
-            '<div class="meta">枫阅 · v0.6.3 · armv7 · iOS 6.0+</div>'
+            '<div class="meta">枫阅 · v0.6.4 · armv7 · iOS 6.0+</div>'
             f'<a class="nav pc-btn red" href="{install_link}" style="display:block;width:220px;margin:16px auto;text-align:center;">一键安装 IPA（iPhone/iPad）</a>'
             f'<a class="nav pc-btn gray" href="{direct_link}" style="display:block;width:220px;margin:0 auto;text-align:center;">直接下载 IPA 文件</a>'
             '<div class="tip" style="margin-top:14px;">'
@@ -3446,7 +3507,7 @@ def install_qq_page(user='', pc=False, base=''):
     return page('安装 QQ 客户端 - 枫阅', body, tab='app', user=user, pc=pc)
 
 
-def manifest_plist(ipa_url, bundle_id='com.fengyue.reader', bundle_version='0.6.3', title='枫阅'):
+def manifest_plist(ipa_url, bundle_id='com.fengyue.reader', bundle_version='0.6.4', title='枫阅'):
     """itms-services manifest.plist，供 iOS 一键安装读取。"""
     return f'''<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -3494,7 +3555,7 @@ def install_remote_page(user='', pc=False, base=''):
             '2. 点「生成一键安装链接」，将出现 itms-services 安装地址。<br>'
             '3. 在 iPhone/iPad Safari 点击该地址，即可一键下载安装该 IPA。<br>'
             '<b>内置 IPA 地址：</b><br>'
-            f'<a class="nav pc-btn gray" href="https://v4.gh-proxy.org/https://github.com/youringer/fengyue/releases/download/v0.6.3/Fengyue.ipa" style="display:inline-block;margin:6px 6px 0 0;">枫阅 v0.6.3 IPA 直链</a>'
+            f'<a class="nav pc-btn gray" href="https://v4.gh-proxy.org/https://github.com/youringer/fengyue/releases/download/v0.6.4/Fengyue.ipa" style="display:inline-block;margin:6px 6px 0 0;">枫阅 v0.6.4 IPA 直链</a>'
             '</div>'
             '<script>'
             'function installRemote(){'

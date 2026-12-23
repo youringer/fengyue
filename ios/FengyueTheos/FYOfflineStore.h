@@ -61,6 +61,10 @@
 + (void)saveUser:(NSString *)uname token:(NSString *)token;
 + (void)logout;
 
+// 备份与导入（书架/进度/历史/分组，JSON 文本，适合 4s 剪贴板传递）
++ (NSString *)exportBackupJSON;
++ (BOOL)importBackupJSON:(NSString *)json;
+
 // 统计：总缓存章节数、累计阅读秒数、今日阅读秒数
 + (NSInteger)totalCachedChapters;
 + (NSInteger)totalReadSeconds;
