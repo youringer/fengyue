@@ -2388,9 +2388,9 @@ def stats_page(user='', pc=False):
     return page('阅读统计 - 枫阅', body, user=user, pc=pc)
 
 
-def comic_data(query='漫画', offset=0, count=16):
+def comic_data(query='漫', offset=0, count=16):
     """漫画频道数据：搜索接口 tab_type=8（fqapp 漫画 tab）。"""
-    q = urllib.parse.quote(query or '漫画')
+    q = urllib.parse.quote(query or '漫')
     try:
         d = api(f'/api/v1/search?query={q}&offset={offset}&tab_type=8&count={count}') or {}
     except Exception:
@@ -2412,7 +2412,7 @@ def comic_data(query='漫画', offset=0, count=16):
     return {'books': books, 'next_offset': next_offset, 'has_more': has_more}
 
 
-def comic_page(user='', pc=False, q='漫画', offset=0):
+def comic_page(user='', pc=False, q='漫', offset=0):
     """漫画频道（对齐 fqapp 漫画分类）：漫画搜索 + 无限滚动。"""
     res = comic_data(q, offset, 16)
     books = res['books']
@@ -2557,7 +2557,7 @@ def settings_page(user='', pc=False):
              '</div></div>'
              '<div class="set-group"><div class="set-title">关于</div>'
              '<div class="readset"><div class="row"><span>版本</span><div class="btns">'
-             '<a class="sel">枫阅 v0.6.5</a></div></div></div></div>'
+             '<a class="sel">枫阅 v0.6.6</a></div></div></div></div>'
              '<script>'
              'function togglePowerSave(){var b=document.getElementById("psbtn");'
              'var on=b.textContent==="开启";b.textContent=on?"关闭":"开启";'
@@ -3100,7 +3100,7 @@ class Handler(BaseHTTPRequestHandler):
                         self.resp(json.dumps({'code': -2, 'msg': '语音生成失败'}), ctype='application/json; charset=utf-8')
             elif path == '/api/update':
                 # 原生 App / 网页 追更更新检测：客户端传 ?current= 版本号，低于最新则提示升级
-                LATEST = '0.6.5'
+                LATEST = '0.6.6'
                 cur = qs.get('current', [''])[0].strip() or LATEST
                 def _vt(s):
                     try:
@@ -3481,7 +3481,7 @@ class Handler(BaseHTTPRequestHandler):
             elif path == '/category':
                 self.resp(category_page(user, pc))
             elif path == '/comic':
-                cq = qs.get('q', ['漫画'])[0]
+                cq = qs.get('q', ['漫'])[0]
                 coff = int(qs.get('offset', ['0'])[0] or 0)
                 self.resp(comic_page(user, pc, cq, coff))
             elif path.startswith('/comic/read/'):
@@ -3513,7 +3513,7 @@ class Handler(BaseHTTPRequestHandler):
                     '首次生成需几十秒，之后缓存秒开。'], user, pc))
             elif path == '/about':
                 self.resp(simple_page('关于 - 枫阅', '关于枫阅', [
-                    '<b>枫阅 Fengyue</b> · v0.6.5 · 原生小说阅读器。',
+                    '<b>枫阅 Fengyue</b> · v0.6.6 · 原生小说阅读器。',
                     '网页版 + 原生 iOS App + 桌面端三端，兼容 iPhone 4s。',
                     '小说数据后端基于开源项目 fanqie-lite-api 搭建，前端与客户端为原生开发。',
                     '仅供个人学习阅读使用。'], user, pc))
@@ -3532,7 +3532,7 @@ class Handler(BaseHTTPRequestHandler):
             elif path == '/browsers':
                 self.resp(browsers_page(user, pc, base))
             elif path == '/manifest.plist':
-                ipa_url = qs.get('url', ['/ipa/Fengyue-v0.6.5.ipa'])[0]
+                ipa_url = qs.get('url', ['/ipa/Fengyue-v0.6.6.ipa'])[0]
                 if ipa_url.startswith('/'):
                     ipa_url = base + ipa_url
                 self.resp(manifest_plist(ipa_url), ctype='application/xml; charset=utf-8')
@@ -3599,11 +3599,11 @@ class Handler(BaseHTTPRequestHandler):
 
 def install_page(user='', pc=False, base=''):
     """IPA 安装页：类 88ipa 一键安装，iOS 通过 itms-services 协议下载安装。"""
-    ipa_url = '/ipa/Fengyue-v0.6.5.ipa'
+    ipa_url = '/ipa/Fengyue-v0.6.6.ipa'
     # iOS itms-services 要求 plist 与 IPA 均为绝对 URL
-    plist_url = base + '/manifest.plist?v=0.6.5&url=' + urllib.parse.quote(base + ipa_url, safe='')
+    plist_url = base + '/manifest.plist?v=0.6.6&url=' + urllib.parse.quote(base + ipa_url, safe='')
     install_link = f'itms-services://?action=download-manifest&url={urllib.parse.quote(plist_url, safe="")}'
-    direct_link = '/ipa/Fengyue-v0.6.5.ipa'
+    direct_link = '/ipa/Fengyue-v0.6.6.ipa'
     desktop_link = '/dl/FinkReader-1.0.4-x64.Setup.exe'
     desktop_block = (
         '<div style="margin-top:16px;padding:14px;background:#f4f1ee;border-radius:8px;">'
@@ -3613,7 +3613,7 @@ def install_page(user='', pc=False, base=''):
         '</div>')
     body = ('<div class="art">'
             '<h2>枫阅 iOS 安装</h2>'
-            '<div class="meta">枫阅 · v0.6.5 · armv7 · iOS 6.0+</div>'
+            '<div class="meta">枫阅 · v0.6.6 · armv7 · iOS 6.0+</div>'
             f'<a class="nav pc-btn red" href="{install_link}" style="display:block;width:220px;margin:16px auto;text-align:center;">一键安装 IPA（iPhone/iPad）</a>'
             f'<a class="nav pc-btn gray" href="{direct_link}" style="display:block;width:220px;margin:0 auto;text-align:center;">直接下载 IPA 文件</a>'
             '<div class="tip" style="margin-top:14px;">'
@@ -3664,7 +3664,7 @@ def install_qq_page(user='', pc=False, base=''):
     return page('安装 QQ 客户端 - 枫阅', body, tab='app', user=user, pc=pc)
 
 
-def manifest_plist(ipa_url, bundle_id='com.fengyue.reader', bundle_version='0.6.5', title='枫阅'):
+def manifest_plist(ipa_url, bundle_id='com.fengyue.reader', bundle_version='0.6.6', title='枫阅'):
     """itms-services manifest.plist，供 iOS 一键安装读取。"""
     return f'''<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -3712,7 +3712,7 @@ def install_remote_page(user='', pc=False, base=''):
             '2. 点「生成一键安装链接」，将出现 itms-services 安装地址。<br>'
             '3. 在 iPhone/iPad Safari 点击该地址，即可一键下载安装该 IPA。<br>'
             '<b>内置 IPA 地址：</b><br>'
-            f'<a class="nav pc-btn gray" href="https://v4.gh-proxy.org/https://github.com/youringer/fengyue/releases/download/v0.6.5/Fengyue.ipa" style="display:inline-block;margin:6px 6px 0 0;">枫阅 v0.6.5 IPA 直链</a>'
+            f'<a class="nav pc-btn gray" href="https://v4.gh-proxy.org/https://github.com/youringer/fengyue/releases/download/v0.6.6/Fengyue.ipa" style="display:inline-block;margin:6px 6px 0 0;">枫阅 v0.6.6 IPA 直链</a>'
             '</div>'
             '<script>'
             'function installRemote(){'

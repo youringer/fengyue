@@ -18,7 +18,7 @@
     self = [super initWithStyle:UITableViewStylePlain];
     if (self) {
         self.title = @"漫画";
-        _keyword = @"漫画";
+        _keyword = @"漫";
         _offset = 0;
         _books = [[NSMutableArray alloc] init];
     }
@@ -57,7 +57,7 @@
 - (void)searchBarSearchButtonClicked:(UISearchBar *)sb
 {
     [sb resignFirstResponder];
-    [_keyword release]; _keyword = [sb.text.length ? sb.text : @"漫画" copy];
+    [_keyword release]; _keyword = [sb.text.length ? sb.text : @"漫" copy];
     [_books removeAllObjects]; _offset = 0;
     [self loadMore];
 }
