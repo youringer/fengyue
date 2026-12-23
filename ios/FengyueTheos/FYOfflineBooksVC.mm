@@ -2,6 +2,7 @@
 #import "FYOfflineStore.h"
 #import "FYTheme.h"
 #import "FYViewControllers.h"
+#import "FYReaderVC.h"
 
 @implementation FYOfflineBooksVC
 {
