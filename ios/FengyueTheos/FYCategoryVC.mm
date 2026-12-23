@@ -3,6 +3,7 @@
 #import "FYNetwork.h"
 #import "FYTheme.h"
 #import "FYViewControllers.h"
+#import "FYBookCell.h"
 
 @implementation FYCategoryVC
 {
