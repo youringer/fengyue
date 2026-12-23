@@ -490,7 +490,6 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     _sb.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     _sb.delegate = self;
     _sb.placeholder = @"搜索小说、作者";
-    _sb.barTintColor = [FYTheme canvas];
     _sb.backgroundColor = [FYTheme canvas];
     [self.view addSubview:_sb];
     self.tableView.frame = CGRectMake(0, top + 88, vw, self.view.bounds.size.height - top - 88);
