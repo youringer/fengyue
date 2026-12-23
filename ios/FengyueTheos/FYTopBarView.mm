@@ -23,9 +23,8 @@
     bar->_owner = vc;
     bar.tag = kFYTopBarTag;
     bar.autoresizingMask = UIViewAutoresizingFlexibleWidth;
-    bar.backgroundColor = [FYTheme canvas];
+    bar.backgroundColor = [FYTheme surface];
 
-    // 底部 1px 分隔线（手绘，无系统阴影）
     UIView *line = [[[UIView alloc] initWithFrame:CGRectMake(0, 43, vw, 1)] autorelease];
     line.backgroundColor = [FYTheme line];
     line.autoresizingMask = UIViewAutoresizingFlexibleWidth;
@@ -37,25 +36,40 @@
         back.frame = CGRectMake(0, 0, 80, 44);
         back.backgroundColor = [UIColor clearColor];
         [back setTitle:@"‹ 返回" forState:UIControlStateNormal];
-        back.titleLabel.font = [UIFont systemFontOfSize:15];
+        back.titleLabel.font = [FYTheme fontBody];
         [back setTitleColor:[FYTheme accent] forState:UIControlStateNormal];
+        [back setTitleColor:[FYTheme accentStrong] forState:UIControlStateHighlighted];
         [back addTarget:bar action:@selector(goBack) forControlEvents:UIControlEventTouchUpInside];
         [bar addSubview:back];
     } else {
         UILabel *logo = [[[UILabel alloc] initWithFrame:CGRectMake(12, 8, 100, 28)] autorelease];
         logo.text = @"枫阅";
-        logo.font = [UIFont boldSystemFontOfSize:18];
+        logo.font = [FYTheme fontTitle];
         logo.textColor = [FYTheme accent];
         logo.backgroundColor = [UIColor clearColor];
         [bar addSubview:logo];
     }
-    // 标题（居中，避免与左侧按钮重叠）
-    if (vc.title.length && canBack) {
-        UILabel *t = [[[UILabel alloc] initWithFrame:CGRectMake(80, 8, vw - 160, 28)] autorelease];
+    BOOL hasRight = [vc respondsToSelector:@selector(topRightTitle)];
+    NSString *rt = hasRight ? [vc performSelector:@selector(topRightTitle)] : nil;
+    if (hasRight && [rt isKindOfClass:[NSString class]] && rt.length) {
+        UIButton *rb = [UIButton buttonWithType:UIButtonTypeCustom];
+        rb.frame = CGRectMake(vw - 76, 0, 76, 44);
+        rb.backgroundColor = [UIColor clearColor];
+        [rb setTitle:rt forState:UIControlStateNormal];
+        rb.titleLabel.font = [FYTheme fontSub];
+        [rb setTitleColor:[FYTheme accent] forState:UIControlStateNormal];
+        [rb addTarget:bar action:@selector(tapRight) forControlEvents:UIControlEventTouchUpInside];
+        [bar addSubview:rb];
+    }
+    if (vc.title.length) {
+        CGFloat lx = canBack ? 80 : 12;
+        CGFloat rx = (hasRight && rt.length) ? 76 : 12;
+        UILabel *t = [[[UILabel alloc] initWithFrame:CGRectMake(lx, 8, vw - lx - rx, 28)] autorelease];
         t.text = vc.title;
-        t.font = [UIFont boldSystemFontOfSize:16];
+        t.font = [FYTheme fontTitle];
         t.textColor = [FYTheme ink];
         t.textAlignment = NSTextAlignmentCenter;
+        t.lineBreakMode = NSLineBreakByTruncatingTail;
         t.backgroundColor = [UIColor clearColor];
         [bar addSubview:t];
     }
@@ -75,6 +89,11 @@
 - (void)goBack
 {
     [_owner.navigationController popViewControllerAnimated:YES];
+}
+
+- (void)tapRight
+{
+    if ([_owner respondsToSelector:@selector(topRightAction)]) [_owner performSelector:@selector(topRightAction)];
 }
 
 - (void)dealloc

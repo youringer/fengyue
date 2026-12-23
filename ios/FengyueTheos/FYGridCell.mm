@@ -24,7 +24,9 @@ static NSString *FYGridStr(id v, NSString *def) { return [v isKindOfClass:[NSStr
     self = [super initWithFrame:r];
     if (self) {
         self.backgroundColor = [FYTheme surface];
-        self.layer.cornerRadius = 8;
+        self.layer.cornerRadius = [FYTheme radius];
+        self.layer.borderWidth = 1;
+        self.layer.borderColor = [[FYTheme cardBorder] CGColor];
         self.clipsToBounds = YES;
         CGFloat cw = r.size.width - 16;
         CGFloat ch = cw * 4.0 / 3.0;

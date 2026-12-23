@@ -46,9 +46,10 @@
     CGFloat bw = vw / 4;
     for (int i = 0; i < 4; i++) {
         UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
-        b.frame = CGRectMake(i * bw, 0, bw, 48);
+        b.frame = CGRectMake(i * bw, 1, bw, 47);
+        b.backgroundColor = [UIColor clearColor];
         [b setTitle:[ts objectAtIndex:i] forState:UIControlStateNormal];
-        b.titleLabel.font = [UIFont systemFontOfSize:14];
+        b.titleLabel.font = [FYTheme fontBody];
         [b setTitleColor:(i == 2 ? [FYTheme accent] : [FYTheme ink]) forState:UIControlStateNormal];
         [b addTarget:self action:ss[i] forControlEvents:UIControlEventTouchUpInside];
         [_bar addSubview:b];

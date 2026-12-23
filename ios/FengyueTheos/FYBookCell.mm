@@ -24,7 +24,9 @@
         _card = [[UIView alloc] initWithFrame:CGRectMake(8, 6, [[UIScreen mainScreen] bounds].size.width - 16, 90)];
         _card.autoresizingMask = UIViewAutoresizingFlexibleWidth;
         _card.backgroundColor = [FYTheme surface];
-        _card.layer.cornerRadius = 10;
+        _card.layer.cornerRadius = [FYTheme radius];
+        _card.layer.borderWidth = 1;
+        _card.layer.borderColor = [[FYTheme cardBorder] CGColor];
         [self.contentView addSubview:_card];
 
         // 封面 54x72，圆角

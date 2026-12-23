@@ -221,4 +221,13 @@ static NSString *kReadThemeKey = @"fy_read_theme_v1";
     view.backgroundColor = [self canvas];
 }
 
++ (CGFloat)pad { return 12; }
++ (CGFloat)radius { return 10; }
++ (CGFloat)rowH { return 46; }
++ (UIFont *)fontTitle { return [UIFont boldSystemFontOfSize:17]; }
++ (UIFont *)fontBody { return [UIFont systemFontOfSize:14]; }
++ (UIFont *)fontSub { return [UIFont systemFontOfSize:12]; }
++ (UIFont *)fontCaption { return [UIFont systemFontOfSize:11]; }
++ (UIColor *)cardBorder { return [self line]; }
+
 @end

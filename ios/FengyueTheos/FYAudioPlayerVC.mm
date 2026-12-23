@@ -62,25 +62,38 @@
     _chapterL.textAlignment = NSTextAlignmentCenter;
     [self.view addSubview:_chapterL];
 
-    // 大播放/暂停按钮
-    _playB = [UIButton buttonWithType:UIButtonTypeRoundedRect];
-    _playB.frame = CGRectMake(vw/2 - 60, 124, 120, 44);
+    // 大播放/暂停按钮（fqapp 橙色矩形热区）
+    _playB = [UIButton buttonWithType:UIButtonTypeCustom];
+    _playB.frame = CGRectMake(vw/2 - 60, 124, 120, 46);
+    _playB.backgroundColor = [FYTheme accent];
+    _playB.layer.cornerRadius = [FYTheme radius];
     [_playB setTitle:@"播放" forState:UIControlStateNormal];
-    [_playB.titleLabel setFont:[UIFont systemFontOfSize:18]];
+    [_playB setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+    [_playB.titleLabel setFont:[FYTheme fontTitle]];
     [_playB addTarget:self action:@selector(togglePlay) forControlEvents:UIControlEventTouchUpInside];
     [self.view addSubview:_playB];
 
-    // 上一章 / 下一章
-    UIButton *prev = [UIButton buttonWithType:UIButtonTypeRoundedRect];
-    prev.frame = CGRectMake(12, 124, 80, 44);
+    // 上一章 / 下一章（白底细边框整块矩形）
+    UIButton *prev = [UIButton buttonWithType:UIButtonTypeCustom];
+    prev.frame = CGRectMake(12, 124, 80, 46);
+    prev.backgroundColor = [FYTheme surface];
+    prev.layer.cornerRadius = [FYTheme radius];
+    prev.layer.borderWidth = 1;
+    prev.layer.borderColor = [[FYTheme cardBorder] CGColor];
     [prev setTitle:@"上一章" forState:UIControlStateNormal];
-    [prev.titleLabel setFont:[UIFont systemFontOfSize:14]];
+    [prev setTitleColor:[FYTheme ink] forState:UIControlStateNormal];
+    [prev.titleLabel setFont:[FYTheme fontBody]];
     [prev addTarget:self action:@selector(prevChapter) forControlEvents:UIControlEventTouchUpInside];
     [self.view addSubview:prev];
-    UIButton *next = [UIButton buttonWithType:UIButtonTypeRoundedRect];
-    next.frame = CGRectMake(vw - 92, 124, 80, 44);
+    UIButton *next = [UIButton buttonWithType:UIButtonTypeCustom];
+    next.frame = CGRectMake(vw - 92, 124, 80, 46);
+    next.backgroundColor = [FYTheme surface];
+    next.layer.cornerRadius = [FYTheme radius];
+    next.layer.borderWidth = 1;
+    next.layer.borderColor = [[FYTheme cardBorder] CGColor];
     [next setTitle:@"下一章" forState:UIControlStateNormal];
-    [next.titleLabel setFont:[UIFont systemFontOfSize:14]];
+    [next setTitleColor:[FYTheme ink] forState:UIControlStateNormal];
+    [next.titleLabel setFont:[FYTheme fontBody]];
     [next addTarget:self action:@selector(nextChapter) forControlEvents:UIControlEventTouchUpInside];
     [self.view addSubview:next];
 
@@ -89,26 +102,31 @@
     _progress.frame = CGRectMake(20, 184, vw - 40, 8);
     [self.view addSubview:_progress];
 
-    // 倍速 / 定时 / 音色
+    // 倍速 / 定时 / 音色（整块矩形卡片）
     NSArray *labels = [NSArray arrayWithObjects:@"倍速", @"定时关闭", @"音色", nil];
     for (int i = 0; i < 3; i++) {
-        UIButton *b = [UIButton buttonWithType:UIButtonTypeRoundedRect];
+        UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
         CGFloat bw = (vw - 60) / 3;
-        b.frame = CGRectMake(20 + i * (bw + 10), 206, bw, 40);
+        b.frame = CGRectMake(20 + i * (bw + 10), 206, bw, 44);
+        b.backgroundColor = [FYTheme surface];
+        b.layer.cornerRadius = [FYTheme radius];
+        b.layer.borderWidth = 1;
+        b.layer.borderColor = [[FYTheme cardBorder] CGColor];
         [b setTitle:[labels objectAtIndex:i] forState:UIControlStateNormal];
-        [b.titleLabel setFont:[UIFont systemFontOfSize:14]];
+        [b setTitleColor:[FYTheme ink] forState:UIControlStateNormal];
+        [b.titleLabel setFont:[FYTheme fontBody]];
         b.tag = 200 + i;
         [b addTarget:self action:@selector(action:) forControlEvents:UIControlEventTouchUpInside];
         [self.view addSubview:b];
     }
-    _rateL = [[UILabel alloc] initWithFrame:CGRectMake(20, 252, (vw - 60)/3, 18)];
-    _rateL.font = [UIFont systemFontOfSize:12];
+    _rateL = [[UILabel alloc] initWithFrame:CGRectMake(20, 256, (vw - 60)/3, 18)];
+    _rateL.font = [FYTheme fontSub];
     _rateL.textColor = [FYTheme inkSub];
     _rateL.textAlignment = NSTextAlignmentCenter;
     _rateL.backgroundColor = [UIColor clearColor];
     _rateL.text = @"1.0x";
     [self.view addSubview:_rateL];
-    _sleepL = [[UILabel alloc] initWithFrame:CGRectMake(20 + (vw - 60)/3 + 10, 252, (vw - 60)/3, 18)];
+    _sleepL = [[UILabel alloc] initWithFrame:CGRectMake(20 + (vw - 60)/3 + 10, 256, (vw - 60)/3, 18)];
     _sleepL.font = [UIFont systemFontOfSize:12];
     _sleepL.textColor = [FYTheme inkSub];
     _sleepL.textAlignment = NSTextAlignmentCenter;
@@ -191,7 +209,9 @@
                                        otherButtonTitles:@"15 分钟", @"30 分钟", @"60 分钟", @"关闭定时", nil];
         s.tag = 2; [s showInView:self.view]; [s release];
     } else {
-        [self.navigationController popViewControllerAnimated:YES];  // 返回音色选择页
+        UIActionSheet *s = [[UIActionSheet alloc] initWithTitle:@"切换听书音色" delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
+                                       otherButtonTitles:@"甜美少女音", @"成熟大叔音", @"开朗青年音", @"温柔知性音", @"活力少年音", nil];
+        s.tag = 3; [s showInView:self.view]; [s release];
     }
 }
 - (void)actionSheet:(UIActionSheet *)s clickedButtonAtIndex:(NSInteger)b
@@ -202,6 +222,14 @@
         _rate = [[rates objectAtIndex:b] floatValue];
         _rateL.text = [NSString stringWithFormat:@"%.2fx", _rate];
         [_player setPlaybackRate:_rate];
+    } else if (s.tag == 3 && b < 5) {
+        NSArray *tids = [NSArray arrayWithObjects:@"1", @"4", @"5", @"2", @"3", nil];
+        NSArray *names = [NSArray arrayWithObjects:@"甜美少女音", @"成熟大叔音", @"开朗青年音", @"温柔知性音", @"活力少年音", nil];
+        [_tone release]; _tone = [[tids objectAtIndex:b] copy];
+        [[NSUserDefaults standardUserDefaults] setObject:_tone forKey:@"fy_tone_id"];
+        [[NSUserDefaults standardUserDefaults] setObject:[names objectAtIndex:b] forKey:@"fy_tone_name"];
+        [[NSUserDefaults standardUserDefaults] synchronize];
+        [self playCurrent];
     } else if (s.tag == 2) {
         [_sleepTimer invalidate]; _sleepTimer = nil; _sleepSec = 0;
         if (b < 3) {

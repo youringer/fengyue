@@ -68,15 +68,15 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     self.tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
     self.tableView.rowHeight = 98;
     CGFloat vw = self.view.bounds.size.width;
-    UIView *head = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, vw, 96)] autorelease];
+    UIView *head = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, vw, 84)] autorelease];
     head.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     UIImageView *headBg = [[[UIImageView alloc] initWithFrame:head.bounds] autorelease];
     headBg.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     headBg.image = [FYTheme mastheadImage];
     [head addSubview:headBg];
-    UILabel *brand = [[[UILabel alloc] initWithFrame:CGRectMake(14, 10, 200, 30)] autorelease];
+    UILabel *brand = [[[UILabel alloc] initWithFrame:CGRectMake(14, 8, 200, 28)] autorelease];
     brand.text = @"枫阅";
-    brand.font = [UIFont boldSystemFontOfSize:24];
+    brand.font = [UIFont boldSystemFontOfSize:21];
     brand.textColor = [FYTheme powerSaveEnabled] ? [UIColor blackColor] : [UIColor whiteColor];
     brand.backgroundColor = [UIColor clearColor];
     [head addSubview:brand];
@@ -87,7 +87,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     slogan.backgroundColor = [UIColor clearColor];
     [head addSubview:slogan];
     UIButton *searchBox = [UIButton buttonWithType:UIButtonTypeCustom];
-    searchBox.frame = CGRectMake(12, 48, vw - 24, 36);
+    searchBox.frame = CGRectMake(12, 42, vw - 24, 34);
     searchBox.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     [searchBox setTitle:@" 搜索小说、作者" forState:UIControlStateNormal];
     searchBox.titleLabel.font = [UIFont systemFontOfSize:14];
@@ -823,15 +823,16 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 - (void)viewDidLoad
 {
     [super viewDidLoad];
-    self.view.backgroundColor = FYPaper();
-    self.tableView.backgroundColor = FYPaper();
+    self.view.backgroundColor = [FYTheme canvas];
+    self.tableView.backgroundColor = [FYTheme canvas];
+    self.tableView.rowHeight = [FYTheme rowH];
     // fqapp 风格顶部用户卡片：橙色底 + 圆形头像 + 昵称/登录提示
     NSString *uname = [FYOfflineStore userName];
-    UIView *head = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, self.view.bounds.size.width, 96)] autorelease];
+    UIView *head = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, self.view.bounds.size.width, 84)] autorelease];
     head.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     head.backgroundColor = [FYTheme powerSaveEnabled] ? [UIColor whiteColor] : [FYTheme accent];
-    UIView *avatar = [[[UIView alloc] initWithFrame:CGRectMake(16, 22, 52, 52)] autorelease];
-    avatar.layer.cornerRadius = 26;
+    UIView *avatar = [[[UIView alloc] initWithFrame:CGRectMake(16, 18, 48, 48)] autorelease];
+    avatar.layer.cornerRadius = 24;
     avatar.backgroundColor = [FYTheme powerSaveEnabled] ? [UIColor blackColor] : [UIColor colorWithWhite:1 alpha:0.9];
     avatar.layer.borderWidth = 2;
     avatar.layer.borderColor = [[FYTheme powerSaveEnabled] ? [UIColor blackColor] : [UIColor whiteColor] CGColor];
@@ -843,13 +844,13 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     av.backgroundColor = [UIColor clearColor];
     [avatar addSubview:av];
     [head addSubview:avatar];
-    UILabel *nm = [[[UILabel alloc] initWithFrame:CGRectMake(82, 30, 210, 24)] autorelease];
+    UILabel *nm = [[[UILabel alloc] initWithFrame:CGRectMake(76, 24, 210, 22)] autorelease];
     nm.text = uname.length ? uname : @"点击登录，同步你的书架";
     nm.font = [UIFont boldSystemFontOfSize:16];
     nm.textColor = [FYTheme powerSaveEnabled] ? [UIColor blackColor] : [UIColor whiteColor];
     nm.backgroundColor = [UIColor clearColor];
     [head addSubview:nm];
-    UILabel *sub = [[[UILabel alloc] initWithFrame:CGRectMake(82, 55, 210, 18)] autorelease];
+    UILabel *sub = [[[UILabel alloc] initWithFrame:CGRectMake(76, 48, 210, 16)] autorelease];
     sub.text = uname.length ? @"枫阅 · 阅读每一天" : @"登录后多设备书架同步";
     sub.font = [UIFont systemFontOfSize:12];
     sub.textColor = [FYTheme powerSaveEnabled] ? [UIColor darkGrayColor] : [UIColor colorWithWhite:1 alpha:0.8];
@@ -874,6 +875,8 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     [s showInView:self.view];
     [s release];
 }
+- (NSString *)topRightTitle { return @"消息"; }
+- (void)topRightAction { [self openMessages]; }
 - (void)viewWillAppear:(BOOL)animated
 {
     [super viewWillAppear:animated];
@@ -1309,6 +1312,17 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     return self;
 }
 - (NSDictionary *)bookInfo { return _info ?: @{}; }
+- (NSString *)topRightTitle { return @"跳章"; }
+- (void)topRightAction
+{
+    if (!_items.count) return;
+    UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"跳转到章节"
+        message:[NSString stringWithFormat:@"输入章号（1 ~ %ld）", (long)_items.count]
+        delegate:self cancelButtonTitle:@"取消" otherButtonTitles:@"跳转", nil];
+    a.alertViewStyle = UIAlertViewStylePlainTextInput;
+    a.tag = 305;
+    [a show]; [a release];
+}
 - (void)viewDidLoad
 {
     [super viewDidLoad];
@@ -1523,6 +1537,13 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
                 [[UIApplication sharedApplication] openURL:url];
             }
         }
+    }
+}
+- (void)alertView:(UIAlertView *)a clickedButtonAtIndex:(NSInteger)b
+{
+    if (a.tag == 305 && b == 1) {
+        NSInteger n = [[[a textFieldAtIndex:0] text] integerValue];
+        if (n >= 1 && n <= (NSInteger)_items.count) [self openChapter:n - 1];
     }
 }
 - (void)dealloc { [_bid release]; [_name release]; [_info release]; [_items release]; [_comments release]; [_related release]; [super dealloc]; }

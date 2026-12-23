@@ -41,6 +41,16 @@
 // 是否允许动画（省电模式关闭所有 CAAnimation）
 + (BOOL)animationsEnabled;
 
+// 统一 fqapp 设计系统（4s 紧凑布局）
++ (CGFloat)pad;            // 统一内边距 12
++ (CGFloat)radius;         // 统一卡片圆角 10
++ (CGFloat)rowH;           // 统一列表行高 46
++ (UIFont *)fontTitle;     // 17 粗
++ (UIFont *)fontBody;      // 14
++ (UIFont *)fontSub;       // 12
++ (UIFont *)fontCaption;   // 11
++ (UIColor *)cardBorder;   // 卡片细边框
+
 // 给 view 应用统一背景
 + (void)applyCanvasToView:(UIView *)view;
 @end
