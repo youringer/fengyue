@@ -2555,37 +2555,98 @@ def comic_data(query='漫', offset=0, count=16):
     return {'books': books, 'next_offset': next_offset, 'has_more': has_more}
 
 
+def _comic_card(b, pc=False):
+    bid = html.escape(str(b.get('id', '')))
+    cover = html.escape(str(b.get('cover', '')))
+    color = html.escape(str(b.get('color') or COVER_COLORS[0]))
+    name = html.escape(str(b.get('name', '')))
+    author = html.escape(str(b.get('author', '')))
+    abstract = html.escape(str(b.get('abstract', '')))
+    cs = (f'background-image:url({cover});background-size:cover;background-position:center'
+          if cover else f'background:{color}')
+    first = '' if cover else html.escape(str(b.get('name', ''))[:1])
+    if pc:
+        return (f'<a class="pc-card" href="/comic/read/{bid}">'
+                f'<div class="pc-cover" style="{cs}">{first}</div>'
+                f'<div class="t">{name}</div><div class="m">{author}</div></a>')
+    return (f'<a class="feed" href="/comic/read/{bid}">'
+            f'<div class="fcov" style="{cs}">{first}</div>'
+            f'<div class="fbody"><div class="frow1"><span class="fname">{name}</span></div>'
+            f'<div class="fauthor">{author}</div><div class="fabs">{abstract}</div></div></a>')
+
+
 def comic_page(user='', pc=False, q='漫', offset=0):
-    """漫画频道（对齐 fqapp 漫画分类）：漫画搜索 + 无限滚动。"""
+    """漫画频道（对齐 fqapp 漫画分类）：搜索 + 真正的无限滚动加载。"""
     res = comic_data(q, offset, 16)
     books = res['books']
+    cards = ''.join(_comic_card(b, pc) for b in books)
+    grid_id = 'cmGrid' if pc else 'cmList'
+    grid_cls = 'pc-grid' if pc else ''
+    more_txt = ('— 已经到底啦 —' if not res['has_more']
+                else '<a href="javascript:;" onclick="loadComicMore()">上拉加载更多</a>')
+    cm_tpl = """<script>
+var CM_Q=__Q__,CM_OFF=__OFF__,CM_LOADING=false,CM_DONE=__DONE__;
+function cmCardHTML(b){
+  var cov=b.cover||"",name=String(b.name||""),auth=b.author||"",abs=b.abstract||"";
+  var cs=cov?("background-image:url("+cov+");background-size:cover;background-position:center"):("background:"+(b.color||"#FA6725"));
+  var first=cov?"":esc(name.charAt(0));
+  return __CARD__;
+}
+function setCMMore(h){var m=document.getElementById("cmMore");if(m)m.innerHTML=h;}
+function loadComicMore(){
+  if(CM_LOADING||CM_DONE)return;
+  var box=document.getElementById("__GRID__");if(!box)return;
+  CM_LOADING=true;setCMMore("<span class=spin></span>加载中…");
+  var x=new XMLHttpRequest();
+  x.onreadystatechange=function(){
+    if(x.readyState!==4)return;CM_LOADING=false;
+    if(x.status!==200){setCMMore('<a href="javascript:;" onclick="loadComicMore()">加载失败，点此重试</a>');return;}
+    try{
+      var j=JSON.parse(x.responseText),bs=j.books||[];
+      for(var i=0;i<bs.length;i++)box.innerHTML+=cmCardHTML(bs[i]);
+      CM_OFF=j.next_offset;CM_DONE=!j.has_more||bs.length===0;
+      setCMMore(CM_DONE?"— 已经到底啦 —":'<a href="javascript:;" onclick="loadComicMore()">上拉加载更多</a>');
+    }catch(e){setCMMore('<a href="javascript:;" onclick="loadComicMore()">加载失败，点此重试</a>');}
+  };
+  x.open("GET","/api/comic?q="+encodeURIComponent(CM_Q)+"&offset="+CM_OFF,true);x.send();
+}
+function cmScrollCheck(){
+  var m=document.getElementById("cmMore");if(!m)return;
+  var r=m.getBoundingClientRect();
+  if(r.top<(window.innerHeight||480)+200)loadComicMore();
+}
+if(window.addEventListener)window.addEventListener("scroll",cmScrollCheck,false);
+window.onscroll=cmScrollCheck;
+</script>"""
+    card_js = (
+        "'<a class=\\\"pc-card\\\" href=\\\"/comic/read/'+esc(b.id)+'\\\">' + "
+        "'<div class=\\\"pc-cover\\\" style=\\\"'+cs+'\\\">'+first+'</div>' + "
+        "'<div class=\\\"t\\\">'+esc(name)+'</div><div class=\\\"m\\\">'+esc(auth)+'</div></a>'"
+        if pc else
+        "'<a class=\\\"feed\\\" href=\\\"/comic/read/'+esc(b.id)+'\\\">' + "
+        "'<div class=\\\"fcov\\\" style=\\\"'+cs+'\\\">'+first+'</div>' + "
+        "'<div class=\\\"fbody\\\"><div class=\\\"frow1\\\"><span class=\\\"fname\\\">'+esc(name)+'</span></div>' + "
+        "'<div class=\\\"fauthor\\\">'+esc(auth)+'</div><div class=\\\"fabs\\\">'+esc(abs)+'</div></div></a>'"
+    )
+    cm_js = (cm_tpl.replace('__Q__', json.dumps(q, ensure_ascii=False))
+             .replace('__OFF__', str(int(res['next_offset'])))
+             .replace('__DONE__', 'true' if not res['has_more'] else 'false')
+             .replace('__GRID__', grid_id)
+             .replace('__CARD__', card_js))
     if pc:
-        cards = ''.join(
-            f'<a class="pc-card" href="/comic/read/{html.escape(b["id"])}">'
-            f'<div class="pc-cover" style="{("background-image:url("+html.escape(b.get("cover",""))+")" if b.get("cover") else "background:"+html.escape(b.get("color") or COVER_COLORS[0]))};background-size:cover;background-position:center">{html.escape(str(b["name"])[:1]) if not b.get("cover") else ""}</div>'
-            f'<div class="t">{html.escape(b["name"])}</div>'
-            f'<div class="m">{html.escape(b.get("author",""))}</div></a>'
-            for b in books)
         body = (f'<h2 class="pc-head">漫画</h2>'
                 f'<form class="search" action="/comic" method="get">'
                 f'<input type="text" name="q" value="{html.escape(q)}" placeholder="搜索漫画">'
                 f'<input type="submit" value="搜索"></form>'
-                f'<div class="pc-grid">{cards or "<div class=empty>暂无漫画结果</div>"}</div>')
+                f'<div class="{grid_cls}" id="{grid_id}">{cards or "<div class=empty>暂无漫画结果</div>"}</div>'
+                f'<div class="loadmore" id="cmMore">{more_txt}</div>{cm_js}')
     else:
-        cards = ''.join(
-            f'<a class="feed" href="/comic/read/{html.escape(b["id"])}">'
-            f'<div class="fcov" style="{("background-image:url("+html.escape(b.get("cover",""))+")" if b.get("cover") else "background:"+html.escape(b.get("color") or COVER_COLORS[0]))};background-size:cover;background-position:center">{html.escape(str(b["name"])[:1]) if not b.get("cover") else ""}</div>'
-            f'<div class="fbody"><div class="frow1"><span class="fname">{html.escape(b["name"])}</span></div>'
-            f'<div class="fauthor">{html.escape(b.get("author",""))}</div>'
-            f'<div class="fabs">{html.escape(b.get("abstract",""))}</div></div></a>'
-            for b in books)
-        more = (f'<div class="loadmore" id="cmMore"><a href="/comic?q={urllib.parse.quote(q)}&offset={res["next_offset"]}">点击加载更多</a></div>'
-                if res['has_more'] else '')
-        search = (f'<form class="search" action="/comic" method="get">'
-                  f'<input type="text" name="q" value="{html.escape(q)}" placeholder="搜索漫画">'
-                  f'<input type="submit" value="搜索"></form>')
-        body = (f'<div class="section-title">漫画</div>{search}'
-                f'<div id="feedList">{cards or "<div class=empty>暂无漫画结果，可换个关键词试试</div>"}</div>{more}')
+        body = (f'<div class="section-title">漫画</div>'
+                f'<form class="search" action="/comic" method="get">'
+                f'<input type="text" name="q" value="{html.escape(q)}" placeholder="搜索漫画">'
+                f'<input type="submit" value="搜索"></form>'
+                f'<div id="{grid_id}">{cards or "<div class=empty>暂无漫画结果，可换个关键词试试</div>"}</div>'
+                f'<div class="loadmore" id="cmMore">{more_txt}</div>{cm_js}')
     return page('漫画 - 枫阅', body, user=user, pc=pc)
 
 
@@ -2720,7 +2781,7 @@ def settings_page(user='', pc=False):
              '</div></div>'
              '<div class="set-group"><div class="set-title">关于</div>'
              '<div class="readset"><div class="row"><span>版本</span><div class="btns">'
-             '<a class="sel">枫阅 v0.7.3</a></div></div></div></div>'
+             '<a class="sel">枫阅 v0.7.4</a></div></div></div></div>'
              '<script>'
              'function togglePowerSave(){var b=document.getElementById("psbtn");'
              'var on=b.textContent==="开启";b.textContent=on?"关闭":"开启";'
@@ -3263,7 +3324,7 @@ class Handler(BaseHTTPRequestHandler):
                         self.resp(json.dumps({'code': -2, 'msg': '语音生成失败'}), ctype='application/json; charset=utf-8')
             elif path == '/api/update':
                 # 原生 App / 网页 追更更新检测：客户端传 ?current= 版本号，低于最新则提示升级
-                LATEST = '0.7.3'
+                LATEST = '0.7.4'
                 cur = qs.get('current', [''])[0].strip() or LATEST
                 def _vt(s):
                     try:
@@ -3355,6 +3416,15 @@ class Handler(BaseHTTPRequestHandler):
                 fd = feed_data(channel, offset, query=query)
                 fd['code'] = 0
                 self.resp(json.dumps(fd, ensure_ascii=False), ctype='application/json; charset=utf-8')
+            elif path == '/api/comic':
+                q = qs.get('q', ['漫'])[0] or '漫'
+                try:
+                    offset = max(0, int(qs.get('offset', ['0'])[0]))
+                except Exception:
+                    offset = 0
+                res = comic_data(q, offset, 16)
+                res['code'] = 0
+                self.resp(json.dumps(res, ensure_ascii=False), ctype='application/json; charset=utf-8')
             elif path == '/api/drama/ready':
                 vid = qs.get('vid', [''])[0]
                 q = drama_transcode.norm_q(qs.get('q', [''])[0] or (1080 if self.is_pc() else 720))
@@ -3690,7 +3760,7 @@ class Handler(BaseHTTPRequestHandler):
                     '首次生成需几十秒，之后缓存秒开。'], user, pc))
             elif path == '/about':
                 self.resp(simple_page('关于 - 枫阅', '关于枫阅', [
-                    '<b>枫阅 Fengyue</b> · v0.7.3 · 原生小说阅读器。',
+                    '<b>枫阅 Fengyue</b> · v0.7.4 · 原生小说阅读器。',
                     '网页版 + 原生 iOS App + 桌面端三端，兼容 iPhone 4s。',
                     '小说数据后端基于开源项目 fanqie-lite-api 搭建，前端与客户端为原生开发。',
                     '仅供个人学习阅读使用。'], user, pc))
@@ -3709,7 +3779,7 @@ class Handler(BaseHTTPRequestHandler):
             elif path == '/browsers':
                 self.resp(browsers_page(user, pc, base))
             elif path == '/manifest.plist':
-                ipa_url = qs.get('url', ['/ipa/Fengyue-v0.7.3.ipa'])[0]
+                ipa_url = qs.get('url', ['/ipa/Fengyue-v0.7.4.ipa'])[0]
                 if ipa_url.startswith('/'):
                     ipa_url = base + ipa_url
                 self.resp(manifest_plist(ipa_url), ctype='application/xml; charset=utf-8')
@@ -3776,11 +3846,11 @@ class Handler(BaseHTTPRequestHandler):
 
 def install_page(user='', pc=False, base=''):
     """IPA 安装页：类 88ipa 一键安装，iOS 通过 itms-services 协议下载安装。"""
-    ipa_url = '/ipa/Fengyue-v0.7.3.ipa'
+    ipa_url = '/ipa/Fengyue-v0.7.4.ipa'
     # iOS itms-services 要求 plist 与 IPA 均为绝对 URL
-    plist_url = base + '/manifest.plist?v=0.7.3&url=' + urllib.parse.quote(base + ipa_url, safe='')
+    plist_url = base + '/manifest.plist?v=0.7.4&url=' + urllib.parse.quote(base + ipa_url, safe='')
     install_link = f'itms-services://?action=download-manifest&url={urllib.parse.quote(plist_url, safe="")}'
-    direct_link = '/ipa/Fengyue-v0.7.3.ipa'
+    direct_link = '/ipa/Fengyue-v0.7.4.ipa'
     desktop_link = '/dl/FinkReader-1.0.4-x64.Setup.exe'
     desktop_block = (
         '<div style="margin-top:16px;padding:14px;background:#f4f1ee;border-radius:8px;">'
@@ -3790,7 +3860,7 @@ def install_page(user='', pc=False, base=''):
         '</div>')
     body = ('<div class="art">'
             '<h2>枫阅 iOS 安装</h2>'
-            '<div class="meta">枫阅 · v0.7.3 · armv7 · iOS 6.0+</div>'
+            '<div class="meta">枫阅 · v0.7.4 · armv7 · iOS 6.0+</div>'
             f'<a class="nav pc-btn red" href="{install_link}" style="display:block;width:220px;margin:16px auto;text-align:center;">一键安装 IPA（iPhone/iPad）</a>'
             f'<a class="nav pc-btn gray" href="{direct_link}" style="display:block;width:220px;margin:0 auto;text-align:center;">直接下载 IPA 文件</a>'
             '<div class="tip" style="margin-top:14px;">'
@@ -3841,7 +3911,7 @@ def install_qq_page(user='', pc=False, base=''):
     return page('安装 QQ 客户端 - 枫阅', body, tab='app', user=user, pc=pc)
 
 
-def manifest_plist(ipa_url, bundle_id='com.fengyue.reader', bundle_version='0.7.3', title='枫阅'):
+def manifest_plist(ipa_url, bundle_id='com.fengyue.reader', bundle_version='0.7.4', title='枫阅'):
     """itms-services manifest.plist，供 iOS 一键安装读取。"""
     return f'''<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -3889,7 +3959,7 @@ def install_remote_page(user='', pc=False, base=''):
             '2. 点「生成一键安装链接」，将出现 itms-services 安装地址。<br>'
             '3. 在 iPhone/iPad Safari 点击该地址，即可一键下载安装该 IPA。<br>'
             '<b>内置 IPA 地址：</b><br>'
-            f'<a class="nav pc-btn gray" href="https://v4.gh-proxy.org/https://github.com/youringer/fengyue/releases/download/v0.7.3/Fengyue.ipa" style="display:inline-block;margin:6px 6px 0 0;">枫阅 v0.7.3 IPA 直链</a>'
+            f'<a class="nav pc-btn gray" href="https://v4.gh-proxy.org/https://github.com/youringer/fengyue/releases/download/v0.7.4/Fengyue.ipa" style="display:inline-block;margin:6px 6px 0 0;">枫阅 v0.7.4 IPA 直链</a>'
             '</div>'
             '<script>'
             'function installRemote(){'
