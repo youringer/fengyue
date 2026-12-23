@@ -35,7 +35,23 @@
     }
     self.window.rootViewController = self.shell;
     [self.window makeKeyAndVisible];
+    [self autoSyncCloud];
     return YES;
+}
+
+- (void)applicationDidBecomeActive:(UIApplication *)application
+{
+    [self autoSyncCloud];
+}
+
+- (void)autoSyncCloud
+{
+    NSString *u = [FYOfflineStore userName];
+    if (!u.length) return;
+    [FYNetwork fetchSync:u success:^(NSArray *shelf, NSDictionary *progress) {
+        [FYOfflineStore mergeCloudShelf:shelf];
+        [FYOfflineStore mergeCloudProgress:progress];
+    } failure:^(NSError *e) {}];
 }
 
 - (void)dealloc

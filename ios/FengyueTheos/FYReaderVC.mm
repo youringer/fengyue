@@ -271,15 +271,6 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
     NSString *ct = [[_chapters objectAtIndex:_idx] objectForKey:@"iid"] ?: @"";
     NSString *ctitle = [[_chapters objectAtIndex:_idx] objectForKey:@"title"] ?: @"正文";
     [FYOfflineStore setProgress:ct forBook:_bid chapterTitle:ctitle];
-    // 登录后即时上传阅读进度到云端（桌面端/网页版可接着读）
-    NSString *syncUser = [FYOfflineStore userName];
-    if (syncUser.length && ct.length) {
-        [FYNetwork uploadSync:syncUser shelf:[FYOfflineStore favoritesForCloud]
-                     progress:@[@{@"bid": _bid, @"iid": ct, @"para": @0,
-                                  @"title": ctitle,
-                                  @"ts": @((long long)[[NSDate date] timeIntervalSince1970])}]
-                      success:^{} failure:^(NSError *e) {}];
-    }
     NSString *bname = [FYOfflineStore favoriteInfo:_bid] ? [[FYOfflineStore favoriteInfo:_bid] objectForKey:@"name"] : nil;
     if (!bname.length) bname = [FYOfflineStore titleOfBook:_bid];
     [FYOfflineStore addHistory:_bid name:bname ?: @"未知书" chapter:ctitle];
@@ -294,21 +285,42 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
         [_bookIntro release];
         _bookIntro = [[info objectForKey:@"abstract"] ?: [info objectForKey:@"description"] ?: @"" copy];
     } failure:^(NSError *e) { }];
-    // 云端续读：登录后自动跳到云端记录的章节（本地进度已在 init 应用）
+    // 自动同步：先拉云端进度并合并（按时间戳取较新），再跳转，最后才上传，避免旧本地进度覆盖云端
     NSString *u = [FYOfflineStore userName];
     if (u.length) {
         FYReaderVC *me = self;
         [FYNetwork fetchSync:u success:^(NSArray *shelf, NSDictionary *prog) {
-            NSString *ciid = [[prog objectForKey:_bid] objectForKey:@"iid"];
-            if (!ciid.length) return;
-            for (int i = 0; i < (int)_chapters.count; i++) {
-                if ([[[_chapters objectAtIndex:i] objectForKey:@"iid"] isEqual:ciid]) {
-                    if (i != _idx) { _idx = i; _page = 0; [me loadChapterAtIndex:i]; }
-                    break;
+            [FYOfflineStore mergeCloudShelf:shelf];
+            [FYOfflineStore mergeCloudProgress:prog];
+            NSDictionary *cp = [prog objectForKey:_bid];
+            NSString *ciid = [cp objectForKey:@"iid"] ?: @"";
+            if (ciid.length && ![ciid isEqualToString:ct]) {
+                for (int i = 0; i < (int)_chapters.count; i++) {
+                    if ([[[_chapters objectAtIndex:i] objectForKey:@"iid"] isEqual:ciid]) {
+                        if (i != me->_idx) { me->_idx = i; me->_page = 0; [me loadChapterAtIndex:i]; }
+                        [me uploadCurrentProgress];
+                        return;
+                    }
                 }
             }
-        } failure:^(NSError *e) { }];
+            [me uploadCurrentProgress];
+        } failure:^(NSError *e) { [me uploadCurrentProgress]; }];
     }
+}
+
+- (void)uploadCurrentProgress
+{
+    NSString *u = [FYOfflineStore userName];
+    if (!u.length || _idx < 0 || _idx >= (NSInteger)_chapters.count) return;
+    NSDictionary *c = [_chapters objectAtIndex:_idx];
+    NSString *iid = [c objectForKey:@"iid"] ?: @"";
+    NSString *title = [c objectForKey:@"title"] ?: @"正文";
+    if (!iid.length) return;
+    [FYOfflineStore setProgress:iid forBook:_bid chapterTitle:title];
+    [FYNetwork uploadSync:u shelf:[FYOfflineStore favoritesForCloud]
+                 progress:@[@{@"bid": _bid, @"iid": iid, @"para": @0, @"title": title,
+                              @"ts": @((long long)[[NSDate date] timeIntervalSince1970])}]
+                  success:^{} failure:^(NSError *e) {}];
 }
 
 - (void)applyPageModeLayout

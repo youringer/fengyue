@@ -88,6 +88,7 @@
 {
     [super viewDidLoad];
     self.view.backgroundColor = [FYTheme canvas];
+    self.view.tag = 8898;
     CGFloat vw = self.view.bounds.size.width;
     CGFloat vh = self.view.bounds.size.height;
 
@@ -170,9 +171,11 @@
                 v.view.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
                 [self.view insertSubview:v.view belowSubview:_dock];
             }
+            v.view.hidden = NO;
+            [v.view setNeedsLayout];
             [FYTopBarView installOn:[v topViewController]];
         } else if (v.view.superview == self.view) {
-            [v.view removeFromSuperview];
+            v.view.hidden = YES;
         }
     }
     // 胶囊滑动（弹簧观感）

@@ -22,8 +22,11 @@
     NSString *_sid;
     BOOL _loading;
     NSTimer *_readyTimer;
+    NSTimer *_progTimer;
     NSString *_pendingVid;
+    NSString *_lastVid;
 }
+- (void)saveDramaProgress;
 - (void)loadFeed:(NSInteger)offset;
 - (void)showItem:(NSInteger)i;
 - (void)playVid:(NSString *)vid;
@@ -166,6 +169,19 @@
     [self.view addGestureRecognizer:tap];
 
     [self loadFeed:0];
+    if (!_progTimer) _progTimer = [NSTimer scheduledTimerWithTimeInterval:2 target:self
+                                                  selector:@selector(saveDramaProgress) userInfo:nil repeats:YES];
+}
+
+- (void)saveDramaProgress
+{
+    if (!_player || !_lastVid.length || [_player rate] < 0.01) return;
+    Float64 t = CMTimeGetSeconds([_player currentTime]);
+    if (t > 0 && t < 7200) {
+        [[NSUserDefaults standardUserDefaults] setDouble:t forKey:[@"fy_drama_time_" stringByAppendingString:_lastVid]];
+        [[NSUserDefaults standardUserDefaults] setObject:_lastVid forKey:@"fy_drama_last_vid"];
+        [[NSUserDefaults standardUserDefaults] setObject:_sid ?: @"" forKey:@"fy_drama_last_sid"];
+    }
 }
 
 - (void)goBack { [self.navigationController popViewControllerAnimated:YES]; }
@@ -181,7 +197,14 @@
         NSArray *arr = [d objectForKey:@"items"] ?: @[];
         if (!_items.count) {
             [_items addObjectsFromArray:arr];
-            [self showItem:0];
+            NSString *lastSid = [[NSUserDefaults standardUserDefaults] stringForKey:@"fy_drama_last_sid"];
+            NSInteger start = 0;
+            if (lastSid.length) {
+                for (int i = 0; i < (int)_items.count; i++) {
+                    if ([[[_items objectAtIndex:i] objectForKey:@"id"] isEqual:lastSid]) { start = i; break; }
+                }
+            }
+            [self showItem:start];
         } else {
             // 去重追加
             for (NSDictionary *b in arr) {
@@ -203,6 +226,7 @@
     [_eps release]; _eps = nil;
     NSDictionary *d = [_items objectAtIndex:i];
     _sid = [d objectForKey:@"id"] ?: @"";
+    [[NSUserDefaults standardUserDefaults] setObject:_sid forKey:@"fy_drama_last_sid"];
     _titleL.text = [d objectForKey:@"title"] ?: @"";
     _descL.text = [d objectForKey:@"desc"] ?: @"";
     NSMutableArray *meta = [NSMutableArray array];
@@ -224,6 +248,8 @@
 {
     if (!vid.length) return;
     [_pendingVid release]; _pendingVid = [vid copy];
+    [_lastVid release]; _lastVid = [vid copy];
+    [[NSUserDefaults standardUserDefaults] setObject:vid forKey:@"fy_drama_last_vid"];
     _loadL.hidden = NO;
     _loadL.text = @"正在加载 H.264 片源…";
     [FYNetwork get:@"/api/drama/ready" params:@{@"vid": vid, @"q": @"720"} success:^(id j) {
@@ -268,6 +294,10 @@
     _videoHost.alpha = 1;
     [UIView commitAnimations];
     [_player play];
+    double saved = [[NSUserDefaults standardUserDefaults] doubleForKey:[@"fy_drama_time_" stringByAppendingString:_lastVid ?: @""]];
+    if (saved > 1 && saved < 7200) {
+        [_player seekToTime:CMTimeMakeWithSeconds(saved, 600)];
+    }
     _pauseL.hidden = YES;
 }
 - (void)playDidEnd:(NSNotification *)n
@@ -368,7 +398,9 @@
 {
     [[NSNotificationCenter defaultCenter] removeObserver:self];
     [_readyTimer invalidate];
+    [_progTimer invalidate];
     [_pendingVid release];
+    [_lastVid release];
     [_player pause]; [_player release];
     [_playerLayer release]; [_videoHost release]; [_loadL release]; [_pauseL release];
     [_items release]; [_eps release];
@@ -380,6 +412,7 @@
 - (void)viewWillDisappear:(BOOL)a
 {
     [super viewWillDisappear:a];
+    [self saveDramaProgress];
     [_player pause];
     self.navigationController.navigationBarHidden = NO;
 }

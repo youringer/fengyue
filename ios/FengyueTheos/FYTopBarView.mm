@@ -2,6 +2,7 @@
 #import "FYTheme.h"
 
 #define kFYTopBarTag 8899
+#define kFYShellHostTag 8898
 
 @implementation FYTopBarView
 {
@@ -9,27 +10,45 @@
     UIScrollView *_observed;
 }
 
++ (UIView *)shellHostFor:(UIViewController *)vc
+{
+    UIView *h = vc.view;
+    while (h && h.tag != kFYShellHostTag) h = h.superview;
+    return h;
+}
+
 + (void)installOn:(UIViewController *)vc
 {
     if (!vc || !vc.isViewLoaded) return;
-    if ([vc.view viewWithTag:kFYTopBarTag]) return;
-    // 短剧页/搜索页自带顶栏，不覆盖
-    NSString *cn = NSStringFromClass([vc class]);
-    if ([cn isEqualToString:@"FYDramaVC"] || [cn isEqualToString:@"FYSearchVC"]) return;
-
+   UIView *host = [self shellHostFor:vc];
+    if (!host) host = vc.view.superview ?: vc.view;
     vc.navigationController.navigationBarHidden = YES;
-    CGFloat vw = vc.view.bounds.size.width;
-    CGFloat top = ([[[UIDevice currentDevice] systemVersion] floatValue] >= 7.0) ? 20 : 0;
-    FYTopBarView *bar = [[[FYTopBarView alloc] initWithFrame:CGRectMake(0, top, vw, 44)] autorelease];
-    bar->_owner = vc;
-    bar.tag = kFYTopBarTag;
-    bar.autoresizingMask = UIViewAutoresizingFlexibleWidth;
-    bar.backgroundColor = [FYTheme surface];
+    FYTopBarView *bar = (FYTopBarView *)[host viewWithTag:kFYTopBarTag];
+    if (!bar) {
+        CGFloat top = ([[[UIDevice currentDevice] systemVersion] floatValue] >= 7.0) ? 20 : 0;
+        bar = [[[FYTopBarView alloc] initWithFrame:CGRectMake(0, top, host.bounds.size.width, 44)] autorelease];
+        bar.tag = kFYTopBarTag;
+        bar.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+        bar.backgroundColor = [FYTheme surface];
+        [host insertSubview:bar atIndex:0];
+    }
+    [bar configureFor:vc];
+}
 
+- (void)configureFor:(UIViewController *)vc
+{
+    _owner = vc;
+    NSString *cn = NSStringFromClass([vc class]);
+    BOOL standalone = [cn isEqualToString:@"FYDramaVC"] || [cn isEqualToString:@"FYSearchVC"];
+    self.hidden = standalone;
+    for (UIView *v in [self.subviews copy]) [v removeFromSuperview];
+    if (standalone) return;
+
+    CGFloat vw = self.bounds.size.width;
     UIView *line = [[[UIView alloc] initWithFrame:CGRectMake(0, 43, vw, 1)] autorelease];
     line.backgroundColor = [FYTheme line];
     line.autoresizingMask = UIViewAutoresizingFlexibleWidth;
-    [bar addSubview:line];
+    [self addSubview:line];
 
     BOOL canBack = vc.navigationController.viewControllers.count > 1;
     if (canBack) {
@@ -40,15 +59,15 @@
         back.titleLabel.font = [FYTheme fontBody];
         [back setTitleColor:[FYTheme accent] forState:UIControlStateNormal];
         [back setTitleColor:[FYTheme accentStrong] forState:UIControlStateHighlighted];
-        [back addTarget:bar action:@selector(goBack) forControlEvents:UIControlEventTouchUpInside];
-        [bar addSubview:back];
+        [back addTarget:self action:@selector(goBack) forControlEvents:UIControlEventTouchUpInside];
+        [self addSubview:back];
     } else {
         UILabel *logo = [[[UILabel alloc] initWithFrame:CGRectMake(12, 8, 100, 28)] autorelease];
         logo.text = @"枫阅";
         logo.font = [FYTheme fontTitle];
         logo.textColor = [FYTheme accent];
         logo.backgroundColor = [UIColor clearColor];
-        [bar addSubview:logo];
+        [self addSubview:logo];
     }
     BOOL hasRight = [vc respondsToSelector:@selector(topRightTitle)];
     NSString *rt = hasRight ? [vc performSelector:@selector(topRightTitle)] : nil;
@@ -59,8 +78,8 @@
         [rb setTitle:rt forState:UIControlStateNormal];
         rb.titleLabel.font = [FYTheme fontSub];
         [rb setTitleColor:[FYTheme accent] forState:UIControlStateNormal];
-        [rb addTarget:bar action:@selector(tapRight) forControlEvents:UIControlEventTouchUpInside];
-        [bar addSubview:rb];
+        [rb addTarget:self action:@selector(tapRight) forControlEvents:UIControlEventTouchUpInside];
+        [self addSubview:rb];
     }
     if (vc.title.length) {
         CGFloat lx = canBack ? 80 : 12;
@@ -72,13 +91,9 @@
         t.textAlignment = NSTextAlignmentCenter;
         t.lineBreakMode = NSLineBreakByTruncatingTail;
         t.backgroundColor = [UIColor clearColor];
-        [bar addSubview:t];
+        [self addSubview:t];
     }
-    // 必须加到 nav 容器的 view 上（vc.view 常是 UITableView，加在里面会随滚动漂移）
-    UIView *host = vc.view.superview ?: vc.view;
-    [host addSubview:bar];
-
-    // 顶栏固定在 vc.view 顶部，不随 tableView 滚动；只需把内容下推到顶栏下方
+    CGFloat top = ([[[UIDevice currentDevice] systemVersion] floatValue] >= 7.0) ? 20 : 0;
     if ([vc respondsToSelector:@selector(tableView)]) {
         UITableView *tv = [vc performSelector:@selector(tableView)];
         UIEdgeInsets in = tv.contentInset;
