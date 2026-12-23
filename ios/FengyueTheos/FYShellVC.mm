@@ -172,6 +172,9 @@
                 [self.view insertSubview:v.view belowSubview:_dock];
             }
             v.view.hidden = NO;
+            v.view.frame = CGRectMake(0, 0, self.view.bounds.size.width,
+                                      self.view.bounds.size.height - ([self immersiveFor:[v topViewController]] ? 0 : 52));
+            _dock.hidden = [self immersiveFor:[v topViewController]];
             [v.view setNeedsLayout];
             [FYTopBarView installOn:[v topViewController]];
         } else if (v.view.superview == self.view) {
@@ -194,10 +197,21 @@
     }
 }
 
-// push/pop 后自动给页面装手绘顶栏
+- (BOOL)immersiveFor:(UIViewController *)vc
+{
+    NSString *cn = NSStringFromClass([vc class]);
+    return [cn isEqualToString:@"FYReaderVC"] || [cn isEqualToString:@"FYComicReaderVC"] ||
+           [cn isEqualToString:@"FYDramaVC"];
+}
+
+// push/pop 后自动给页面装手绘顶栏，阅读/漫画/短剧页隐藏底栏并全屏
 - (void)navigationController:(UINavigationController *)nc didShowViewController:(UIViewController *)vc animated:(BOOL)animated
 {
     [FYTopBarView installOn:vc];
+    BOOL full = [self immersiveFor:vc];
+    _dock.hidden = full;
+    nc.view.frame = CGRectMake(0, 0, self.view.bounds.size.width,
+                               self.view.bounds.size.height - (full ? 0 : 52));
 }
 
 - (void)dealloc

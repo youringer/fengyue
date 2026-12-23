@@ -1,4 +1,5 @@
 #import "FYViewControllers.h"
+#import "FYAIVC.h"
 #import <QuartzCore/QuartzCore.h>
 // iOS6 SDK 兼容：SelectionStyleDefault 是 iOS7 才引入，iOS6 用 Blue 代替
 #ifndef UITableViewCellSelectionStyleDefault
@@ -844,6 +845,16 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 }
 - (void)openReaderForBook:(NSString *)bid name:(NSString *)name info:(NSDictionary *)info
 {
+    // 秒开：先用缓存目录/空目录立即进阅读页，目录在后台拉取后回填并定位续读
+    NSArray *cached = [FYOfflineStore chapterIndexOfBook:bid];
+    NSString *last = [FYOfflineStore lastChapterOfBook:bid];
+    NSInteger cidx = 0;
+    for (int i = 0; i < (int)cached.count; i++) {
+        if ([[[cached objectAtIndex:i] objectForKey:@"iid"] isEqual:last]) { cidx = i; break; }
+    }
+    FYReaderVC *reader = [[FYReaderVC alloc] initWithBookId:bid chapters:(cached.count ? cached : @[])
+                                                     index:cidx offline:NO forceIndex:YES];
+    [self.navigationController pushViewController:reader animated:YES];
     [FYNetwork getData:[NSString stringWithFormat:@"/api/v1/books/%@/directory", bid] params:nil
                success:^(id d) {
         NSArray *its = [FYNetwork extractDirectoryItems:d];
@@ -852,25 +863,14 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
             [chs addObject:@{@"iid": FYStr([it objectForKey:@"item_id"], @""),
                              @"title": FYStr([it objectForKey:@"title"], @"正文")}];
         }
-        if (!chs.count) {
-            FYBookDetailVC *vc = [[FYBookDetailVC alloc] initWithBookId:bid name:name info:info];
-            [self.navigationController pushViewController:vc animated:YES];
-            [vc release];
-            return;
-        }
-        NSString *last = [FYOfflineStore lastChapterOfBook:bid];
+        if (!chs.count) return;
         NSInteger idx = 0;
         for (int i = 0; i < (int)chs.count; i++) {
             if ([[[chs objectAtIndex:i] objectForKey:@"iid"] isEqual:last]) { idx = i; break; }
         }
-        FYReaderVC *r = [[FYReaderVC alloc] initWithBookId:bid chapters:chs index:idx offline:NO];
-        [self.navigationController pushViewController:r animated:YES];
-        [r release];
-    } failure:^(NSError *e) {
-        FYBookDetailVC *vc = [[FYBookDetailVC alloc] initWithBookId:bid name:name info:info];
-        [self.navigationController pushViewController:vc animated:YES];
-        [vc release];
-    }];
+        [reader updateChapters:chs index:idx];
+    } failure:^(NSError *e) { }];
+    [reader release];
 }
 
 // 左滑删除书架单本书（fqapp 风格）
@@ -950,11 +950,11 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     sub.backgroundColor = [UIColor clearColor];
     [head addSubview:sub];
     // 功能网格：4 个整块矩形入口（对齐 fqapp 我的页）
-    NSArray *gLabels = [NSArray arrayWithObjects:@"阅读历史", @"阅读统计", @"听书", @"消息", nil];
-    SEL gSels[] = {@selector(goHistory), @selector(goStats), @selector(goListen), @selector(openMessages)};
-    CGFloat gGap = 8, gMargin = 12;
-    CGFloat gw = (self.view.bounds.size.width - gMargin * 2 - gGap * 3) / 4;
-    for (int i = 0; i < 4; i++) {
+    NSArray *gLabels = [NSArray arrayWithObjects:@"历史", @"统计", @"听书", @"AI", @"消息", nil];
+    SEL gSels[] = {@selector(goHistory), @selector(goStats), @selector(goListen), @selector(goAI), @selector(openMessages)};
+    CGFloat gGap = 6, gMargin = 12;
+    CGFloat gw = (self.view.bounds.size.width - gMargin * 2 - gGap * 4) / 5;
+    for (int i = 0; i < 5; i++) {
         UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
         b.frame = CGRectMake(gMargin + i * (gw + gGap), 94, gw, 48);
         b.backgroundColor = [FYTheme surface];
@@ -963,7 +963,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         b.layer.borderColor = [[FYTheme cardBorder] CGColor];
         b.layer.masksToBounds = YES;
         [b setTitle:[gLabels objectAtIndex:i] forState:UIControlStateNormal];
-        [b setTitleColor:(i == 2 ? [FYTheme accent] : [FYTheme ink]) forState:UIControlStateNormal];
+        [b setTitleColor:(i == 2 || i == 3 ? [FYTheme accent] : [FYTheme ink]) forState:UIControlStateNormal];
         b.titleLabel.font = [FYTheme fontSub];
         [b addTarget:self action:gSels[i] forControlEvents:UIControlEventTouchUpInside];
         [head addSubview:b];
@@ -987,6 +987,12 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     FYStatsVC *st = [[FYStatsVC alloc] init];
     [self.navigationController pushViewController:st animated:YES];
     [st release];
+}
+- (void)goAI
+{
+    FYAIVC *ai = [[FYAIVC alloc] init];
+    [self.navigationController pushViewController:ai animated:YES];
+    [ai release];
 }
 - (void)goListen
 {

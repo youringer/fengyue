@@ -130,6 +130,11 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
 - (UIColor *)pageBackground { return [FYTheme readBackground]; }
 - (UIColor *)pageForeground { return [FYTheme readForeground]; }
 
+- (id)initWithBookId:(NSString *)bid chapters:(NSArray *)chapters index:(NSInteger)idx offline:(BOOL)offline forceIndex:(BOOL)force
+{
+    return [self initWithBookId:bid chapters:chapters index:idx offline:offline];
+}
+
 - (id)initWithBookId:(NSString *)bid chapters:(NSArray *)chapters index:(NSInteger)idx offline:(BOOL)offline
 {
     self = [super init];
@@ -215,7 +220,7 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
     [rtoc addTarget:self action:@selector(openTOC) forControlEvents:UIControlEventTouchUpInside];
     [_topChrome addSubview:rtoc];
     UILabel *titleL = [[[UILabel alloc] initWithFrame:CGRectMake(78, 8, vw - 146, 28)] autorelease];
-    titleL.text = [[_chapters objectAtIndex:_idx] objectForKey:@"title"] ?: @"正文";
+    titleL.text = _chapters.count ? ([[_chapters objectAtIndex:_idx] objectForKey:@"title"] ?: @"正文") : @"正在加载目录…";
     titleL.font = [FYTheme fontBody];
     titleL.textAlignment = NSTextAlignmentCenter;
     titleL.lineBreakMode = NSLineBreakByTruncatingTail;
@@ -298,9 +303,10 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
     _paragraphs = [ps copy];
 
     // 记录进度 + 阅读历史
-    NSString *ct = [[_chapters objectAtIndex:_idx] objectForKey:@"iid"] ?: @"";
-    NSString *ctitle = [[_chapters objectAtIndex:_idx] objectForKey:@"title"] ?: @"正文";
-    [FYOfflineStore setProgress:ct forBook:_bid chapterTitle:ctitle];
+    NSString *ct = _chapters.count ? ([[_chapters objectAtIndex:_idx] objectForKey:@"iid"] ?: @"") : @"";
+    NSString *ctitle = _chapters.count ? ([[_chapters objectAtIndex:_idx] objectForKey:@"title"] ?: @"正文") : @"正文";
+    if (ct.length) [FYOfflineStore setProgress:ct forBook:_bid chapterTitle:ctitle];
+    if (!content.length) _text.text = @"正在加载目录…";
     NSString *bname = [FYOfflineStore favoriteInfo:_bid] ? [[FYOfflineStore favoriteInfo:_bid] objectForKey:@"name"] : nil;
     if (!bname.length) bname = [FYOfflineStore titleOfBook:_bid];
     [FYOfflineStore addHistory:_bid name:bname ?: @"未知书" chapter:ctitle];
@@ -351,6 +357,25 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
                  progress:@[@{@"bid": _bid, @"iid": iid, @"para": @0, @"title": title,
                               @"ts": @((long long)[[NSDate date] timeIntervalSince1970])}]
                   success:^{} failure:^(NSError *e) {}];
+}
+
+- (void)updateChapters:(NSArray *)chapters index:(NSInteger)idx
+{
+    if (!chapters.count) return;
+    BOOL firstLoad = (_chapters.count == 0);
+    [_chapters release];
+    _chapters = [[NSMutableArray alloc] initWithArray:chapters];
+    _idx = MAX(0, MIN(idx, (NSInteger)_chapters.count - 1));
+    _page = 0;
+    ((UILabel *)[self.view viewWithTag:10]).text = [[_chapters objectAtIndex:_idx] objectForKey:@"title"] ?: @"正文";
+    [self loadChapterAtIndex:_idx];
+    if (!firstLoad) return;
+    NSString *ct = [[_chapters objectAtIndex:_idx] objectForKey:@"iid"] ?: @"";
+    NSString *ctitle = [[_chapters objectAtIndex:_idx] objectForKey:@"title"] ?: @"正文";
+    if (ct.length) {
+        [FYOfflineStore setProgress:ct forBook:_bid chapterTitle:ctitle];
+        [self uploadCurrentProgress];
+    }
 }
 
 - (void)applyPageModeLayout
