@@ -1,6 +1,6 @@
 #import <UIKit/UIKit.h>
 
-@interface FYAppDelegate : UIResponder <UIApplicationDelegate, UITabBarControllerDelegate>
+@interface FYAppDelegate : UIResponder <UIApplicationDelegate>
 @property (nonatomic, retain) UIWindow *window;
-@property (nonatomic, retain) UITabBarController *tabBar;
+@property (nonatomic, retain) UIViewController *shell;
 @end

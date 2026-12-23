@@ -83,7 +83,7 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
 {
     [super viewDidLoad];
     self.view.backgroundColor = [self pageBackground];
-    CGFloat top = 0, bottom = 44;
+    CGFloat top = 0, bottom = 56;   // 给手绘悬浮底栏留空间
     if ([[[UIDevice currentDevice] systemVersion] floatValue] >= 7.0) { top = 20; }
 
     CGFloat vw = self.view.bounds.size.width;
@@ -131,17 +131,36 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
     swipeR.direction = UISwipeGestureRecognizerDirectionRight;
     [self.view addGestureRecognizer:swipeR];
 
-    // 底部工具条（跟网页版/阅读APP一致：目录、缓存、模式、设置）
-    UIToolbar *bar = [[[UIToolbar alloc] initWithFrame:CGRectMake(0, self.view.bounds.size.height - 44, vw, 44)] autorelease];
+    // 手绘底部工具条（不用原生 UIToolbar）：悬浮圆角胶囊，与 fqapp dock 风格统一
+    CGFloat barH = 46, barMargin = 8;
+    UIView *bar = [[[UIView alloc] initWithFrame:CGRectMake(barMargin, self.view.bounds.size.height - barH - 6, vw - barMargin * 2, barH)] autorelease];
     bar.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleTopMargin;
-    UIBarButtonItem *back = [[[UIBarButtonItem alloc] initWithTitle:@"‹ 返回" style:UIBarButtonItemStylePlain target:self action:@selector(back)] autorelease];
-    UIBarButtonItem *sp = [[[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemFlexibleSpace target:nil action:nil] autorelease];
-    UIBarButtonItem *prev = [[[UIBarButtonItem alloc] initWithTitle:@"上一章" style:UIBarButtonItemStylePlain target:self action:@selector(prevChapter)] autorelease];
-    UIBarButtonItem *next = [[[UIBarButtonItem alloc] initWithTitle:@"下一章" style:UIBarButtonItemStylePlain target:self action:@selector(nextChapter)] autorelease];
-    UIBarButtonItem *toc = [[[UIBarButtonItem alloc] initWithTitle:@"目录" style:UIBarButtonItemStylePlain target:self action:@selector(openTOC)] autorelease];
-    UIBarButtonItem *more = [[[UIBarButtonItem alloc] initWithTitle:@"更多" style:UIBarButtonItemStylePlain target:self action:@selector(showMore)] autorelease];
-    // 4s 空间有限：返回/目录/上一章/下一章/更多，设置与简介收进「更多」二级菜单
-    [bar setItems:[NSArray arrayWithObjects:back, sp, toc, sp, prev, sp, next, sp, more, nil]];
+    bar.backgroundColor = [FYTheme surface];
+    bar.layer.cornerRadius = 14;
+    bar.layer.borderWidth = 1;
+    bar.layer.borderColor = [[FYTheme line] CGColor];
+    bar.layer.shadowColor = [[UIColor colorWithWhite:0 alpha:.15] CGColor];
+    bar.layer.shadowOffset = CGSizeMake(0, 2);
+    bar.layer.shadowOpacity = 1;
+    bar.layer.shadowRadius = 5;
+    NSArray *titles = [NSArray arrayWithObjects:@"返回", @"目录", @"上一章", @"下一章", @"更多", nil];
+    SEL sels[] = {@selector(back), @selector(openTOC), @selector(prevChapter), @selector(nextChapter), @selector(showMore)};
+    CGFloat bw = bar.bounds.size.width / 5;
+    for (int i = 0; i < 5; i++) {
+        UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
+        b.frame = CGRectMake(i * bw, 4, bw, barH - 8);
+        b.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+        [b setTitle:[titles objectAtIndex:i] forState:UIControlStateNormal];
+        b.titleLabel.font = [UIFont boldSystemFontOfSize:13];
+        [b setTitleColor:(i == 4 ? [FYTheme accent] : [FYTheme ink]) forState:UIControlStateNormal];
+        [b addTarget:self action:sels[i] forControlEvents:UIControlEventTouchUpInside];
+        [bar addSubview:b];
+        if (i > 0) {
+            UIView *sep = [[[UIView alloc] initWithFrame:CGRectMake(i * bw, 10, 1, barH - 20)] autorelease];
+            sep.backgroundColor = [FYTheme line];
+            [bar addSubview:sep];
+        }
+    }
     [self.view addSubview:bar];
 
     // 准备段落（按需读取：离线时只把当前章正文读入内存，避免整本书常驻）
