@@ -1805,9 +1805,10 @@ def drama_page(user='', pc=False, offset=0):
         '</div>'
         '<div class="dy-player-ctrl">'
         '<button class="dy-pc" id="dyPrev" onclick="dyStep(-1)">‹ 上一条</button>'
+        '<button class="dy-pc" id="dyPlayPause" onclick="dyTogglePlay()">暂停</button>'
         '<button class="dy-pc" id="dyMute" onclick="dyToggleMute()">音</button>'
         '<button class="dy-pc" id="dyRate" onclick="dyCycleRate()">1.0x</button>'
-        '<button class="dy-pc" id="dyNext" onclick="dyStep(1)">下一条 ›</button>'
+        '<button class="dy-pc" id="dyNext" onclick="dyNext()">下一条 ›</button>'
         '</div>'
         '<div class="dy-bar" id="dyBarBox" onclick="dySeek(event)"><i id="dyBar"></i></div>'
         '<div class="dy-tip" id="dyTip" style="display:none">首次播放需转码，请稍候…</div>'
@@ -1818,30 +1819,49 @@ def drama_page(user='', pc=False, offset=0):
         '<div class="dy-sheet-ft" onclick="closeDramaEps()">关闭</div></div>'
         '</div>'
         '<script>'
-        'var DY_ITEMS=' + init_json + ',DY_IDX=0,DY_OFFSET=16,DY_BUSY=false,DY_SID="";'
+        'var DY_ITEMS=' + init_json + ',DY_IDX=0,DY_OFFSET=16,DY_BUSY=false,DY_SID="",'
+        'DY_EPS=[],DY_EP_IDX=-1,DY_CUR_VID="",DY_H264=false;'
         'function dyCur(){return DY_ITEMS[DY_IDX]||{};}'
-        'function dyReadyAndPlay(vid){'
-        'if(!vid)return;var v=document.getElementById("dyVideo"),tip=document.getElementById("dyTip");'
-        'var x=new XMLHttpRequest();x.open("GET","/api/drama/ready?vid="+vid,true);'
-        'x.onreadystatechange=function(){if(x.readyState!=4)return;'
-        'try{var j=JSON.parse(x.responseText);'
-        'if(j.state=="ready"){if(tip)tip.style.display="none";'
-        'v.src="/src/"+vid+".mp4";v.load();v.play();}'
-        'else if(j.state=="error"){if(tip){tip.style.display="block";tip.textContent="片源加载失败，重试中…";}'
-        'setTimeout(function(){dyRetry=(dyRetry||0)+1;'
-        'if(dyRetry<3)dyReadyAndPlay(vid);else{dyRetry=0;dyStep(1);}},1500);}'
-        'else{if(tip){tip.style.display="block";tip.textContent=j.msg||"转码中，请稍候…";}'
-        'setTimeout(function(){dyReadyAndPlay(vid);},2000);}}catch(e){}};x.send();'
+        'function dyPlay(vid){'
+        'if(!vid)return;DY_CUR_VID=vid;DY_H264=false;'
+        'var v=document.getElementById("dyVideo"),tip=document.getElementById("dyTip");'
+        'if(tip)tip.style.display="none";'
+        'v.poster="";v.src="/src/"+vid+".mp4";v.load();try{v.play();}catch(e){}'
+        'dySyncBtn();'
+        'var x=new XMLHttpRequest();x.open("GET","/api/drama/ready?vid="+vid,true);x.send();'
+        'setTimeout(function(){if(vid==DY_CUR_VID&&v.readyState<2&&v.paused)dyFallbackH264(vid);},2500);'
         '}'
+        'function dyFallbackH264(vid){'
+        'if(DY_H264||vid!=DY_CUR_VID)return;'
+        'var v=document.getElementById("dyVideo"),tip=document.getElementById("dyTip");'
+        'if(tip){tip.style.display="block";tip.textContent="当前浏览器需 H.264，转码中…";}'
+        'var x=new XMLHttpRequest();x.open("GET","/api/drama/ready?vid="+vid,true);'
+        'x.onreadystatechange=function(){if(x.readyState!=4||vid!=DY_CUR_VID)return;'
+        'try{var j=JSON.parse(x.responseText);'
+        'if(j.h264){DY_H264=true;if(tip)tip.style.display="none";'
+        'v.src=j.h264;v.load();try{v.play();}catch(e){}}'
+        'else if(j.state=="error"){if(tip)tip.style.display="block";tip.textContent="片源不可用，点「下一条」切换";}'
+        'else{setTimeout(function(){dyFallbackH264(vid);},2000);}}catch(e){}};x.send();'
+        '}'
+        'function dySyncBtn(){var v=document.getElementById("dyVideo"),b=document.getElementById("dyPlayPause");'
+        'if(b)b.textContent=v.paused?"播放":"暂停";}'
+        'function dyTogglePlay(){var v=document.getElementById("dyVideo");'
+        'if(v.paused){try{v.play();}catch(e){}}else v.pause();dySyncBtn();}'
+        'function dyNext(){if(!dyNextEp())dyStep(1);}'
+        'function dyNextEp(){'
+        'if(!DY_EPS.length||DY_EP_IDX<0||DY_EP_IDX+1>=DY_EPS.length)return false;'
+        'DY_EP_IDX++;dyMarkEp();dyPlay(DY_EPS[DY_EP_IDX].vid||"");return true;}'
+        'function dyMarkEp(){var bs=document.querySelectorAll("#dySheetBody a");'
+        'for(var i=0;i<bs.length;i++)bs[i].className=(i==DY_EP_IDX?"ep-btn sel":"ep-btn");}'
         'function dyRender(){'
         'var d=dyCur(),v=document.getElementById("dyVideo");'
-        'DY_SID=d.id||"";dyRetry=0;'
+        'DY_SID=d.id||"";DY_EPS=[];DY_EP_IDX=-1;'
         'document.getElementById("dyTitle").textContent=d.title||"";'
         'document.getElementById("dyDesc").textContent=d.desc||"";'
         'var m=[];if(d.score)m.push("★"+d.score);if(d.episodes)m.push("共"+d.episodes+"集");'
         'if(d.play)m.push(d.play);document.getElementById("dyMeta").textContent=m.join(" · ");'
         'v.poster=d.cover||"";v.playbackRate=DY_RATES[DY_RI];v.muted=DY_MUTED;'
-        'if(d.vid)dyReadyAndPlay(d.vid);dyPreloadNext();'
+        'if(d.vid)dyPlay(d.vid);dyPreloadNext();'
         'var k="dy_"+d.id;'
         'document.getElementById("dyDigg").className="dy-act"+((localStorage.getItem(k+"_d")=="1")?" on":"");'
         'document.getElementById("dyFav").className="dy-act"+((localStorage.getItem(k+"_f")=="1")?" on":"");'
@@ -1870,11 +1890,12 @@ def drama_page(user='', pc=False, offset=0):
         'x.onreadystatechange=function(){if(x.readyState!=4)return;'
         'var b=document.getElementById("dySheetBody");'
         'try{var j=JSON.parse(x.responseText);document.getElementById("dySheetTitle").textContent=(j.title||"选集")+" · 共"+j.total+"集";'
-        'var h="";var eps=j.eps||[];for(var i=0;i<eps.length;i++){'
-        'h+=\'<a href="javascript:;" data-vid="\'+eps[i].vid+\'" onclick="dyPlayVid(this)">第\'+eps[i].index+\'集</a>\';}'
-        'b.innerHTML=h||"暂无选集";}catch(e){b.innerHTML="加载失败";}};x.send();'
+        'DY_EPS=j.eps||[];'
+        'var h="";for(var i=0;i<DY_EPS.length;i++){'
+        'h+=\'<a href="javascript:;" data-vid="\'+DY_EPS[i].vid+\'" data-i="\'+i+\'" onclick="dyPlayVid(this)">第\'+DY_EPS[i].index+\'集</a>\';}'
+        'b.innerHTML=h||"暂无选集";dyMarkEp();}catch(e){b.innerHTML="加载失败";}};x.send();'
         '}'
-        'function dyPlayVid(el){closeDramaEps();dyReadyAndPlay(el.getAttribute("data-vid"));}'
+        'function dyPlayVid(el){closeDramaEps();DY_EP_IDX=parseInt(el.getAttribute("data-i"),10)||0;dyMarkEp();dyPlay(el.getAttribute("data-vid"));}'
         'function closeDramaEps(){document.getElementById("dySheet").className="dy-sheet";}'
         'var DY_RATES=[0.75,1,1.25,1.5,2],DY_RI=1,DY_MUTED=false,DY_PRE=null;'
         'function dyCycleRate(){DY_RI=(DY_RI+1)%DY_RATES.length;var r=DY_RATES[DY_RI];'
@@ -1887,14 +1908,14 @@ def drama_page(user='', pc=False, offset=0):
         'var b=document.getElementById("dyBarBox"),r=b.getBoundingClientRect();'
         'var p=(e.clientX-r.left)/r.width;if(p<0)p=0;if(p>1)p=1;v.currentTime=p*v.duration;}'
         'function dyPreloadNext(){var n=DY_ITEMS[DY_IDX+1];if(!n||!n.vid)return;'
-        'try{if(!DY_PRE)DY_PRE=document.createElement("video");DY_PRE.preload="auto";'
+        'try{if(!DY_PRE)DY_PRE=document.createElement("video");DY_PRE.preload="metadata";'
         'DY_PRE.muted=true;DY_PRE.src="/src/"+n.vid+".mp4";DY_PRE.load();}catch(e){}}'
         '(function(){var v=document.getElementById("dyVideo");'
         'v.addEventListener("timeupdate",function(){if(v.duration)'
         'document.getElementById("dyBar").style.width=(v.currentTime/v.duration*100)+"%";},false);'
-        'v.addEventListener("ended",function(){dyStep(1);},false);'
-        'v.addEventListener("error",function(){var t=document.getElementById("dyTip");'
-        'if(t&&v.src){t.style.display="block";t.textContent="播放失败，点「下一条」切换";}},false);'
+        'v.addEventListener("ended",function(){dyNext();},false);'
+        'v.addEventListener("error",function(){if(v.src)dyFallbackH264(DY_CUR_VID);},false);'
+        'v.addEventListener("play",dySyncBtn,false);v.addEventListener("pause",dySyncBtn,false);'
         '})();'
         '(function(){'
         'var st=0,scrolled=false;'
@@ -1903,13 +1924,15 @@ def drama_page(user='', pc=False, offset=0):
         'if(Math.abs(e.touches[0].clientY-st)>30)scrolled=true;},false);'
         'document.getElementById("dyStage").addEventListener("touchend",function(e){'
         'var dy=e.changedTouches[0].clientY-st;if(Math.abs(dy)>60)dyStep(dy<0?1:-1);'
-        'else if(!scrolled){var v=document.getElementById("dyVideo");if(v.paused)v.play();else v.pause();}},false);'
+        'else if(!scrolled)dyTogglePlay();},false);'
+        'document.getElementById("dyStage").addEventListener("click",function(e){'
+        'var n=e.target.tagName;if(n==="A"||n==="BUTTON"||n==="INPUT")return;dyTogglePlay();},false);'
         'document.getElementById("dyStage").addEventListener("wheel",function(e){'
         'if(Math.abs(e.deltaY)>20)dyStep(e.deltaY>0?1:-1);},false);'
         'document.addEventListener("keydown",function(e){'
         'if(e.keyCode==27)closeDramaEps();'
         'else if(e.keyCode==38)dyStep(-1);else if(e.keyCode==40)dyStep(1);'
-        'else if(e.keyCode==32){var v=document.getElementById("dyVideo");if(v.paused)v.play();else v.pause();}},false);'
+        'else if(e.keyCode==32)dyTogglePlay();},false);'
         'document.body.className+=" dy-mode";'
         'dyRender();'
         '})();'
@@ -1928,29 +1951,78 @@ def drama_detail(sid, user='', pc=False):
     intro = str(vd.get('series_intro') or '')
     eps = vd.get('video_list') or []
     total = vd.get('episode_cnt') or len(eps)
-    # 首集播放地址（网关 /src/{vid}.mp4 转发，页面用 <video> 直接播）
-    first_vid = str(eps[0].get('vid') or '') if eps else ''
-    if not first_vid:
-        first_vid = str(vd.get('recommend_group_id') or '')
-    player = (f'<video id="dramaVideo" controls playsinline poster="{html.escape(cover)}" '
-              f'src="/src/{html.escape(first_vid)}.mp4" style="width:100%;max-height:70vh;background:#000"></video>'
-              if first_vid else '<div class="empty">暂时无法播放，请稍后再试</div>')
-    ep_links = []
+    # 首集播放地址（网关 /src/{vid}.mp4 实时解密流秒开；不支持 HEVC 时自动切 H.264）
+    ep_list = []
     for i, e in enumerate(eps[:200]):
         vid = str(e.get('vid') or '')
-        # 上游 title 字段是整段简介（每集都一样），用 vid_index 作集号
         idx = e.get('vid_index') or (i + 1)
-        label = f'第{idx}集'
-        ep_links.append(f'<a href="javascript:;" onclick="playDrama(\'{html.escape(vid)}\',this)" class="ep-btn">{label}</a>')
+        if vid:
+            ep_list.append({'vid': vid, 'idx': idx})
+    first_vid = ep_list[0]['vid'] if ep_list else str(vd.get('recommend_group_id') or '')
+    ep_json = json.dumps(ep_list, ensure_ascii=False).replace('</', '<\\/')
+    player = (f'<div class="dd-stage" id="ddStage"><video id="dramaVideo" controls playsinline '
+              f'poster="{html.escape(cover)}" '
+              f'src="/src/{html.escape(first_vid)}.mp4" style="width:100%;max-height:70vh;background:#000"></video>'
+              f'<div class="dd-tip" id="ddTip" style="display:none">转码兼容中…</div>'
+              f'<div class="dd-ctrl">'
+              f'<button class="dy-pc" onclick="ddPrev()">‹ 上一集</button>'
+              f'<button class="dy-pc" id="ddPP" onclick="ddToggle()">暂停</button>'
+              f'<button class="dy-pc" onclick="ddNext()">下一集 ›</button>'
+              f'</div></div>'
+              if first_vid else '<div class="empty">暂时无法播放，请稍后再试</div>')
+    ep_links = []
+    for i, ep in enumerate(ep_list):
+        ep_links.append(f'<a href="javascript:;" onclick="playDrama({i},this)" class="ep-btn">第{ep["idx"]}集</a>')
     ep_html = ''.join(ep_links) or '<div class="empty">暂无选集</div>'
-    script = ('<script>function playDrama(vid,el){var v=document.getElementById(\'dramaVideo\');'
-              'if(!v)return;v.src=\'/src/\'+vid+\'.mp4\';v.play();'
-              'var bs=document.querySelectorAll(\'.ep-btn\');for(var i=0;i<bs.length;i++)bs[i].className=\'ep-btn\';'
-              'el.className=\'ep-btn sel\';}</script>')
+    script = (
+        '<style>.dd-stage{position:relative;background:#000;}'
+        '.dd-tip{position:absolute;top:10px;left:10px;background:rgba(0,0,0,.65);color:#fff;'
+        'padding:6px 12px;border-radius:12px;font-size:12px;}'
+        '.dd-ctrl{display:-webkit-box;background:#FFFFFF;border:1px solid #E5E2DC;border-radius:0 0 10px 10px;}'
+        '.dd-ctrl button{-webkit-box-flex:1;background:none;border:0;padding:10px 4px;'
+        'font-size:13px;color:#292724;cursor:pointer;}</style>'
+        '<script>'
+        'var DD_EPS=' + ep_json + ',DD_IDX=0,DD_CUR="",DD_H264=false;'
+        'function ddSync(){var v=document.getElementById("dramaVideo"),b=document.getElementById("ddPP");'
+        'if(b)b.textContent=v.paused?"播放":"暂停";}'
+        'function ddToggle(){var v=document.getElementById("dramaVideo");'
+        'if(v.paused){try{v.play();}catch(e){}}else v.pause();ddSync();}'
+        'function ddMark(){var bs=document.querySelectorAll(".ep-btn");'
+        'for(var i=0;i<bs.length;i++)bs[i].className="ep-btn"+(i==DD_IDX?" sel":"");}'
+        'function playDrama(i,el){'
+        'if(i<0||i>=DD_EPS.length)return;DD_IDX=i;DD_H264=false;DD_CUR=DD_EPS[i].vid;'
+        'var v=document.getElementById("dramaVideo"),tip=document.getElementById("ddTip");'
+        'if(tip)tip.style.display="none";'
+        'v.src="/src/"+DD_CUR+".mp4";v.load();try{v.play();}catch(e){}ddMark();ddSync();'
+        'var x=new XMLHttpRequest();x.open("GET","/api/drama/ready?vid="+DD_CUR,true);x.send();}'
+        'function ddFallback(vid){'
+        'if(DD_H264||vid!=DD_CUR)return;'
+        'var v=document.getElementById("dramaVideo"),tip=document.getElementById("ddTip");'
+        'if(tip)tip.style.display="block";'
+        'var x=new XMLHttpRequest();x.open("GET","/api/drama/ready?vid="+vid,true);'
+        'x.onreadystatechange=function(){if(x.readyState!=4||vid!=DD_CUR)return;'
+        'try{var j=JSON.parse(x.responseText);'
+        'if(j.h264){DD_H264=true;if(tip)tip.style.display="none";v.src=j.h264;v.load();try{v.play();}catch(e){}}'
+        'else if(j.state!="error")setTimeout(function(){ddFallback(vid);},2000);'
+        'else if(tip)tip.textContent="片源不可用";}catch(e){}};x.send();}'
+        'function ddNext(){if(DD_IDX+1<DD_EPS.length)playDrama(DD_IDX+1);}'
+        'function ddPrev(){if(DD_IDX>0)playDrama(DD_IDX-1);}'
+        '(function(){var v=document.getElementById("dramaVideo");if(!v)return;'
+        'DD_CUR=DD_EPS[0]?DD_EPS[0].vid:"";'
+        'v.addEventListener("ended",ddNext,false);'
+        'v.addEventListener("play",ddSync,false);v.addEventListener("pause",ddSync,false);'
+        'v.addEventListener("error",function(){if(DD_CUR)ddFallback(DD_CUR);},false);'
+        'setTimeout(function(){if(v.readyState<2&&v.paused&&DD_CUR)ddFallback(DD_CUR);},2500);'
+        'var st=document.getElementById("ddStage");'
+        'if(st)st.addEventListener("click",function(e){'
+        'if(e.target.tagName==="BUTTON")return;ddToggle();},false);'
+        'ddMark();ddSync();'
+        'var x=new XMLHttpRequest();x.open("GET","/api/drama/ready?vid="+DD_CUR,true);x.send();'
+        '})();</script>')
     body = (f'<div class="subhead">{html.escape(title)} · 共{total}集</div>'
             f'{player}'
             f'<div class="drama-intro">{html.escape(intro)}</div>'
-            f'<div class="subhead">选集（前{len(eps[:200])}集）</div>'
+            f'<div class="subhead">选集（前{len(ep_list)}集）</div>'
             f'<div class="ep-grid">{ep_html}</div>{script}')
     if pc:
         return pc_page(title, f'<h2 class="pc-head">{html.escape(title)}</h2><div class="pc-art">{body}</div>', 'drama', user)
@@ -2640,7 +2712,7 @@ def settings_page(user='', pc=False):
              '</div></div>'
              '<div class="set-group"><div class="set-title">关于</div>'
              '<div class="readset"><div class="row"><span>版本</span><div class="btns">'
-             '<a class="sel">枫阅 v0.7.0</a></div></div></div></div>'
+             '<a class="sel">枫阅 v0.7.1</a></div></div></div></div>'
              '<script>'
              'function togglePowerSave(){var b=document.getElementById("psbtn");'
              'var on=b.textContent==="开启";b.textContent=on?"关闭":"开启";'
@@ -3183,7 +3255,7 @@ class Handler(BaseHTTPRequestHandler):
                         self.resp(json.dumps({'code': -2, 'msg': '语音生成失败'}), ctype='application/json; charset=utf-8')
             elif path == '/api/update':
                 # 原生 App / 网页 追更更新检测：客户端传 ?current= 版本号，低于最新则提示升级
-                LATEST = '0.7.0'
+                LATEST = '0.7.1'
                 cur = qs.get('current', [''])[0].strip() or LATEST
                 def _vt(s):
                     try:
@@ -3280,6 +3352,10 @@ class Handler(BaseHTTPRequestHandler):
                 st = drama_transcode.status(vid)
                 if st.get('state') == 'idle':
                     st = drama_transcode.ensure(vid)
+                # stream 为网关实时 CENC 解密流（秒开，HEVC）；h264 为兼容转码缓存
+                st['stream'] = '/src/' + vid + '.mp4'
+                st['h264'] = ('/src/' + vid + '.h264.mp4'
+                              if drama_transcode.is_ready(vid) else '')
                 self.resp(json.dumps(st, ensure_ascii=False), ctype='application/json; charset=utf-8')
             elif path.startswith('/src/'):
                 # 短剧视频：优先返回 H.264 转码缓存（HEVC 在 iPhone4s/多数浏览器无法解码）
@@ -3596,7 +3672,7 @@ class Handler(BaseHTTPRequestHandler):
                     '首次生成需几十秒，之后缓存秒开。'], user, pc))
             elif path == '/about':
                 self.resp(simple_page('关于 - 枫阅', '关于枫阅', [
-                    '<b>枫阅 Fengyue</b> · v0.7.0 · 原生小说阅读器。',
+                    '<b>枫阅 Fengyue</b> · v0.7.1 · 原生小说阅读器。',
                     '网页版 + 原生 iOS App + 桌面端三端，兼容 iPhone 4s。',
                     '小说数据后端基于开源项目 fanqie-lite-api 搭建，前端与客户端为原生开发。',
                     '仅供个人学习阅读使用。'], user, pc))
@@ -3615,7 +3691,7 @@ class Handler(BaseHTTPRequestHandler):
             elif path == '/browsers':
                 self.resp(browsers_page(user, pc, base))
             elif path == '/manifest.plist':
-                ipa_url = qs.get('url', ['/ipa/Fengyue-v0.7.0.ipa'])[0]
+                ipa_url = qs.get('url', ['/ipa/Fengyue-v0.7.1.ipa'])[0]
                 if ipa_url.startswith('/'):
                     ipa_url = base + ipa_url
                 self.resp(manifest_plist(ipa_url), ctype='application/xml; charset=utf-8')
@@ -3682,11 +3758,11 @@ class Handler(BaseHTTPRequestHandler):
 
 def install_page(user='', pc=False, base=''):
     """IPA 安装页：类 88ipa 一键安装，iOS 通过 itms-services 协议下载安装。"""
-    ipa_url = '/ipa/Fengyue-v0.7.0.ipa'
+    ipa_url = '/ipa/Fengyue-v0.7.1.ipa'
     # iOS itms-services 要求 plist 与 IPA 均为绝对 URL
-    plist_url = base + '/manifest.plist?v=0.7.0&url=' + urllib.parse.quote(base + ipa_url, safe='')
+    plist_url = base + '/manifest.plist?v=0.7.1&url=' + urllib.parse.quote(base + ipa_url, safe='')
     install_link = f'itms-services://?action=download-manifest&url={urllib.parse.quote(plist_url, safe="")}'
-    direct_link = '/ipa/Fengyue-v0.7.0.ipa'
+    direct_link = '/ipa/Fengyue-v0.7.1.ipa'
     desktop_link = '/dl/FinkReader-1.0.4-x64.Setup.exe'
     desktop_block = (
         '<div style="margin-top:16px;padding:14px;background:#f4f1ee;border-radius:8px;">'
@@ -3696,7 +3772,7 @@ def install_page(user='', pc=False, base=''):
         '</div>')
     body = ('<div class="art">'
             '<h2>枫阅 iOS 安装</h2>'
-            '<div class="meta">枫阅 · v0.7.0 · armv7 · iOS 6.0+</div>'
+            '<div class="meta">枫阅 · v0.7.1 · armv7 · iOS 6.0+</div>'
             f'<a class="nav pc-btn red" href="{install_link}" style="display:block;width:220px;margin:16px auto;text-align:center;">一键安装 IPA（iPhone/iPad）</a>'
             f'<a class="nav pc-btn gray" href="{direct_link}" style="display:block;width:220px;margin:0 auto;text-align:center;">直接下载 IPA 文件</a>'
             '<div class="tip" style="margin-top:14px;">'
@@ -3747,7 +3823,7 @@ def install_qq_page(user='', pc=False, base=''):
     return page('安装 QQ 客户端 - 枫阅', body, tab='app', user=user, pc=pc)
 
 
-def manifest_plist(ipa_url, bundle_id='com.fengyue.reader', bundle_version='0.7.0', title='枫阅'):
+def manifest_plist(ipa_url, bundle_id='com.fengyue.reader', bundle_version='0.7.1', title='枫阅'):
     """itms-services manifest.plist，供 iOS 一键安装读取。"""
     return f'''<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -3795,7 +3871,7 @@ def install_remote_page(user='', pc=False, base=''):
             '2. 点「生成一键安装链接」，将出现 itms-services 安装地址。<br>'
             '3. 在 iPhone/iPad Safari 点击该地址，即可一键下载安装该 IPA。<br>'
             '<b>内置 IPA 地址：</b><br>'
-            f'<a class="nav pc-btn gray" href="https://v4.gh-proxy.org/https://github.com/youringer/fengyue/releases/download/v0.7.0/Fengyue.ipa" style="display:inline-block;margin:6px 6px 0 0;">枫阅 v0.7.0 IPA 直链</a>'
+            f'<a class="nav pc-btn gray" href="https://v4.gh-proxy.org/https://github.com/youringer/fengyue/releases/download/v0.7.1/Fengyue.ipa" style="display:inline-block;margin:6px 6px 0 0;">枫阅 v0.7.1 IPA 直链</a>'
             '</div>'
             '<script>'
             'function installRemote(){'
