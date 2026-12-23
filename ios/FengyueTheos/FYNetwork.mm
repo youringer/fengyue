@@ -201,7 +201,8 @@ static UIImage *FYDownsample(NSData *data, CGSize targetSize)
         }
         if (!urls.count) {
             // 兼容 HTML content 中的 <img src="...">
-            NSString *html = FYStr([d objectForKey:@"content"], @"");
+            id cv = [d objectForKey:@"content"];
+            NSString *html = [cv isKindOfClass:[NSString class]] ? cv : @"";
             NSScanner *sc = [NSScanner scannerWithString:html];
             while (![sc isAtEnd]) {
                 [sc scanUpToString:@"<img" intoString:nil];
