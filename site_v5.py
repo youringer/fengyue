@@ -2712,7 +2712,7 @@ def settings_page(user='', pc=False):
              '</div></div>'
              '<div class="set-group"><div class="set-title">关于</div>'
              '<div class="readset"><div class="row"><span>版本</span><div class="btns">'
-             '<a class="sel">枫阅 v0.7.1</a></div></div></div></div>'
+             '<a class="sel">枫阅 v0.7.2</a></div></div></div></div>'
              '<script>'
              'function togglePowerSave(){var b=document.getElementById("psbtn");'
              'var on=b.textContent==="开启";b.textContent=on?"关闭":"开启";'
@@ -3255,7 +3255,7 @@ class Handler(BaseHTTPRequestHandler):
                         self.resp(json.dumps({'code': -2, 'msg': '语音生成失败'}), ctype='application/json; charset=utf-8')
             elif path == '/api/update':
                 # 原生 App / 网页 追更更新检测：客户端传 ?current= 版本号，低于最新则提示升级
-                LATEST = '0.7.1'
+                LATEST = '0.7.2'
                 cur = qs.get('current', [''])[0].strip() or LATEST
                 def _vt(s):
                     try:
@@ -3349,19 +3349,50 @@ class Handler(BaseHTTPRequestHandler):
                 self.resp(json.dumps(fd, ensure_ascii=False), ctype='application/json; charset=utf-8')
             elif path == '/api/drama/ready':
                 vid = qs.get('vid', [''])[0]
-                st = drama_transcode.status(vid)
+                q = drama_transcode.norm_q(qs.get('q', [''])[0] or (1080 if self.is_pc() else 720))
+                st = drama_transcode.status(vid, q)
                 if st.get('state') == 'idle':
-                    st = drama_transcode.ensure(vid)
-                # stream 为网关实时 CENC 解密流（秒开，HEVC）；h264 为兼容转码缓存
+                    st = drama_transcode.ensure(vid, q)
+                # stream 为网关实时 CENC 解密流（秒开，HEVC）；h264 为对应清晰度兼容缓存
+                st['q'] = q
                 st['stream'] = '/src/' + vid + '.mp4'
-                st['h264'] = ('/src/' + vid + '.h264.mp4'
-                              if drama_transcode.is_ready(vid) else '')
+                st['h264'] = ('/src/%s.h264.%d.mp4' % (vid, q)
+                              if drama_transcode.is_ready(vid, q) else '')
                 self.resp(json.dumps(st, ensure_ascii=False), ctype='application/json; charset=utf-8')
             elif path.startswith('/src/'):
-                # 短剧视频：优先返回 H.264 转码缓存（HEVC 在 iPhone4s/多数浏览器无法解码）
-                vid = path[5:].split('.')[0]
-                h264 = drama_transcode.out_path(vid)
-                if drama_transcode.is_ready(vid):
+                name = path[5:]
+                mh = re.match(r'^(\d+)\.h264(?:\.(\d+))?\.mp4$', name)
+                if mh:
+                    # H.264 兼容缓存：手机 720p / 电脑 1080p
+                    vid, q = mh.group(1), drama_transcode.norm_q(mh.group(2))
+                    h264 = drama_transcode.out_path(vid, q)
+                    ready = drama_transcode.is_ready(vid, q)
+                else:
+                    # /src/{vid}.mp4：反代网关实时 CENC 解密流（秒开，1080P HEVC）
+                    if re.match(r'^\d+\.mp4$', name):
+                        try:
+                            up = urllib.request.Request('http://127.0.0.1:18921/src/' + name,
+                                                        headers={'Authorization': 'Bearer ' + TOKEN})
+                            rng = self.headers.get('Range', '')
+                            if rng:
+                                up.add_header('Range', rng)
+                            with urllib.request.urlopen(up, timeout=60) as r:
+                                self.send_response(r.status)
+                                for k in ('Content-Type', 'Accept-Ranges', 'Content-Length', 'Content-Range'):
+                                    v = r.headers.get(k)
+                                    if v:
+                                        self.send_header(k, v)
+                                self.end_headers()
+                                while True:
+                                    b = r.read(65536)
+                                    if not b:
+                                        break
+                                    self.wfile.write(b)
+                        except Exception:
+                            self.send_error(502, '片源暂不可用')
+                        return
+                    vid, q, h264, ready = '', 720, '', False
+                if ready:
                     rng = self.headers.get('Range', '')
                     size = os.path.getsize(h264)
                     start, end = 0, size - 1
@@ -3390,32 +3421,11 @@ class Handler(BaseHTTPRequestHandler):
                             self.wfile.write(c)
                             rem -= len(c)
                     return
-                # 未缓存：起后台转码并返回 503，前端轮询 /api/drama/ready 后重试
-                drama_transcode.ensure(vid)
+                # 未缓存：起后台按端清晰度转码并返回 503，前端轮询 /api/drama/ready 后重试
+                if vid:
+                    drama_transcode.ensure(vid, q)
                 self.send_error(503, '转码中')
                 return
-                target = API + path
-                req = urllib.request.Request(target, headers={'Authorization': 'Bearer ' + TOKEN})
-                rng = self.headers.get('Range', '')
-                if rng:
-                    req.add_header('Range', rng)
-                try:
-                    with urllib.request.urlopen(req, timeout=60) as r:
-                        data = r.read()
-                        ctype = r.headers.get('Content-Type', 'video/mp4')
-                        status = getattr(r, 'status', 200)
-                    self.send_response(status)
-                    self.send_header('Content-Type', ctype)
-                    self.send_header('Accept-Ranges', 'bytes')
-                    self.send_header('Content-Length', str(len(data)))
-                    if rng:
-                        cr = getattr(r, 'headers', {}).get('Content-Range')
-                        if cr:
-                            self.send_header('Content-Range', cr)
-                    self.end_headers()
-                    self.wfile.write(data)
-                except Exception:
-                    self.send_error(404)
             elif path == '/api/drama/feed':
                 try:
                     doff = max(0, int(qs.get('offset', ['0'])[0]))
@@ -3672,7 +3682,7 @@ class Handler(BaseHTTPRequestHandler):
                     '首次生成需几十秒，之后缓存秒开。'], user, pc))
             elif path == '/about':
                 self.resp(simple_page('关于 - 枫阅', '关于枫阅', [
-                    '<b>枫阅 Fengyue</b> · v0.7.1 · 原生小说阅读器。',
+                    '<b>枫阅 Fengyue</b> · v0.7.2 · 原生小说阅读器。',
                     '网页版 + 原生 iOS App + 桌面端三端，兼容 iPhone 4s。',
                     '小说数据后端基于开源项目 fanqie-lite-api 搭建，前端与客户端为原生开发。',
                     '仅供个人学习阅读使用。'], user, pc))
@@ -3691,7 +3701,7 @@ class Handler(BaseHTTPRequestHandler):
             elif path == '/browsers':
                 self.resp(browsers_page(user, pc, base))
             elif path == '/manifest.plist':
-                ipa_url = qs.get('url', ['/ipa/Fengyue-v0.7.1.ipa'])[0]
+                ipa_url = qs.get('url', ['/ipa/Fengyue-v0.7.2.ipa'])[0]
                 if ipa_url.startswith('/'):
                     ipa_url = base + ipa_url
                 self.resp(manifest_plist(ipa_url), ctype='application/xml; charset=utf-8')
@@ -3758,11 +3768,11 @@ class Handler(BaseHTTPRequestHandler):
 
 def install_page(user='', pc=False, base=''):
     """IPA 安装页：类 88ipa 一键安装，iOS 通过 itms-services 协议下载安装。"""
-    ipa_url = '/ipa/Fengyue-v0.7.1.ipa'
+    ipa_url = '/ipa/Fengyue-v0.7.2.ipa'
     # iOS itms-services 要求 plist 与 IPA 均为绝对 URL
-    plist_url = base + '/manifest.plist?v=0.7.1&url=' + urllib.parse.quote(base + ipa_url, safe='')
+    plist_url = base + '/manifest.plist?v=0.7.2&url=' + urllib.parse.quote(base + ipa_url, safe='')
     install_link = f'itms-services://?action=download-manifest&url={urllib.parse.quote(plist_url, safe="")}'
-    direct_link = '/ipa/Fengyue-v0.7.1.ipa'
+    direct_link = '/ipa/Fengyue-v0.7.2.ipa'
     desktop_link = '/dl/FinkReader-1.0.4-x64.Setup.exe'
     desktop_block = (
         '<div style="margin-top:16px;padding:14px;background:#f4f1ee;border-radius:8px;">'
@@ -3772,7 +3782,7 @@ def install_page(user='', pc=False, base=''):
         '</div>')
     body = ('<div class="art">'
             '<h2>枫阅 iOS 安装</h2>'
-            '<div class="meta">枫阅 · v0.7.1 · armv7 · iOS 6.0+</div>'
+            '<div class="meta">枫阅 · v0.7.2 · armv7 · iOS 6.0+</div>'
             f'<a class="nav pc-btn red" href="{install_link}" style="display:block;width:220px;margin:16px auto;text-align:center;">一键安装 IPA（iPhone/iPad）</a>'
             f'<a class="nav pc-btn gray" href="{direct_link}" style="display:block;width:220px;margin:0 auto;text-align:center;">直接下载 IPA 文件</a>'
             '<div class="tip" style="margin-top:14px;">'
@@ -3823,7 +3833,7 @@ def install_qq_page(user='', pc=False, base=''):
     return page('安装 QQ 客户端 - 枫阅', body, tab='app', user=user, pc=pc)
 
 
-def manifest_plist(ipa_url, bundle_id='com.fengyue.reader', bundle_version='0.7.1', title='枫阅'):
+def manifest_plist(ipa_url, bundle_id='com.fengyue.reader', bundle_version='0.7.2', title='枫阅'):
     """itms-services manifest.plist，供 iOS 一键安装读取。"""
     return f'''<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -3871,7 +3881,7 @@ def install_remote_page(user='', pc=False, base=''):
             '2. 点「生成一键安装链接」，将出现 itms-services 安装地址。<br>'
             '3. 在 iPhone/iPad Safari 点击该地址，即可一键下载安装该 IPA。<br>'
             '<b>内置 IPA 地址：</b><br>'
-            f'<a class="nav pc-btn gray" href="https://v4.gh-proxy.org/https://github.com/youringer/fengyue/releases/download/v0.7.1/Fengyue.ipa" style="display:inline-block;margin:6px 6px 0 0;">枫阅 v0.7.1 IPA 直链</a>'
+            f'<a class="nav pc-btn gray" href="https://v4.gh-proxy.org/https://github.com/youringer/fengyue/releases/download/v0.7.2/Fengyue.ipa" style="display:inline-block;margin:6px 6px 0 0;">枫阅 v0.7.2 IPA 直链</a>'
             '</div>'
             '<script>'
             'function installRemote(){'

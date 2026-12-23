@@ -22,7 +22,16 @@ FFMPEG = os.environ.get('FFMPEG_EXE') or os.path.join(BASE, 'tmp', 'ffmpeg.exe')
 _API = None
 _TOKEN = ''
 _lock = threading.Lock()
-_jobs = {}  # vid -> state dict
+_jobs = {}  # (vid, q) -> state dict
+
+
+def norm_q(q):
+    """只支持 720 / 1080 两档。"""
+    try:
+        q = int(q)
+    except (TypeError, ValueError):
+        q = 720
+    return 1080 if q >= 1080 else 720
 
 
 def configure(api_fn, token):
@@ -35,25 +44,26 @@ def _vid_ok(vid):
     return bool(re.match(r'^[0-9]+$', vid or ''))
 
 
-def out_path(vid):
-    return os.path.join(CACHE, vid + '.h264.mp4')
+def out_path(vid, q=720):
+    return os.path.join(CACHE, '%s.h264.%d.mp4' % (vid, norm_q(q)))
 
 
-def src_path(vid):
-    return os.path.join(CACHE, vid + '.src.mp4')
+def src_path(vid, q=720):
+    return os.path.join(CACHE, '%s.%d.src.mp4' % (vid, norm_q(q)))
 
 
-def is_ready(vid):
+def is_ready(vid, q=720):
     if not _vid_ok(vid):
         return False
-    p = out_path(vid)
+    p = out_path(vid, q)
     return os.path.isfile(p) and os.path.getsize(p) > 10000
 
 
-def status(vid):
-    if is_ready(vid):
-        return {'state': 'ready', 'src': '/src/' + vid + '.mp4'}
-    st = _jobs.get(vid, {})
+def status(vid, q=720):
+    q = norm_q(q)
+    if is_ready(vid, q):
+        return {'state': 'ready', 'src': '/src/%s.h264.%d.mp4' % (vid, q)}
+    st = _jobs.get((vid, q), {})
     return {'state': st.get('state', 'idle'), 'msg': st.get('msg', '')}
 
 
@@ -89,41 +99,43 @@ def _download(vid, src):
     raise last_err or RuntimeError('片源不可用')
 
 
-def _convert(vid):
+def _convert(vid, q=720):
     """后台转码单个 vid（带进程锁，避免重复转码）。"""
+    q = norm_q(q)
+    key = (vid, q)
     with _lock:
-        if is_ready(vid):
-            _jobs[vid] = {'state': 'ready'}
+        if is_ready(vid, q):
+            _jobs[key] = {'state': 'ready'}
             return
-        if _jobs.get(vid, {}).get('state') in ('downloading', 'converting'):
+        if _jobs.get(key, {}).get('state') in ('downloading', 'converting'):
             return
-        _jobs[vid] = {'state': 'downloading', 'msg': '下载片源中'}
+        _jobs[key] = {'state': 'downloading', 'msg': '下载片源中'}
 
-    src, dst = src_path(vid), out_path(vid)
+    src, dst = src_path(vid, q), out_path(vid, q)
     tmp = dst + '.part'
     try:
-        # 1. 从官方 CDN 直链下载原始流（回退旧网关）
         _download(vid, src)
         if os.path.getsize(src) < 10000:
             raise RuntimeError('片源不可用')
-        _jobs[vid] = {'state': 'converting', 'msg': '转码中（首次约需十几秒）'}
-        # 2. HEVC -> H.264 baseline level3.0，兼容 iOS6 / iPhone 4s / 普通浏览器
+        _jobs[key] = {'state': 'converting', 'msg': '转码中（首次约需十几秒）'}
+        # HEVC -> H.264 baseline + AAC；720p 用 level 3.1（4s 兼容），1080p 用 level 4.0
+        level = '3.1' if q == 720 else '4.0'
         cmd = [FFMPEG, '-y', '-loglevel', 'error', '-i', src, '-f', 'mp4',
                '-map', '0:v:0', '-map', '0:a:0?',
-               '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '28',
-               '-profile:v', 'baseline', '-level', '3.0', '-pix_fmt', 'yuv420p',
-               '-vf', 'scale=min(540\\,iw):-2',
+               '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '26',
+               '-profile:v', 'baseline', '-level', level, '-pix_fmt', 'yuv420p',
+               '-vf', 'scale=min(%d\\,iw):-2' % q,
                '-c:a', 'aac', '-b:a', '96k', '-ar', '44100', '-ac', '2',
                '-movflags', '+faststart', tmp]
         subprocess.run(cmd, check=True, timeout=300)
         os.replace(tmp, dst)
-        _jobs[vid] = {'state': 'ready'}
+        _jobs[key] = {'state': 'ready'}
     except Exception as e:
         msg = str(e)[:200]
         if isinstance(e, urllib.error.HTTPError) and e.code == 404:
             msg = '片源不可用'
-        _jobs[vid] = {'state': 'error', 'msg': msg}
-        print('[drama_transcode] %s: %s' % (vid, msg), flush=True)
+        _jobs[key] = {'state': 'error', 'msg': msg}
+        print('[drama_transcode] %s/%d: %s' % (vid, q, msg), flush=True)
         try:
             if os.path.exists(tmp):
                 os.remove(tmp)
@@ -137,14 +149,15 @@ def _convert(vid):
             pass
 
 
-def ensure(vid):
-    """确保 vid 有 H.264 缓存；不存在则起后台线程转码，立即返回状态。"""
+def ensure(vid, q=720):
+    """确保 vid 有指定清晰度的 H.264 缓存；不存在则起后台线程转码，立即返回状态。"""
+    q = norm_q(q)
     if not _vid_ok(vid):
         return {'state': 'error', 'msg': '无效视频ID'}
-    if is_ready(vid):
-        return {'state': 'ready', 'src': '/src/' + vid + '.mp4'}
+    if is_ready(vid, q):
+        return {'state': 'ready', 'src': '/src/%s.h264.%d.mp4' % (vid, q)}
     if not os.path.isfile(FFMPEG):
         return {'state': 'error', 'msg': '转码器未就绪'}
-    t = threading.Thread(target=_convert, args=(vid,), daemon=True)
+    t = threading.Thread(target=_convert, args=(vid, q), daemon=True)
     t.start()
     return {'state': 'converting', 'msg': '首次播放需转码，请稍候…'}
