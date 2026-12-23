@@ -67,7 +67,7 @@ jobs:
             -isysroot "$SDK" -F"$SDK/System/Library/Frameworks" -fuse-ld="$LD" \
             -framework UIKit -framework Foundation -framework CoreGraphics \
             -framework QuartzCore -framework CoreFoundation -framework ImageIO \
-            -framework MediaPlayer -framework AVFoundation \
+            -framework MediaPlayer -framework AVFoundation -framework CoreMedia \
             -lobjc -lc++ *.o -o Fengyue
           file Fengyue
           echo "FY_BUILD=$OUT" >> "$GITHUB_ENV"
