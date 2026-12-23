@@ -57,6 +57,38 @@ def status(vid):
     return {'state': st.get('state', 'idle'), 'msg': st.get('msg', '')}
 
 
+def _download(vid, src):
+    """先触发官方网关下载+写 key，再拉 /src/{vid}.mp4 的 CENC 解密流。
+
+    注意：mode=stream 的 CDN 直链是 CENC 加密的，ffmpeg 无法直接解码；
+    只有网关 /src/{vid}.mp4 会按 Range 用 sidecar key 解密后返回可播放字节。
+    """
+    url = 'http://127.0.0.1:18921/src/' + vid + '.mp4'
+    last_err = None
+    for attempt in range(3):
+        # 触发网关 download_and_save（非 stream 模式），首次会写缓存与 .key
+        try:
+            if _API:
+                _API('/api/v1/videos/' + vid)
+        except Exception as e:
+            print('[drama_transcode] resolve %s: %s' % (vid, e), flush=True)
+        try:
+            req = urllib.request.Request(url, headers={'Authorization': 'Bearer ' + _TOKEN})
+            with urllib.request.urlopen(req, timeout=120) as r, open(src, 'wb') as f:
+                while True:
+                    b = r.read(65536)
+                    if not b:
+                        break
+                    f.write(b)
+            if os.path.getsize(src) >= 10000:
+                return
+            last_err = RuntimeError('片源不可用')
+        except Exception as e:
+            last_err = e
+        time.sleep(1.5)
+    raise last_err or RuntimeError('片源不可用')
+
+
 def _convert(vid):
     """后台转码单个 vid（带进程锁，避免重复转码）。"""
     with _lock:
@@ -70,15 +102,8 @@ def _convert(vid):
     src, dst = src_path(vid), out_path(vid)
     tmp = dst + '.part'
     try:
-        # 1. 从官方网关下载原始 HEVC 流
-        url = 'http://127.0.0.1:18921/src/' + vid + '.mp4'
-        req = urllib.request.Request(url, headers={'Authorization': 'Bearer ' + _TOKEN})
-        with urllib.request.urlopen(req, timeout=120) as r, open(src, 'wb') as f:
-            while True:
-                b = r.read(65536)
-                if not b:
-                    break
-                f.write(b)
+        # 1. 从官方 CDN 直链下载原始流（回退旧网关）
+        _download(vid, src)
         if os.path.getsize(src) < 10000:
             raise RuntimeError('片源不可用')
         _jobs[vid] = {'state': 'converting', 'msg': '转码中（首次约需十几秒）'}
