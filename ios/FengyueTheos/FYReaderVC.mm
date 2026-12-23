@@ -119,7 +119,7 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
                 }
             }
         }
-        _fontSize = MAX(24, [FYTheme fontSize]);  // 4s 屏幕小，字号保底放大
+        _fontSize = MAX(12, MIN(34, [FYTheme fontSize]));
         _joinedNext = -1;
         // 续读：本地进度优先，登录后与云端进度比较取较新的章节
         NSString *last = [FYOfflineStore lastChapterOfBook:bid];
@@ -146,7 +146,25 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
     if ([[[UIDevice currentDevice] systemVersion] floatValue] >= 7.0) { top = 20; }
 
     CGFloat vw = self.view.bounds.size.width;
-    _text = [[UITextView alloc] initWithFrame:CGRectMake(12, top + 34, vw - 24, self.view.bounds.size.height - top - 34 - bottom - 12)];
+    UIColor *hcol = _night ? [UIColor lightGrayColor] : [FYTheme inkSub];
+    UIButton *rback = [UIButton buttonWithType:UIButtonTypeCustom];
+    rback.frame = CGRectMake(0, top, 62, 34);
+    rback.backgroundColor = [UIColor clearColor];
+    [rback setTitle:@"‹ 返回" forState:UIControlStateNormal];
+    [rback.titleLabel setFont:[UIFont systemFontOfSize:14]];
+    [rback setTitleColor:[FYTheme accent] forState:UIControlStateNormal];
+    [rback addTarget:self action:@selector(back) forControlEvents:UIControlEventTouchUpInside];
+    [self.view addSubview:rback];
+    UIButton *rtoc = [UIButton buttonWithType:UIButtonTypeCustom];
+    rtoc.frame = CGRectMake(vw - 62, top, 62, 34);
+    rtoc.backgroundColor = [UIColor clearColor];
+    [rtoc setTitle:@"目录" forState:UIControlStateNormal];
+    [rtoc.titleLabel setFont:[UIFont systemFontOfSize:14]];
+    [rtoc setTitleColor:[FYTheme accent] forState:UIControlStateNormal];
+    [rtoc addTarget:self action:@selector(openTOC) forControlEvents:UIControlEventTouchUpInside];
+    [self.view addSubview:rtoc];
+
+    _text = [[UITextView alloc] initWithFrame:CGRectMake(12, top + 46, vw - 24, self.view.bounds.size.height - top - 46 - bottom - 12)];
     _text.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     _text.delegate = self;
     _text.backgroundColor = [UIColor clearColor];
@@ -154,15 +172,17 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
     _text.font = [UIFont systemFontOfSize:_fontSize];
     [self.view addSubview:_text];
 
-    UILabel *titleL = [[[UILabel alloc] initWithFrame:CGRectMake(12, top + 8, 220, 22)] autorelease];
+    UILabel *titleL = [[[UILabel alloc] initWithFrame:CGRectMake(66, top + 6, vw - 132, 22)] autorelease];
     titleL.text = [[_chapters objectAtIndex:_idx] objectForKey:@"title"] ?: @"正文";
     titleL.font = [UIFont boldSystemFontOfSize:14];
+    titleL.textAlignment = NSTextAlignmentCenter;
+    titleL.lineBreakMode = NSLineBreakByTruncatingTail;
     titleL.backgroundColor = [UIColor clearColor];
-    titleL.textColor = _night ? [UIColor lightGrayColor] : [UIColor darkGrayColor];
+    titleL.textColor = hcol;
     titleL.tag = 10;
     [self.view addSubview:titleL];
 
-    _pageInfo = [[[UILabel alloc] initWithFrame:CGRectMake(vw - 92, top + 8, 80, 22)] autorelease];
+    _pageInfo = [[[UILabel alloc] initWithFrame:CGRectMake(vw - 92, top + 28, 80, 16)] autorelease];
     _pageInfo.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin;
     _pageInfo.font = [UIFont systemFontOfSize:12];
     _pageInfo.textAlignment = NSTextAlignmentRight;
@@ -617,9 +637,9 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
 
 - (void)showSettings
 {
-    UIActionSheet *s = [[[UIActionSheet alloc] initWithTitle:@"阅读设置"
+    UIActionSheet *s = [[[UIActionSheet alloc] initWithTitle:[NSString stringWithFormat:@"阅读设置 · 字号 %ld / 行距 %.1f", (long)_fontSize, _lineSpacing]
                             delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
-                            otherButtonTitles:@"字号 -", @"字号 +", @"行距切换", @"对齐方式切换", @"背景主题(4种)", @"翻页模式切换", @"段评", nil] autorelease];
+                            otherButtonTitles:@"字号 -", @"字号 +", @"恢复默认字号", @"行距切换", @"对齐方式切换", @"背景主题(4种)", @"翻页模式切换", @"段评", nil] autorelease];
     s.tag = 1;
     [s showInView:self.view];
 }
@@ -688,20 +708,21 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
     }
     if (s.tag == 1) {
         NSUserDefaults *d = [NSUserDefaults standardUserDefaults];
-        if (b == 0) { [FYTheme setFontSize:[FYTheme fontSize] - 2]; }
-        else if (b == 1) { [FYTheme setFontSize:[FYTheme fontSize] + 2]; }
-        else if (b == 2) { [FYTheme setLineSpacing:[FYTheme lineSpacing] > 1.8 ? 1.4 : ([FYTheme lineSpacing] < 1.6 ? 1.9 : 1.7)]; }
-        else if (b == 3) { [FYTheme setTextAlignment:[FYTheme textAlignment] == 0 ? 1 : 0]; }
-        else if (b == 4) {
+        if (b == 0) { [FYTheme setFontSize:[FYTheme fontSize] - 1]; }
+        else if (b == 1) { [FYTheme setFontSize:[FYTheme fontSize] + 1]; }
+        else if (b == 2) { [[NSUserDefaults standardUserDefaults] removeObjectForKey:@"fy_font_v1"]; }
+        else if (b == 3) { [FYTheme setLineSpacing:[FYTheme lineSpacing] > 1.8 ? 1.4 : ([FYTheme lineSpacing] < 1.6 ? 1.9 : 1.7)]; }
+        else if (b == 4) { [FYTheme setTextAlignment:[FYTheme textAlignment] == 0 ? 1 : 0]; }
+        else if (b == 5) {
             if ([FYTheme powerSaveEnabled]) return;  // 省电模式禁用主题切换
             // 循环 4 主题：纸白→夜间→sepia护眼→绿色→纸白
             [FYTheme setReadTheme:([FYTheme readTheme] + 1) % 4];
         }
-        else if (b == 5) { [self togglePageMode]; }
-        else if (b == 6) { [self openParaComment]; }
+        else if (b == 6) { [self togglePageMode]; }
+        else if (b == 7) { [self openParaComment]; }
         else return;
         [[NSUserDefaults standardUserDefaults] synchronize];
-        _fontSize = MAX(24, [FYTheme fontSize]);
+        _fontSize = MAX(12, MIN(34, [FYTheme fontSize]));
         _lineSpacing = [FYTheme lineSpacing];
         _night = [FYTheme nightMode];
         self.view.backgroundColor = [self pageBackground];
