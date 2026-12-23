@@ -237,7 +237,7 @@ a{color:inherit;text-decoration:none;-webkit-tap-highlight-color:transparent;}
 /* 页头 */
 header{background:#FFFFFF;color:#262522;padding:8px 10px 7px;
  box-shadow:0 2px 8px rgba(90,58,38,.10);display:-webkit-box;-webkit-box-align:center;position:relative;z-index:30;}
-header a{color:#262522!important;text-decoration:none;}
+header a{color:#292724;text-decoration:none;}
 .logo{display:-webkit-box;-webkit-box-align:center;gap:8px;text-decoration:none;color:#262522;flex:0 0 auto;}
 .logo-mark{width:34px;height:34px;border-radius:9px;background:#FA6725;display:-webkit-box;-webkit-box-align:center;-webkit-box-pack:center;flex:0 0 34px;box-shadow:0 2px 5px rgba(120,20,10,.18);position:relative;}
 .logo-mark .lmi{display:block;width:18px;height:15px;position:relative;border-left:3px solid #FFFFFF;border-right:3px solid #FFFFFF;}
@@ -326,6 +326,8 @@ form.search input[type=submit]:active{opacity:.85;}
 .feed:active{background:#FAF8F4;}
 /* 书架 / 书城 列表卡片 */
 ul.list{list-style:none;margin:0;padding:0;}
+ul{list-style:none;margin:0;padding:0;}
+.doc-list{list-style:disc!important;padding-left:22px!important;}
 ul.list li{margin:0 0 10px 0;}
 ul.list li a{display:block;background:#FFFFFF;border:1px solid #E7E2D8;
  border-radius:12px;padding:12px 13px;text-decoration:none;color:#262522;
@@ -387,6 +389,9 @@ ul.list li a.bookrow .ttl,ul.list li a.bookrow .meta{display:block;}
 .bkmenu a{display:block;padding:13px 16px;font-size:15px;color:#3A332A;border-bottom:1px solid #F0EDE7;text-decoration:none;text-align:center;}
 .bkmenu a:active{background:#FAF2EC;}
 /* 通用按钮 */
+.field{display:block;width:100%;box-sizing:border-box;padding:12px 14px;margin:0 0 10px;
+ border:1px solid #E5E2DC;border-radius:10px;background:#FFFFFF;color:#292724;font-size:15px;outline:none;-webkit-appearance:none;}
+.field:focus{border-color:#FA6725;}
 .nav{display:block;background:#FA6725;color:#fff;text-align:center;padding:11px;
  border-radius:10px;text-decoration:none;margin-top:10px;font-size:15px;font-weight:bold;}
 .nav:active{opacity:.85;}
@@ -396,7 +401,8 @@ ul.list li a.bookrow .ttl,ul.list li a.bookrow .meta{display:block;}
 .nav.sel:active{opacity:.85;}
 /* 三按钮并排（iOS6 用 float/table，不用 flex gap） */
 .btn-row{display:table;width:100%;table-layout:fixed;margin-top:12px;}
-.btn-row .nav{display:table-cell;width:33.33%;padding:11px 2px;margin:0;font-size:13px;
+.btn-row .nav{display:table-cell;width:33.33%;padding:11px 2px;margin:0;font-size:12px;
+ white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
  border-radius:8px;border:2px solid #fff;-webkit-box-sizing:border-box;}
 .btn-row .nav:first-child{border-radius:8px 0 0 8px;}
 .btn-row .nav:last-child{border-radius:0 8px 8px 0;}
@@ -768,8 +774,15 @@ function loadShelfMeta(a){var meta=getMeta();var ids=[];for(var i=0;i<a.length;i
       for(var k in mm){if(mm.hasOwnProperty(k))m[k]=mm[k];}
       saveMeta(m);renderShelf(getFavs());}catch(e){}};x.send();}
 // ===== 书架云端同步 =====
-function syncShelf(){var u=document.getElementById('__fy_user');if(!u||!u.value)return;var a=getFavs();var xhr=new XMLHttpRequest();xhr.open('POST','/api/shelf',true);xhr.setRequestHeader('Content-Type','application/x-www-form-urlencoded');xhr.send('user='+encodeURIComponent(u.value)+'&items='+encodeURIComponent(JSON.stringify(a)));}
-function fetchShelf(){var u=document.getElementById('__fy_user');if(!u||!u.value)return;var xhr=new XMLHttpRequest();xhr.onreadystatechange=function(){if(xhr.readyState!==4)return;if(xhr.status===200){try{var j=JSON.parse(xhr.responseText);var items=j.items||[];var local=getFavs();var ids={};for(var i=0;i<local.length;i++)ids[local[i].id]=true;var merged=false;for(var i=0;i<items.length;i++){if(!ids[items[i].id]){local.push(items[i]);ids[items[i].id]=true;merged=true;}}if(merged){saveFavsSilent(local);}var box=document.getElementById('shelf');if(box)loadShelf();}catch(e){}}};xhr.open('GET','/api/shelf?user='+encodeURIComponent(u.value),true);xhr.send();}
+function syncShelf(){var u=document.getElementById('__fy_user');if(!u||!u.value)return;var a=getFavs(),p={};try{p=JSON.parse(localStorage.getItem('fy_prog')||'{}');}catch(e){}
+var arr=[];for(var k in p){if(!p.hasOwnProperty(k))continue;var v=p[k];if(v&&v.iid)arr.push({bid:k,iid:v.iid,para:v.para||0,title:v.t||'',ts:Math.floor((v.at||Date.now())/1000)});}
+var xhr=new XMLHttpRequest();xhr.open('POST','/api/sync',true);xhr.setRequestHeader('Content-Type','application/x-www-form-urlencoded');
+xhr.send('user='+encodeURIComponent(u.value)+'&shelf='+encodeURIComponent(JSON.stringify(a))+'&progress='+encodeURIComponent(JSON.stringify(arr)));}
+function fetchShelf(){var u=document.getElementById('__fy_user');if(!u||!u.value)return;var xhr=new XMLHttpRequest();xhr.onreadystatechange=function(){if(xhr.readyState!==4)return;if(xhr.status===200){try{var j=JSON.parse(xhr.responseText);var items=j.shelf||j.items||[];var local=getFavs();var ids={};for(var i=0;i<local.length;i++)ids[local[i].id]=true;var merged=false;for(var i=0;i<items.length;i++){if(!ids[items[i].id]){local.push(items[i]);ids[items[i].id]=true;merged=true;}}if(merged){saveFavsSilent(local);}
+var remote=j.progress||{},cur={};try{cur=JSON.parse(localStorage.getItem('fy_prog')||'{}');}catch(e){}
+var pm=false;for(var bid in remote){if(!remote.hasOwnProperty(bid))continue;var r=remote[bid],c=cur[bid];if(!c||(r.ts||0)>(c.at||0)/1000){cur[bid]={iid:r.iid,t:r.title||'',para:r.para||0,at:(r.ts||0)*1000};pm=true;}}
+if(pm)localStorage.setItem('fy_prog',JSON.stringify(cur));
+var box=document.getElementById('shelf');if(box)loadShelf();}catch(e){}}};xhr.open('GET','/api/sync?user='+encodeURIComponent(u.value),true);xhr.send();}
 // 静态保存：只写 localStorage，不再调用 syncShelf（避免与 fetchShelf 互相触发造成重复上传）
 function saveFavsSilent(a){try{localStorage.setItem('fy_favs',JSON.stringify(a));}catch(e){}}
 // 带同步的保存：写 localStorage 并上传云端
@@ -977,11 +990,11 @@ function sendParaC(){var i=document.getElementById('pcInput');if(!i||!i.value)re
 PC_CSS = '''
 *{box-sizing:border-box;}
 a{color:inherit;text-decoration:none;}
-body{background:#F5F4F0;font-family:-webkit-system-font,"Helvetica Neue",Helvetica,Arial,sans-serif;color:#262522;font-size:15px;line-height:1.5;}
+body{background:#FAF9F6;font-family:-webkit-system-font,"Helvetica Neue",Helvetica,Arial,sans-serif;color:#292724;font-size:15px;line-height:1.5;}
 .wrap{max-width:1200px;margin:0 auto;padding:0;}
-header{position:sticky;top:0;z-index:20;background:#FFFFFF;box-shadow:0 2px 10px rgba(90,58,38,.10);
- display:flex;align-items:center;gap:18px;padding:10px 24px;flex-wrap:nowrap;color:#262522;}
-header a{color:#262522!important;text-decoration:none;}
+header{position:sticky;top:0;z-index:20;background:#FFFFFF;border-bottom:1px solid #E5E2DC;
+ display:flex;align-items:center;gap:14px;padding:10px 24px;flex-wrap:wrap;color:#292724;}
+header a{color:#292724;text-decoration:none;}
 .hdr-back{display:none;flex:0 0 auto;color:#8A7E72;font-size:13px;padding:8px 10px 8px 8px;
  margin-right:6px;white-space:nowrap;border-radius:14px;background:rgba(244,243,239,.55);
  border:1px solid rgba(244,243,239,.5);}
@@ -995,16 +1008,16 @@ header a{color:#262522!important;text-decoration:none;}
 .logo-name{font-size:19px;font-weight:bold;letter-spacing:2px;white-space:nowrap;}
 .logo-sub{display:none;}
 header .sub{font-size:11px;text-align:center;color:#8A7E72;}
-.pc-nav{display:flex;overflow-x:auto;gap:4px;flex:1 1 auto;min-width:0;scrollbar-width:none;-ms-overflow-style:none;}
+.pc-nav{display:flex;flex-wrap:wrap;gap:4px;order:3;flex:1 0 100%;min-width:0;}
 .pc-nav::-webkit-scrollbar{display:none;}
-.pc-nav a{padding:8px 13px;color:rgba(255,255,255,.95);text-decoration:none;font-size:14px;white-space:nowrap;
- flex:0 0 auto;border-radius:16px;opacity:.9;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);}
-.pc-nav a:hover{background:rgba(255,255,255,.25);opacity:1;}
-.pc-nav a.on{background:#FA6725;opacity:1;font-weight:bold;border-color:#FA6725;}
-.pc-hsearch{display:flex;flex:0 0 300px;}
+.pc-nav a{padding:7px 16px;color:#5A544D;text-decoration:none;font-size:14px;white-space:nowrap;
+ flex:0 0 auto;border-radius:16px;background:transparent;border:1px solid transparent;}
+.pc-nav a:hover{background:#FAF9F6;color:#FA6725;}
+.pc-nav a.on{background:#FA6725;color:#fff;font-weight:bold;border-color:#FA6725;}
+.pc-hsearch{display:flex;flex:0 1 320px;margin-left:auto;}
 .pc-hsearch input[type=text]{flex:1;min-width:0;padding:8px 12px;border:0;border-radius:20px 0 0 20px;font-size:14px;outline:none;-webkit-appearance:none;background:#fff;}
 .pc-hsearch input[type=submit]{width:auto;padding:8px 14px;border:0;border-radius:0 20px 20px 0;background:#FA6725;color:#fff;font-size:14px;font-weight:bold;cursor:pointer;-webkit-appearance:none;}
-.pc-more{position:relative;flex:0 0 auto;color:#fff;cursor:pointer;padding:8px 12px;border-radius:16px;font-size:14px;white-space:nowrap;}
+.pc-more{position:relative;flex:0 0 auto;color:#5A544D;cursor:pointer;padding:8px 12px;border-radius:16px;font-size:14px;white-space:nowrap;border:1px solid #E5E2DC;background:#FAF9F6;}
 .pc-more:hover{background:rgba(255,255,255,.16);}
 .pc-more-drop{display:none;position:absolute;top:100%;right:0;background:#FFFFFF;border:1px solid #EDE9E2;
  border-radius:12px;min-width:180px;box-shadow:0 4px 12px rgba(90,58,38,.10);z-index:30;}
@@ -1022,6 +1035,10 @@ form.search input[type=submit]{width:110px;padding:12px 0;border:0;border-radius
 .loadmore a.nav,.loadmore a.pc-btn{display:inline-block;background:#FA6725;color:#fff;text-decoration:none;
  padding:10px 26px;border-radius:20px;font-size:14px;font-weight:bold;}
 .loadmore a.nav:hover{opacity:.9;}
+.pc-form{max-width:420px;margin:24px auto;background:#FFFFFF;border:1px solid #E5E2DC;border-radius:14px;padding:24px;}
+.pc-form .field{display:block;width:100%;box-sizing:border-box;padding:12px 14px;margin:0 0 12px;border:1px solid #E5E2DC;border-radius:10px;background:#FAF9F6;color:#292724;font-size:15px;outline:none;-webkit-appearance:none;}
+.pc-form .field:focus{border-color:#FA6725;background:#FFFFFF;}
+.pc-form input[type=submit]{display:block;width:100%;padding:13px;border:0;border-radius:10px;background:#FA6725;color:#fff;font-size:16px;font-weight:bold;cursor:pointer;-webkit-appearance:none;}
 .pc-backbar a{display:inline-block;color:#8A6A52;font-size:13px;text-decoration:none;padding:6px 12px;background:#fff;border:1px solid #EDE9E2;border-radius:16px;}
 .pc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px;margin-top:26px;}
 .pc-card{background:#FFFFFF;border:1px solid #EDE9E2;border-radius:12px;padding:14px;text-decoration:none;color:#262522;box-shadow:0 1px 4px rgba(120,90,60,.05);transition:all .2s;overflow:hidden;}
@@ -1135,7 +1152,11 @@ body.night form.search input[type=text]{background:#2b2723!important;border-colo
 body.night .pc-hsearch input[type=text]{background:#2b2723!important;color:#fff!important;}
 body.night .pc-btn{background:#FA6725!important;}
 body.night .pc-btn.gray{background:#443a34!important;color:#d9cfc4!important;}
-body.night .pc-backbar a{background:#2b2723!important;border-color:#3d362e!important;color:#d9cfc4!important;}
+body.night .pc-form{max-width:420px;margin:24px auto;background:#FFFFFF;border:1px solid #E5E2DC;border-radius:14px;padding:24px;}
+.pc-form .field{display:block;width:100%;box-sizing:border-box;padding:12px 14px;margin:0 0 12px;border:1px solid #E5E2DC;border-radius:10px;background:#FAF9F6;color:#292724;font-size:15px;outline:none;-webkit-appearance:none;}
+.pc-form .field:focus{border-color:#FA6725;background:#FFFFFF;}
+.pc-form input[type=submit]{display:block;width:100%;padding:13px;border:0;border-radius:10px;background:#FA6725;color:#fff;font-size:16px;font-weight:bold;cursor:pointer;-webkit-appearance:none;}
+.pc-backbar a{background:#2b2723!important;border-color:#3d362e!important;color:#d9cfc4!important;}
 body.night .pc-more-drop{background:#2b2723!important;border-color:#3d362e!important;}
 body.night .pc-more-drop a{color:#d9cfc4!important;background:#2b2723!important;}
 body.night .pc-more-drop a:hover{background:#3d362e!important;color:#FA6725!important;}
@@ -1151,7 +1172,11 @@ body.powersave form.search input[type=text]{background:#111!important;border-col
 body.powersave .pc-hsearch input[type=text]{background:#111!important;color:#fff!important;}
 body.powersave .pc-btn{background:#333!important;color:#fff!important;}
 body.powersave .pc-btn.gray{background:#444!important;color:#aaa!important;}
-body.powersave .pc-backbar a{background:#111!important;border-color:#333!important;color:#aaa!important;}
+body.powersave .pc-form{max-width:420px;margin:24px auto;background:#FFFFFF;border:1px solid #E5E2DC;border-radius:14px;padding:24px;}
+.pc-form .field{display:block;width:100%;box-sizing:border-box;padding:12px 14px;margin:0 0 12px;border:1px solid #E5E2DC;border-radius:10px;background:#FAF9F6;color:#292724;font-size:15px;outline:none;-webkit-appearance:none;}
+.pc-form .field:focus{border-color:#FA6725;background:#FFFFFF;}
+.pc-form input[type=submit]{display:block;width:100%;padding:13px;border:0;border-radius:10px;background:#FA6725;color:#fff;font-size:16px;font-weight:bold;cursor:pointer;-webkit-appearance:none;}
+.pc-backbar a{background:#111!important;border-color:#333!important;color:#aaa!important;}
 body.powersave .pc-more-drop{background:#111!important;border-color:#333!important;}
 body.powersave .pc-more-drop a{color:#ccc!important;background:#111!important;}
 body.powersave .pc-more-drop a:hover{background:#222!important;color:#fff!important;}
@@ -1645,9 +1670,6 @@ def home(user='', pc=False):
             more = (f'<div class="loadmore" style="margin:26px 0;">'
                     f'<a href="/search?q=%E5%B0%8F%E8%AF%B4&offset={fd["next_offset"]}">点击加载更多</a></div>')
         body = (f'<h2 class="pc-head">枫阅 · 发现好书</h2>'
-                f'<form class="search" action="/search" method="get">'
-                f'<input type="text" name="q" placeholder="搜索书名 / 作者">'
-                f'<input type="submit" value="搜索"></form>'
                 f'<div class="pc-grid">{pc_cards}</div>{more}')
         return pc_page('枫阅', body, 'search', user)
 
@@ -1656,7 +1678,7 @@ def home(user='', pc=False):
                     f'{" class=\"on\"" if i == 0 else ""}'
                     f' onclick="switchChannel(\'{html.escape(c)}\',this)">{html.escape(c)}</a>'
                     for i, c in enumerate(channels))
-    chips += '<a href="/comic" class="chip-cm">漫画 ›</a>'
+    chips += '<a href="/comic" class="chip-cm">漫画 ›</a><a href="/rank" class="chip-cm">排行 ›</a>'
     # 首屏服务端渲染第一批（channel=推荐, offset=0），后续 JS 续载
     first = feed_data('推荐', 0)
     cards = ''.join(feed_card_html(b) for b in first['books'])
@@ -1972,12 +1994,15 @@ def do_search(q, offset=0, user='', pc=False, more=False):
     more_btn = ('<div class="loadmore" id="searchMore">'
                 f'<a id="searchMoreBtn" href="javascript:;" onclick="loadMoreSearch(\'{q}\',{offset+10},\'searchList\')">'
                 '<span class="spin"></span>点击加载更多</a></div>') if has_more else ''
+    if pc:
+        rows_html = ''.join(rows) if rows else '<div class="empty">没有找到相关小说</div>'
+        if more:
+            return rows_html + more_btn
+        body = f'<h2 class="pc-head">搜索「{html.escape(q)}」</h2><div class="pc-grid" id="searchList">{rows_html}</div>{more_btn}'
+        return pc_page('搜索 - 枫阅', body, 'search', user)
     rows_html = f'<ul id="searchList" class="list">{"".join(rows)}</ul>' if rows else '<div class="empty">没有找到相关小说</div>'
     if more:
         return rows_html + more_btn
-    if pc:
-        body = f'<h2 class="pc-head">搜索「{html.escape(q)}」</h2><div class="pc-grid">{rows_html}</div>{more_btn}'
-        return pc_page('搜索 - 枫阅', body, 'search', user)
     search = (f'<form class="search" action="/search" method="get">'
               f'<input type="text" name="q" value="{html.escape(q)}"><input type="submit" value="搜索"></form>')
     body = search + rows_html + more_btn
@@ -2615,7 +2640,7 @@ def settings_page(user='', pc=False):
              '</div></div>'
              '<div class="set-group"><div class="set-title">关于</div>'
              '<div class="readset"><div class="row"><span>版本</span><div class="btns">'
-             '<a class="sel">枫阅 v0.6.9</a></div></div></div></div>'
+             '<a class="sel">枫阅 v0.7.0</a></div></div></div></div>'
              '<script>'
              'function togglePowerSave(){var b=document.getElementById("psbtn");'
              'var on=b.textContent==="开启";b.textContent=on?"关闭":"开启";'
@@ -3158,7 +3183,7 @@ class Handler(BaseHTTPRequestHandler):
                         self.resp(json.dumps({'code': -2, 'msg': '语音生成失败'}), ctype='application/json; charset=utf-8')
             elif path == '/api/update':
                 # 原生 App / 网页 追更更新检测：客户端传 ?current= 版本号，低于最新则提示升级
-                LATEST = '0.6.9'
+                LATEST = '0.7.0'
                 cur = qs.get('current', [''])[0].strip() or LATEST
                 def _vt(s):
                     try:
@@ -3571,7 +3596,7 @@ class Handler(BaseHTTPRequestHandler):
                     '首次生成需几十秒，之后缓存秒开。'], user, pc))
             elif path == '/about':
                 self.resp(simple_page('关于 - 枫阅', '关于枫阅', [
-                    '<b>枫阅 Fengyue</b> · v0.6.9 · 原生小说阅读器。',
+                    '<b>枫阅 Fengyue</b> · v0.7.0 · 原生小说阅读器。',
                     '网页版 + 原生 iOS App + 桌面端三端，兼容 iPhone 4s。',
                     '小说数据后端基于开源项目 fanqie-lite-api 搭建，前端与客户端为原生开发。',
                     '仅供个人学习阅读使用。'], user, pc))
@@ -3590,7 +3615,7 @@ class Handler(BaseHTTPRequestHandler):
             elif path == '/browsers':
                 self.resp(browsers_page(user, pc, base))
             elif path == '/manifest.plist':
-                ipa_url = qs.get('url', ['/ipa/Fengyue-v0.6.9.ipa'])[0]
+                ipa_url = qs.get('url', ['/ipa/Fengyue-v0.7.0.ipa'])[0]
                 if ipa_url.startswith('/'):
                     ipa_url = base + ipa_url
                 self.resp(manifest_plist(ipa_url), ctype='application/xml; charset=utf-8')
@@ -3657,11 +3682,11 @@ class Handler(BaseHTTPRequestHandler):
 
 def install_page(user='', pc=False, base=''):
     """IPA 安装页：类 88ipa 一键安装，iOS 通过 itms-services 协议下载安装。"""
-    ipa_url = '/ipa/Fengyue-v0.6.9.ipa'
+    ipa_url = '/ipa/Fengyue-v0.7.0.ipa'
     # iOS itms-services 要求 plist 与 IPA 均为绝对 URL
-    plist_url = base + '/manifest.plist?v=0.6.9&url=' + urllib.parse.quote(base + ipa_url, safe='')
+    plist_url = base + '/manifest.plist?v=0.7.0&url=' + urllib.parse.quote(base + ipa_url, safe='')
     install_link = f'itms-services://?action=download-manifest&url={urllib.parse.quote(plist_url, safe="")}'
-    direct_link = '/ipa/Fengyue-v0.6.9.ipa'
+    direct_link = '/ipa/Fengyue-v0.7.0.ipa'
     desktop_link = '/dl/FinkReader-1.0.4-x64.Setup.exe'
     desktop_block = (
         '<div style="margin-top:16px;padding:14px;background:#f4f1ee;border-radius:8px;">'
@@ -3671,7 +3696,7 @@ def install_page(user='', pc=False, base=''):
         '</div>')
     body = ('<div class="art">'
             '<h2>枫阅 iOS 安装</h2>'
-            '<div class="meta">枫阅 · v0.6.9 · armv7 · iOS 6.0+</div>'
+            '<div class="meta">枫阅 · v0.7.0 · armv7 · iOS 6.0+</div>'
             f'<a class="nav pc-btn red" href="{install_link}" style="display:block;width:220px;margin:16px auto;text-align:center;">一键安装 IPA（iPhone/iPad）</a>'
             f'<a class="nav pc-btn gray" href="{direct_link}" style="display:block;width:220px;margin:0 auto;text-align:center;">直接下载 IPA 文件</a>'
             '<div class="tip" style="margin-top:14px;">'
@@ -3722,7 +3747,7 @@ def install_qq_page(user='', pc=False, base=''):
     return page('安装 QQ 客户端 - 枫阅', body, tab='app', user=user, pc=pc)
 
 
-def manifest_plist(ipa_url, bundle_id='com.fengyue.reader', bundle_version='0.6.9', title='枫阅'):
+def manifest_plist(ipa_url, bundle_id='com.fengyue.reader', bundle_version='0.7.0', title='枫阅'):
     """itms-services manifest.plist，供 iOS 一键安装读取。"""
     return f'''<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -3770,7 +3795,7 @@ def install_remote_page(user='', pc=False, base=''):
             '2. 点「生成一键安装链接」，将出现 itms-services 安装地址。<br>'
             '3. 在 iPhone/iPad Safari 点击该地址，即可一键下载安装该 IPA。<br>'
             '<b>内置 IPA 地址：</b><br>'
-            f'<a class="nav pc-btn gray" href="https://v4.gh-proxy.org/https://github.com/youringer/fengyue/releases/download/v0.6.9/Fengyue.ipa" style="display:inline-block;margin:6px 6px 0 0;">枫阅 v0.6.9 IPA 直链</a>'
+            f'<a class="nav pc-btn gray" href="https://v4.gh-proxy.org/https://github.com/youringer/fengyue/releases/download/v0.7.0/Fengyue.ipa" style="display:inline-block;margin:6px 6px 0 0;">枫阅 v0.7.0 IPA 直链</a>'
             '</div>'
             '<script>'
             'function installRemote(){'
