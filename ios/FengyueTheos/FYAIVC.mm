@@ -8,7 +8,7 @@
 static NSString *FYBase64Encode(NSData *data)
 {
     static const char *tbl = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    const unsigned char *bytes = [data bytes];
+    const unsigned char *bytes = (const unsigned char *)[data bytes];
     NSUInteger len = [data length];
     NSMutableString *out = [NSMutableString stringWithCapacity:((len + 2) / 3) * 4];
     for (NSUInteger i = 0; i < len; i += 3) {
