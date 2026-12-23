@@ -1271,7 +1271,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
             [txt appendFormat:@"%@：%@\n\n", who, t];
         }
         UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"消息中心 / 反馈"
-            message:txt delegate:self cancelButtonTitle:@"关闭" otherButtonTitles:@"发送消息", nil];
+            message:txt delegate:self cancelButtonTitle:@"关闭" otherButtonTitles:@"复制全部", @"发送消息", nil];
         a.tag = 400;
         [a show]; [a release];
     } failure:^(NSError *e) {
@@ -1313,6 +1313,11 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
             [[UIApplication sharedApplication] openURL:url];
         }
     } else if (a.tag == 400 && b == 1) {
+        [UIPasteboard generalPasteboard].string = a.message ?: @"";
+        UIAlertView *ok = [[UIAlertView alloc] initWithTitle:@"已复制" message:@"消息内容已复制到剪贴板"
+            delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
+        [ok show]; [ok release];
+    } else if (a.tag == 400 && b == 2) {
         UIAlertView *in = [[UIAlertView alloc] initWithTitle:@"发送消息" message:@"反馈问题 / 联系编译 agent"
             delegate:self cancelButtonTitle:@"取消" otherButtonTitles:@"发送", nil];
         in.alertViewStyle = UIAlertViewStylePlainTextInput;

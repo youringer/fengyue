@@ -39,7 +39,8 @@
 {
     _owner = vc;
     NSString *cn = NSStringFromClass([vc class]);
-    BOOL standalone = [cn isEqualToString:@"FYDramaVC"] || [cn isEqualToString:@"FYSearchVC"];
+    BOOL standalone = [cn isEqualToString:@"FYDramaVC"] || [cn isEqualToString:@"FYSearchVC"] ||
+                      [cn isEqualToString:@"FYReaderVC"] || [cn isEqualToString:@"FYComicReaderVC"];
     self.hidden = standalone;
     for (UIView *v in [self.subviews copy]) [v removeFromSuperview];
     if (standalone) return;

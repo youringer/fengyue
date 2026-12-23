@@ -95,6 +95,22 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
     NSDate *_enterTime;    // 阅读计时起点
     NSTimer *_loadTimer;   // 单章加载文字进度
     NSInteger _loadPct;
+    UIView *_topChrome;
+    UIView *_bottomChrome;
+    BOOL _chromeShown;
+    BOOL _exitArmed;
+}
+- (void)toggleChrome
+{
+    _chromeShown = !_chromeShown;
+    _topChrome.hidden = NO; _bottomChrome.hidden = NO; _pageInfo.hidden = !_chromeShown;
+    [UIView beginAnimations:nil context:nil];
+    [UIView setAnimationDuration:0.22];
+    [UIView setAnimationCurve:UIViewAnimationCurveEaseOut];
+    _topChrome.alpha = _chromeShown ? 1 : 0;
+    _bottomChrome.alpha = _chromeShown ? 1 : 0;
+    [UIView commitAnimations];
+    if (!_chromeShown) _exitArmed = NO;
 }
 - (void)loadTick
 {
@@ -159,29 +175,13 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
 {
     [super viewDidLoad];
     self.view.backgroundColor = [self pageBackground];
-    CGFloat top = 0, bottom = 52;   // 贴底手绘底栏
+    CGFloat top = 0;
     if ([[[UIDevice currentDevice] systemVersion] floatValue] >= 7.0) { top = 20; }
-
+    CGFloat vh = self.view.bounds.size.height;
     CGFloat vw = self.view.bounds.size.width;
-    UIColor *hcol = _night ? [UIColor lightGrayColor] : [FYTheme inkSub];
-    UIButton *rback = [UIButton buttonWithType:UIButtonTypeCustom];
-    rback.frame = CGRectMake(0, top, 62, 34);
-    rback.backgroundColor = [UIColor clearColor];
-    [rback setTitle:@"‹ 返回" forState:UIControlStateNormal];
-    [rback.titleLabel setFont:[UIFont systemFontOfSize:14]];
-    [rback setTitleColor:[FYTheme accent] forState:UIControlStateNormal];
-    [rback addTarget:self action:@selector(back) forControlEvents:UIControlEventTouchUpInside];
-    [self.view addSubview:rback];
-    UIButton *rtoc = [UIButton buttonWithType:UIButtonTypeCustom];
-    rtoc.frame = CGRectMake(vw - 62, top, 62, 34);
-    rtoc.backgroundColor = [UIColor clearColor];
-    [rtoc setTitle:@"目录" forState:UIControlStateNormal];
-    [rtoc.titleLabel setFont:[UIFont systemFontOfSize:14]];
-    [rtoc setTitleColor:[FYTheme accent] forState:UIControlStateNormal];
-    [rtoc addTarget:self action:@selector(openTOC) forControlEvents:UIControlEventTouchUpInside];
-    [self.view addSubview:rtoc];
 
-    _text = [[UITextView alloc] initWithFrame:CGRectMake(12, top + 46, vw - 24, self.view.bounds.size.height - top - 46 - bottom - 12)];
+    // 正文全屏：无顶栏、无底栏占位（fqapp 沉浸阅读）
+    _text = [[UITextView alloc] initWithFrame:CGRectMake(12, top + 6, vw - 24, vh - top - 18)];
     _text.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     _text.delegate = self;
     _text.backgroundColor = [UIColor clearColor];
@@ -189,22 +189,49 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
     _text.font = [UIFont systemFontOfSize:_fontSize];
     [self.view addSubview:_text];
 
-    UILabel *titleL = [[[UILabel alloc] initWithFrame:CGRectMake(66, top + 6, vw - 132, 22)] autorelease];
+    // 点屏幕中央唤出的顶部浮层
+    _topChrome = [[UIView alloc] initWithFrame:CGRectMake(0, top, vw, 44)];
+    _topChrome.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    _topChrome.backgroundColor = [FYTheme surface];
+    _topChrome.alpha = 0;
+    _topChrome.hidden = YES;
+    UIView *tl = [[[UIView alloc] initWithFrame:CGRectMake(0, 43, vw, 1)] autorelease];
+    tl.backgroundColor = [FYTheme line];
+    [_topChrome addSubview:tl];
+    UIButton *rback = [UIButton buttonWithType:UIButtonTypeCustom];
+    rback.frame = CGRectMake(0, 0, 78, 44);
+    rback.backgroundColor = [UIColor clearColor];
+    [rback setTitle:@"‹ 退出" forState:UIControlStateNormal];
+    [rback.titleLabel setFont:[FYTheme fontBody]];
+    [rback setTitleColor:[FYTheme accent] forState:UIControlStateNormal];
+    [rback addTarget:self action:@selector(back) forControlEvents:UIControlEventTouchUpInside];
+    [_topChrome addSubview:rback];
+    UIButton *rtoc = [UIButton buttonWithType:UIButtonTypeCustom];
+    rtoc.frame = CGRectMake(vw - 68, 0, 68, 44);
+    rtoc.backgroundColor = [UIColor clearColor];
+    [rtoc setTitle:@"目录" forState:UIControlStateNormal];
+    [rtoc.titleLabel setFont:[FYTheme fontBody]];
+    [rtoc setTitleColor:[FYTheme accent] forState:UIControlStateNormal];
+    [rtoc addTarget:self action:@selector(openTOC) forControlEvents:UIControlEventTouchUpInside];
+    [_topChrome addSubview:rtoc];
+    UILabel *titleL = [[[UILabel alloc] initWithFrame:CGRectMake(78, 8, vw - 146, 28)] autorelease];
     titleL.text = [[_chapters objectAtIndex:_idx] objectForKey:@"title"] ?: @"正文";
-    titleL.font = [UIFont boldSystemFontOfSize:14];
+    titleL.font = [FYTheme fontBody];
     titleL.textAlignment = NSTextAlignmentCenter;
     titleL.lineBreakMode = NSLineBreakByTruncatingTail;
     titleL.backgroundColor = [UIColor clearColor];
-    titleL.textColor = hcol;
+    titleL.textColor = [FYTheme ink];
     titleL.tag = 10;
-    [self.view addSubview:titleL];
+    [_topChrome addSubview:titleL];
+    [self.view addSubview:_topChrome];
 
-    _pageInfo = [[[UILabel alloc] initWithFrame:CGRectMake(vw - 92, top + 28, 80, 16)] autorelease];
-    _pageInfo.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin;
-    _pageInfo.font = [UIFont systemFontOfSize:12];
+    _pageInfo = [[[UILabel alloc] initWithFrame:CGRectMake(vw - 92, top + vh - 70, 80, 16)] autorelease];
+    _pageInfo.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleTopMargin;
+    _pageInfo.font = [FYTheme fontCaption];
     _pageInfo.textAlignment = NSTextAlignmentRight;
     _pageInfo.backgroundColor = [UIColor clearColor];
-    _pageInfo.textColor = [UIColor grayColor];
+    _pageInfo.textColor = [FYTheme inkSub];
+    _pageInfo.hidden = YES;
     [self.view addSubview:_pageInfo];
 
     // 应用翻页模式布局
@@ -227,35 +254,38 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
     swipeR.direction = UISwipeGestureRecognizerDirectionRight;
     [self.view addGestureRecognizer:swipeR];
 
-    // 贴底手绘工具条（不用原生 UIToolbar，不浮空，省 4s 屏幕空间）
+    // 底部浮层工具条（默认隐藏，点屏幕中央唤出）
     CGFloat barH = 52;
-    UIView *bar = [[[UIView alloc] initWithFrame:CGRectMake(0, self.view.bounds.size.height - barH, vw, barH)] autorelease];
-    bar.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleTopMargin;
-    bar.backgroundColor = [FYTheme surface];
+    _bottomChrome = [[UIView alloc] initWithFrame:CGRectMake(0, vh - barH, vw, barH)];
+    _bottomChrome.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleTopMargin;
+    _bottomChrome.backgroundColor = [FYTheme surface];
+    _bottomChrome.alpha = 0;
+    _bottomChrome.hidden = YES;
     UIView *topLine = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, vw, 1)] autorelease];
     topLine.backgroundColor = [FYTheme line];
     topLine.autoresizingMask = UIViewAutoresizingFlexibleWidth;
-    [bar addSubview:topLine];
-    NSArray *titles = [NSArray arrayWithObjects:@"返回", @"目录", @"上一章", @"下一章", @"设置", nil];
-    SEL sels[] = {@selector(back), @selector(openTOC), @selector(prevChapter), @selector(nextChapter), @selector(showMore)};
-    CGFloat bw = bar.bounds.size.width / 5;
+    [_bottomChrome addSubview:topLine];
+    NSArray *titles = [NSArray arrayWithObjects:@"退出", @"目录", @"上一章", @"下一章", @"设置", nil];
+    SEL sels[] = {@selector(back), @selector(openTOC), @selector(prevChapter), @selector(nextChapter), @selector(showSettings)};
+    CGFloat bw = _bottomChrome.bounds.size.width / 5;
     for (int i = 0; i < 5; i++) {
         UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
         b.frame = CGRectMake(i * bw, 1, bw, barH - 1);
         b.backgroundColor = [UIColor clearColor];
         b.autoresizingMask = UIViewAutoresizingFlexibleWidth;
         [b setTitle:[titles objectAtIndex:i] forState:UIControlStateNormal];
-        b.titleLabel.font = [UIFont boldSystemFontOfSize:13];
-        [b setTitleColor:(i == 4 ? [FYTheme accent] : [FYTheme ink]) forState:UIControlStateNormal];
+        b.titleLabel.font = [FYTheme fontBody];
+        [b setTitleColor:(i == 4 || i == 0 ? [FYTheme accent] : [FYTheme ink]) forState:UIControlStateNormal];
         [b addTarget:self action:sels[i] forControlEvents:UIControlEventTouchUpInside];
-        [bar addSubview:b];
+        if (i == 0) b.tag = 777;
+        [_bottomChrome addSubview:b];
         if (i > 0) {
             UIView *sep = [[[UIView alloc] initWithFrame:CGRectMake(i * bw, 10, 1, barH - 20)] autorelease];
             sep.backgroundColor = [FYTheme line];
-            [bar addSubview:sep];
+            [_bottomChrome addSubview:sep];
         }
     }
-    [self.view addSubview:bar];
+    [self.view addSubview:_bottomChrome];
 
     // 准备段落（按需读取：离线时只把当前章正文读入内存，避免整本书常驻）
     NSString *content = [self contentOfChapterAtIndex:_idx];
@@ -398,11 +428,22 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
 
 - (void)tap:(UITapGestureRecognizer *)g
 {
-    // 滚动模式下点击不翻页，由滚动条滚动
-    if ([_pageMode isEqualToString:@"scroll"]) return;
     CGPoint p = [g locationInView:self.view];
-    if (p.x < self.view.bounds.size.width / 2) [self prevPage];
-    else [self nextPage];
+    CGFloat w = self.view.bounds.size.width;
+    if (_chromeShown) { [self toggleChrome]; return; }
+    if (p.x < w * 0.28) {
+        if (![_pageMode isEqualToString:@"scroll"]) [self prevPage];
+    } else if (p.x > w * 0.72) {
+        if (![_pageMode isEqualToString:@"scroll"]) [self nextPage];
+    } else {
+        [self toggleChrome];
+    }
+}
+- (void)disarmExit
+{
+    _exitArmed = NO;
+    UIButton *eb = (UIButton *)[_bottomChrome viewWithTag:777];
+    [eb setTitle:@"退出" forState:UIControlStateNormal];
 }
 - (void)swipeLeft:(id)s { if (![_pageMode isEqualToString:@"scroll"]) [self nextPage]; }
 - (void)swipeRight:(id)s { if (![_pageMode isEqualToString:@"scroll"]) [self prevPage]; }
@@ -725,7 +766,7 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
 {
     UIActionSheet *s = [[[UIActionSheet alloc] initWithTitle:[NSString stringWithFormat:@"阅读设置 · 字号 %ld / 行距 %.1f", (long)_fontSize, _lineSpacing]
                             delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
-                            otherButtonTitles:@"字号 -", @"字号 +", @"恢复默认字号", @"行距切换", @"对齐方式切换", @"背景主题(4种)", @"翻页模式切换", @"段评", nil] autorelease];
+                            otherButtonTitles:@"字号 -", @"字号 +", @"恢复默认字号", @"行距切换", @"对齐方式切换", @"背景主题(4种)", @"翻页模式切换", @"段评", @"书籍简介", @"自动滚动", nil] autorelease];
     s.tag = 1;
     [s showInView:self.view];
 }
@@ -806,6 +847,8 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
         }
         else if (b == 6) { [self togglePageMode]; }
         else if (b == 7) { [self openParaComment]; }
+        else if (b == 8) { [self showBookIntro]; return; }
+        else if (b == 9) { [self toggleAutoScroll]; return; }
         else return;
         [[NSUserDefaults standardUserDefaults] synchronize];
         _fontSize = MAX(12, MIN(34, [FYTheme fontSize]));
@@ -921,12 +964,25 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
 {
     [_autoTimer invalidate];
     [_loadTimer invalidate];
+    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(disarmExit) object:nil];
+    [_topChrome release]; [_bottomChrome release];
     [_bid release]; [_chapters release]; [_paragraphs release]; [_text release]; [_settingsPanel release]; [_progressAlert release];
     [_bookIntro release];
     [super dealloc];
 }
 
-- (void)back { [self.navigationController popViewControllerAnimated:YES]; }
+- (void)back
+{
+    if (!_exitArmed) {
+        _exitArmed = YES;
+        UIButton *eb = (UIButton *)[_bottomChrome viewWithTag:777];
+        [eb setTitle:@"确认退出" forState:UIControlStateNormal];
+        [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(disarmExit) object:nil];
+        [self performSelector:@selector(disarmExit) afterDelay:3];
+        return;
+    }
+    [self.navigationController popViewControllerAnimated:YES];
+}
 - (void)viewWillAppear:(BOOL)a
 {
     [super viewWillAppear:a];
