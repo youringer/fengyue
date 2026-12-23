@@ -370,6 +370,10 @@ static NSString *FYBase64Encode(NSData *data)
             }
             if (s.length) reply = s;
         }
+        if ([reply isEqualToString:@"（空回复）"]) {
+            NSString *rs = [msg objectForKey:@"reasoning"];
+            if (rs.length) reply = [NSString stringWithFormat:@"[思考] %@", rs];
+        }
     } else {
         reply = [NSString stringWithFormat:@"请求失败：%@", [[j objectForKey:@"error"] objectForKey:@"message"] ?: @"格式异常"];
     }
