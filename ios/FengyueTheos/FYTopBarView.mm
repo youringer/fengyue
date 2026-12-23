@@ -25,7 +25,7 @@
     vc.navigationController.navigationBarHidden = YES;
     FYTopBarView *bar = (FYTopBarView *)[host viewWithTag:kFYTopBarTag];
     if (!bar) {
-        CGFloat top = ([[[UIDevice currentDevice] systemVersion] floatValue] >= 7.0) ? 20 : 0;
+        CGFloat top = 0;
         bar = [[[FYTopBarView alloc] initWithFrame:CGRectMake(0, top, host.bounds.size.width, 44)] autorelease];
         bar.tag = kFYTopBarTag;
         bar.autoresizingMask = UIViewAutoresizingFlexibleWidth;
@@ -94,7 +94,7 @@
         t.backgroundColor = [UIColor clearColor];
         [self addSubview:t];
     }
-    CGFloat top = ([[[UIDevice currentDevice] systemVersion] floatValue] >= 7.0) ? 20 : 0;
+    CGFloat top = 0;
     if ([vc respondsToSelector:@selector(tableView)]) {
         UITableView *tv = [vc performSelector:@selector(tableView)];
         UIEdgeInsets in = tv.contentInset;

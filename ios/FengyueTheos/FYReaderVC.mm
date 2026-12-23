@@ -31,7 +31,7 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
 {
     [super viewDidLoad];
     self.view.backgroundColor = [FYTheme canvas];
-    CGFloat top = ([[[UIDevice currentDevice] systemVersion] floatValue] >= 7.0) ? 20 : 0;
+    CGFloat top = 0;
     UITableView *tv = [[[UITableView alloc] initWithFrame:CGRectMake(0, top, self.view.bounds.size.width,
                                                                     self.view.bounds.size.height - top)
                                                      style:UITableViewStylePlain] autorelease];

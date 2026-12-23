@@ -462,7 +462,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     self.tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
     self.tableView.rowHeight = 98;
     CGFloat vw = self.view.bounds.size.width;
-    CGFloat top = ([[[UIDevice currentDevice] systemVersion] floatValue] >= 7.0) ? 20 : 0;
+    CGFloat top = 0;
     UIView *bar = [[[UIView alloc] initWithFrame:CGRectMake(0, top, vw, 44)] autorelease];
     bar.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     bar.backgroundColor = [FYTheme surface];
