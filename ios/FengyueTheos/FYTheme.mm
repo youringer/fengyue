@@ -20,7 +20,7 @@ static NSString *kReadThemeKey = @"fy_read_theme_v1";
     [[NSUserDefaults standardUserDefaults] synchronize];
 }
 
-+ (NSInteger)fontSize { return [[NSUserDefaults standardUserDefaults] integerForKey:kFontSizeKey] ?: 20; }
++ (NSInteger)fontSize { return [[NSUserDefaults standardUserDefaults] integerForKey:kFontSizeKey] ?: 24; }
 + (void)setFontSize:(NSInteger)s { [[NSUserDefaults standardUserDefaults] setInteger:MAX(12, MIN(40,s)) forKey:kFontSizeKey]; [[NSUserDefaults standardUserDefaults] synchronize]; }
 + (CGFloat)lineSpacing { return [[NSUserDefaults standardUserDefaults] floatForKey:kLineKey] ?: 1.7; }
 + (void)setLineSpacing:(CGFloat)s { [[NSUserDefaults standardUserDefaults] setFloat:MAX(1.2, MIN(3.0,s)) forKey:kLineKey]; [[NSUserDefaults standardUserDefaults] synchronize]; }

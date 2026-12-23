@@ -30,6 +30,10 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
     UIAlertView *_progressAlert;
     NSString *_pageMode;   // @"scroll" @"page" @"book"
     NSInteger _paraNo;     // 当前段评的段落号
+    NSString *_bookIntro;  // 书籍简介（对齐 fqapp 阅读页）
+    NSInteger _joinedNext; // 无缝滚动已拼接到的章节下标（-1=未启用）
+    BOOL _loadingNext;     // 防止重复触发下一章加载
+    NSTimer *_autoTimer;   // 自动滚动定时器
 }
 
 // 省电模式强制纯白黑字；否则用 4 主题（纸白/夜间/sepia/绿色，对齐网页版）
@@ -56,7 +60,8 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
                 }
             }
         }
-        _fontSize = MAX(20, [FYTheme fontSize]);
+        _fontSize = MAX(24, [FYTheme fontSize]);  // 4s 屏幕小，字号保底放大
+        _joinedNext = -1;
         _lineSpacing = [FYTheme lineSpacing];
         _night = [FYTheme nightMode];
         _page = 0;
@@ -77,6 +82,7 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
     CGFloat vw = self.view.bounds.size.width;
     _text = [[UITextView alloc] initWithFrame:CGRectMake(12, top + 34, vw - 24, self.view.bounds.size.height - top - 34 - bottom - 12)];
     _text.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    _text.delegate = self;
     _text.backgroundColor = [UIColor clearColor];
     _text.editable = NO;
     _text.font = [UIFont systemFontOfSize:_fontSize];
@@ -125,8 +131,10 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
     UIBarButtonItem *sp = [[[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemFlexibleSpace target:nil action:nil] autorelease];
     UIBarButtonItem *prev = [[[UIBarButtonItem alloc] initWithTitle:@"上一章" style:UIBarButtonItemStylePlain target:self action:@selector(prevChapter)] autorelease];
     UIBarButtonItem *next = [[[UIBarButtonItem alloc] initWithTitle:@"下一章" style:UIBarButtonItemStylePlain target:self action:@selector(nextChapter)] autorelease];
-    UIBarButtonItem *set = [[[UIBarButtonItem alloc] initWithTitle:@"设置" style:UIBarButtonItemStylePlain target:self action:@selector(showSettings)] autorelease];
-    [bar setItems:[NSArray arrayWithObjects:back, sp, prev, sp, next, sp, set, nil]];
+    UIBarButtonItem *toc = [[[UIBarButtonItem alloc] initWithTitle:@"目录" style:UIBarButtonItemStylePlain target:self action:@selector(openTOC)] autorelease];
+    UIBarButtonItem *more = [[[UIBarButtonItem alloc] initWithTitle:@"更多" style:UIBarButtonItemStylePlain target:self action:@selector(showMore)] autorelease];
+    // 4s 空间有限：返回/目录/上一章/下一章/更多，设置与简介收进「更多」二级菜单
+    [bar setItems:[NSArray arrayWithObjects:back, sp, toc, sp, prev, sp, next, sp, more, nil]];
     [self.view addSubview:bar];
 
     // 准备段落（按需读取：离线时只把当前章正文读入内存，避免整本书常驻）
@@ -157,6 +165,11 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
     [FYOfflineStore addHistory:_bid name:bname ?: @"未知书" chapter:ctitle];
 
     [self renderPage];
+    // 书籍简介（对齐 fqapp 阅读页，点「更多 → 书籍简介」查看）
+    [FYNetwork bookDetail:_bid success:^(NSDictionary *info) {
+        [_bookIntro release];
+        _bookIntro = [[info objectForKey:@"abstract"] ?: [info objectForKey:@"description"] ?: @"" copy];
+    } failure:^(NSError *e) { }];
 }
 
 - (void)applyPageModeLayout
@@ -236,6 +249,87 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
 }
 - (void)swipeLeft:(id)s { if (![_pageMode isEqualToString:@"scroll"]) [self nextPage]; }
 - (void)swipeRight:(id)s { if (![_pageMode isEqualToString:@"scroll"]) [self prevPage]; }
+// ===== 无缝滚动（fqapp joined scroll）：滚到底部阈值内自动接下一章 =====
+- (void)scrollViewDidScroll:(UIScrollView *)sv
+{
+    if (![_pageMode isEqualToString:@"scroll"] || _loadingNext) return;
+    CGFloat threshold = 120;  // 距底部 120px 开始预加载，做到无极滚动
+    if (sv.contentSize.height - sv.contentOffset.y - sv.bounds.size.height > threshold) return;
+    if (_idx + 1 >= (NSInteger)_chapters.count) return;
+    _loadingNext = YES;
+    NSInteger ni = _idx + 1;
+    NSString *iid = [[_chapters objectAtIndex:ni] objectForKey:@"iid"] ?: @"";
+    NSString *ct = [[_chapters objectAtIndex:ni] objectForKey:@"title"] ?: @"正文";
+    if (_offline) {
+        NSString *cv = [[FYOfflineStore chapterOfBook:_bid iid:iid] objectForKey:@"content"] ?: @"";
+        [self appendChapter:cv title:ct at:ni];
+        return;
+    }
+    [FYNetwork getData:@"/api/v1/chapters/full" params:@{@"book_id": _bid, @"item_ids": iid}
+               success:^(id d) {
+        NSDictionary *body = [d isKindOfClass:[NSDictionary class]] ? d : @{};
+        NSDictionary *wrapped = [body objectForKey:@"data"];
+        if ([wrapped isKindOfClass:[NSDictionary class]]) body = wrapped;
+        NSDictionary *infos = [body objectForKey:@"item_infos"] ?: @{};
+        NSString *cv = [[infos objectForKey:iid] objectForKey:@"content"] ?: @"";
+        [self appendChapter:cv title:ct at:ni];
+    } failure:^(NSError *e) { _loadingNext = NO; }];
+}
+- (void)appendChapter:(NSString *)content title:(NSString *)title at:(NSInteger)index
+{
+    if (!content.length) { _loadingNext = NO; return; }
+    NSMutableArray *lines = [NSMutableArray array];
+    for (NSString *line in [content componentsSeparatedByString:@"\n"]) {
+        NSString *t = [line stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+        if (t.length) [lines addObject:t];
+    }
+    // 拼接下一章标题 + 正文，保持滑动窗口：只多留一章，内存友好
+    NSMutableArray *all = [NSMutableArray arrayWithArray:_paragraphs];
+    [all addObject:[NSString stringWithFormat:@"【%@】", title]];
+    [all addObjectsFromArray:lines];
+    [_paragraphs release]; _paragraphs = [all copy];
+    _joinedNext = index;
+    _loadingNext = NO;
+    [self renderScrollAll];
+}
+- (void)renderScrollAll
+{
+    NSString *all = [_paragraphs componentsJoinedByString:@"\n"];
+    NSMutableParagraphStyle *ps = [[[NSMutableParagraphStyle alloc] init] autorelease];
+    ps.lineSpacing = (_lineSpacing - 1.0) * _fontSize;
+    ps.alignment = ([FYTheme textAlignment] == 0) ? NSTextAlignmentLeft : NSTextAlignmentJustified;
+    NSDictionary *attrs = [NSDictionary dictionaryWithObjectsAndKeys:
+                           [UIFont systemFontOfSize:_fontSize], UITextAttributeFont,
+                           [self pageForeground], UITextAttributeTextColor, ps, NSParagraphStyleAttributeName, nil];
+    [_text setAttributedText:[[[NSAttributedString alloc] initWithString:all attributes:attrs] autorelease]];
+}
+- (void)toggleAutoScroll
+{
+    if (_autoTimer) {
+        [_autoTimer invalidate]; _autoTimer = nil;
+        UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"自动滚动" message:@"已停止" delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
+        [a show]; [a release];
+        return;
+    }
+    if (![_pageMode isEqualToString:@"scroll"]) {
+        _pageMode = @"scroll";
+        [[NSUserDefaults standardUserDefaults] setObject:_pageMode forKey:kPageModeKey];
+        [[NSUserDefaults standardUserDefaults] synchronize];
+        [self applyPageModeLayout];
+    }
+    _autoTimer = [NSTimer scheduledTimerWithTimeInterval:0.1 target:self selector:@selector(autoScrollTick:) userInfo:nil repeats:YES];
+    UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"自动滚动" message:@"已开启，点「更多 → 自动滚动」停止" delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
+    [a show]; [a release];
+}
+- (void)autoScrollTick:(NSTimer *)t
+{
+    if (![_pageMode isEqualToString:@"scroll"]) return;
+    CGPoint off = _text.contentOffset;
+    off.y += 2.0;
+    [_text setContentOffset:off animated:NO];
+    [self scrollViewDidScroll:_text];
+}
+
 - (void)longPressPara:(UILongPressGestureRecognizer *)g
 {
     if (g.state != UIGestureRecognizerStateBegan) return;
@@ -342,6 +436,8 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
 {
     if (i < 0 || i >= (NSInteger)_chapters.count) return;
     _idx = i;
+    _joinedNext = -1;   // 切章后重新计算无缝拼接
+    _loadingNext = NO;
     [self pruneChapterMemory];
     NSDictionary *c = [_chapters objectAtIndex:i];
     NSString *content = [self contentOfChapterAtIndex:i];
@@ -383,6 +479,39 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
     [self renderPage];
 }
 
+// fqapp 风格目录快捷跳转：UIActionSheet 列出前 24 章（4s 内存友好）
+- (void)openTOC
+{
+    NSInteger n = MIN((NSInteger)_chapters.count, 24);
+    if (!n) return;
+    UIActionSheet *s = [[UIActionSheet alloc] initWithTitle:@"目录 · 快捷跳转（前24章）"
+                                        delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
+                                        otherButtonTitles:nil];
+    for (NSInteger i = 0; i < n; i++) {
+        NSString *t = [[_chapters objectAtIndex:i] objectForKey:@"title"] ?: @"正文";
+        [s addButtonWithTitle:[NSString stringWithFormat:@"%ld. %@", (long)(i + 1), t]];
+    }
+    s.tag = 4;
+    [s showInView:self.view];
+    [s release];
+}
+- (void)showMore
+{
+    UIActionSheet *s = [[UIActionSheet alloc] initWithTitle:@"更多"
+                            delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
+                            otherButtonTitles:@"书籍简介", @"阅读设置", @"自动滚动", nil];
+    s.tag = 5;
+    [s showInView:self.view];
+    [s release];
+}
+- (void)showBookIntro
+{
+    NSString *intro = _bookIntro.length ? _bookIntro : @"暂无简介";
+    UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"书籍简介" message:intro
+                                    delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
+    [a show]; [a release];
+}
+
 - (void)showSettings
 {
     UIActionSheet *s = [[[UIActionSheet alloc] initWithTitle:@"阅读设置"
@@ -405,6 +534,24 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
 
 - (void)actionSheet:(UIActionSheet *)s clickedButtonAtIndex:(NSInteger)b
 {
+    if (s.tag == 4) {
+        // 目录跳转：button 0 是 destructive 占位，实际章节从 1 开始
+        NSInteger i = b - 1;
+        if (i >= 0 && i < (NSInteger)_chapters.count) {
+            _idx = i; _page = 0;
+            [self loadChapterAtIndex:_idx];
+        }
+        return;
+    }
+    if (s.tag == 5) {
+        if (b == 0) [self showBookIntro];
+        else if (b == 1) [self showSettings];
+        else if (b == 2) {
+            // 自动滚动：滚动模式下定时下移，到章末自动接下一章
+            [self toggleAutoScroll];
+        }
+        return;
+    }
     if (s.tag == 3) {
         // fqapp 段落三级菜单
         if (b == 0) {
@@ -552,7 +699,9 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
 
 - (void)dealloc
 {
+    [_autoTimer invalidate];
     [_bid release]; [_chapters release]; [_paragraphs release]; [_text release]; [_settingsPanel release]; [_progressAlert release];
+    [_bookIntro release];
     [super dealloc];
 }
 
