@@ -44,40 +44,40 @@ static NSString *kReadThemeKey = @"fy_read_theme_v1";
 {
     if ([self powerSaveEnabled]) return [UIColor whiteColor];
     switch ([self readTheme]) {
-        case 1: return [UIColor colorWithRed:0.11 green:0.10 blue:0.09 alpha:1];  // 夜间
-        case 2: return [UIColor colorWithRed:0.96 green:0.91 blue:0.79 alpha:1];  // sepia 护眼
-        case 3: return [UIColor colorWithRed:0.85 green:0.93 blue:0.84 alpha:1];  // 绿色
-        default: return [UIColor colorWithRed:0xFA/255.0 green:0xF8/255.0 blue:0xF3/255.0 alpha:1]; // 纸白
+        case 1: return [UIColor colorWithRed:0x17/255.0 green:0x17/255.0 blue:0x17/255.0 alpha:1];  // 夜间(fqapp)
+        case 2: return [UIColor colorWithRed:0xF3/255.0 green:0xE4/255.0 blue:0xC2/255.0 alpha:1];  // 羊皮纸(fqapp)
+        case 3: return [UIColor colorWithRed:0xE8/255.0 green:0xF1/255.0 blue:0xDF/255.0 alpha:1];  // 护眼绿(fqapp)
+        default: return [UIColor colorWithRed:0xFA/255.0 green:0xF9/255.0 blue:0xF6/255.0 alpha:1]; // 纸白(对齐fqapp)
     }
 }
 + (UIColor *)readForeground
 {
     if ([self powerSaveEnabled]) return [UIColor blackColor];
     switch ([self readTheme]) {
-        case 1: return [UIColor colorWithRed:0.85 green:0.82 blue:0.78 alpha:1];  // 夜间
+        case 1: return [UIColor colorWithRed:0xD2/255.0 green:0xD2/255.0 blue:0xD2/255.0 alpha:1];  // 夜间(fqapp)
         case 2: return [UIColor colorWithRed:0.32 green:0.26 blue:0.18 alpha:1];  // sepia
         case 3: return [UIColor colorWithRed:0.15 green:0.28 blue:0.15 alpha:1];  // 绿色
-        default: return [UIColor colorWithRed:0.23 green:0.18 blue:0.14 alpha:1]; // 纸白
+        default: return [UIColor colorWithRed:0x29/255.0 green:0x27/255.0 blue:0x24/255.0 alpha:1]; // 纸白(fqapp)
     }
 }
 
 + (UIColor *)accent
 {
     if ([self powerSaveEnabled]) return [UIColor blackColor];
-    return [UIColor colorWithRed:0xEF/255.0 green:0x50/255.0 blue:0x38/255.0 alpha:1];
+    return [UIColor colorWithRed:0xFA/255.0 green:0x67/255.0 blue:0x25/255.0 alpha:1];
 }
 
 + (UIColor *)accentStrong
 {
     if ([self powerSaveEnabled]) return [UIColor blackColor];
-    return [UIColor colorWithRed:0xC7/255.0 green:0x3D/255.0 blue:0x29/255.0 alpha:1];
+    return [UIColor colorWithRed:0xDC/255.0 green:0x55/255.0 blue:0x18/255.0 alpha:1];
 }
 
 + (UIColor *)canvas
 {
     if ([self powerSaveEnabled]) return [UIColor whiteColor];
     // 纸质书米白，更护眼、更有阅读APP质感
-    return [UIColor colorWithRed:0xFA/255.0 green:0xF8/255.0 blue:0xF3/255.0 alpha:1];
+    return [UIColor colorWithRed:0xFA/255.0 green:0xF9/255.0 blue:0xF6/255.0 alpha:1];
 }
 
 + (UIColor *)surface
@@ -90,7 +90,7 @@ static NSString *kReadThemeKey = @"fy_read_theme_v1";
 + (UIColor *)ink
 {
     if ([self powerSaveEnabled]) return [UIColor blackColor];
-    return [UIColor colorWithRed:0x24/255.0 green:0x22/255.0 blue:0x1F/255.0 alpha:1];
+    return [UIColor colorWithRed:0x29/255.0 green:0x27/255.0 blue:0x24/255.0 alpha:1];
 }
 
 + (UIColor *)inkSub

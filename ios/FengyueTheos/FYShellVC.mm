@@ -3,6 +3,63 @@
 #import "FYTheme.h"
 #import "FYTopBarView.h"
 
+// 手绘 Lucide 风格线框图标（对齐 fqapp minimal dock：house / clapperboard / library / user）
+@interface FYDockIconView : UIView
+{
+    NSInteger _kind;
+    BOOL _on;
+}
+- (id)initWithKind:(NSInteger)kind;
+- (void)setSelectedIcon:(BOOL)on;
+@end
+@implementation FYDockIconView
+- (id)initWithKind:(NSInteger)kind
+{
+    self = [super initWithFrame:CGRectMake(0, 0, 22, 22)];
+    if (self) { _kind = kind; self.backgroundColor = [UIColor clearColor]; }
+    return self;
+}
+- (void)setSelectedIcon:(BOOL)on
+{
+    _on = on;
+    [self setNeedsDisplay];
+}
+- (void)drawRect:(CGRect)r
+{
+    CGContextRef c = UIGraphicsGetCurrentContext();
+    CGContextSetLineWidth(c, 1.7);
+    CGContextSetLineCap(c, kCGLineCapRound);
+    CGContextSetLineJoin(c, kCGLineJoinRound);
+    UIColor *col = _on ? [FYTheme accent] : [FYTheme inkSub];
+    CGContextSetStrokeColorWithColor(c, [col CGColor]);
+    if (_kind == 0) {
+        CGContextMoveToPoint(c, 3, 11); CGContextAddLineToPoint(c, 11, 4); CGContextAddLineToPoint(c, 19, 11);
+        CGContextStrokePath(c);
+        CGContextMoveToPoint(c, 5.5, 9.5); CGContextAddLineToPoint(c, 5.5, 18.5);
+        CGContextAddLineToPoint(c, 16.5, 18.5); CGContextAddLineToPoint(c, 16.5, 9.5);
+        CGContextStrokePath(c);
+        CGContextStrokeRect(c, CGRectMake(9, 13, 4, 5.5));
+    } else if (_kind == 1) {
+        CGContextStrokeRect(c, CGRectMake(3, 8, 16, 12));
+        CGContextMoveToPoint(c, 3, 8); CGContextAddLineToPoint(c, 19, 5.5); CGContextAddLineToPoint(c, 18, 3); CGContextAddLineToPoint(c, 2, 5.5); CGContextClosePath(c);
+        CGContextStrokePath(c);
+        CGContextMoveToPoint(c, 7, 7); CGContextAddLineToPoint(c, 9, 3.5);
+        CGContextMoveToPoint(c, 12, 6.5); CGContextAddLineToPoint(c, 14, 3);
+        CGContextStrokePath(c);
+    } else if (_kind == 2) {
+        CGContextStrokeRect(c, CGRectMake(3, 4, 4.5, 15));
+        CGContextStrokeRect(c, CGRectMake(8.8, 4, 4.5, 15));
+        CGContextMoveToPoint(c, 16, 5); CGContextAddLineToPoint(c, 19, 5.5); CGContextAddLineToPoint(c, 18, 19); CGContextAddLineToPoint(c, 15, 18.5);
+        CGContextClosePath(c); CGContextStrokePath(c);
+    } else {
+        CGContextStrokeEllipseInRect(c, CGRectMake(3, 3, 16, 16));
+        CGContextStrokeEllipseInRect(c, CGRectMake(8, 6.5, 6, 6));
+        CGContextMoveToPoint(c, 6.5, 18); CGContextAddArc(c, 11, 18, 4.5, M_PI, 0, 0);
+        CGContextStrokePath(c);
+    }
+}
+@end
+
 @implementation FYShellVC
 {
     NSArray *_vcs;          // 4 个 UINavigationController
@@ -34,12 +91,11 @@
     CGFloat vw = self.view.bounds.size.width;
     CGFloat vh = self.view.bounds.size.height;
 
-    // 贴底手绘 dock：4s 屏幕紧张，不留左右/底部空隙、不做阴影浮空
-    CGFloat dockH = 44;
+    // 贴底手绘 dock（对齐 fqapp MinimalShellDock：顶部细线 + 图标/文字上下排，不浮空）
+    CGFloat dockH = 48;
     _dock = [[UIView alloc] initWithFrame:CGRectMake(0, vh - dockH, vw, dockH)];
     _dock.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleTopMargin;
     _dock.backgroundColor = [FYTheme surface];
-    // 仅顶部 1px 细线分区，不浮空
     UIView *topLine = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, vw, 1)] autorelease];
     topLine.backgroundColor = [FYTheme line];
     topLine.autoresizingMask = UIViewAutoresizingFlexibleWidth;
@@ -47,8 +103,7 @@
 
     NSInteger n = _vcs.count;
     CGFloat iw = _dock.bounds.size.width / n;
-    // 贴底高亮条（选中项底部橙色横条，省空间且清晰）
-    _pill = [[UIView alloc] initWithFrame:CGRectMake(0, dockH - 3, iw, 3)];
+    _pill = [[UIView alloc] initWithFrame:CGRectMake(0, dockH - 2, iw, 2)];
     _pill.backgroundColor = [FYTheme accent];
     [_dock addSubview:_pill];
 
@@ -56,11 +111,17 @@
         UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
         b.frame = CGRectMake(i * iw, 0, iw, dockH);
         b.autoresizingMask = UIViewAutoresizingFlexibleWidth;
-        b.titleLabel.font = [UIFont boldSystemFontOfSize:14];
         b.tag = i;
         [b setTitle:[_titles objectAtIndex:i] forState:UIControlStateNormal];
         [b setTitleColor:[FYTheme inkSub] forState:UIControlStateNormal];
         [b setTitleColor:[FYTheme accent] forState:UIControlStateSelected];
+        b.titleLabel.font = [UIFont systemFontOfSize:11];
+        // 图标在上、文字在下（对齐 fqapp MinimalDockItem: Icon 20 + gap 3 + label 11）
+        FYDockIconView *ico = [[[FYDockIconView alloc] initWithKind:i] autorelease];
+        ico.frame = CGRectMake(iw / 2 - 11, 4, 22, 22);
+        ico.tag = 99;
+        [b addSubview:ico];
+        [b setTitleEdgeInsets:UIEdgeInsetsMake(12, 0, 0, 0)];
         [b addTarget:self action:@selector(tapTab:) forControlEvents:UIControlEventTouchUpInside];
         [_dock addSubview:b];
         [_items addObject:b];
@@ -103,7 +164,7 @@
         if (i == index) {
             if (v.view.superview != self.view) {
                 v.view.frame = CGRectMake(0, 0, self.view.bounds.size.width,
-                                          self.view.bounds.size.height - 44);
+                                          self.view.bounds.size.height - 48);
                 v.view.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
                 [self.view insertSubview:v.view belowSubview:_dock];
             }
@@ -117,10 +178,13 @@
     [UIView beginAnimations:nil context:nil];
     [UIView setAnimationDuration:0.22];
     [UIView setAnimationCurve:UIViewAnimationCurveEaseOut];
-    _pill.frame = CGRectMake(index * iw, _dock.bounds.size.height - 3, iw, 3);
+    _pill.frame = CGRectMake(index * iw, _dock.bounds.size.height - 2, iw, 2);
     [UIView commitAnimations];
     for (int i = 0; i < (int)_items.count; i++) {
-        [[_items objectAtIndex:i] setSelected:(i == index)];
+        UIButton *b = [_items objectAtIndex:i];
+        [b setSelected:(i == index)];
+        FYDockIconView *ico = (FYDockIconView *)[b viewWithTag:99];
+        if ([ico isKindOfClass:[FYDockIconView class]]) [ico setSelectedIcon:(i == index)];
     }
 }
 
