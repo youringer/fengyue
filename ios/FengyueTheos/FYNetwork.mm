@@ -174,6 +174,50 @@ static UIImage *FYDownsample(NSData *data, CGSize targetSize)
     }];
 }
 
++ (void)directory:(NSString *)bid success:(void (^)(NSArray *))success failure:(void (^)(NSError *))failure
+{
+    NSString *path = [NSString stringWithFormat:@"/api/v1/books/%@/directory", bid ?: @""];
+    [self get:path params:nil success:^(id j) {
+        if (success) success([self extractDirectoryItems:j]);
+    } failure:failure];
+}
++ (void)comicImages:(NSString *)iid bookId:(NSString *)bid success:(void (^)(NSArray *))success failure:(void (^)(NSError *))failure
+{
+    if (!iid.length) { if (success) success(@[]); return; }
+    NSString *path = [NSString stringWithFormat:@"/api/v1/manga/%@", iid];
+    NSMutableDictionary *ps = [NSMutableDictionary dictionary];
+    if (bid.length) [ps setObject:bid forKey:@"book_id"];
+    [self get:path params:ps success:^(id j) {
+        NSMutableArray *urls = [NSMutableArray array];
+        NSDictionary *d = [j isKindOfClass:[NSDictionary class]] ? j : @{};
+        NSDictionary *wrapped = [d objectForKey:@"data"];
+        if ([wrapped isKindOfClass:[NSDictionary class]]) d = wrapped;
+        NSArray *imgs = [d objectForKey:@"images"];
+        if ([imgs isKindOfClass:[NSArray class]]) {
+            for (id u in imgs) {
+                NSString *s = [u isKindOfClass:[NSDictionary class]] ? ([u objectForKey:@"url"] ?: [u objectForKey:@"src"]) : u;
+                if ([s isKindOfClass:[NSString class]] && [s hasPrefix:@"http"]) [urls addObject:s];
+            }
+        }
+        if (!urls.count) {
+            // 兼容 HTML content 中的 <img src="...">
+            NSString *html = FYStr([d objectForKey:@"content"], @"");
+            NSScanner *sc = [NSScanner scannerWithString:html];
+            while (![sc isAtEnd]) {
+                [sc scanUpToString:@"<img" intoString:nil];
+                if ([sc isAtEnd]) break;
+                [sc scanString:@"<img" intoString:nil];
+                [sc scanUpToString:@"src=\"" intoString:nil];
+                if ([sc isAtEnd]) break;
+                [sc scanString:@"src=\"" intoString:nil];
+                NSString *u = nil;
+                [sc scanUpToString:@"\"" intoString:&u];
+                if (u.length) [urls addObject:u];
+            }
+        }
+        if (success) success(urls);
+    } failure:failure];
+}
 + (void)bookMeta:(NSArray *)bids success:(void (^)(NSDictionary *))success failure:(void (^)(NSError *))failure
 {
     if (!bids.count) { if (success) success(@{}); return; }
@@ -368,8 +412,12 @@ static UIImage *FYDownsample(NSData *data, CGSize targetSize)
 }
 + (void)search:(NSString *)keyword offset:(NSInteger)offset success:(void (^)(NSArray *))success failure:(void (^)(NSError *))failure
 {
+    [self search:keyword offset:offset tabType:@"3" success:success failure:failure];
+}
++ (void)search:(NSString *)keyword offset:(NSInteger)offset tabType:(NSString *)tabType success:(void (^)(NSArray *))success failure:(void (^)(NSError *))failure
+{
     [self get:@"/api/v1/search"
-       params:@{@"query": keyword, @"offset": [NSNumber numberWithInteger:offset], @"tab_type": @"3", @"count": @"20"}
+       params:@{@"query": keyword, @"offset": [NSNumber numberWithInteger:offset], @"tab_type": tabType ?: @"3", @"count": @"20"}
       success:^(id json) {
         NSArray *tabs = [json objectForKey:@"search_tabs"] ?: [[json objectForKey:@"data"] objectForKey:@"search_tabs"] ?: @[];
         NSArray *books = @[];

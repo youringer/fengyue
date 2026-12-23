@@ -7,6 +7,7 @@
 #import "FYNetwork.h"
 #import "FYOfflineStore.h"
 #import "FYReaderVC.h"
+#import "FYComicVC.h"
 #import "FYDramaVC.h"
 #import "FYAudioPlayerVC.h"
 #import "FYTheme.h"
@@ -182,6 +183,11 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     if (idx < (NSInteger)_cats.count && [[_cats objectAtIndex:idx] isEqualToString:@"排行"]) {
         FYRanksVC *r = [[[FYRanksVC alloc] init] autorelease];
         [self.navigationController pushViewController:r animated:YES];
+        return;
+    }
+    if (idx < (NSInteger)_cats.count && [[_cats objectAtIndex:idx] isEqualToString:@"漫画"]) {
+        FYComicVC *c = [[[FYComicVC alloc] init] autorelease];
+        [self.navigationController pushViewController:c animated:YES];
         return;
     }
     _selCat = idx;

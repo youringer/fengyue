@@ -1,0 +1,118 @@
+#import "FYComicVC.h"
+#import "FYComicReaderVC.h"
+#import "FYNetwork.h"
+#import "FYBookCell.h"
+#import "FYTheme.h"
+
+@implementation FYComicVC
+{
+    NSMutableArray *_books;
+    NSString *_keyword;
+    NSInteger _offset;
+    BOOL _loading;
+    UISearchBar *_sb;
+}
+
+- (id)init
+{
+    self = [super initWithStyle:UITableViewStylePlain];
+    if (self) {
+        self.title = @"漫画";
+        _keyword = @"漫画";
+        _offset = 0;
+        _books = [[NSMutableArray alloc] init];
+    }
+    return self;
+}
+- (void)viewDidLoad
+{
+    [super viewDidLoad];
+    self.view.backgroundColor = [FYTheme canvas];
+    self.tableView.backgroundColor = [FYTheme canvas];
+    self.tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
+    self.tableView.rowHeight = 98;
+    _sb = [[UISearchBar alloc] initWithFrame:CGRectMake(0, 0, self.view.bounds.size.width, 44)];
+    _sb.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    _sb.delegate = self;
+    _sb.placeholder = @"搜索漫画";
+    _sb.text = _keyword;
+    self.tableView.tableHeaderView = _sb;
+    [self loadMore];
+}
+- (void)loadMore
+{
+    if (_loading) return;
+    _loading = YES;
+    [FYNetwork search:_keyword offset:_offset tabType:@"8" success:^(NSArray *books) {
+        _loading = NO;
+        if (!books.count) { [self.tableView reloadData]; return; }
+        [_books addObjectsFromArray:books];
+        _offset += books.count;
+        [self.tableView reloadData];
+    } failure:^(NSError *e) {
+        _loading = NO;
+        [self.tableView reloadData];
+    }];
+}
+- (void)searchBarSearchButtonClicked:(UISearchBar *)sb
+{
+    [sb resignFirstResponder];
+    [_keyword release]; _keyword = [sb.text.length ? sb.text : @"漫画" copy];
+    [_books removeAllObjects]; _offset = 0;
+    [self loadMore];
+}
+- (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s
+{
+    return _books.count ?: 1;
+}
+- (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip
+{
+    if (!_books.count) {
+        static NSString *eid = @"empty";
+        UITableViewCell *c = [tv dequeueReusableCellWithIdentifier:eid];
+        if (!c) c = [[[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:eid] autorelease];
+        c.textLabel.text = _loading ? @"正在加载漫画…" : @"暂无漫画结果，换个关键词试试";
+        c.textLabel.font = [UIFont systemFontOfSize:14];
+        c.textLabel.textColor = [FYTheme inkSub];
+        c.backgroundColor = [FYTheme canvas];
+        c.selectionStyle = UITableViewCellSelectionStyleNone;
+        return c;
+    }
+    static NSString *idn = @"fybookcell";
+    FYBookCell *c = (FYBookCell *)[tv dequeueReusableCellWithIdentifier:idn];
+    if (!c) c = [[[FYBookCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:idn] autorelease];
+    NSDictionary *b = [_books objectAtIndex:ip.row];
+    [c setName:[b objectForKey:@"book_name"] author:[b objectForKey:@"author"]
+         index:ip.row progress:@"点击进入漫画 ›" coverURL:[b objectForKey:@"cover"]];
+    return c;
+}
+- (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip
+{
+    [tv deselectRowAtIndexPath:ip animated:YES];
+    if (!_books.count) return;
+    NSDictionary *b = [_books objectAtIndex:ip.row];
+    NSString *bid = [NSString stringWithFormat:@"%@", [b objectForKey:@"book_id"] ?: @""];
+    [FYNetwork directory:bid success:^(NSArray *items) {
+        if (!items.count) return;
+        // 提取 iid/title
+        NSMutableArray *chs = [NSMutableArray array];
+        for (NSDictionary *it in items) {
+            NSString *iid = [NSString stringWithFormat:@"%@", [it objectForKey:@"item_id"] ?: @""];
+            if (!iid.length) continue;
+            [chs addObject:[NSDictionary dictionaryWithObjectsAndKeys:
+                            iid, @"iid", [it objectForKey:@"title"] ?: @"漫画", @"title", nil]];
+        }
+        if (!chs.count) return;
+        FYComicReaderVC *r = [[FYComicReaderVC alloc] initWithBookId:bid chapters:chs index:0];
+        [self.navigationController pushViewController:r animated:YES];
+        [r release];
+    } failure:^(NSError *e) { }];
+}
+- (void)scrollViewDidScroll:(UIScrollView *)sv
+{
+    if (_loading || !_books.count) return;
+    if (sv.contentSize.height - sv.contentOffset.y - sv.bounds.size.height > 200) return;
+    [self loadMore];
+}
+- (void)dealloc { [_books release]; [_keyword release]; [_sb release]; [super dealloc]; }
+@end

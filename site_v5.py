@@ -442,8 +442,12 @@ ul.list li a.bookrow .ttl,ul.list li a.bookrow .meta{display:block;}
  border-radius:50%;font-size:16px;font-weight:bold;text-shadow:0 1px 3px rgba(0,0,0,.6);background:rgba(0,0,0,.22);}
 .dy-act small{display:block;font-size:11px;margin-top:2px;}
 .dy-act.on .ico{color:#FA6725;}
-.dy-bar{position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(255,255,255,.25);z-index:5;}
+.dy-bar{position:absolute;left:0;right:0;bottom:0;height:6px;background:rgba(255,255,255,.25);z-index:5;}
 .dy-bar i{display:block;height:100%;width:0;background:#FA6725;}
+.dy-player-ctrl{position:absolute;left:10px;right:10px;bottom:16px;display:-webkit-box;-webkit-box-pack:justify;z-index:6;}
+.dy-pc{background:rgba(0,0,0,.42);color:#fff;border:1px solid rgba(255,255,255,.28);border-radius:14px;
+ font-size:12px;padding:5px 10px;-webkit-appearance:none;}
+.dy-pc:active{background:#FA6725;}
 .dy-hint{position:absolute;left:0;right:0;bottom:8px;text-align:center;color:rgba(255,255,255,.6);font-size:11px;z-index:4;}
 .dy-tip{position:absolute;left:0;right:0;top:50%;margin-top:-22px;text-align:center;color:#fff;font-size:14px;
  background:rgba(0,0,0,.65);padding:10px 16px;z-index:6;}
@@ -1045,8 +1049,12 @@ ul.list li a:active{background:#FAF8F4;}
 .dy-act .ico{display:block;width:38px;height:38px;line-height:38px;margin:0 auto;border:1px solid rgba(255,255,255,.75);border-radius:50%;font-size:16px;font-weight:bold;background:rgba(0,0,0,.22);}
 .dy-act small{display:block;font-size:11px;margin-top:2px;}
 .dy-act.on .ico{color:#FA6725;}
-.dy-bar{position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(255,255,255,.25);z-index:5;}
+.dy-bar{position:absolute;left:0;right:0;bottom:0;height:6px;background:rgba(255,255,255,.25);z-index:5;}
 .dy-bar i{display:block;height:100%;width:0;background:#FA6725;}
+.dy-player-ctrl{position:absolute;left:10px;right:10px;bottom:16px;display:-webkit-box;-webkit-box-pack:justify;z-index:6;}
+.dy-pc{background:rgba(0,0,0,.42);color:#fff;border:1px solid rgba(255,255,255,.28);border-radius:14px;
+ font-size:12px;padding:5px 10px;-webkit-appearance:none;}
+.dy-pc:active{background:#FA6725;}
 .dy-hint{position:absolute;left:0;right:0;bottom:8px;text-align:center;color:rgba(255,255,255,.6);font-size:12px;z-index:4;}
 .dy-tip{position:absolute;left:50%;margin-left:-140px;top:50%;margin-top:-22px;width:280px;text-align:center;color:#fff;font-size:14px;background:rgba(0,0,0,.65);padding:10px 16px;z-index:6;}
 .dy-sheet{position:fixed;left:50%;margin-left:-320px;bottom:0;width:640px;max-height:65%;background:#fff;z-index:130;border-radius:14px 14px 0 0;display:none;color:#262522;}
@@ -1749,9 +1757,15 @@ def drama_page(user='', pc=False, offset=0):
         '<button class="dy-act" onclick="dyShare()"><span class="ico">享</span><small>分享</small></button>'
         '<button class="dy-act" onclick="openDramaEps()"><span class="ico">集</span><small>选集</small></button>'
         '</div>'
-        '<div class="dy-bar"><i id="dyBar"></i></div>'
+        '<div class="dy-player-ctrl">'
+        '<button class="dy-pc" id="dyPrev" onclick="dyStep(-1)">‹ 上一条</button>'
+        '<button class="dy-pc" id="dyMute" onclick="dyToggleMute()">🔊</button>'
+        '<button class="dy-pc" id="dyRate" onclick="dyCycleRate()">1.0x</button>'
+        '<button class="dy-pc" id="dyNext" onclick="dyStep(1)">下一条 ›</button>'
+        '</div>'
+        '<div class="dy-bar" id="dyBarBox" onclick="dySeek(event)"><i id="dyBar"></i></div>'
         '<div class="dy-tip" id="dyTip" style="display:none">首次播放需转码，请稍候…</div>'
-        '<div class="dy-hint">↑ 上一条 · ↓ 下一条 · 点屏暂停</div>'
+        '<div class="dy-hint">↑ 上一条 · ↓ 下一条 · 点屏暂停 · 拖进度条快进</div>'
         '</div>'
         '<div class="dy-sheet" id="dySheet"><div class="dy-sheet-hd" id="dySheetTitle">选集</div>'
         '<div class="dy-sheet-bd" id="dySheetBody"></div>'
@@ -1779,7 +1793,8 @@ def drama_page(user='', pc=False, offset=0):
         'document.getElementById("dyDesc").textContent=d.desc||"";'
         'var m=[];if(d.score)m.push("★"+d.score);if(d.episodes)m.push("共"+d.episodes+"集");'
         'if(d.play)m.push(d.play);document.getElementById("dyMeta").textContent=m.join(" · ");'
-        'v.poster=d.cover||"";if(d.vid)dyReadyAndPlay(d.vid);'
+        'v.poster=d.cover||"";v.playbackRate=DY_RATES[DY_RI];v.muted=DY_MUTED;'
+        'if(d.vid)dyReadyAndPlay(d.vid);dyPreloadNext();'
         'var k="dy_"+d.id;'
         'document.getElementById("dyDigg").className="dy-act"+((localStorage.getItem(k+"_d")=="1")?" on":"");'
         'document.getElementById("dyFav").className="dy-act"+((localStorage.getItem(k+"_f")=="1")?" on":"");'
@@ -1814,6 +1829,26 @@ def drama_page(user='', pc=False, offset=0):
         '}'
         'function dyPlayVid(el){closeDramaEps();dyReadyAndPlay(el.getAttribute("data-vid"));}'
         'function closeDramaEps(){document.getElementById("dySheet").className="dy-sheet";}'
+        'var DY_RATES=[0.75,1,1.25,1.5,2],DY_RI=1,DY_MUTED=false,DY_PRE=null;'
+        'function dyCycleRate(){DY_RI=(DY_RI+1)%DY_RATES.length;var r=DY_RATES[DY_RI];'
+        'document.getElementById("dyVideo").playbackRate=r;'
+        'document.getElementById("dyRate").textContent=r.toFixed(2).replace(/0$/,"")+"x";}'
+        'function dyToggleMute(){DY_MUTED=!DY_MUTED;var v=document.getElementById("dyVideo");'
+        'v.muted=DY_MUTED;document.getElementById("dyMute").textContent=DY_MUTED?"🔇":"🔊";'
+        'if(!DY_MUTED)v.play();}'
+        'function dySeek(e){var v=document.getElementById("dyVideo");if(!v.duration)return;'
+        'var b=document.getElementById("dyBarBox"),r=b.getBoundingClientRect();'
+        'var p=(e.clientX-r.left)/r.width;if(p<0)p=0;if(p>1)p=1;v.currentTime=p*v.duration;}'
+        'function dyPreloadNext(){var n=DY_ITEMS[DY_IDX+1];if(!n||!n.vid)return;'
+        'try{if(!DY_PRE)DY_PRE=document.createElement("video");DY_PRE.preload="auto";'
+        'DY_PRE.muted=true;DY_PRE.src="/src/"+n.vid+".mp4";DY_PRE.load();}catch(e){}}'
+        '(function(){var v=document.getElementById("dyVideo");'
+        'v.addEventListener("timeupdate",function(){if(v.duration)'
+        'document.getElementById("dyBar").style.width=(v.currentTime/v.duration*100)+"%";},false);'
+        'v.addEventListener("ended",function(){dyStep(1);},false);'
+        'v.addEventListener("error",function(){var t=document.getElementById("dyTip");'
+        'if(t&&v.src){t.style.display="block";t.textContent="播放失败，点「下一条」切换";}},false);'
+        '})();'
         '(function(){'
         'var st=0,scrolled=false;'
         'document.getElementById("dyStage").addEventListener("touchstart",function(e){st=e.touches[0].clientY;scrolled=false;},false);'
@@ -1828,11 +1863,6 @@ def drama_page(user='', pc=False, offset=0):
         'if(e.keyCode==27)closeDramaEps();'
         'else if(e.keyCode==38)dyStep(-1);else if(e.keyCode==40)dyStep(1);'
         'else if(e.keyCode==32){var v=document.getElementById("dyVideo");if(v.paused)v.play();else v.pause();}},false);'
-        'var v=document.getElementById("dyVideo");'
-        'v.addEventListener("timeupdate",function(){if(v.duration>0)'
-        'document.getElementById("dyBar").style.width=(v.currentTime/v.duration*100)+"%";},false);'
-        'v.addEventListener("ended",function(){dyStep(1);},false);'
-        'v.addEventListener("error",function(){dyStep(1);},false);'
         'document.body.className+=" dy-mode";'
         'dyRender();'
         '})();'
@@ -2358,6 +2388,114 @@ def stats_page(user='', pc=False):
     return page('阅读统计 - 枫阅', body, user=user, pc=pc)
 
 
+def comic_data(query='漫画', offset=0, count=16):
+    """漫画频道数据：搜索接口 tab_type=8（fqapp 漫画 tab）。"""
+    q = urllib.parse.quote(query or '漫画')
+    try:
+        d = api(f'/api/v1/search?query={q}&offset={offset}&tab_type=8&count={count}') or {}
+    except Exception:
+        return {'books': [], 'next_offset': offset, 'has_more': False}
+    data = d.get('data', d)
+    tabs = (data.get('data') or data).get('search_tabs', []) or []
+    books, has_more, next_offset = [], False, offset
+    for t in tabs:
+        if str(t.get('tab_type')) == '8':
+            has_more = bool(t.get('has_more'))
+            next_offset = int(t.get('next_offset') or (offset + count))
+            for i, item in enumerate(t.get('data') or []):
+                bd = (item.get('book_data') or [{}])[0]
+                if not bd or not bd.get('book_id'):
+                    continue
+                color = bd.get('color_dominate') or COVER_COLORS[(offset + i) % len(COVER_COLORS)]
+                books.append(_book_card_data(bd, color))
+            break
+    return {'books': books, 'next_offset': next_offset, 'has_more': has_more}
+
+
+def comic_page(user='', pc=False, q='漫画', offset=0):
+    """漫画频道（对齐 fqapp 漫画分类）：漫画搜索 + 无限滚动。"""
+    res = comic_data(q, offset, 16)
+    books = res['books']
+    cards = ''.join(
+        f'<a class="pc-card" href="/book/{html.escape(b["id"])}">'
+        f'<div class="pc-cover" style="{("background-image:url("+html.escape(b.get("cover",""))+")" if b.get("cover") else "background:"+html.escape(b.get("color") or COVER_COLORS[0]))};background-size:cover;background-position:center">{html.escape(str(b["name"])[:1]) if not b.get("cover") else ""}</div>'
+        f'<div class="t">{html.escape(b["name"])}</div>'
+        f'<div class="m">{html.escape(b.get("author",""))}</div></a>'
+        for b in books)
+    if not cards:
+        cards = '<div class="bk-intro">暂无漫画结果，可换个关键词试试</div>'
+    more = (f'<div class="loadmore" id="cmMore"><a href="/comic?q={urllib.parse.quote(q)}&offset={res["next_offset"]}">点击加载更多</a></div>'
+            if res['has_more'] else '')
+    search = (f'<form class="search" action="/comic" method="get">'
+              f'<input type="text" name="q" value="{html.escape(q)}" placeholder="搜索漫画">'
+              f'<input type="submit" value="搜索"></form>')
+    body = (f'<div class="section-title">漫画</div>{search}'
+            f'<div class="pc-grid">{cards}</div>{more}')
+    return page('漫画 - 枫阅', body, user=user, pc=pc)
+
+
+def comic_reader_page(bid='', iid='', user='', pc=False):
+    """漫画阅读页（对齐 fqapp comic_reader_page）：纵向连续大图 + 无限接下一章。"""
+    try:
+        d = api(f'/api/v1/manga/{urllib.parse.quote(iid)}?book_id={urllib.parse.quote(bid)}') or {}
+    except Exception:
+        d = {}
+    data = d.get('data', d)
+    urls = []
+    objs = []
+    if isinstance(data, dict):
+        for k in ('item_infos', 'data', 'book_data', 'chapter_list'):
+            v = data.get(k)
+            if isinstance(v, dict): objs.extend(v.values())
+            elif isinstance(v, list): objs.extend(v)
+        objs.append(data)
+    elif isinstance(data, list):
+        objs.extend(data)
+    for obj in objs:
+        if not isinstance(obj, dict): continue
+        imgs = obj.get('images')
+        if isinstance(imgs, list):
+            for u in imgs:
+                if isinstance(u, dict): u = u.get('url') or u.get('src') or ''
+                if isinstance(u, str) and u.startswith('http'): urls.append(u)
+        if urls: break
+        html_s = obj.get('content') or ''
+        if isinstance(html_s, str) and '<img' in html_s.lower():
+            urls = re.findall(r'<img[^>]+src=["\']([^"\']+)["\']', html_s, re.I)
+            if urls: break
+    body = (
+        '<div class="cm-bar"><a href="javascript:history.back()">‹ 返回</a>'
+        '<span>漫画阅读</span><a id="cmDir" href="javascript:;" onclick="cmToggleDir()">目录</a></div>'
+        '<div class="cm-pages" id="cmPages">')
+    if urls:
+        for u in urls:
+            body += f'<img class="cm-img" src="{html.escape(u)}" alt="">'
+    else:
+        body += '<div class="bk-intro">本章暂无可显示图片</div>'
+    body += (
+        '</div><div class="cm-dir" id="cmDirBox" style="display:none">章节加载中…</div>'
+        '<style>'
+        '.cm-bar{position:fixed;top:0;left:0;right:0;height:44px;background:#FFFFFF;border-bottom:1px solid #EDE9E2;'
+        'display:-webkit-box;-webkit-box-align:center;-webkit-box-pack:justify;padding:0 12px;z-index:20;font-size:14px;}'
+        '.cm-bar a{color:#FA6725;text-decoration:none;}.cm-bar span{color:#292724;font-weight:700;}'
+        '.cm-pages{padding:44px 0 0;} .cm-img{display:block;width:100%;height:auto;}'
+        '.cm-dir{position:fixed;top:44px;left:0;right:0;bottom:0;background:#FAF9F6;overflow:auto;z-index:19;padding:10px;}'
+        '.cm-dir a{display:block;padding:10px 8px;border-bottom:1px solid #EDE9E2;color:#292724;text-decoration:none;font-size:14px;}'
+        '</style>'
+        '<script>(function(){var bid=' + json.dumps(bid) + ',cid=' + json.dumps(iid) + ';'
+        'window.cmToggleDir=function(){var b=document.getElementById("cmDirBox");'
+        'b.style.display=b.style.display=="none"?"block":"none";'
+        'if(b.style.display=="block"&&b.innerHTML.indexOf("章节加载中")>=0){'
+        'var x=new XMLHttpRequest();x.open("GET","/api/dir?bid="+encodeURIComponent(bid),true);'
+        'x.onreadystatechange=function(){if(x.readyState!=4)return;'
+        'try{var j=JSON.parse(x.responseText),h="";var cs=j.items||[];'
+        'for(var i=0;i<cs.length;i++){h+=\'<a href="/comic/read/\'+bid+"/"+cs[i].iid+\'">\'+cs[i].title+\'</a>\';}'
+        'b.innerHTML=h||"暂无目录";}catch(e){b.innerHTML="目录加载失败";}};x.send();}};'
+        '})();</script>'
+    )
+    return page('漫画阅读 - 枫阅', body, user=user, pc=pc)
+
+
 def category_page(user='', pc=False):
     """分类页（对齐 fqapp category_page）：热门标签 + 分类直达搜索。"""
     cats = ['玄幻', '都市', '言情', '悬疑', '历史', '科幻', '仙侠', '奇幻',
@@ -2419,7 +2557,7 @@ def settings_page(user='', pc=False):
              '</div></div>'
              '<div class="set-group"><div class="set-title">关于</div>'
              '<div class="readset"><div class="row"><span>版本</span><div class="btns">'
-             '<a class="sel">枫阅 v0.6.4</a></div></div></div></div>'
+             '<a class="sel">枫阅 v0.6.5</a></div></div></div></div>'
              '<script>'
              'function togglePowerSave(){var b=document.getElementById("psbtn");'
              'var on=b.textContent==="开启";b.textContent=on?"关闭":"开启";'
@@ -2475,6 +2613,7 @@ def app_page(user=''):
         _mrow('/history', '🕒', '阅读历史', '最近读过'),
         _mrow('/stats', '📊', '阅读统计', '时长 / 藏书 / 常读榜'),
         _mrow('/category', '🏷️', '全部分类', '按分类找书'),
+        _mrow('/comic', '🖼️', '漫画频道', '漫画搜索与阅读'),
         _mrow('/offline', '💾', '离线缓存', '断网也能读'),
         _mrow('/settings', '⚙️', '阅读设置', '字号 / 行距 / 夜间 / 省电'),
     ])
@@ -2961,7 +3100,7 @@ class Handler(BaseHTTPRequestHandler):
                         self.resp(json.dumps({'code': -2, 'msg': '语音生成失败'}), ctype='application/json; charset=utf-8')
             elif path == '/api/update':
                 # 原生 App / 网页 追更更新检测：客户端传 ?current= 版本号，低于最新则提示升级
-                LATEST = '0.6.4'
+                LATEST = '0.6.5'
                 cur = qs.get('current', [''])[0].strip() or LATEST
                 def _vt(s):
                     try:
@@ -3126,6 +3265,16 @@ class Handler(BaseHTTPRequestHandler):
                 items = drama_feed(doff, 16)
                 self.resp(json.dumps({'code': 0, 'items': items}, ensure_ascii=False),
                           ctype='application/json; charset=utf-8')
+            elif path == '/api/dir':
+                bid = qs.get('bid', [''])[0]
+                try:
+                    dd = api(f'/api/v1/books/{bid}/directory') or {}
+                    items = [{'iid': str(it.get('item_id', '')), 'title': str(it.get('title') or '正文')}
+                             for it in _extract_items(dd) if it.get('item_id')]
+                except Exception:
+                    items = []
+                self.resp(json.dumps({'items': items}, ensure_ascii=False),
+                          headers={'Content-Type': 'application/json; charset=utf-8'})
             elif path == '/api/drama/eps':
                 sid = qs.get('sid', [''])[0]
                 d = api(f'/api/v1/series/{sid}/detail') or {}
@@ -3331,6 +3480,14 @@ class Handler(BaseHTTPRequestHandler):
                 self.resp(stats_page(user, pc))
             elif path == '/category':
                 self.resp(category_page(user, pc))
+            elif path == '/comic':
+                cq = qs.get('q', ['漫画'])[0]
+                coff = int(qs.get('offset', ['0'])[0] or 0)
+                self.resp(comic_page(user, pc, cq, coff))
+            elif path.startswith('/comic/read/'):
+                parts = path.split('/')
+                self.resp(comic_reader_page(parts[3] if len(parts) > 3 else '',
+                                            parts[4] if len(parts) > 4 else '', user, pc))
             elif path == '/offline':
                 obody = ('<div class="section-title">离线缓存</div>'
                          '<div id="offlinebox"></div>'
@@ -3356,7 +3513,7 @@ class Handler(BaseHTTPRequestHandler):
                     '首次生成需几十秒，之后缓存秒开。'], user, pc))
             elif path == '/about':
                 self.resp(simple_page('关于 - 枫阅', '关于枫阅', [
-                    '<b>枫阅 Fengyue</b> · v0.6.4 · 原生小说阅读器。',
+                    '<b>枫阅 Fengyue</b> · v0.6.5 · 原生小说阅读器。',
                     '网页版 + 原生 iOS App + 桌面端三端，兼容 iPhone 4s。',
                     '小说数据后端基于开源项目 fanqie-lite-api 搭建，前端与客户端为原生开发。',
                     '仅供个人学习阅读使用。'], user, pc))
@@ -3375,7 +3532,7 @@ class Handler(BaseHTTPRequestHandler):
             elif path == '/browsers':
                 self.resp(browsers_page(user, pc, base))
             elif path == '/manifest.plist':
-                ipa_url = qs.get('url', ['/ipa/Fengyue-v0.6.4.ipa'])[0]
+                ipa_url = qs.get('url', ['/ipa/Fengyue-v0.6.5.ipa'])[0]
                 if ipa_url.startswith('/'):
                     ipa_url = base + ipa_url
                 self.resp(manifest_plist(ipa_url), ctype='application/xml; charset=utf-8')
@@ -3442,11 +3599,11 @@ class Handler(BaseHTTPRequestHandler):
 
 def install_page(user='', pc=False, base=''):
     """IPA 安装页：类 88ipa 一键安装，iOS 通过 itms-services 协议下载安装。"""
-    ipa_url = '/ipa/Fengyue-v0.6.4.ipa'
+    ipa_url = '/ipa/Fengyue-v0.6.5.ipa'
     # iOS itms-services 要求 plist 与 IPA 均为绝对 URL
-    plist_url = base + '/manifest.plist?v=0.6.4&url=' + urllib.parse.quote(base + ipa_url, safe='')
+    plist_url = base + '/manifest.plist?v=0.6.5&url=' + urllib.parse.quote(base + ipa_url, safe='')
     install_link = f'itms-services://?action=download-manifest&url={urllib.parse.quote(plist_url, safe="")}'
-    direct_link = '/ipa/Fengyue-v0.6.4.ipa'
+    direct_link = '/ipa/Fengyue-v0.6.5.ipa'
     desktop_link = '/dl/FinkReader-1.0.4-x64.Setup.exe'
     desktop_block = (
         '<div style="margin-top:16px;padding:14px;background:#f4f1ee;border-radius:8px;">'
@@ -3456,7 +3613,7 @@ def install_page(user='', pc=False, base=''):
         '</div>')
     body = ('<div class="art">'
             '<h2>枫阅 iOS 安装</h2>'
-            '<div class="meta">枫阅 · v0.6.4 · armv7 · iOS 6.0+</div>'
+            '<div class="meta">枫阅 · v0.6.5 · armv7 · iOS 6.0+</div>'
             f'<a class="nav pc-btn red" href="{install_link}" style="display:block;width:220px;margin:16px auto;text-align:center;">一键安装 IPA（iPhone/iPad）</a>'
             f'<a class="nav pc-btn gray" href="{direct_link}" style="display:block;width:220px;margin:0 auto;text-align:center;">直接下载 IPA 文件</a>'
             '<div class="tip" style="margin-top:14px;">'
@@ -3507,7 +3664,7 @@ def install_qq_page(user='', pc=False, base=''):
     return page('安装 QQ 客户端 - 枫阅', body, tab='app', user=user, pc=pc)
 
 
-def manifest_plist(ipa_url, bundle_id='com.fengyue.reader', bundle_version='0.6.4', title='枫阅'):
+def manifest_plist(ipa_url, bundle_id='com.fengyue.reader', bundle_version='0.6.5', title='枫阅'):
     """itms-services manifest.plist，供 iOS 一键安装读取。"""
     return f'''<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -3555,7 +3712,7 @@ def install_remote_page(user='', pc=False, base=''):
             '2. 点「生成一键安装链接」，将出现 itms-services 安装地址。<br>'
             '3. 在 iPhone/iPad Safari 点击该地址，即可一键下载安装该 IPA。<br>'
             '<b>内置 IPA 地址：</b><br>'
-            f'<a class="nav pc-btn gray" href="https://v4.gh-proxy.org/https://github.com/youringer/fengyue/releases/download/v0.6.4/Fengyue.ipa" style="display:inline-block;margin:6px 6px 0 0;">枫阅 v0.6.4 IPA 直链</a>'
+            f'<a class="nav pc-btn gray" href="https://v4.gh-proxy.org/https://github.com/youringer/fengyue/releases/download/v0.6.5/Fengyue.ipa" style="display:inline-block;margin:6px 6px 0 0;">枫阅 v0.6.5 IPA 直链</a>'
             '</div>'
             '<script>'
             'function installRemote(){'

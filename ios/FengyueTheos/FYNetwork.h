@@ -19,6 +19,9 @@
 // 搜索小说 -> NSArray of book dicts (book_id/book_name/author/word_number)
 + (void)search:(NSString *)keyword success:(void (^)(NSArray *books))success failure:(void (^)(NSError *error))failure;
 + (void)search:(NSString *)keyword offset:(NSInteger)offset success:(void (^)(NSArray *books))success failure:(void (^)(NSError *error))failure;
++ (void)search:(NSString *)keyword offset:(NSInteger)offset tabType:(NSString *)tabType success:(void (^)(NSArray *books))success failure:(void (^)(NSError *error))failure;
+// 漫画章节图片（fqapp: /api/v1/manga/{iid}?book_id=）
++ (void)comicImages:(NSString *)iid bookId:(NSString *)bid success:(void (^)(NSArray *urls))success failure:(void (^)(NSError *error))failure;
 
 // 搜索联想词 -> 字符串数组
 + (void)searchSuggest:(NSString *)keyword success:(void (^)(NSArray *words))success failure:(void (^)(NSError *error))failure;
@@ -92,6 +95,7 @@
 
 // 从目录接口返回中容错提取章节列表（兼容 item_data_list / items / chapters / list / data）
 + (NSArray *)extractDirectoryItems:(id)dirJson;
++ (void)directory:(NSString *)bid success:(void (^)(NSArray *items))success failure:(void (^)(NSError *error))failure;
 
 // 缓存整本书（分批拉章节）
 + (void)fetchAllChapters:(NSString *)bid
