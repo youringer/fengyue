@@ -1,4 +1,5 @@
 #import "FYShellVC.h"
+#import <QuartzCore/QuartzCore.h>
 #import "FYTheme.h"
 #import "FYTopBarView.h"
 
