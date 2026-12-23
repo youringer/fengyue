@@ -1,4 +1,5 @@
 #import "FYReaderVC.h"
+#import <QuartzCore/QuartzCore.h>
 #import "FYViewControllers.h"
 #import "FYOfflineStore.h"
 #import "FYNetwork.h"
