@@ -7,8 +7,8 @@
 <key>CFBundleDisplayName</key><string>枫阅</string>
 <key>CFBundleIconFile</key><string>Icon.png</string>
 <key>CFBundleIconFiles</key><array><string>Icon.png</string><string>Icon@2x.png</string><string>Icon-72.png</string></array>
-<key>CFBundleVersion</key><string>0.6.7</string>
-<key>CFBundleShortVersionString</key><string>0.6.7</string>
+<key>CFBundleVersion</key><string>0.6.8</string>
+<key>CFBundleShortVersionString</key><string>0.6.8</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>LSRequiresIPhoneOS</key><true/>
 <key>UISupportedInterfaceOrientations</key><array><string>UIInterfaceOrientationPortrait</string></array>
