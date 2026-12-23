@@ -1250,12 +1250,14 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
             [self checkForUpdate];
         } else {
             UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"枫阅 · 应用介绍"
-                message:[NSString stringWithFormat:@"枫阅 Fengyue v%@，专为 iPhone 4s / iOS 6 打造的原生小说阅读器（ARMv7）。\n\n"
-                        "· 书城 / 搜索 / 书架 / 我的，网格书卡，真实封面\n"
-                        "· 原生分页阅读：字号 / 行距 / 夜间 / 省电模式\n"
-                        "· 离线缓存整本，断网也能读\n"
-                        "· 番茄音色听书，书架云端同步\n"
-                        "· 网站版支持下载 EPUB 小说（见「网站版」入口）\n\n"
+                message:[NSString stringWithFormat:@"枫阅 Fengyue v%@ · iPhone / iPad 通用原生阅读器\n"
+                        "兼容：iOS 6.0+ / ARMv7 · 竖屏（iPhone 4s/5/5s/SE，iPad 2/3/4/mini/Air 兼容布局）\n\n"
+                        "· 书城推荐与无限滚动、分类/排行、搜索热榜\n"
+                        "· 全屏沉浸阅读：自适应字号、行距、4 套背景、覆盖/仿真翻页、段评气泡\n"
+                        "· 书架分组、云端进度自动同步、整本离线缓存\n"
+                        "· 番茄音色听书、短剧 H.264 续播、漫画阅读\n"
+                        "· 内置 AI 助手（Kilo 免费模型，支持图片输入）\n"
+                        "· 网页 / iOS / Windows 三端，网站版可下载 EPUB\n\n"
                         "小说内容来源于番茄小说公开接口，版权归原权利人所有。\n"
                         "如您是权利人，请通过网站「意见反馈」联系我们。", FYAppVersion()]
                 delegate:nil cancelButtonTitle:@"知道了" otherButtonTitles:nil];
