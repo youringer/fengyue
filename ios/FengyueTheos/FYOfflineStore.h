@@ -61,7 +61,10 @@
 + (void)saveUser:(NSString *)uname token:(NSString *)token;
 + (void)logout;
 
-// 统计：总缓存章节数
+// 统计：总缓存章节数、累计阅读秒数、今日阅读秒数
 + (NSInteger)totalCachedChapters;
++ (NSInteger)totalReadSeconds;
++ (void)addReadSeconds:(NSInteger)sec;
++ (NSInteger)readSecondsForDay:(NSString *)dayKey;
 
 @end

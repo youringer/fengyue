@@ -164,6 +164,12 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         [self.tableView reloadData];
     } failure:^(NSError *e) { _catLoadingMore = NO; }];
 }
+- (void)openCategory
+{
+    FYCategoryVC *c = [[FYCategoryVC alloc] init];
+    [self.navigationController pushViewController:c animated:YES];
+    [c release];
+}
 - (void)pickCat:(UIButton *)b
 {
     NSInteger idx = b.tag;
@@ -226,6 +232,18 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         [bar addSubview:b];
         x += 58;
     }
+    UIButton *all = [UIButton buttonWithType:UIButtonTypeCustom];
+    all.frame = CGRectMake(x, 6, 76, 28);
+    [all setTitle:@"全部分类 ›" forState:UIControlStateNormal];
+    all.titleLabel.font = [UIFont boldSystemFontOfSize:13];
+    [all setTitleColor:[FYTheme accent] forState:UIControlStateNormal];
+    [all setBackgroundImage:[self solidImage:[FYTheme surface]] forState:UIControlStateNormal];
+    all.layer.borderWidth = 1;
+    all.layer.borderColor = [[FYTheme accent] CGColor];
+    all.layer.cornerRadius = 14;
+    [all addTarget:self action:@selector(openCategory) forControlEvents:UIControlEventTouchUpInside];
+    [bar addSubview:all];
+    x += 84;
     bar.contentSize = CGSizeMake(x, 40);
     return c;
 }
@@ -805,7 +823,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 {
     if (s == 0) return 3;   // 账号：登录/注册 + 账号说明
     if (s == 1) return 3;   // 省电 + API模式 + 服务器
-    if (s == 2) return 2;   // 阅读历史 + 消息中心
+    if (s == 2) return 3;   // 阅读历史 + 阅读统计 + 消息中心
     if (s == 3) return 3;   // 听书音色 + 离线书籍 + 清除
     return 3;               // 网站版 + 检查更新 + 应用介绍
 }
@@ -866,8 +884,12 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         if (ip.row == 0) {
             c.textLabel.text = @"阅读历史";
             c.detailTextLabel.text = [NSString stringWithFormat:@"%lu 条", (unsigned long)[FYOfflineStore history].count];
+        } else if (ip.row == 1) {
+            c.textLabel.text = @"阅读统计";
+            NSInteger m = [FYOfflineStore totalReadSeconds] / 60;
+            c.detailTextLabel.text = [NSString stringWithFormat:@"累计 %ld 分钟 · 常读榜", (long)m];
         } else {
-            c.textLabel.text = @" 消息中心";
+            c.textLabel.text = @"消息中心";
             c.detailTextLabel.text = @"反馈问题 / 联系编译 agent";
         }
         c.selectionStyle = UITableViewCellSelectionStyleDefault;
@@ -883,6 +905,8 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
             c.detailTextLabel.text = [NSString stringWithFormat:@"%lu 本 · %ld 章",
                                       (unsigned long)[FYOfflineStore offlineBookIds].count,
                                       (long)[FYOfflineStore totalCachedChapters]];
+            c.selectionStyle = UITableViewCellSelectionStyleDefault;
+            c.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
         } else {
             c.textLabel.text = @"清除离线缓存";
             c.detailTextLabel.text = @"";
@@ -957,6 +981,10 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
             FYHistoryVC *h = [[FYHistoryVC alloc] init];
             [self.navigationController pushViewController:h animated:YES];
             [h release];
+        } else if (ip.row == 1) {
+            FYStatsVC *st = [[FYStatsVC alloc] init];
+            [self.navigationController pushViewController:st animated:YES];
+            [st release];
         } else {
             [self openMessages];
         }
@@ -966,6 +994,10 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         a.alertViewStyle = UIAlertViewStylePlainTextInput;
         a.tag = 3;
         [a show]; [a release];
+    } else if (ip.section == 3 && ip.row == 1) {
+        FYOfflineBooksVC *o = [[FYOfflineBooksVC alloc] init];
+        [self.navigationController pushViewController:o animated:YES];
+        [o release];
     } else if (ip.section == 3 && ip.row == 2) {
         UIActionSheet *s = [[UIActionSheet alloc] initWithTitle:@"确定清除所有离线缓存？" delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:@"清除" otherButtonTitles:nil];
         s.tag = 2; [s showInView:self.view]; [s release];

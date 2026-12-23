@@ -56,7 +56,7 @@ jobs:
           SDK="$SDK"; TC="$TOOLCHAIN"; LD="$TC/bin/arm-apple-darwin11-ld"
           OUT="$RUNNER_TEMP/fybuild"; rm -rf "$OUT"; mkdir -p "$OUT"
           cd ios/FengyueTheos
-          for f in main FYAppDelegate FYNetwork FYOfflineStore FYViewControllers FYReaderVC FYTheme FYBookCell FYGridCell FYDramaVC FYAudioPlayerVC FYShellVC FYTopBarView; do
+          for f in main FYAppDelegate FYNetwork FYOfflineStore FYViewControllers FYReaderVC FYTheme FYBookCell FYGridCell FYDramaVC FYAudioPlayerVC FYShellVC FYTopBarView FYStatsVC FYOfflineBooksVC FYCategoryVC; do
             echo "CC $f.mm"
             clang++-18 -target armv7-apple-ios6.0 -miphoneos-version-min=6.0 -arch armv7 \
               -isysroot "$SDK" -I. -O2 -fobjc-abi-version=2 \

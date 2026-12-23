@@ -37,3 +37,8 @@
 // 排行榜
 @interface FYRanksVC : UITableViewController
 @end
+
+// 阅读统计 / 离线缓存管理 / 分类页（声明见各自头文件）
+#import "FYStatsVC.h"
+#import "FYOfflineBooksVC.h"
+#import "FYCategoryVC.h"

@@ -35,6 +35,7 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
     NSInteger _joinedNext; // 无缝滚动已拼接到的章节下标（-1=未启用）
     BOOL _loadingNext;     // 防止重复触发下一章加载
     NSTimer *_autoTimer;   // 自动滚动定时器
+    NSDate *_enterTime;    // 阅读计时起点
 }
 
 // 省电模式强制纯白黑字；否则用 4 主题（纸白/夜间/sepia/绿色，对齐网页版）
@@ -752,5 +753,18 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
 }
 
 - (void)back { [self.navigationController popViewControllerAnimated:YES]; }
-- (void)viewWillAppear:(BOOL)a { [super viewWillAppear:a]; self.navigationController.navigationBarHidden = YES; }
+- (void)viewWillAppear:(BOOL)a
+{
+    [super viewWillAppear:a];
+    self.navigationController.navigationBarHidden = YES;
+    [_enterTime release]; _enterTime = [[NSDate date] retain];
+}
+- (void)viewWillDisappear:(BOOL)a
+{
+    [super viewWillDisappear:a];
+    if (_enterTime) {
+        [FYOfflineStore addReadSeconds:(NSInteger)[[NSDate date] timeIntervalSinceDate:_enterTime]];
+        [_enterTime release]; _enterTime = nil;
+    }
+}
 @end

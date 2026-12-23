@@ -442,5 +442,25 @@ static id FYPlistSafe(id v)
     }
     return n;
 }
++ (NSInteger)totalReadSeconds
+{
+    return [[NSUserDefaults standardUserDefaults] integerForKey:@"fy_read_seconds"];
+}
++ (void)addReadSeconds:(NSInteger)sec
+{
+    if (sec <= 0) return;
+    NSUserDefaults *d = [NSUserDefaults standardUserDefaults];
+    [d setInteger:[self totalReadSeconds] + sec forKey:@"fy_read_seconds"];
+    NSDateFormatter *f = [[[NSDateFormatter alloc] init] autorelease];
+    [f setDateFormat:@"yyyy-MM-dd"];
+    NSString *day = [f stringFromDate:[NSDate date]];
+    NSString *k = [@"fy_read_day_" stringByAppendingString:day];
+    [d setInteger:[self readSecondsForDay:day] + sec forKey:k];
+    [d synchronize];
+}
++ (NSInteger)readSecondsForDay:(NSString *)dayKey
+{
+    return [[NSUserDefaults standardUserDefaults] integerForKey:[@"fy_read_day_" stringByAppendingString:dayKey]];
+}
 
 @end
