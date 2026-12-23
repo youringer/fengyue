@@ -18,6 +18,7 @@
 
 // 搜索小说 -> NSArray of book dicts (book_id/book_name/author/word_number)
 + (void)search:(NSString *)keyword success:(void (^)(NSArray *books))success failure:(void (^)(NSError *error))failure;
++ (void)search:(NSString *)keyword offset:(NSInteger)offset success:(void (^)(NSArray *books))success failure:(void (^)(NSError *error))failure;
 
 // 搜索联想词 -> 字符串数组
 + (void)searchSuggest:(NSString *)keyword success:(void (^)(NSArray *words))success failure:(void (^)(NSError *error))failure;

@@ -364,8 +364,12 @@ static UIImage *FYDownsample(NSData *data, CGSize targetSize)
 
 + (void)search:(NSString *)keyword success:(void (^)(NSArray *))success failure:(void (^)(NSError *))failure
 {
+    [self search:keyword offset:0 success:success failure:failure];
+}
++ (void)search:(NSString *)keyword offset:(NSInteger)offset success:(void (^)(NSArray *))success failure:(void (^)(NSError *))failure
+{
     [self get:@"/api/v1/search"
-       params:@{@"query": keyword, @"offset": @"0", @"tab_type": @"3", @"count": @"20"}
+       params:@{@"query": keyword, @"offset": [NSNumber numberWithInteger:offset], @"tab_type": @"3", @"count": @"20"}
       success:^(id json) {
         NSArray *tabs = [json objectForKey:@"search_tabs"] ?: [[json objectForKey:@"data"] objectForKey:@"search_tabs"] ?: @[];
         NSArray *books = @[];

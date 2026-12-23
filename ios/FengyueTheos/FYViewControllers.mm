@@ -42,6 +42,8 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     NSInteger _selCat;
     BOOL _loaded;
     NSDictionary *_menuBook;   // 二级菜单当前书
+    NSInteger _catOffset;      // 分类列表无限滚动偏移
+    BOOL _catLoadingMore;
 }
 - (id)init
 {
@@ -140,8 +142,27 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     NSString *q = [_cats objectAtIndex:_selCat];
     [FYNetwork search:q success:^(NSArray *books) {
         [_books release]; _books = [books copy];
+        _catOffset = books.count;
         [self.tableView reloadData];
     } failure:^(NSError *e) { }];
+}
+// 书城无限滚动：滚到底部自动加载当前分类下一页
+- (void)scrollViewDidScroll:(UIScrollView *)sv
+{
+    if (_selCat == 0 || _catLoadingMore || _catOffset == 0) return;  // 推荐区先不分页
+    CGFloat th = 200;
+    if (sv.contentSize.height - sv.contentOffset.y - sv.bounds.size.height > th) return;
+    _catLoadingMore = YES;
+    NSString *q = [_cats objectAtIndex:_selCat];
+    [FYNetwork search:q offset:_catOffset success:^(NSArray *books) {
+        _catLoadingMore = NO;
+        if (!books.count) return;
+        NSMutableArray *all = [NSMutableArray arrayWithArray:_books];
+        [all addObjectsFromArray:books];
+        [_books release]; _books = [all copy];
+        _catOffset += books.count;
+        [self.tableView reloadData];
+    } failure:^(NSError *e) { _catLoadingMore = NO; }];
 }
 - (void)pickCat:(UIButton *)b
 {
@@ -372,7 +393,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     CGFloat ch = (w - 16) * 4.0 / 3.0;
     return 6 + ch + 12 + 18 + 4 + 15 + 8 + 2;
 }
-- (void)dealloc { [_books release]; [_rank release]; [_cats release]; [super dealloc]; }
+- (void)dealloc { [_books release]; [_rank release]; [_cats release]; [_menuBook release]; [super dealloc]; }
 @end
 
 // ===== 搜索 =====
@@ -384,6 +405,9 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     UISearchBar *_sb;
     BOOL _searching;
     BOOL _suggesting;         // 正在展示联想词
+    NSInteger _searchOffset;  // 无限滚动分页偏移
+    BOOL _loadingMore;
+    NSString *_lastKeyword;
 }
 - (id)init
 {
@@ -426,11 +450,31 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     if (!sb.text.length) return;
     _searching = YES;
     _suggesting = NO;
+    _searchOffset = 0;
+    [_lastKeyword release]; _lastKeyword = [sb.text copy];
     [FYOfflineStore addSearchHistory:sb.text];
     [FYNetwork search:sb.text success:^(NSArray *books) {
         [_results release]; _results = [books copy];
+        _searchOffset = books.count;
         [self.tableView reloadData];
     } failure:^(NSError *e) { }];
+}
+// 无限滚动：滚到底部阈值内自动加载下一页（fqapp 风格）
+- (void)scrollViewDidScroll:(UIScrollView *)sv
+{
+    if (!_searching || _loadingMore || !_lastKeyword.length) return;
+    CGFloat th = 200;
+    if (sv.contentSize.height - sv.contentOffset.y - sv.bounds.size.height > th) return;
+    _loadingMore = YES;
+    [FYNetwork search:_lastKeyword offset:_searchOffset success:^(NSArray *books) {
+        _loadingMore = NO;
+        if (!books.count) return;
+        NSMutableArray *all = [NSMutableArray arrayWithArray:_results];
+        [all addObjectsFromArray:books];
+        [_results release]; _results = [all copy];
+        _searchOffset += books.count;
+        [self.tableView reloadData];
+    } failure:^(NSError *e) { _loadingMore = NO; }];
 }
 - (void)searchBar:(UISearchBar *)sb textDidChange:(NSString *)text
 {
@@ -529,7 +573,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         }
     }
 }
-- (void)dealloc { [_results release]; [_hotWords release]; [_suggestWords release]; [_sb release]; [super dealloc]; }
+- (void)dealloc { [_results release]; [_hotWords release]; [_suggestWords release]; [_sb release]; [_lastKeyword release]; [super dealloc]; }
 @end
 
 // ===== 书架 =====

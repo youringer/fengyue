@@ -62,6 +62,13 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
         }
         _fontSize = MAX(24, [FYTheme fontSize]);  // 4s 屏幕小，字号保底放大
         _joinedNext = -1;
+        // 续读：本地进度优先，登录后与云端进度比较取较新的章节
+        NSString *last = [FYOfflineStore lastChapterOfBook:bid];
+        if (last.length) {
+            for (int i = 0; i < (int)chapters.count; i++) {
+                if ([[[chapters objectAtIndex:i] objectForKey:@"iid"] isEqual:last]) { idx = i; break; }
+            }
+        }
         _lineSpacing = [FYTheme lineSpacing];
         _night = [FYTheme nightMode];
         _page = 0;
@@ -170,6 +177,21 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
         [_bookIntro release];
         _bookIntro = [[info objectForKey:@"abstract"] ?: [info objectForKey:@"description"] ?: @"" copy];
     } failure:^(NSError *e) { }];
+    // 云端续读：登录后自动跳到云端记录的章节（本地进度已在 init 应用）
+    NSString *u = [FYOfflineStore userName];
+    if (u.length) {
+        FYReaderVC *me = self;
+        [FYNetwork fetchSync:u success:^(NSArray *shelf, NSDictionary *prog) {
+            NSString *ciid = [[prog objectForKey:_bid] objectForKey:@"iid"];
+            if (!ciid.length) return;
+            for (int i = 0; i < (int)_chapters.count; i++) {
+                if ([[[_chapters objectAtIndex:i] objectForKey:@"iid"] isEqual:ciid]) {
+                    if (i != _idx) { _idx = i; _page = 0; [me loadChapterAtIndex:i]; }
+                    break;
+                }
+            }
+        } failure:^(NSError *e) { }];
+    }
 }
 
 - (void)applyPageModeLayout
@@ -188,12 +210,18 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
 }
 
 // 按可视区域估算每页字符数（仅分页模式使用）
+// 用真实字体测量算出「每行字数 × 每页行数」，避免估算导致一页放不满就翻页
 - (NSInteger)charsPerPage
 {
     CGFloat h = _text.frame.size.height;
+    UIFont *font = [UIFont systemFontOfSize:_fontSize];
+    // 中文字符宽度约等于字号；用「测」字实测更准
+    CGFloat charW = [@"测" sizeWithFont:font].width;
+    if (charW < 1) charW = _fontSize;
+    NSInteger cols = MAX(1, (NSInteger)((_text.frame.size.width - 4) / charW));
+    // 行高 = 字号 × 行距（NSParagraphStyle lineSpacing 是额外间距）
     CGFloat lineH = _fontSize * _lineSpacing;
-    NSInteger lines = (NSInteger)(h / lineH) - 1;
-    NSInteger cols = (NSInteger)(_text.frame.size.width / (_fontSize * 0.95));
+    NSInteger lines = MAX(1, (NSInteger)((h - 8) / lineH));
     return MAX(20, lines * cols);
 }
 
@@ -535,8 +563,8 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
 - (void)actionSheet:(UIActionSheet *)s clickedButtonAtIndex:(NSInteger)b
 {
     if (s.tag == 4) {
-        // 目录跳转：button 0 是 destructive 占位，实际章节从 1 开始
-        NSInteger i = b - 1;
+        // destructiveButtonTitle=nil，otherButton 从 index 0 开始
+        NSInteger i = b;
         if (i >= 0 && i < (NSInteger)_chapters.count) {
             _idx = i; _page = 0;
             [self loadChapterAtIndex:_idx];
@@ -592,11 +620,12 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
         else if (b == 6) { [self openParaComment]; }
         else return;
         [[NSUserDefaults standardUserDefaults] synchronize];
-        _fontSize = [FYTheme fontSize];
+        _fontSize = MAX(24, [FYTheme fontSize]);
         _lineSpacing = [FYTheme lineSpacing];
         _night = [FYTheme nightMode];
         self.view.backgroundColor = [self pageBackground];
-        [self renderPage];
+        if ([_pageMode isEqualToString:@"scroll"]) [self renderScrollAll];
+        else [self renderPage];
     } else if (s.tag == 2 && b == 0) {
         if (_progressAlert) { [_progressAlert release]; _progressAlert = nil; }  // 防止重复缓存泄漏
         _progressAlert = [[UIAlertView alloc] initWithTitle:@"正在缓存" message:@"0/0 章" delegate:nil cancelButtonTitle:nil otherButtonTitles:nil];
