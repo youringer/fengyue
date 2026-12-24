@@ -1059,7 +1059,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tv { return 5; }
 - (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s
 {
-    if (s == 0) return 1;   // 账号与云同步开关（默认关闭）
+    if (s == 0) return [FYOfflineStore accountEnabled] ? 2 : 1;   // 开关 + 登录/账号入口
     if (s == 1) return 2;   // 省电 + 体验优化
     if (s == 2) return [FYOfflineStore accountEnabled] ? 4 : 3;   // 无账号时隐藏消息中心
     if (s == 3) return 3;   // 听书音色 + 离线书籍 + 清除
@@ -1081,6 +1081,8 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     c.accessoryType = UITableViewCellAccessoryNone;
     c.selectionStyle = UITableViewCellSelectionStyleNone;
     [[c.contentView viewWithTag:777] removeFromSuperview];
+    [[c.contentView viewWithTag:778] removeFromSuperview];
+    [[c.contentView viewWithTag:779] removeFromSuperview];
     if (ip.section == 0) {
         BOOL on = [FYOfflineStore accountEnabled];
         c.textLabel.text = @"账号与云同步";
@@ -1090,6 +1092,13 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         sw.tag = 778;
         [sw addTarget:self action:@selector(toggleAccount:) forControlEvents:UIControlEventValueChanged];
         [c.contentView addSubview:sw];
+        if (on && ip.row == 1) {
+            NSString *uname = [FYOfflineStore userName];
+            c.textLabel.text = uname.length ? uname : @"登录 / 注册";
+            c.detailTextLabel.text = uname.length ? @"已登录 · 点击退出" : @"同步书架与阅读进度";
+            c.selectionStyle = UITableViewCellSelectionStyleDefault;
+            c.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
+        }
     } else if (ip.section == 1) {
         if (ip.row == 0) {
             c.textLabel.text = @"省电模式";
@@ -1184,6 +1193,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         a.tag = 500;
         [a show]; [a release];
     } else {
+        [FYOfflineStore logout];
         [FYOfflineStore setAccountEnabled:NO];
         [FYOfflineStore setOptimizationEnabled:NO];
         [FYNetwork setBaseURL:@"https://api.fqnovel.com"];
@@ -1200,7 +1210,18 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 - (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip
 {
     [tv deselectRowAtIndexPath:ip animated:NO];
-    if (ip.section == 0 || ip.section == 1) return;
+    if (ip.section == 0) {
+        if (ip.row == 1 && [FYOfflineStore accountEnabled]) {
+            if ([FYOfflineStore userName].length) {
+                [FYOfflineStore logout];
+                [tv reloadData];
+            } else {
+                [self showLoginOptions];
+            }
+        }
+        return;
+    }
+    if (ip.section == 1) return;
     if (ip.section == 2) {
         if (ip.row == 0) {
             FYHistoryVC *h = [[FYHistoryVC alloc] init];
