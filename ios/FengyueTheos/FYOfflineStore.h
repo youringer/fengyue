@@ -51,9 +51,12 @@
 + (NSString *)toneId;
 + (void)setToneId:(NSString *)tid;
 
-// API 模式：1=官方直连（默认）；0=自建代理。账号体系默认禁用
+// API 写死官方直连；体验优化开关在官方限频时启用转发；账号与云同步默认禁用，开关开启需同意用户协议
 + (NSInteger)apiMode;
++ (BOOL)optimizationEnabled;
++ (void)setOptimizationEnabled:(BOOL)on;
 + (BOOL)accountEnabled;
++ (void)setAccountEnabled:(BOOL)on;
 + (void)setApiMode:(NSInteger)mode;
 
 // 账号（token + 用户名）

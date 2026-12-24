@@ -975,7 +975,7 @@ function showNotice(){
   m.innerHTML='<div class="notice-panel">'
     +'<h3>应用介绍</h3>'
     +'<div class="notice-txt" style="margin-bottom:0;">'
-    +'西红柿小说是一款面向小说阅读场景的第三方客户端，主要围绕番茄小说内容提供移动端阅读入口。应用定位为概念验证，整体设计以轻量、简洁为主，方便读者在手机上集中浏览和阅读小说内容，适合希望体验第三方小说客户端的用户。它不作复杂扩展，重点放在基础阅读体验上，对喜欢网络文学、习惯使用轻量阅读工具的人群较为友好。感兴趣的朋友欢迎来iOSIPA软件网下载安装。</div>'
+    +'洋柿子小说是一款面向小说阅读场景的第三方客户端，主要围绕番茄小说内容提供移动端阅读入口。应用定位为概念验证，整体设计以轻量、简洁为主，方便读者在手机上集中浏览和阅读小说内容，适合希望体验第三方小说客户端的用户。它不作复杂扩展，重点放在基础阅读体验上，对喜欢网络文学、习惯使用轻量阅读工具的人群较为友好。应用默认直连官方接口，账号与云同步默认关闭，可在官方接口限频时按需开启体验优化。</div>'
     +'<div class="notice-btns">'
     +'<a class="nav" href="javascript:;" onclick="closeNotice()">我知道了</a>'
     +'</div></div>';
@@ -2813,7 +2813,7 @@ def settings_page(user='', pc=False):
              '</div></div>'
              '<div class="set-group"><div class="set-title">关于</div>'
              '<div class="readset"><div class="row"><span>版本</span><div class="btns">'
-             '<a class="sel">洋柿子小说 v0.8.8</a></div></div></div></div>'
+             '<a class="sel">洋柿子小说 v0.8.9</a></div></div></div></div>'
              '<script>'
              'function togglePowerSave(){var b=document.getElementById("psbtn");'
              'var on=b.textContent==="开启";b.textContent=on?"关闭":"开启";'
@@ -2893,7 +2893,7 @@ def app_page(user=''):
             + '<div class="copyright">'
             + '<h3 style="font-size:15px;margin:0 0 6px;color:#262522;">应用介绍</h3>'
             + '<div style="font-size:13px;color:#6A5C52;line-height:1.7;">'
-            + '西红柿小说是一款面向小说阅读场景的第三方客户端，主要围绕番茄小说内容提供移动端阅读入口。应用定位为概念验证，整体设计以轻量、简洁为主，方便读者在手机上集中浏览和阅读小说内容，适合希望体验第三方小说客户端的用户。它不作复杂扩展，重点放在基础阅读体验上，对喜欢网络文学、习惯使用轻量阅读工具的人群较为友好。感兴趣的朋友欢迎来iOSIPA软件网下载安装。</div>'
+            + '洋柿子小说是一款面向小说阅读场景的第三方客户端，主要围绕番茄小说内容提供移动端阅读入口。应用定位为概念验证，整体设计以轻量、简洁为主，方便读者在手机上集中浏览和阅读小说内容，适合希望体验第三方小说客户端的用户。它不作复杂扩展，重点放在基础阅读体验上，对喜欢网络文学、习惯使用轻量阅读工具的人群较为友好。应用默认直连官方接口，账号与云同步默认关闭，可在官方接口限频时按需开启体验优化。</div>'
             + '</div>'
             + '<div class="mtip">iPhone4s 用 Safari 打开 →「分享」→「添加到主屏幕」，即可全屏使用。</div>')
     return page('洋柿子小说 · 我的', body, tab='app', user=user, show_userbar=False)
@@ -3384,7 +3384,7 @@ class Handler(BaseHTTPRequestHandler):
                         self.resp(json.dumps({'code': -2, 'msg': '语音生成失败'}), ctype='application/json; charset=utf-8')
             elif path == '/api/update':
                 # 原生 App / 网页 追更更新检测：客户端传 ?current= 版本号，低于最新则提示升级
-                LATEST = '0.8.8'
+                LATEST = '0.8.9'
                 cur = qs.get('current', [''])[0].strip() or LATEST
                 def _vt(s):
                     try:
@@ -3820,7 +3820,7 @@ class Handler(BaseHTTPRequestHandler):
                     '首次生成需几十秒，之后缓存秒开。'], user, pc))
             elif path == '/about':
                 self.resp(simple_page('关于 - 洋柿子小说', '关于洋柿子小说', [
-                    '<b>应用介绍</b>：' + '西红柿小说是一款面向小说阅读场景的第三方客户端，主要围绕番茄小说内容提供移动端阅读入口。应用定位为概念验证，整体设计以轻量、简洁为主，方便读者在手机上集中浏览和阅读小说内容，适合希望体验第三方小说客户端的用户。它不作复杂扩展，重点放在基础阅读体验上，对喜欢网络文学、习惯使用轻量阅读工具的人群较为友好。感兴趣的朋友欢迎来iOSIPA软件网下载安装。',
+                    '<b>应用介绍</b>：' + '洋柿子小说是一款面向小说阅读场景的第三方客户端，主要围绕番茄小说内容提供移动端阅读入口。应用定位为概念验证，整体设计以轻量、简洁为主，方便读者在手机上集中浏览和阅读小说内容，适合希望体验第三方小说客户端的用户。它不作复杂扩展，重点放在基础阅读体验上，对喜欢网络文学、习惯使用轻量阅读工具的人群较为友好。应用默认直连官方接口，账号与云同步默认关闭，可在官方接口限频时按需开启体验优化。',
                     '<b>iPhone / iPad 兼容信息</b>：通用 App（UIDeviceFamily = iPhone + iPad），'
                     'ARMv7 架构，最低 iOS 6.0，竖屏布局。'
                     '支持 iPhone 4s / 5 / 5s / SE 及更早 32 位机型，iPad 2 / 3 / 4 / mini / Air 等 ARMv7 机型；'
@@ -3840,16 +3840,16 @@ class Handler(BaseHTTPRequestHandler):
             elif path == '/browsers':
                 self.resp(browsers_page(user, pc, base))
             elif path == '/manifest.plist':
-                ipa_url = qs.get('url', ['/ipa/Fengyue-v0.8.8.ipa'])[0]
+                ipa_url = qs.get('url', ['/ipa/Fengyue-v0.8.9.ipa'])[0]
                 if ipa_url.startswith('/'):
                     ipa_url = base + ipa_url
                 self.resp(manifest_plist(ipa_url), ctype='application/xml; charset=utf-8')
             elif path == '/manifestchatbox.plist':
-                ipa_url = qs.get('url', ['/ipa/ChatBox-v0.1.0.ipa'])[0]
+                ipa_url = qs.get('url', ['/ipa/ChatBox-v0.1.2.ipa'])[0]
                 if ipa_url.startswith('/'):
                     ipa_url = base + ipa_url
-                self.resp(manifest_plist(ipa_url, bundle_id='com.youring.com.fengyue.chatbox',
-                                         bundle_version='0.1.0', title='ChatBox'),
+                self.resp(manifest_plist(ipa_url, bundle_id='com.yl.com.fengyue.chatbox',
+                                         bundle_version='0.1.2', title='ChatBox'),
                           ctype='application/xml; charset=utf-8')
             elif path == '/manifestqq.plist':
                 ipa_url = qs.get('url', ['/ipa/QQClient-v0.1.7.ipa'])[0]
@@ -3914,11 +3914,11 @@ class Handler(BaseHTTPRequestHandler):
 
 def install_page(user='', pc=False, base=''):
     """IPA 安装页：类 88ipa 一键安装，iOS 通过 itms-services 协议下载安装。"""
-    ipa_url = '/ipa/Fengyue-v0.8.8.ipa'
+    ipa_url = '/ipa/Fengyue-v0.8.9.ipa'
     # iOS itms-services 要求 plist 与 IPA 均为绝对 URL
-    plist_url = base + '/manifest.plist?v=0.8.8&url=' + urllib.parse.quote(base + ipa_url, safe='')
+    plist_url = base + '/manifest.plist?v=0.8.9&url=' + urllib.parse.quote(base + ipa_url, safe='')
     install_link = f'itms-services://?action=download-manifest&url={urllib.parse.quote(plist_url, safe="")}'
-    direct_link = '/ipa/Fengyue-v0.8.8.ipa'
+    direct_link = '/ipa/Fengyue-v0.8.9.ipa'
     desktop_link = '/dl/FinkReader-1.0.4-x64.Setup.exe'
     desktop_block = (
         '<div style="margin-top:16px;padding:14px;background:#f4f1ee;border-radius:8px;">'
@@ -3926,18 +3926,18 @@ def install_page(user='', pc=False, base=''):
         '<div class="meta">无需 .NET，Rust + GPUI 原生窗口，Win7 Aero / Win10 Fluent 双主题</div>'
         f'<a class="nav pc-btn red" href="{desktop_link}" style="display:block;width:220px;margin:10px auto 0;text-align:center;">下载桌面版 v1.0.4</a>'
         '</div>')
-    cb_plist = base + '/manifestchatbox.plist?v=0.1.0'
+    cb_plist = base + '/manifestchatbox.plist?v=0.1.2'
     cb_link = f'itms-services://?action=download-manifest&url={urllib.parse.quote(cb_plist, safe="")}'
     chatbox_block = (
         '<div style="margin-top:16px;padding:14px;background:#eef1ff;border-radius:8px;">'
         '<h3 style="font-size:15px;margin-bottom:8px;">枫灵Ai · 类 DeepSeek 对话应用</h3>'
-        '<div class="meta">v0.1.0 · Kilo 免费模型 · 流式输出 / 视觉输入 / 多会话</div>'
+        '<div class="meta">v0.1.2 · Kilo 免费模型 · 流式输出 / 视觉输入 / 多会话</div>'
         f'<a class="nav pc-btn red" href="{cb_link}" style="display:block;width:220px;margin:10px auto 0;text-align:center;">一键安装 枫灵Ai</a>'
-        '<a class="nav pc-btn gray" href="/ipa/ChatBox-v0.1.0.ipa" style="display:block;width:220px;margin:8px auto 0;text-align:center;">直接下载 枫灵Ai IPA</a>'
+        '<a class="nav pc-btn gray" href="/ipa/ChatBox-v0.1.2.ipa" style="display:block;width:220px;margin:8px auto 0;text-align:center;">直接下载 枫灵Ai IPA</a>'
         '</div>')
     body = ('<div class="art">'
             '<h2>洋柿子小说 iOS 安装</h2>'
-            '<div class="meta">洋柿子小说 · v0.8.8 · iPhone / iPad 通用 · armv7 · iOS 6.0+ · 竖屏</div>'
+            '<div class="meta">洋柿子小说 · v0.8.9 · iPhone / iPad 通用 · armv7 · iOS 6.0+ · 竖屏</div>'
             '<div class="meta">兼容：iPhone 4s/5/5s/SE、iPad 2/3/4/mini/Air（32 位 ARMv7，iPad 为兼容布局）</div>'
             f'<a class="nav pc-btn red" href="{install_link}" style="display:block;width:220px;margin:16px auto;text-align:center;">一键安装 IPA（iPhone/iPad）</a>'
             f'<a class="nav pc-btn gray" href="{direct_link}" style="display:block;width:220px;margin:0 auto;text-align:center;">直接下载 IPA 文件</a>'
@@ -3990,7 +3990,7 @@ def install_qq_page(user='', pc=False, base=''):
     return page('安装 QQ 客户端 - 洋柿子小说', body, tab='app', user=user, pc=pc)
 
 
-def manifest_plist(ipa_url, bundle_id='com.youring.com.fengyue.reader', bundle_version='0.8.8', title='洋柿子小说'):
+def manifest_plist(ipa_url, bundle_id='com.yl.com.fengyue.reader', bundle_version='0.8.9', title='洋柿子小说'):
     """itms-services manifest.plist，供 iOS 一键安装读取。"""
     return f'''<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -4038,7 +4038,7 @@ def install_remote_page(user='', pc=False, base=''):
             '2. 点「生成一键安装链接」，将出现 itms-services 安装地址。<br>'
             '3. 在 iPhone/iPad Safari 点击该地址，即可一键下载安装该 IPA。<br>'
             '<b>内置 IPA 地址：</b><br>'
-            f'<a class="nav pc-btn gray" href="https://v4.gh-proxy.org/https://github.com/youringer/fengyue/releases/download/v0.8.8/Fengyue.ipa" style="display:inline-block;margin:6px 6px 0 0;">洋柿子小说 v0.8.8 IPA 直链</a>'
+            f'<a class="nav pc-btn gray" href="https://v4.gh-proxy.org/https://github.com/youringer/fengyue/releases/download/v0.8.9/Fengyue.ipa" style="display:inline-block;margin:6px 6px 0 0;">洋柿子小说 v0.8.9 IPA 直链</a>'
             '</div>'
             '<script>'
             'function installRemote(){'

@@ -401,18 +401,29 @@ static id FYPlistSafe(id v)
 
 + (NSInteger)apiMode
 {
-    NSUserDefaults *ud = [NSUserDefaults standardUserDefaults];
-    if (![ud objectForKey:@"fy_api_mode"]) return 1;   // 默认官方直连，不经过第三方代理
-    return [ud integerForKey:@"fy_api_mode"];
+    return 1;   // API 写死官方直连；体验优化开关只影响请求转发，不改变此处
+}
++ (BOOL)optimizationEnabled
+{
+    return [[NSUserDefaults standardUserDefaults] boolForKey:@"fy_opt_enabled"];
+}
++ (void)setOptimizationEnabled:(BOOL)on
+{
+    [[NSUserDefaults standardUserDefaults] setBool:on forKey:@"fy_opt_enabled"];
+    [[NSUserDefaults standardUserDefaults] synchronize];
 }
 + (BOOL)accountEnabled
 {
-    return NO;   // 账号体系默认禁用，纯本地使用
+    return [[NSUserDefaults standardUserDefaults] boolForKey:@"fy_account_enabled"];
+}
++ (void)setAccountEnabled:(BOOL)on
+{
+    [[NSUserDefaults standardUserDefaults] setBool:on forKey:@"fy_account_enabled"];
+    [[NSUserDefaults standardUserDefaults] synchronize];
 }
 + (void)setApiMode:(NSInteger)mode
 {
-    [[NSUserDefaults standardUserDefaults] setInteger:mode forKey:@"fy_api_mode"];
-    [[NSUserDefaults standardUserDefaults] synchronize];
+    [self setOptimizationEnabled:(mode == 0)];
 }
 
 #pragma mark - 账号
