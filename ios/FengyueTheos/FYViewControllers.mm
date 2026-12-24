@@ -68,27 +68,29 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     self.tableView.backgroundColor = FYPaper();
     self.tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
     self.tableView.rowHeight = 98;
-    CGFloat vw = self.view.bounds.size.width;
-    UIView *head = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, vw, 84)] autorelease];
+    CGFloat vw = self.view.bounds.size.width, vh = self.view.bounds.size.height;
+    CGFloat top = ([[[UIDevice currentDevice] systemVersion] floatValue] >= 7.0) ? 20 : 20;
+    // 顶栏头部（书城品牌 + 搜索框），作为 tableView 上方的独立子视图，避免 tableHeaderView 导致顶部空白/错位
+    UIView *head = [[[UIView alloc] initWithFrame:CGRectMake(0, top, vw, 84)] autorelease];
     head.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     UIImageView *headBg = [[[UIImageView alloc] initWithFrame:head.bounds] autorelease];
     headBg.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     headBg.image = [FYTheme mastheadImage];
     [head addSubview:headBg];
-    UILabel *brand = [[[UILabel alloc] initWithFrame:CGRectMake(14, 8, 200, 28)] autorelease];
+    UILabel *brand = [[[UILabel alloc] initWithFrame:CGRectMake(14, top + 8, 200, 28)] autorelease];
     brand.text = @"洋柿子小说";
     brand.font = [UIFont boldSystemFontOfSize:21];
     brand.textColor = [FYTheme powerSaveEnabled] ? [UIColor blackColor] : [UIColor whiteColor];
     brand.backgroundColor = [UIColor clearColor];
     [head addSubview:brand];
-    UILabel *slogan = [[[UILabel alloc] initWithFrame:CGRectMake(72, 18, 160, 18)] autorelease];
+    UILabel *slogan = [[[UILabel alloc] initWithFrame:CGRectMake(72, top + 18, 160, 18)] autorelease];
     slogan.text = @"FENGYUE · 阅读";
     slogan.font = [UIFont systemFontOfSize:10];
     slogan.textColor = [FYTheme powerSaveEnabled] ? [UIColor darkGrayColor] : [UIColor colorWithWhite:1 alpha:0.75];
     slogan.backgroundColor = [UIColor clearColor];
     [head addSubview:slogan];
     UIButton *searchBox = [UIButton buttonWithType:UIButtonTypeCustom];
-    searchBox.frame = CGRectMake(12, 42, vw - 24, 34);
+    searchBox.frame = CGRectMake(12, top + 42, vw - 24, 34);
     searchBox.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     [searchBox setTitle:@" 搜索小说、作者" forState:UIControlStateNormal];
     searchBox.titleLabel.font = [UIFont systemFontOfSize:14];
@@ -102,7 +104,9 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     searchBox.layer.borderColor = [[FYTheme powerSaveEnabled] ? [UIColor lightGrayColor] : [UIColor colorWithWhite:1 alpha:0.4] CGColor];
     [searchBox addTarget:self action:@selector(gotoSearch) forControlEvents:UIControlEventTouchUpInside];
     [head addSubview:searchBox];
-    self.tableView.tableHeaderView = head;
+    [self.view addSubview:head];
+    self.tableView.frame = CGRectMake(0, top + 84, vw, vh - top - 84);
+    self.tableView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     [self loadData];
 }
 - (void)gotoSearch
