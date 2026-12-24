@@ -69,6 +69,11 @@ def _init():
             ua TEXT,
             text TEXT
         );
+        CREATE TABLE IF NOT EXISTS chat_sessions (
+            username TEXT PRIMARY KEY,
+            data TEXT NOT NULL,
+            ts INTEGER NOT NULL
+        );
         CREATE TABLE IF NOT EXISTS messages (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             time INTEGER,
@@ -323,6 +328,22 @@ def get_chapter_comment_counts(bid, iid):
     rows = c.execute('SELECT para, COUNT(*) AS n FROM para_comments '
                      'WHERE bid=? AND iid=? GROUP BY para', (bid, iid)).fetchall()
     return {int(r['para']): int(r['n']) for r in rows}
+
+
+def get_chat_sessions(user):
+    """读取枫灵Ai 云端对话会话（与洋柿子小说共用同一账号）。"""
+    c = _conn()
+    r = c.execute('SELECT data FROM chat_sessions WHERE username=?', (user,)).fetchone()
+    return r['data'] if r else None
+
+
+def save_chat_sessions(user, data):
+    """保存枫灵Ai 云端对话会话。"""
+    c = _conn()
+    with _WLOCK:
+        c.execute('INSERT OR REPLACE INTO chat_sessions(username,data,ts) VALUES(?,?,?)',
+                  (user, data, int(time.time())))
+        c.commit()
 
 
 # 初始化

@@ -31,11 +31,16 @@ static void CBConnDone(CBStreamConn *c);
 
 + (void)streamChat:(NSArray *)apiMessages
              model:(NSString *)model
+      deepThinking:(BOOL)deep
+       smartSearch:(BOOL)search
              delta:(void (^)(NSString *chunk))delta
-          complete:(void (^)(NSString *full, NSError *err))complete
+          reasoning:(void (^)(NSString *chunk))reason
+          complete:(void (^)(NSString *full, NSString *sources, NSError *err))complete
 {
     if (!gConns) gConns = [[NSMutableSet alloc] init];
-    CBStreamConn *c = [[CBStreamConn alloc] initWithMessages:apiMessages model:model delta:delta complete:complete];
+    CBStreamConn *c = [[CBStreamConn alloc] initWithMessages:apiMessages model:model
+                                                deepThinking:deep smartSearch:search
+                                                       delta:delta reasoning:reason complete:complete];
     [gConns addObject:c];
     [c release];
 }
@@ -50,31 +55,49 @@ static void CBConnDone(CBStreamConn *c) { [gConns removeObject:c]; }
     NSMutableData *_buf;
     NSMutableString *_partial;
     NSMutableString *_full;
+    NSMutableString *_sources;
     void (^_delta)(NSString *);
-    void (^_complete)(NSString *, NSError *);
+    void (^_reason)(NSString *);
+    void (^_complete)(NSString *, NSString *, NSError *);
     BOOL _done;
 }
 - (id)initWithMessages:(NSArray *)msgs model:(NSString *)model
-                 delta:(void (^)(NSString *))delta complete:(void (^)(NSString *, NSError *))complete;
+          deepThinking:(BOOL)deep smartSearch:(BOOL)search
+                 delta:(void (^)(NSString *))delta
+              reasoning:(void (^)(NSString *))reason
+              complete:(void (^)(NSString *, NSString *, NSError *))complete;
 - (void)cancel;
 @end
 
 @implementation CBStreamConn
 
 - (id)initWithMessages:(NSArray *)msgs model:(NSString *)model
-                 delta:(void (^)(NSString *))delta complete:(void (^)(NSString *, NSError *))complete
+          deepThinking:(BOOL)deep smartSearch:(BOOL)search
+                 delta:(void (^)(NSString *))delta
+              reasoning:(void (^)(NSString *))reason
+              complete:(void (^)(NSString *, NSString *, NSError *))complete
 {
     self = [super init];
     if (self) {
         _delta = [delta copy];
+        _reason = [reason copy];
         _complete = [complete copy];
         _full = [[NSMutableString alloc] init];
+        _sources = [[NSMutableString alloc] init];
         _partial = [[NSMutableString alloc] init];
         _buf = [[NSMutableData alloc] init];
-        NSDictionary *body = @{@"model": model ?: @"kilo-auto/free",
-                               @"messages": msgs,
-                               @"stream": [NSNumber numberWithBool:YES],
-                               @"max_tokens": @2048};
+        NSMutableDictionary *body = [NSMutableDictionary dictionaryWithObjectsAndKeys:
+                                     model ?: @"kilo-auto/free", @"model",
+                                     msgs, @"messages",
+                                     [NSNumber numberWithBool:YES], @"stream",
+                                     @2048, @"max_tokens", nil];
+        if (deep) {
+            [body setObject:[NSNumber numberWithBool:YES] forKey:@"include_reasoning"];
+            [body setObject:@{@"effort": @"medium"} forKey:@"reasoning"];
+        }
+        if (search) {
+            [body setObject:@[@{@"type": @"web_search"}] forKey:@"tools"];
+        }
         NSData *jd = [NSJSONSerialization dataWithJSONObject:body options:0 error:nil];
         NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:
                                     [NSURL URLWithString:[NSString stringWithFormat:@"%@/chat/completions", CB_KILO_BASE]]];
@@ -88,7 +111,7 @@ static void CBConnDone(CBStreamConn *c) { [gConns removeObject:c]; }
         if (!_conn) {
             _done = YES;
             CBConnDone(self);
-            if (_complete) _complete(@"", [NSError errorWithDomain:@"CBNetwork" code:-1 userInfo:nil]);
+            if (_complete) _complete(@"", @"", [NSError errorWithDomain:@"CBNetwork" code:-1 userInfo:nil]);
         }
     }
     return self;
@@ -116,6 +139,30 @@ static void CBConnDone(CBStreamConn *c) { [gConns removeObject:c]; }
     }
 }
 
+- (void)collectSources:(id)obj
+{
+    if ([obj isKindOfClass:[NSArray class]]) {
+        for (id it in obj) {
+            if ([it isKindOfClass:[NSDictionary class]]) {
+                NSString *u = [it objectForKey:@"url"] ?: [it objectForKey:@"uri"];
+                if (![u isKindOfClass:[NSString class]]) u = [[it objectForKey:@"url"] objectForKey:@"url"];
+                if ([u isKindOfClass:[NSString class]] && [u length]) {
+                    NSString *line = [NSString stringWithFormat:@"%@\n", u];
+                    if ([_sources rangeOfString:line].location == NSNotFound) [_sources appendString:line];
+                } else {
+                    [self collectSources:it];
+                }
+            }
+        }
+    } else if ([obj isKindOfClass:[NSDictionary class]]) {
+        for (NSString *k in obj) {
+            if ([k isEqualToString:@"citations"] || [k isEqualToString:@"annotations"] || [k isEqualToString:@"sources"]) {
+                [self collectSources:[obj objectForKey:k]];
+            }
+        }
+    }
+}
+
 - (void)handleLine:(NSString *)line
 {
     line = [line stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
@@ -124,17 +171,20 @@ static void CBConnDone(CBStreamConn *c) { [gConns removeObject:c]; }
     if (!line.length) return;
     NSDictionary *j = [NSJSONSerialization JSONObjectWithData:[line dataUsingEncoding:NSUTF8StringEncoding] options:0 error:nil];
     if (![j isKindOfClass:[NSDictionary class]]) return;
+    [self collectSources:j];
     if (j[@"error"]) {
         _done = YES;
         CBConnDone(self);
-        if (_complete) _complete(_full, [NSError errorWithDomain:@"CBKilo" code:-1
-                                                         userInfo:@{NSLocalizedDescriptionKey: [[j objectForKey:@"error"] objectForKey:@"message"] ?: @"模型请求失败"}]);
+        if (_complete) _complete(_full, _sources, [NSError errorWithDomain:@"CBKilo" code:-1
+                                                                 userInfo:@{NSLocalizedDescriptionKey: [[j objectForKey:@"error"] objectForKey:@"message"] ?: @"模型请求失败"}]);
         return;
     }
     NSArray *cs = [j objectForKey:@"choices"];
     if (![cs isKindOfClass:[NSArray class]] || !cs.count) return;
     NSDictionary *first = [cs objectAtIndex:0];
     NSDictionary *msg = [first objectForKey:@"delta"] ?: [first objectForKey:@"message"];
+    id r = [msg objectForKey:@"reasoning"] ?: [msg objectForKey:@"reasoning_content"];
+    if ([r isKindOfClass:[NSString class]] && [r length] && _reason) _reason(r);
     id content = [msg objectForKey:@"content"];
     if ([content isKindOfClass:[NSString class]] && [content length]) {
         [_full appendString:content];
@@ -172,21 +222,20 @@ static void CBConnDone(CBStreamConn *c) { [gConns removeObject:c]; }
     if (_partial.length) [self handleLine:_partial];
     _done = YES;
     CBConnDone(self);
-    if (_complete) _complete(_full, nil);
+    if (_complete) _complete(_full, _sources, nil);
 }
 - (void)connection:(NSURLConnection *)c didFailWithError:(NSError *)e
 {
     if (_done) return;
     _done = YES;
     CBConnDone(self);
-    if (_complete) _complete(_full, e);
+    if (_complete) _complete(_full, _sources, e);
 }
 - (void)dealloc
 {
     [self cancel];
-    [_conn release]; [_buf release]; [_partial release]; [_full release];
-    [_delta release]; [_complete release];
+    [_conn release]; [_buf release]; [_partial release]; [_full release]; [_sources release];
+    [_delta release]; [_reason release]; [_complete release];
     [super dealloc];
 }
 @end
-

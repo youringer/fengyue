@@ -3,15 +3,22 @@
 #import "CBTheme.h"
 #import "CBNetwork.h"
 
+#define CB_SHARED_BASE @"http://novel.148368.xyz"
+
 #define CB_MODELS @[@"kilo-auto/free", @"kilo-auto/efficient", @"kilo-auto/balanced", @"kilo-auto/frontier", \
-    @"openrouter/free", @"openrouter/auto", @"openrouter/auto-code", @"nvidia/nemotron-3.5-super-vl:free", \
-    @"particle-ai/particle-1:free", @"nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free", \
-    @"upstage/solar-mini-4-5-free", @"prime-intellect/intellect-4:free", @"liquid/lfm-3-1.7b:free", \
-    @"recursive/flint-v1.1:free", @"scaledown/toolcall:free", @"google/lyria-3-pro-preview"]
+    @"openrouter/free", @"openrouter/auto", @"openrouter/auto-code", @"openrouter/auto-beta", \
+    @"nvidia/nemotron-3.5-super-vl:free", @"nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free", \
+    @"particle-ai/particle-1:free", @"upstage/solar-mini-4-5-free", @"prime-intellect/intellect-4:free", \
+    @"liquid/lfm-3-1.7b:free", @"recursive/flint-v1.1:free", @"scaledown/toolcall:free", \
+    @"google/lyria-3-pro-preview", @"google/lyria-3-clip-preview"]
 
 #define CB_VISION @[@"kilo-auto/free", @"kilo-auto/efficient", @"kilo-auto/balanced", @"kilo-auto/frontier", \
-    @"openrouter/free", @"openrouter/auto", @"openrouter/auto-code", @"nvidia/nemotron-3.5-super-vl:free", \
-    @"particle-ai/particle-1:free", @"nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free", @"google/lyria-3-pro-preview"]
+    @"openrouter/free", @"openrouter/auto", @"openrouter/auto-code", @"openrouter/auto-beta", \
+    @"nvidia/nemotron-3.5-super-vl:free", @"particle-ai/particle-1:free", \
+    @"nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free", @"google/lyria-3-pro-preview", @"google/lyria-3-clip-preview"]
+
+#define CB_REASON @[@"kilo-auto/efficient", @"kilo-auto/balanced", @"kilo-auto/frontier", \
+    @"openrouter/auto", @"nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free", @"recursive/flint-v1.1:free"]
 
 static NSString *CBStr(id v, NSString *d) { return [v isKindOfClass:[NSString class]] ? v : (d ?: @""); }
 
@@ -20,6 +27,8 @@ static NSString *CBStr(id v, NSString *d) { return [v isKindOfClass:[NSString cl
     UILabel *_bubble;
     UILabel *_avatar;
     UIImageView *_img;
+    UILabel *_reasonL;
+    UILabel *_sourcesL;
     BOOL _mine;
 }
 - (void)setMessage:(NSDictionary *)m width:(CGFloat)width;
@@ -42,12 +51,26 @@ static NSString *CBStr(id v, NSString *d) { return [v isKindOfClass:[NSString cl
         _avatar.layer.cornerRadius = 14;
         _avatar.layer.masksToBounds = YES;
         [self.contentView addSubview:_avatar];
+        _reasonL = [[UILabel alloc] initWithFrame:CGRectZero];
+        _reasonL.numberOfLines = 0;
+        _reasonL.font = [CBTheme fontSub];
+        _reasonL.textColor = [CBTheme inkSub];
+        _reasonL.backgroundColor = [UIColor colorWithRed:0.925 green:0.937 blue:0.965 alpha:1];
+        _reasonL.layer.cornerRadius = 8;
+        _reasonL.layer.masksToBounds = YES;
+        [self.contentView addSubview:_reasonL];
         _bubble = [[UILabel alloc] initWithFrame:CGRectZero];
         _bubble.numberOfLines = 0;
         _bubble.font = [CBTheme fontBody];
         _bubble.layer.cornerRadius = [CBTheme radius];
         _bubble.layer.masksToBounds = YES;
         [self.contentView addSubview:_bubble];
+        _sourcesL = [[UILabel alloc] initWithFrame:CGRectZero];
+        _sourcesL.numberOfLines = 0;
+        _sourcesL.font = [UIFont systemFontOfSize:11];
+        _sourcesL.textColor = [CBTheme blue];
+        _sourcesL.backgroundColor = [UIColor clearColor];
+        [self.contentView addSubview:_sourcesL];
         _img = [[UIImageView alloc] initWithFrame:CGRectZero];
         _img.contentMode = UIViewContentModeScaleAspectFit;
         _img.layer.cornerRadius = 10;
@@ -59,14 +82,26 @@ static NSString *CBStr(id v, NSString *d) { return [v isKindOfClass:[NSString cl
 + (CGFloat)heightForMessage:(NSDictionary *)m width:(CGFloat)width
 {
     NSString *text = CBStr([m objectForKey:@"text"], @"");
+    NSString *reason = CBStr([m objectForKey:@"reason"], @"");
+    NSString *sources = CBStr([m objectForKey:@"sources"], @"");
     NSString *b64 = CBStr([m objectForKey:@"img"], @"");
     CGFloat maxW = width - 92;
     CGFloat h = 10;
+    if (reason.length) {
+        CGSize rs = [reason sizeWithFont:[CBTheme fontSub] constrainedToSize:CGSizeMake(maxW - 24, 160)
+                           lineBreakMode:NSLineBreakByTruncatingTail];
+        h += rs.height + 16 + 6;
+    }
     if (b64.length) h += MIN(150, maxW * 0.75) + 6;
     if (text.length) {
         CGSize s = [text sizeWithFont:[CBTheme fontBody] constrainedToSize:CGSizeMake(maxW - 24, 3000)
                         lineBreakMode:NSLineBreakByWordWrapping];
         h += s.height + 20;
+    }
+    if (sources.length) {
+        CGSize ss = [sources sizeWithFont:[UIFont systemFontOfSize:11] constrainedToSize:CGSizeMake(maxW - 24, 80)
+                           lineBreakMode:NSLineBreakByTruncatingTail];
+        h += ss.height + 6;
     }
     return MAX(48, h + 8);
 }
@@ -75,9 +110,23 @@ static NSString *CBStr(id v, NSString *d) { return [v isKindOfClass:[NSString cl
     _mine = [[m objectForKey:@"role"] isEqualToString:@"user"];
     _avatar.hidden = _mine;
     NSString *text = CBStr([m objectForKey:@"text"], @"");
+    NSString *reason = CBStr([m objectForKey:@"reason"], @"");
+    NSString *sources = CBStr([m objectForKey:@"sources"], @"");
     NSString *b64 = CBStr([m objectForKey:@"img"], @"");
     CGFloat maxW = width - 92;
     CGFloat y = 10;
+    if (!_mine && reason.length) {
+        CGSize rs = [reason sizeWithFont:[CBTheme fontSub] constrainedToSize:CGSizeMake(maxW - 24, 160)
+                           lineBreakMode:NSLineBreakByTruncatingTail];
+        CGFloat rw = MIN(maxW, rs.width + 24);
+        _reasonL.frame = CGRectMake(44, y, rw, rs.height + 16);
+        _reasonL.text = [NSString stringWithFormat:@"深度思考 · %@", reason];
+        _reasonL.hidden = NO;
+        y += rs.height + 16 + 6;
+    } else {
+        _reasonL.hidden = YES;
+        _reasonL.text = nil;
+    }
     if (b64.length) {
         NSData *d = [NSData dataFromBase64String:b64];
         UIImage *im = [UIImage imageWithData:d];
@@ -100,11 +149,22 @@ static NSString *CBStr(id v, NSString *d) { return [v isKindOfClass:[NSString cl
         _bubble.textColor = _mine ? [UIColor whiteColor] : [CBTheme ink];
         _bubble.backgroundColor = _mine ? [CBTheme blue] : [CBTheme card];
         _bubble.hidden = NO;
+        y += s.height + 20;
     } else {
         _bubble.hidden = YES;
     }
+    if (!_mine && sources.length) {
+        CGSize ss = [sources sizeWithFont:[UIFont systemFontOfSize:11] constrainedToSize:CGSizeMake(maxW - 24, 80)
+                           lineBreakMode:NSLineBreakByTruncatingTail];
+        _sourcesL.frame = CGRectMake(44, y + 2, maxW, ss.height);
+        _sourcesL.text = [NSString stringWithFormat:@"参考来源：%@", sources];
+        _sourcesL.hidden = NO;
+    } else {
+        _sourcesL.hidden = YES;
+        _sourcesL.text = nil;
+    }
 }
-- (void)dealloc { [_bubble release]; [_avatar release]; [_img release]; [super dealloc]; }
+- (void)dealloc { [_bubble release]; [_avatar release]; [_img release]; [_reasonL release]; [_sourcesL release]; [super dealloc]; }
 @end
 
 @implementation CBChatVC
@@ -121,6 +181,11 @@ static NSString *CBStr(id v, NSString *d) { return [v isKindOfClass:[NSString cl
     UIView *_mask;
     BOOL _drawerOpen;
     BOOL _streaming;
+    BOOL _deep;
+    BOOL _search;
+    UIButton *_deepB;
+    UIButton *_searchB;
+    UIButton *_accountB;
     NSString *_pendingImg;
     CGFloat _kbH;
     CGFloat _top;
@@ -154,6 +219,10 @@ static NSString *CBStr(id v, NSString *d) { return [v isKindOfClass:[NSString cl
     [_sessions insertObject:s atIndex:0];
     [self saveSessions];
 }
+- (NSString *)sharedUser
+{
+    return [[NSUserDefaults standardUserDefaults] stringForKey:@"cb_user"] ?: @"";
+}
 - (void)saveSessions
 {
     if (_cur >= 0 && _cur < (NSInteger)_sessions.count) {
@@ -163,6 +232,52 @@ static NSString *CBStr(id v, NSString *d) { return [v isKindOfClass:[NSString cl
     }
     [[NSUserDefaults standardUserDefaults] setObject:_sessions forKey:@"cb_sessions"];
     [[NSUserDefaults standardUserDefaults] synchronize];
+    if ([self sharedUser].length) [self syncCloud:NO];
+}
+- (NSString *)urlEncode:(NSString *)s
+{
+    return [(NSString *)CFURLCreateStringByAddingPercentEscapes(NULL, (CFStringRef)s, NULL,
+            (CFStringRef)@"!*'();:@&=+$,/?%#[]", kCFStringEncodingUTF8) autorelease];
+}
+- (void)syncCloud:(BOOL)pull
+{
+    NSString *u = [self sharedUser];
+    if (!u.length) return;
+    NSError *err = nil;
+    NSData *jd = [NSJSONSerialization dataWithJSONObject:_sessions options:0 error:&err];
+    if (!jd) return;
+    NSString *sjson = [[[NSString alloc] initWithData:jd encoding:NSUTF8StringEncoding] autorelease];
+    NSString *body = [NSString stringWithFormat:@"user=%@&sessions=%@",
+                      [self urlEncode:u], [self urlEncode:sjson]];
+    NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:
+                                [NSURL URLWithString:[NSString stringWithFormat:@"%@/api/chat/sync", CB_SHARED_BASE]]];
+    [req setHTTPMethod:@"POST"];
+    [req setHTTPBody:[body dataUsingEncoding:NSUTF8StringEncoding]];
+    [req setValue:@"application/x-www-form-urlencoded" forHTTPHeaderField:@"Content-Type"];
+    [req setTimeoutInterval:20];
+    [NSURLConnection sendAsynchronousRequest:req queue:[NSOperationQueue mainQueue]
+                           completionHandler:^(NSURLResponse *resp, NSData *data, NSError *e) {
+        if (e || !data) return;
+        NSDictionary *j = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
+        if (![j isKindOfClass:[NSDictionary class]] || [[j objectForKey:@"code"] integerValue] != 0) return;
+        NSString *remote = [j objectForKey:@"sessions"];
+        if (pull && [remote isKindOfClass:[NSString class]] && remote.length) {
+            NSArray *arr = [NSJSONSerialization JSONObjectWithData:[remote dataUsingEncoding:NSUTF8StringEncoding] options:0 error:nil];
+            if ([arr isKindOfClass:[NSArray class]] && arr.count) {
+                [_sessions release];
+                _sessions = [[NSMutableArray alloc] initWithArray:arr];
+                _cur = 0;
+                [_model release];
+                _model = [[[_sessions objectAtIndex:0] objectForKey:@"model"] ?: @"kilo-auto/free" copy];
+                [_msgs release];
+                _msgs = [[[_sessions objectAtIndex:0] objectForKey:@"msgs"] mutableCopy];
+                [[NSUserDefaults standardUserDefaults] setObject:_sessions forKey:@"cb_sessions"];
+                [[NSUserDefaults standardUserDefaults] synchronize];
+                [_tv reloadData];
+                [_drawerTV reloadData];
+            }
+        }
+    }];
 }
 
 - (void)viewDidLoad
@@ -174,7 +289,7 @@ static NSString *CBStr(id v, NSString *d) { return [v isKindOfClass:[NSString cl
     if ([[[UIDevice currentDevice] systemVersion] floatValue] >= 7.0) top = 20;
     _top = top;
 
-    // DeepSeek 风格顶栏：≡ / 枫灵Ai + 模型 / ＋
+    // 顶栏：≡ / 枫灵Ai + 模型 / ＋
     UIView *nav = [[[UIView alloc] initWithFrame:CGRectMake(0, top, vw, 52)] autorelease];
     nav.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     nav.backgroundColor = [CBTheme card];
@@ -216,23 +331,45 @@ static NSString *CBStr(id v, NSString *d) { return [v isKindOfClass:[NSString cl
     [nav addSubview:plusB];
     [self.view addSubview:nav];
 
-    // 聊天列表
-    _tv = [[UITableView alloc] initWithFrame:CGRectMake(0, top + 52, vw, vh - top - 52 - 64) style:UITableViewStylePlain];
+    _tv = [[UITableView alloc] initWithFrame:CGRectMake(0, top + 52, vw, vh - top - 52 - 100) style:UITableViewStylePlain];
     _tv.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     _tv.dataSource = self; _tv.delegate = self;
     _tv.backgroundColor = [CBTheme bg];
     _tv.separatorStyle = UITableViewCellSeparatorStyleNone;
     [self.view addSubview:_tv];
 
-    // 底部输入区
-    UIView *bar = [[[UIView alloc] initWithFrame:CGRectMake(0, vh - 64, vw, 64)] autorelease];
+    // 底部输入区：工具条（深度思考/智能搜索/图片）+ 输入行
+    UIView *bar = [[[UIView alloc] initWithFrame:CGRectMake(0, vh - 100, vw, 100)] autorelease];
     bar.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleTopMargin;
     bar.backgroundColor = [CBTheme card];
     UIView *bl = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, vw, 1)] autorelease];
     bl.backgroundColor = [CBTheme line];
     [bar addSubview:bl];
+    _deepB = [UIButton buttonWithType:UIButtonTypeCustom];
+    _deepB.frame = CGRectMake(10, 6, 96, 26);
+    [_deepB setTitle:@"◉ 深度思考" forState:UIControlStateNormal];
+    _deepB.titleLabel.font = [UIFont systemFontOfSize:12];
+    [_deepB addTarget:self action:@selector(toggleDeep) forControlEvents:UIControlEventTouchUpInside];
+    [bar addSubview:_deepB];
+    _searchB = [UIButton buttonWithType:UIButtonTypeCustom];
+    _searchB.frame = CGRectMake(114, 6, 96, 26);
+    [_searchB setTitle:@"⌕ 智能搜索" forState:UIControlStateNormal];
+    _searchB.titleLabel.font = [UIFont systemFontOfSize:12];
+    [_searchB addTarget:self action:@selector(toggleSearch) forControlEvents:UIControlEventTouchUpInside];
+    [bar addSubview:_searchB];
+    UIButton *picTag = [UIButton buttonWithType:UIButtonTypeCustom];
+    picTag.frame = CGRectMake(vw - 88, 6, 78, 26);
+    picTag.backgroundColor = [CBTheme bg];
+    picTag.layer.cornerRadius = 13;
+    [picTag setTitle:@"＋ 图片" forState:UIControlStateNormal];
+    [picTag setTitleColor:[CBTheme blue] forState:UIControlStateNormal];
+    picTag.titleLabel.font = [UIFont systemFontOfSize:12];
+    [picTag addTarget:self action:@selector(pickImage) forControlEvents:UIControlEventTouchUpInside];
+    [bar addSubview:picTag];
+    [self refreshToolButtons];
+
     UIButton *pic = [UIButton buttonWithType:UIButtonTypeCustom];
-    pic.frame = CGRectMake(8, 12, 40, 40);
+    pic.frame = CGRectMake(8, 48, 40, 40);
     pic.backgroundColor = [CBTheme bg];
     pic.layer.cornerRadius = 20;
     [pic setTitle:@"＋" forState:UIControlStateNormal];
@@ -240,7 +377,7 @@ static NSString *CBStr(id v, NSString *d) { return [v isKindOfClass:[NSString cl
     [pic setTitleColor:[CBTheme blue] forState:UIControlStateNormal];
     [pic addTarget:self action:@selector(pickImage) forControlEvents:UIControlEventTouchUpInside];
     [bar addSubview:pic];
-    _input = [[UITextView alloc] initWithFrame:CGRectMake(56, 10, vw - 122, 44)];
+    _input = [[UITextView alloc] initWithFrame:CGRectMake(56, 46, vw - 122, 44)];
     _input.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     _input.font = [CBTheme fontBody];
     _input.textColor = [CBTheme ink];
@@ -251,7 +388,7 @@ static NSString *CBStr(id v, NSString *d) { return [v isKindOfClass:[NSString cl
     _input.delegate = self;
     [bar addSubview:_input];
     UIButton *send = [UIButton buttonWithType:UIButtonTypeCustom];
-    send.frame = CGRectMake(vw - 60, 12, 52, 40);
+    send.frame = CGRectMake(vw - 60, 48, 52, 40);
     send.backgroundColor = [CBTheme blue];
     send.layer.cornerRadius = 12;
     [send setTitle:@"发送" forState:UIControlStateNormal];
@@ -261,7 +398,7 @@ static NSString *CBStr(id v, NSString *d) { return [v isKindOfClass:[NSString cl
     [bar addSubview:send];
     [self.view addSubview:bar];
 
-    // 会话抽屉
+    // 会话抽屉（含共用账号入口）
     _mask = [[UIView alloc] initWithFrame:self.view.bounds];
     _mask.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     _mask.backgroundColor = [UIColor colorWithWhite:0 alpha:.35];
@@ -272,13 +409,26 @@ static NSString *CBStr(id v, NSString *d) { return [v isKindOfClass:[NSString cl
     _drawer = [[UIView alloc] initWithFrame:CGRectMake(-250, 0, 250, vh)];
     _drawer.backgroundColor = [CBTheme card];
     _drawer.autoresizingMask = UIViewAutoresizingFlexibleHeight;
-    UILabel *dh = [[[UILabel alloc] initWithFrame:CGRectMake(14, top + 14, 220, 24)] autorelease];
-    dh.text = @"历史对话";
-    dh.font = [CBTheme fontTitle];
-    dh.textColor = [CBTheme ink];
-    dh.backgroundColor = [UIColor clearColor];
-    [_drawer addSubview:dh];
-    _drawerTV = [[UITableView alloc] initWithFrame:CGRectMake(0, top + 46, 250, vh - top - 46) style:UITableViewStylePlain];
+    UIView *ah = [[[UIView alloc] initWithFrame:CGRectMake(0, top, 250, 92)] autorelease];
+    ah.backgroundColor = [CBTheme bg];
+    _accountB = [UIButton buttonWithType:UIButtonTypeCustom];
+    _accountB.frame = CGRectMake(12, 8, 226, 36);
+    _accountB.backgroundColor = [CBTheme blue];
+    _accountB.layer.cornerRadius = 10;
+    _accountB.titleLabel.font = [CBTheme fontBody];
+    [_accountB setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+    [_accountB addTarget:self action:@selector(accountAction) forControlEvents:UIControlEventTouchUpInside];
+    [ah addSubview:_accountB];
+    UILabel *hint = [[[UILabel alloc] initWithFrame:CGRectMake(12, 48, 226, 36)] autorelease];
+    hint.text = @"与洋柿子小说共用账号与服务器\n登录后可云端同步对话记录";
+    hint.numberOfLines = 2;
+    hint.font = [UIFont systemFontOfSize:11];
+    hint.textColor = [CBTheme inkSub];
+    hint.backgroundColor = [UIColor clearColor];
+    [ah addSubview:hint];
+    [_drawer addSubview:ah];
+    [self refreshAccountButton];
+    _drawerTV = [[UITableView alloc] initWithFrame:CGRectMake(0, top + 92, 250, vh - top - 92) style:UITableViewStylePlain];
     _drawerTV.autoresizingMask = UIViewAutoresizingFlexibleHeight;
     _drawerTV.dataSource = self; _drawerTV.delegate = self;
     _drawerTV.backgroundColor = [CBTheme card];
@@ -291,6 +441,111 @@ static NSString *CBStr(id v, NSString *d) { return [v isKindOfClass:[NSString cl
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(kbWillHide:)
                                                  name:UIKeyboardWillHideNotification object:nil];
     [_tv reloadData];
+    if ([self sharedUser].length) [self syncCloud:YES];
+}
+
+- (void)refreshToolButtons
+{
+    _deepB.backgroundColor = _deep ? [CBTheme blue] : [CBTheme bg];
+    [_deepB setTitleColor:_deep ? [UIColor whiteColor] : [CBTheme blue] forState:UIControlStateNormal];
+    _deepB.layer.cornerRadius = 13;
+    _deepB.layer.borderWidth = _deep ? 0 : 1;
+    _deepB.layer.borderColor = [[CBTheme line] CGColor];
+    _searchB.backgroundColor = _search ? [CBTheme blue] : [CBTheme bg];
+    [_searchB setTitleColor:_search ? [UIColor whiteColor] : [CBTheme blue] forState:UIControlStateNormal];
+    _searchB.layer.cornerRadius = 13;
+    _searchB.layer.borderWidth = _search ? 0 : 1;
+    _searchB.layer.borderColor = [[CBTheme line] CGColor];
+}
+- (void)toggleDeep { _deep = !_deep; [self refreshToolButtons]; }
+- (void)toggleSearch { _search = !_search; [self refreshToolButtons]; }
+- (void)refreshAccountButton
+{
+    NSString *u = [self sharedUser];
+    [_accountB setTitle:u.length ? [NSString stringWithFormat:@"%@ · 已登录（点退出）", u] : @"登录 / 注册"
+               forState:UIControlStateNormal];
+}
+- (void)accountAction
+{
+    if ([self sharedUser].length) {
+        UIActionSheet *s = [[UIActionSheet alloc] initWithTitle:@"与洋柿子小说共用同一账号，退出仅影响本机登录态"
+                                        delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:@"退出登录"
+                                        otherButtonTitles:nil];
+        s.tag = 51;
+        [s showInView:self.view];
+        [s release];
+        return;
+    }
+    UIActionSheet *s = [[UIActionSheet alloc] initWithTitle:@"与洋柿子小说共用账号\n登录后对话可云端同步"
+                                    delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
+                                    otherButtonTitles:@"登录", @"注册", nil];
+    s.tag = 50;
+    [s showInView:self.view];
+    [s release];
+}
+- (void)doAuth:(BOOL)reg
+{
+    UIAlertView *a = [[UIAlertView alloc] initWithTitle:(reg ? @"注册共用账号" : @"登录共用账号")
+        message:@"与洋柿子小说使用同一账号与服务器" delegate:self
+        cancelButtonTitle:@"取消" otherButtonTitles:(reg ? @"注册" : @"登录"), nil];
+    a.alertViewStyle = UIAlertViewStyleLoginAndPasswordInput;
+    a.tag = reg ? 602 : 601;
+    [a show]; [a release];
+}
+- (void)alertView:(UIAlertView *)a clickedButtonAtIndex:(NSInteger)b
+{
+    if (b == 0) return;
+    if (a.tag != 601 && a.tag != 602) return;
+    NSString *u = [[a textFieldAtIndex:0] text];
+    NSString *p = [[a textFieldAtIndex:1] text];
+    if (!u.length || !p.length) return;
+    NSString *path = (a.tag == 602) ? @"/api/auth/register" : @"/api/auth/login";
+    NSString *body = [NSString stringWithFormat:@"username=%@&password=%@", [self urlEncode:u], [self urlEncode:p]];
+    NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:
+                                [NSURL URLWithString:[NSString stringWithFormat:@"%@%@", CB_SHARED_BASE, path]]];
+    [req setHTTPMethod:@"POST"];
+    [req setHTTPBody:[body dataUsingEncoding:NSUTF8StringEncoding]];
+    [req setValue:@"application/x-www-form-urlencoded" forHTTPHeaderField:@"Content-Type"];
+    [req setTimeoutInterval:20];
+    [NSURLConnection sendAsynchronousRequest:req queue:[NSOperationQueue mainQueue]
+                           completionHandler:^(NSURLResponse *resp, NSData *data, NSError *e) {
+        NSDictionary *j = data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
+        if (e || ![j isKindOfClass:[NSDictionary class]] || [[j objectForKey:@"code"] integerValue] != 0) {
+            UIAlertView *err = [[UIAlertView alloc] initWithTitle:@"登录失败"
+                message:[[j objectForKey:@"msg"] isKindOfClass:[NSString class]] ? [j objectForKey:@"msg"] : @"网络异常，请稍后重试"
+                delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
+            [err show]; [err release];
+            return;
+        }
+        [[NSUserDefaults standardUserDefaults] setObject:u forKey:@"cb_user"];
+        [[NSUserDefaults standardUserDefaults] synchronize];
+        [self refreshAccountButton];
+        [self syncCloud:YES];
+        UIAlertView *ok = [[UIAlertView alloc] initWithTitle:@"已登录"
+            message:@"已与洋柿子小说共用同一账号，对话记录将自动云端同步" delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
+        [ok show]; [ok release];
+    }];
+}
+- (void)actionSheet:(UIActionSheet *)s clickedButtonAtIndex:(NSInteger)b
+{
+    if (s.tag == 50) {
+        if (b == 1) [self doAuth:NO];
+        else if (b == 2) [self doAuth:YES];
+    } else if (s.tag == 51 && b == 0) {
+        [[NSUserDefaults standardUserDefaults] removeObjectForKey:@"cb_user"];
+        [[NSUserDefaults standardUserDefaults] synchronize];
+        [self refreshAccountButton];
+    } else if (s.tag == 1 && b > 0 && b <= (NSInteger)[CB_MODELS count]) {
+        [_model release];
+        _model = [[[CB_MODELS objectAtIndex:b - 1] copy] retain];
+        _modelL.text = [NSString stringWithFormat:@"%@ ›", _model];
+        if (_cur >= 0 && _cur < (NSInteger)_sessions.count) {
+            NSMutableDictionary *d = [NSMutableDictionary dictionaryWithDictionary:[_sessions objectAtIndex:_cur]];
+            [d setObject:_model forKey:@"model"];
+            [_sessions replaceObjectAtIndex:_cur withObject:d];
+            [self saveSessions];
+        }
+    }
 }
 
 - (void)kbWillShow:(NSNotification *)n
@@ -303,10 +558,10 @@ static NSString *CBStr(id v, NSString *d) { return [v isKindOfClass:[NSString cl
 - (void)layoutInput
 {
     CGFloat vh = self.view.bounds.size.height;
-    _tv.frame = CGRectMake(0, _top + 52, self.view.bounds.size.width, vh - _top - 52 - 64 - _kbH);
+    _tv.frame = CGRectMake(0, _top + 52, self.view.bounds.size.width, vh - _top - 52 - 100 - _kbH);
     for (UIView *v in self.view.subviews) {
         if (v == _input.superview) {
-            v.frame = CGRectMake(0, vh - 64 - _kbH, self.view.bounds.size.width, 64);
+            v.frame = CGRectMake(0, vh - 100 - _kbH, self.view.bounds.size.width, 100);
             break;
         }
     }
@@ -326,30 +581,17 @@ static NSString *CBStr(id v, NSString *d) { return [v isKindOfClass:[NSString cl
 }
 - (void)pickModel
 {
-    UIActionSheet *s = [[UIActionSheet alloc] initWithTitle:@"选择模型（★支持视觉）" delegate:self
+    UIActionSheet *s = [[UIActionSheet alloc] initWithTitle:@"选择模型（★视觉 · ◉推理）" delegate:self
                                         cancelButtonTitle:@"取消" destructiveButtonTitle:nil otherButtonTitles:nil];
-    NSArray *ms = CB_MODELS;
-    for (NSString *m in ms) {
+    for (NSString *m in CB_MODELS) {
         BOOL vis = [CB_VISION containsObject:m];
-        [s addButtonWithTitle:[NSString stringWithFormat:@"%@%@", (vis ? @"★ " : @""), m]];
+        BOOL rsn = [CB_REASON containsObject:m];
+        NSString *tag = (vis && rsn) ? @"★◉ " : (vis ? @"★ " : (rsn ? @"◉ " : @""));
+        [s addButtonWithTitle:[NSString stringWithFormat:@"%@%@", tag, m]];
     }
     s.tag = 1;
     [s showInView:self.view];
     [s release];
-}
-- (void)actionSheet:(UIActionSheet *)s clickedButtonAtIndex:(NSInteger)b
-{
-    if (s.tag == 1 && b > 0 && b <= (NSInteger)[CB_MODELS count]) {
-        [_model release];
-        _model = [[[CB_MODELS objectAtIndex:b - 1] copy] retain];
-        _modelL.text = [NSString stringWithFormat:@"%@ ›", _model];
-        if (_cur >= 0 && _cur < (NSInteger)_sessions.count) {
-            NSMutableDictionary *d = [NSMutableDictionary dictionaryWithDictionary:[_sessions objectAtIndex:_cur]];
-            [d setObject:_model forKey:@"model"];
-            [_sessions replaceObjectAtIndex:_cur withObject:d];
-            [self saveSessions];
-        }
-    }
 }
 - (void)toggleDrawer
 {
@@ -360,7 +602,7 @@ static NSString *CBStr(id v, NSString *d) { return [v isKindOfClass:[NSString cl
     _drawer.frame = CGRectMake(_drawerOpen ? 0 : -250, 0, 250, vh);
     _mask.hidden = !_drawerOpen;
     [UIView commitAnimations];
-    if (_drawerOpen) [_drawerTV reloadData];
+    if (_drawerOpen) { [self refreshAccountButton]; [_drawerTV reloadData]; }
 }
 - (void)pickImage
 {
@@ -403,13 +645,18 @@ static NSString *CBStr(id v, NSString *d) { return [v isKindOfClass:[NSString cl
     [_pendingImg release]; _pendingImg = nil;
     _input.text = @"";
     NSMutableDictionary *am = [NSMutableDictionary dictionaryWithObjectsAndKeys:
-                               @"assistant", @"role", @"正在思考…", @"text", @"", @"img", nil];
+                               @"assistant", @"role", (_deep ? @"正在深度思考…" : @"正在回答…"), @"text",
+                               @"", @"img", @"", @"reason", @"", @"sources", nil];
     [_msgs addObject:am];
     [_tv reloadData];
     [self scrollBottom];
     [self saveSessions];
 
     NSMutableArray *apiMsgs = [NSMutableArray array];
+    if (_search) {
+        [apiMsgs addObject:@{@"role": @"system",
+                             @"content": @"你可以联网检索最新信息；回答时给出结论并尽量注明来源。"}];
+    }
     for (NSDictionary *m in _msgs) {
         NSString *role = [m objectForKey:@"role"];
         NSString *tx = [m objectForKey:@"text"] ?: @"";
@@ -426,16 +673,23 @@ static NSString *CBStr(id v, NSString *d) { return [v isKindOfClass:[NSString cl
     _streaming = YES;
     NSInteger aiRow = _msgs.count - 1;
     __block CBChatVC *me = self;
-    [CBNetwork streamChat:apiMsgs model:_model
+    [CBNetwork streamChat:apiMsgs model:_model deepThinking:_deep smartSearch:_search
                     delta:^(NSString *chunk) {
         NSMutableDictionary *d = [me->_msgs objectAtIndex:aiRow];
         NSString *cur = [d objectForKey:@"text"] ?: @"";
-        if ([cur isEqualToString:@"正在思考…"]) cur = @"";
+        if ([cur isEqualToString:@"正在回答…"] || [cur isEqualToString:@"正在深度思考…"]) cur = @"";
         [d setObject:[cur stringByAppendingString:chunk] forKey:@"text"];
         [me->_tv reloadRowsAtIndexPaths:[NSArray arrayWithObject:[NSIndexPath indexPathForRow:aiRow inSection:0]]
                        withRowAnimation:UITableViewRowAnimationNone];
         [me scrollBottom];
-    } complete:^(NSString *full, NSError *err) {
+    } reasoning:^(NSString *chunk) {
+        NSMutableDictionary *d = [me->_msgs objectAtIndex:aiRow];
+        NSString *cur = [d objectForKey:@"reason"] ?: @"";
+        [d setObject:[cur stringByAppendingString:chunk] forKey:@"reason"];
+        [me->_tv reloadRowsAtIndexPaths:[NSArray arrayWithObject:[NSIndexPath indexPathForRow:aiRow inSection:0]]
+                       withRowAnimation:UITableViewRowAnimationNone];
+        [me scrollBottom];
+    } complete:^(NSString *full, NSString *sources, NSError *err) {
         me->_streaming = NO;
         NSMutableDictionary *d = [me->_msgs objectAtIndex:aiRow];
         if (err) {
@@ -443,6 +697,7 @@ static NSString *CBStr(id v, NSString *d) { return [v isKindOfClass:[NSString cl
         } else if (![[d objectForKey:@"text"] length]) {
             [d setObject:@"（无回复，可换个模型试试）" forKey:@"text"];
         }
+        if (sources.length) [d setObject:sources forKey:@"sources"];
         [me->_tv reloadData];
         [me saveSessions];
         [me scrollBottom];
@@ -523,6 +778,7 @@ static NSString *CBStr(id v, NSString *d) { return [v isKindOfClass:[NSString cl
     [[NSNotificationCenter defaultCenter] removeObserver:self];
     [_sessions release]; [_msgs release]; [_model release]; [_tv release]; [_input release];
     [_modelL release]; [_drawer release]; [_drawerTV release]; [_mask release]; [_pendingImg release];
+    [_deepB release]; [_searchB release]; [_accountB release];
     [super dealloc];
 }
 @end
