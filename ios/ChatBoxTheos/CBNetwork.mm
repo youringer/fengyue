@@ -45,6 +45,29 @@ static void CBConnDone(CBStreamConn *c);
     [c release];
 }
 
++ (void)checkUpdate:(void (^)(NSString *, NSString *, NSString *))success
+          failure:(void (^)(NSError *))failure
+{
+    NSString *cur = [[[NSBundle mainBundle] infoDictionary] objectForKey:@"CFBundleShortVersionString"] ?: @"0.0.0";
+    NSString *full = [NSString stringWithFormat:@"http://novel.148368.xyz/api/update?app=ai&current=%@", cur];
+    NSURLRequest *req = [NSURLRequest requestWithURL:[NSURL URLWithString:full]
+                                    cachePolicy:NSURLRequestReloadIgnoringLocalCacheData
+                                timeoutInterval:25];
+    [NSURLConnection sendAsynchronousRequest:req queue:[NSOperationQueue mainQueue]
+                           completionHandler:^(NSURLResponse *resp, NSData *data, NSError *err) {
+        if (err || !data) { if (failure) failure(err); return; }
+        NSDictionary *j = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
+        if (![j isKindOfClass:[NSDictionary class]]) { if (failure) failure([NSError errorWithDomain:@"CBNetwork" code:-1 userInfo:nil]); return; }
+        NSDictionary *d = j;
+        id nv = [d objectForKey:@"new_version"];
+        if (nv == [NSNull null]) nv = nil;
+        NSString *newV = [nv isKindOfClass:[NSString class]] ? nv : nil;
+        NSString *url = [d objectForKey:@"ipa_url"] ?: @"";
+        NSString *msg = [d objectForKey:@"msg"] ?: @"";
+        if (success) success(newV, url, msg);
+    }];
+}
+
 @end
 
 static void CBConnDone(CBStreamConn *c) { [gConns removeObject:c]; }

@@ -3433,9 +3433,24 @@ class Handler(BaseHTTPRequestHandler):
                     else:
                         self.resp(json.dumps({'code': -2, 'msg': '语音生成失败'}), ctype='application/json; charset=utf-8')
             elif path == '/api/update':
-                # 原生 App / 网页 追更更新检测：客户端传 ?current= 版本号，低于最新则提示升级
-                LATEST = '0.8.11'
-                cur = qs.get('current', [''])[0].strip() or LATEST
+                # 原生 App / 网页 追更更新检测：客户端传 ?current=&app= 版本号，低于最新则提示升级
+                # app: 'reader' (洋柿子小说 v0.8.11) 或 'ai' (枫灵Ai v0.1.5)
+                LATEST_READER = '0.8.11'
+                LATEST_AI = '0.1.5'
+                app = qs.get('app', ['reader'])[0].strip()
+                cur = qs.get('current', [''])[0].strip()
+                if app == 'ai':
+                    LATEST = LATEST_AI
+                    cur = cur or LATEST_AI
+                    ipa_name = 'ChatBox-v0.1.5.ipa'
+                    release_tag = 'chatbox-v0.1.5'
+                    app_name = '枫灵Ai'
+                else:
+                    LATEST = LATEST_READER
+                    cur = cur or LATEST_READER
+                    ipa_name = 'Fengyue-v0.8.11.ipa'
+                    release_tag = 'v0.8.11'
+                    app_name = '洋柿子小说'
                 def _vt(s):
                     try:
                         return tuple(int(x) for x in s.split('.'))
@@ -3443,11 +3458,11 @@ class Handler(BaseHTTPRequestHandler):
                         return (0,)
                 has_new = _vt(cur) < _vt(LATEST)
                 self.resp(json.dumps({
-                    'code': 0, 'current': LATEST,
+                    'code': 0, 'current': LATEST, 'app': app, 'app_name': app_name,
                     'new_version': LATEST if has_new else None,
                     'msg': '发现新版本 v' + LATEST if has_new else '已是最新版本',
-                    'ipa_url': 'https://v4.gh-proxy.org/https://github.com/youringer/fengyue/releases/download/v' + LATEST + '/Fengyue.ipa',
-                    'local_url': '/ipa/Fengyue-v' + LATEST + '.ipa',
+                    'ipa_url': 'https://v4.gh-proxy.org/https://github.com/youringer/fengyue/releases/download/' + release_tag + '/' + ipa_name,
+                    'local_url': '/ipa/' + ipa_name,
                 }, ensure_ascii=False), ctype='application/json; charset=utf-8')
             elif path == '/api/dlstatus':
                 bid = qs.get('bid', [''])[0]

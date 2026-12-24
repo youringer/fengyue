@@ -453,6 +453,11 @@ static NSString *CBStr(id v, NSString *d) { return [v isKindOfClass:[NSString cl
                                                  name:UIKeyboardWillHideNotification object:nil];
     [_tv reloadData];
     if ([self sharedUser].length) [self syncCloud:YES];
+    // 进 AI 页自动检查一次更新（同一版本只提示一次，避免反复打扰）
+    static NSString *cbLastPrompted = nil;
+    if (![cbLastPrompted isEqualToString:[[NSBundle mainBundle] objectForInfoDictionaryKey:@"CFBundleShortVersionString"] ?: @"0.0.0"]) {
+        [self checkForUpdate];
+    }
 }
 
 - (void)refreshToolButtons
@@ -756,6 +761,18 @@ static NSString *CBStr(id v, NSString *d) { return [v isKindOfClass:[NSString cl
     if (!_msgs.count) return;
     [_tv scrollToRowAtIndexPath:[NSIndexPath indexPathForRow:_msgs.count - 1 inSection:0]
                atScrollPosition:UITableViewScrollPositionBottom animated:NO];
+}
+- (void)checkForUpdate
+{
+    [CBNetwork checkUpdate:^(NSString *newV, NSString *ipaURL, NSString *msg) {
+        if (newV.length) {
+            UIAlertView *a = [[UIAlertView alloc] initWithTitle:[NSString stringWithFormat:@"发现新版本 %@", newV]
+                message:[NSString stringWithFormat:@"当前版本 v%@，有新版本可用。\\n点击「去官网下载」前往安装页更新。\\n\\n%@", [[NSBundle mainBundle] objectForInfoDictionaryKey:@"CFBundleShortVersionString"] ?: @"0.0.0", msg.length ? msg : @""]
+                delegate:self cancelButtonTitle:@"稍后" otherButtonTitles:@"去官网下载", nil];
+            a.tag = 200;
+            [a show]; [a release];
+        }
+    } failure:^(NSError *e) {}];
 }
 
 - (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s
