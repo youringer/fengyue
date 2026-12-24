@@ -518,6 +518,15 @@ static NSString *CBStr(id v, NSString *d) { return [v isKindOfClass:[NSString cl
 - (void)alertView:(UIAlertView *)a clickedButtonAtIndex:(NSInteger)b
 {
     if (b == 0) return;
+    // 更新弹窗：点击“去官网下载”打开安装页
+    if (a.tag == 200 && b == 1) {
+        NSString *u = [NSString stringWithFormat:@"%@/install", CB_SHARED_BASE];
+        NSURL *url = [NSURL URLWithString:u];
+        if (url && [[UIApplication sharedApplication] canOpenURL:url]) {
+            [[UIApplication sharedApplication] openURL:url];
+        }
+        return;
+    }
     if (a.tag != 601 && a.tag != 602) return;
     NSString *u = [[a textFieldAtIndex:0] text];
     NSString *p = [[a textFieldAtIndex:1] text];
