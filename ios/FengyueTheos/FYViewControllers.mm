@@ -1194,7 +1194,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     if (s == 1) return 2;   // 省电 + 体验优化
     if (s == 2) return [FYOfflineStore accountEnabled] ? 4 : 3;   // 无账号时隐藏消息中心
     if (s == 3) return 3;   // 听书音色 + 离线书籍 + 清除
-    return 3;               // 网站版 + 检查更新 + 应用介绍
+    return 2;               // 检查更新 + 应用介绍（已去掉网站版跳转官网入口）
 }
 - (NSString *)tableView:(UITableView *)tv titleForHeaderInSection:(NSInteger)s
 {
@@ -1286,9 +1286,6 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         }
     } else {
         if (ip.row == 0) {
-            c.textLabel.text = @" 网站版（可下载小说）";
-            c.detailTextLabel.text = @"浏览器打开 · 支持整本下载";
-        } else if (ip.row == 1) {
             c.textLabel.text = @"检查更新";
             c.detailTextLabel.text = [NSString stringWithFormat:@"当前 v%@", FYAppVersion()];
         } else {
@@ -1385,13 +1382,6 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         s.tag = 2; [s showInView:self.view]; [s release];
     } else if (ip.section == 4) {
         if (ip.row == 0) {
-            // 跳转网站版（可下载小说 EPUB）
-            NSString *u = [NSString stringWithFormat:@"%@/", [FYNetwork baseURL]];
-            NSURL *url = [NSURL URLWithString:u];
-            if (url && [[UIApplication sharedApplication] canOpenURL:url]) {
-                [[UIApplication sharedApplication] openURL:url];
-            }
-        } else if (ip.row == 1) {
             [self checkForUpdate];
         } else {
             UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"应用介绍"
