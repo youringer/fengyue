@@ -76,7 +76,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     headBg.image = [FYTheme mastheadImage];
     [head addSubview:headBg];
     UILabel *brand = [[[UILabel alloc] initWithFrame:CGRectMake(14, 8, 200, 28)] autorelease];
-    brand.text = @"枫阅";
+    brand.text = @"洋柿子小说";
     brand.font = [UIFont boldSystemFontOfSize:21];
     brand.textColor = [FYTheme powerSaveEnabled] ? [UIColor blackColor] : [UIColor whiteColor];
     brand.backgroundColor = [UIColor clearColor];
@@ -817,7 +817,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         [self openReaderForBook:bid name:[f objectForKey:@"name"] info:f];
     }
 }
-- (NSString *)topRightTitle { return @"同步"; }
+- (NSString *)topRightTitle { return [FYOfflineStore accountEnabled] ? @"同步" : nil; }
 - (void)topRightAction
 {
     [self syncShelfToCloud];
@@ -945,7 +945,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     nm.backgroundColor = [UIColor clearColor];
     [head addSubview:nm];
     UILabel *sub = [[[UILabel alloc] initWithFrame:CGRectMake(76, 48, 210, 16)] autorelease];
-    sub.text = uname.length ? @"枫阅 · 阅读每一天" : @"登录后多设备书架同步";
+    sub.text = [FYOfflineStore accountEnabled] ? @"账号同步已开启" : @"本地阅读 · 无需登录";
     sub.font = [UIFont systemFontOfSize:12];
     sub.textColor = [FYTheme powerSaveEnabled] ? [UIColor darkGrayColor] : [UIColor colorWithWhite:1 alpha:0.8];
     sub.backgroundColor = [UIColor clearColor];
@@ -1023,7 +1023,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     [s showInView:self.view];
     [s release];
 }
-- (NSString *)topRightTitle { return @"消息"; }
+- (NSString *)topRightTitle { return [FYOfflineStore accountEnabled] ? @"消息" : nil; }
 - (void)topRightAction { [self openMessages]; }
 - (void)viewWillAppear:(BOOL)animated
 {
@@ -1059,15 +1059,15 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tv { return 5; }
 - (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s
 {
-    if (s == 0) return 2;   // 账号：统一登录/注册入口 + 账号说明
+    if (s == 0) return 1;   // 账号默认禁用：仅提示
     if (s == 1) return 3;   // 省电 + API模式 + 服务器
-    if (s == 2) return 4;   // 阅读历史 + 阅读统计 + 备份与导入 + 消息中心
+    if (s == 2) return [FYOfflineStore accountEnabled] ? 4 : 3;   // 无账号时隐藏消息中心
     if (s == 3) return 3;   // 听书音色 + 离线书籍 + 清除
     return 3;               // 网站版 + 检查更新 + 应用介绍
 }
 - (NSString *)tableView:(UITableView *)tv titleForHeaderInSection:(NSInteger)s
 {
-    if (s == 0) return @"账号（枫阅账号，非官方账号）";
+    if (s == 0) return @"账号（默认禁用）";
     if (s == 1) return @"阅读偏好 / API 模式";
     if (s == 2) return @"阅读";
     if (s == 3) return @"听书与离线";
@@ -1082,6 +1082,15 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     c.selectionStyle = UITableViewCellSelectionStyleNone;
     [[c.contentView viewWithTag:777] removeFromSuperview];
     if (ip.section == 0) {
+        if (![FYOfflineStore accountEnabled]) {
+            c.textLabel.text = @"账号功能未启用";
+            c.detailTextLabel.text = @"纯本地使用，无需登录";
+            c.textLabel.textColor = [FYTheme inkSub];
+            c.selectionStyle = UITableViewCellSelectionStyleNone;
+            c.accessoryType = UITableViewCellAccessoryNone;
+            c.backgroundColor = [FYTheme surface];
+            return c;
+        }
         NSString *uname = [FYOfflineStore userName];
         if (ip.row == 1) {
             c.textLabel.text = @"账号说明";
@@ -1108,7 +1117,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         } else if (ip.row == 1) {
             c.textLabel.text = @"API 模式";
             NSInteger m = [FYOfflineStore apiMode];
-            c.detailTextLabel.text = m == 0 ? @"枫阅 API（默认）" : @"官方直连";
+            c.detailTextLabel.text = m == 1 ? @"官方直连（默认）" : @"自建代理";
             c.selectionStyle = UITableViewCellSelectionStyleDefault;
             c.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
         } else {
@@ -1180,6 +1189,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 {
     [tv deselectRowAtIndexPath:ip animated:NO];
     if (ip.section == 0) {
+        if (![FYOfflineStore accountEnabled]) return;
         if (ip.row == 1) {
             UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"账号说明"
                 message:@"枫阅账号是本站账号，用于同步书架、阅读进度、反馈消息。\n\n"
@@ -1197,9 +1207,9 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
             [self showLoginOptions];
         }
     } else if (ip.section == 1 && ip.row == 1) {
-        UIActionSheet *s = [[UIActionSheet alloc] initWithTitle:@"API 模式（默认：枫阅 API）"
+        UIActionSheet *s = [[UIActionSheet alloc] initWithTitle:@"API 模式（默认：官方直连）"
             delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
-            otherButtonTitles:@"枫阅 API（当前默认）", @"官方直连", nil];
+            otherButtonTitles:@"官方直连（默认）", @"自建代理", nil];
         s.tag = 30;
         [s showInView:self.view];
         [s release];
@@ -1221,7 +1231,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         } else if (ip.row == 2) {
             UIActionSheet *s = [[UIActionSheet alloc] initWithTitle:@"备份与导入（本机数据）"
                 delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
-                otherButtonTitles:@"导出备份到剪贴板", @"从剪贴板导入", @"导入 fq 账号书架", nil];
+                otherButtonTitles:@"导出备份到剪贴板", @"从剪贴板导入", nil];
             s.tag = 31; [s showInView:self.view]; [s release];
         } else {
             [self openMessages];
@@ -1251,16 +1261,14 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
             [self checkForUpdate];
         } else {
             UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"枫阅 · 应用介绍"
-                message:[NSString stringWithFormat:@"枫阅 Fengyue v%@ · iPhone / iPad 通用原生阅读器\n"
-                        "兼容：iOS 6.0+ / ARMv7 · 竖屏（iPhone 4s/5/5s/SE，iPad 2/3/4/mini/Air 兼容布局）\n\n"
-                        "· 书城推荐与无限滚动、分类/排行、搜索热榜\n"
-                        "· 全屏沉浸阅读：自适应字号、行距、4 套背景、覆盖/仿真翻页、段评气泡\n"
-                        "· 书架分组、云端进度自动同步、整本离线缓存\n"
-                        "· 番茄音色听书、短剧 H.264 续播、漫画阅读\n"
-                        "· 内置 AI 助手（Kilo 免费模型，支持图片输入）\n"
-                        "· 网页 / iOS / Windows 三端，网站版可下载 EPUB\n\n"
-                        "小说内容来源于番茄小说公开接口，版权归原权利人所有。\n"
-                        "如您是权利人，请通过网站「意见反馈」联系我们。", FYAppVersion()]
+                message:[NSString stringWithFormat:@"洋柿子小说 v%@ · 本地阅读与书架管理工具\n"
+                        "兼容：iOS 6.0+ / ARMv7 · iPhone / iPad 通用 · 竖屏\n\n"
+                        "· 本应用不内置书源，不聚合、不分发、不缓存任何第三方版权内容\n"
+                        "· 本地书架管理：分组、标签、阅读进度与历史记录\n"
+                        "· 沉浸阅读排版：字号/行距/背景主题/翻页方式\n"
+                        "· 本地文档导入与离线阅读、阅读统计、本机备份恢复\n"
+                        "· 默认官方直连，账号体系与云同步默认关闭，不收集用户信息\n\n"
+                        "请通过正规渠道获取阅读内容，尊重著作权与作者权益。", FYAppVersion()]
                 delegate:nil cancelButtonTitle:@"知道了" otherButtonTitles:nil];
             [a show]; [a release];
         }
@@ -1421,13 +1429,6 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     } else if (s.tag == 2 && b == 0) {
         for (NSString *bid in [FYOfflineStore offlineBookIds]) [FYOfflineStore removeBook:bid];
         [self.tableView reloadData];
-    } else if (s.tag == 31 && b == 2) {
-        UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"导入 fq 账号书架"
-            message:@"粘贴番茄账号 Cookie（仅用于读取你自己的书架，不保存在本机）\n\n需要本机/自建 fanqie-lite-api 账号采集服务在线。"
-            delegate:self cancelButtonTitle:@"取消" otherButtonTitles:@"导入", nil];
-        a.alertViewStyle = UIAlertViewStylePlainTextInput;
-        a.tag = 306;
-        [a show]; [a release];
     } else if (s.tag == 31 && b < 2) {
         if (b == 0) {
             NSString *j = [FYOfflineStore exportBackupJSON];
@@ -1452,17 +1453,17 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
             [a show]; [a release];
         }
     } else if (s.tag == 30 && b < 2) {
-        [FYOfflineStore setApiMode:b];
+        [FYOfflineStore setApiMode:(b == 0 ? 1 : 0)];
         if (b == 0) {
-            [FYNetwork setBaseURL:@"http://novel.148368.xyz"];
-            UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"已切换：枫阅 API"
-                message:@"书城/搜索/书架/进度同步全功能可用；内容经本站代理，依赖本站服务器在线。\n\n账号为枫阅账号，不同步番茄官方账号。"
+            [FYNetwork setBaseURL:@"https://api.fqnovel.com"];
+            UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"已切换：官方直连"
+                message:@"默认模式：直连官方服务，不经过第三方代理，不保存任何账号信息。"
                 delegate:nil cancelButtonTitle:@"知道了" otherButtonTitles:nil];
             [a show]; [a release];
         } else {
-            [FYNetwork setBaseURL:@"https://api.fqnovel.com"];
-            UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"已切换：官方直连"
-                message:@"直连番茄官方接口，内容最新、不依赖本站服务器；\n\n弊：无枫阅账号/书架/进度云同步，无段评、听书增强、短剧转码；官方接口可能限频或变更导致不可用。"
+            [FYNetwork setBaseURL:@"http://novel.148368.xyz"];
+            UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"已切换：自建代理"
+                message:@"仅适用于自己搭建的私有服务；账号与云同步功能默认不启用。"
                 delegate:nil cancelButtonTitle:@"知道了" otherButtonTitles:nil];
             [a show]; [a release];
         }

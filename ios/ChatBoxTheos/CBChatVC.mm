@@ -130,7 +130,7 @@ static NSString *CBStr(id v, NSString *d) { return [v isKindOfClass:[NSString cl
 {
     self = [super init];
     if (self) {
-        self.title = @"ChatBox";
+        self.title = @"枫灵Ai";
         NSUserDefaults *ud = [NSUserDefaults standardUserDefaults];
         NSArray *saved = [ud arrayForKey:@"cb_sessions"];
         _sessions = saved ? [[NSMutableArray alloc] initWithArray:saved] : [[NSMutableArray alloc] init];
@@ -174,7 +174,7 @@ static NSString *CBStr(id v, NSString *d) { return [v isKindOfClass:[NSString cl
     if ([[[UIDevice currentDevice] systemVersion] floatValue] >= 7.0) top = 20;
     _top = top;
 
-    // DeepSeek 风格顶栏：≡ / ChatBox + 模型 / ＋
+    // DeepSeek 风格顶栏：≡ / 枫灵Ai + 模型 / ＋
     UIView *nav = [[[UIView alloc] initWithFrame:CGRectMake(0, top, vw, 52)] autorelease];
     nav.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     nav.backgroundColor = [CBTheme card];
@@ -193,7 +193,7 @@ static NSString *CBStr(id v, NSString *d) { return [v isKindOfClass:[NSString cl
     modelB.backgroundColor = [UIColor clearColor];
     [modelB addTarget:self action:@selector(pickModel) forControlEvents:UIControlEventTouchUpInside];
     UILabel *t = [[[UILabel alloc] initWithFrame:CGRectMake(0, 2, vw - 120, 22)] autorelease];
-    t.text = @"ChatBox";
+    t.text = @"枫灵Ai";
     t.font = [CBTheme fontTitle];
     t.textColor = [CBTheme ink];
     t.textAlignment = NSTextAlignmentCenter;

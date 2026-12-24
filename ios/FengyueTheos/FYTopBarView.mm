@@ -63,8 +63,8 @@
         [back addTarget:self action:@selector(goBack) forControlEvents:UIControlEventTouchUpInside];
         [self addSubview:back];
     } else {
-        UILabel *logo = [[[UILabel alloc] initWithFrame:CGRectMake(12, 8, 100, 28)] autorelease];
-        logo.text = @"枫阅";
+        UILabel *logo = [[[UILabel alloc] initWithFrame:CGRectMake(12, 8, 140, 28)] autorelease];
+        logo.text = @"洋柿子小说";
         logo.font = [FYTheme fontTitle];
         logo.textColor = [FYTheme accent];
         logo.backgroundColor = [UIColor clearColor];
@@ -83,7 +83,7 @@
         [self addSubview:rb];
     }
     if (vc.title.length) {
-        CGFloat lx = canBack ? 80 : 12;
+        CGFloat lx = canBack ? 80 : 152;
         CGFloat rx = (hasRight && rt.length) ? 76 : 12;
         UILabel *t = [[[UILabel alloc] initWithFrame:CGRectMake(lx, 8, vw - lx - rx, 28)] autorelease];
         t.text = vc.title;

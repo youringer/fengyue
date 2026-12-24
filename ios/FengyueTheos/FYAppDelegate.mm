@@ -12,7 +12,7 @@
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)launchOptions
 {
     self.window = [[[UIWindow alloc] initWithFrame:[[UIScreen mainScreen] bounds]] autorelease];
-    // API 模式：0=枫阅 API（默认），1=官方直连
+    // API 模式：默认 1=官方直连，0=自建代理
     if ([FYOfflineStore apiMode] == 1) [FYNetwork setBaseURL:@"https://api.fqnovel.com"];
 
     // 手绘壳层：悬浮 dock + 手绘顶栏，完全不用原生 UITabBar / UINavigationBar
@@ -46,6 +46,7 @@
 
 - (void)autoSyncCloud
 {
+    if (![FYOfflineStore accountEnabled]) return;
     NSString *u = [FYOfflineStore userName];
     if (!u.length) return;
     [FYNetwork fetchSync:u success:^(NSArray *shelf, NSDictionary *progress) {

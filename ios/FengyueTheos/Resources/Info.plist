@@ -3,12 +3,12 @@
 <plist version="1.0"><dict>
 <key>CFBundleExecutable</key><string>Fengyue</string>
 <key>CFBundleIdentifier</key><string>com.youring.com.fengyue.reader</string>
-<key>CFBundleName</key><string>枫阅</string>
-<key>CFBundleDisplayName</key><string>枫阅</string>
+<key>CFBundleName</key><string>洋柿子小说</string>
+<key>CFBundleDisplayName</key><string>洋柿子小说</string>
 <key>CFBundleIconFile</key><string>Icon.png</string>
 <key>CFBundleIconFiles</key><array><string>Icon.png</string><string>Icon@2x.png</string><string>Icon-72.png</string></array>
-<key>CFBundleVersion</key><string>0.8.6</string>
-<key>CFBundleShortVersionString</key><string>0.8.6</string>
+<key>CFBundleVersion</key><string>0.8.7</string>
+<key>CFBundleShortVersionString</key><string>0.8.7</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>LSRequiresIPhoneOS</key><true/>
 <key>CFBundleSupportedPlatforms</key><array><string>iPhoneOS</string></array>

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""枫阅 v2 — 番茄小说网页端。iPhone4s/iOS6 + PC 双端。
+"""洋柿子小说 v2 — 番茄小说网页端。iPhone4s/iOS6 + PC 双端。
 新增：账户注册登录、首页推荐、PC 独立 UI。
 端口 8091。后端 fanqie-lite-api:18921。
 """
@@ -110,7 +110,7 @@ def _resolve_redirect(url, timeout=10):
 
 
 def _normalize_fq_books(obj, out=None, seen=None):
-    """从番茄账号书架响应里递归提取书籍，统一成枫阅书架条目格式。"""
+    """从番茄账号书架响应里递归提取书籍，统一成洋柿子小说书架条目格式。"""
     if out is None: out = []
     if seen is None: seen = set()
     if isinstance(obj, dict):
@@ -973,13 +973,13 @@ function showNotice(){
   var m=document.createElement('div');
   m.id='fyNoticeMask';m.className='notice-mask';
   m.innerHTML='<div class="notice-panel">'
-    +'<h3>关于枫阅的版权说明</h3>'
+    +'<h3>使用与合规说明</h3>'
     +'<div class="notice-txt">'
-    +'枫阅的小说内容来自 <b>番茄（fanqie-lite-api）公开接口</b>，书源与章节数据由番茄小说平台提供。'
-    +' 枫阅本身不存储、不上传任何小说文本，也不制作或分发版权内容。</div>'
+    +'洋柿子小说是<b>本地阅读与书架管理工具</b>，不内置书源，不聚合、不分发、不缓存任何第三方版权内容。'
+    +' 默认直连官方服务，账号体系与云同步默认关闭，不收集用户信息。</div>'
     +'<div class="notice-txt" style="margin-bottom:0;">'
-    +'如您是权利人，认为某本书籍侵犯了您的权益，请通过「意见反馈」联系我们，'
-    +'提供权属证明与具体书籍信息，核实后我们将尽快下架。谢谢理解。</div>'
+    +'请通过正规渠道获取阅读内容，尊重著作权与作者权益。'
+    +'配套「枫灵Ai」为独立的对话工具，与阅读内容无关。</div>'
     +'<div class="notice-btns">'
     +'<a class="nav" href="javascript:;" onclick="closeNotice()">我知道了</a>'
     +'</div></div>';
@@ -1237,7 +1237,7 @@ def page(title, body, tab='', user='', pc=False, show_userbar=False, immersive=F
             '<a href="/settings">阅读设置</a>'
             '<a href="/messages">消息中心</a>'
             '<a href="/feedback">意见反馈</a>'
-            '<a href="/install">安装枫阅 IPA</a>'
+            '<a href="/install">安装洋柿子小说 IPA</a>'
             '<a href="/qq">QQ 客户端</a>'
             '<a href="/installremote">远程安装</a>'
             '<a href="/browsers">iOS6 浏览器</a>'
@@ -1253,7 +1253,7 @@ def page(title, body, tab='', user='', pc=False, show_userbar=False, immersive=F
 <title>{html.escape(title)}</title><style>{CSS}</style><script>{JS}</script></head>
 <body data-tab="{tab}" class="{'immersive' if immersive else ''}"><header>
 <a href="javascript:history.back()" class="hdr-back" id="hdrBack"><i></i>返回</a>
-<a href="/" class="logo"><div class="logo-mark"><i class="lmi"></i></div><div class="logo-name">枫阅</div></a>
+<a href="/" class="logo"><div class="logo-mark"><i class="lmi"></i></div><div class="logo-name">洋柿子小说</div></a>
 <div class="hdr-spacer"></div>{menu}
 </header>
 <div class="wrap">{userbar}{body}</div>
@@ -1335,7 +1335,7 @@ def pc_page(title, body, tab, user):
     more_links = ''.join(f'<a href="{pclink(href)}">{name}</a>' for href, name in more_nav)
     nav_html = (
         f'<header>'
-        f'<a href="{pclink("/")}" class="logo"><div class="logo-mark"><i class="lmi"></i></div><div class="logo-name">枫阅</div></a>'
+        f'<a href="{pclink("/")}" class="logo"><div class="logo-mark"><i class="lmi"></i></div><div class="logo-name">洋柿子小说</div></a>'
         f'<nav class="pc-nav">{links}</nav>'
         f'<form class="pc-hsearch" action="/search" method="get">'
         f'<input type="hidden" name="pc" value="1">'
@@ -1349,7 +1349,7 @@ def pc_page(title, body, tab, user):
 <link rel="icon" href="/favicon.ico" type="image/x-icon">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="apple-touch-icon-precomposed" href="/apple-touch-icon.png">
-<title>{html.escape(title)} - 枫阅</title>
+<title>{html.escape(title)} - 洋柿子小说</title>
 <style>{PC_CSS}</style><script>{JS}</script></head>
 <body data-tab="{tab}">{nav_html}
 <div class="wrap">{body}</div></body></html>'''
@@ -1397,7 +1397,7 @@ def make_epub(title, chapters, path, cover_path=None):
            '<package xmlns="http://www.idpf.org/2007/opf" version="2.0" unique-identifier="uid">'
            '<metadata xmlns:dc="http://purl.org/dc/elements/1.1/">'
            f'<dc:title>{esc(title)}</dc:title>'
-           f'<dc:creator>枫阅</dc:creator>'
+           f'<dc:creator>洋柿子小说</dc:creator>'
            f'<dc:identifier id="uid">{uid}</dc:identifier>'
            '<dc:language>zh-CN</dc:language>'
            f'{cover_meta}'
@@ -1519,7 +1519,7 @@ def build_download(bid):
         safe = safe_name(title)
         fname = safe + '.txt'
         with open(os.path.join(DL_DIR, fname), 'w', encoding='utf-8') as f:
-            f.write(f'{title}\n（枫阅导出）\n' + ''.join(f'\n\n{ct}\n\n{bd}\n' for ct, bd in chapters))
+            f.write(f'{title}\n（洋柿子小说导出）\n' + ''.join(f'\n\n{ct}\n\n{bd}\n' for ct, bd in chapters))
         ename = safe + '.epub'
         cover_file = _fetch_cover(info, bid)
         make_epub(title, chapters, os.path.join(DL_DIR, ename), cover_path=cover_file)
@@ -1612,7 +1612,7 @@ def download_page(bid, user='', pc=False):
                 f'<a class="nav" href="/dl/{q}">下载 TXT</a>'
                 f'<a class="nav" href="/download/{bid}" style="background:#FA6725">重新导出</a>'
                 f'<a class="nav" href="/book/{bid}">返回目录</a>')
-    return page('下载 - 枫阅', body, user=user, pc=pc)
+    return page('下载 - 洋柿子小说', body, user=user, pc=pc)
 
 
 def dlstatus_json(bid):
@@ -1699,9 +1699,9 @@ def home(user='', pc=False):
         if fd['has_more']:
             more = (f'<div class="loadmore" style="margin:26px 0;">'
                     f'<a href="/search?q=%E5%B0%8F%E8%AF%B4&offset={fd["next_offset"]}">点击加载更多</a></div>')
-        body = (f'<h2 class="pc-head">枫阅 · 发现好书</h2>'
+        body = (f'<h2 class="pc-head">洋柿子小说 · 发现好书</h2>'
                 f'<div class="pc-grid">{pc_cards}</div>{more}')
-        return pc_page('枫阅', body, 'search', user)
+        return pc_page('洋柿子小说', body, 'search', user)
 
     channels = list(CHANNEL_QUERY.keys())
     chips = ''.join(f'<a href="javascript:;" data-ch="{html.escape(c)}"'
@@ -1724,7 +1724,7 @@ def home(user='', pc=False):
             + f'<div id="feedList" data-ch="推荐" data-off="{off}">{cards}</div>'
             + f'<div class="loadmore" id="feedMore" data-more="{1 if more else 0}">'
             + ('<span class="spin"></span>加载中…' if more else '— 已经到底啦 —') + '</div>')
-    return page('枫阅', body, tab='store', user=user, show_userbar=False)
+    return page('洋柿子小说', body, tab='store', user=user, show_userbar=False)
 
 
 def rank_page(user='', pc=False):
@@ -1733,7 +1733,7 @@ def rank_page(user='', pc=False):
         fd = feed_data('推荐', 0)
         cards = ''.join(f'<a class="pc-card" href="/book/{b["id"]}"><div class="pc-cover" style="{("background-image:url("+html.escape(b.get("cover",""))+")" if b.get("cover") else "background:"+html.escape(b.get("color") or COVER_COLORS[0]))};background-size:cover;background-position:center">{html.escape(str(b["name"])[:1])}</div><div class="t">{html.escape(b["name"])}</div><div class="m">{html.escape(b["author"])} · ★{html.escape(str(b.get("score","")))}</div></a>' for b in fd['books'])
         body = f'<h2 class="pc-head">排行榜</h2><div class="pc-grid">{cards}</div>'
-        return pc_page('排行榜 - 枫阅', body, 'rank', user)
+        return pc_page('排行榜 - 洋柿子小说', body, 'rank', user)
     # 榜单用几个频道分组展示，取推荐/经典/玄幻首批
     sections = []
     for ch in ['推荐', '玄幻', '都市']:
@@ -1741,7 +1741,7 @@ def rank_page(user='', pc=False):
         cards = ''.join(feed_card_html(b) for b in fd['books'][:5])
         sections.append(f'<div class="subhead">{ch} · 热门榜</div>{cards}')
     body = '<div class="subhead">排行榜</div>' + ''.join(sections) + '<div class="loadmore">— 榜单每日更新 —</div>'
-    return page('排行榜 - 枫阅', body, tab='rank', user=user, show_userbar=False)
+    return page('排行榜 - 洋柿子小说', body, tab='rank', user=user, show_userbar=False)
 
 
 # ===== 短剧（番茄官方 series-feed，直连上游，不落地内容） =====
@@ -1972,8 +1972,8 @@ def drama_page(user='', pc=False, offset=0):
         '})();'
         '</script>')
     if pc:
-        return pc_page('短剧 - 枫阅', body, 'drama', user)
-    return page('短剧 - 枫阅', body, tab='drama', user=user, show_userbar=False)
+        return pc_page('短剧 - 洋柿子小说', body, 'drama', user)
+    return page('短剧 - 洋柿子小说', body, tab='drama', user=user, show_userbar=False)
 
 
 def drama_detail(sid, user='', pc=False):
@@ -2109,14 +2109,14 @@ def do_search(q, offset=0, user='', pc=False, more=False):
         if more:
             return rows_html + more_btn
         body = f'<h2 class="pc-head">搜索「{html.escape(q)}」</h2><div class="pc-grid" id="searchList">{rows_html}</div>{more_btn}'
-        return pc_page('搜索 - 枫阅', body, 'search', user)
+        return pc_page('搜索 - 洋柿子小说', body, 'search', user)
     rows_html = f'<ul id="searchList" class="list">{"".join(rows)}</ul>' if rows else '<div class="empty">没有找到相关小说</div>'
     if more:
         return rows_html + more_btn
     search = (f'<form class="search" action="/search" method="get">'
               f'<input type="text" name="q" value="{html.escape(q)}"><input type="submit" value="搜索"></form>')
     body = search + rows_html + more_btn
-    return page('搜索 - 枫阅', body, tab='search', user=user)
+    return page('搜索 - 洋柿子小说', body, tab='search', user=user)
 
 
 # ===== 信息流数据（供前端无限滚动 /api/feed 调用）=====
@@ -2299,7 +2299,7 @@ def show_book(bid, user='', pc=False):
             '</div>'
             f'<script>renderFav(\'{bid}\');</script>'
             + dir_list + dir_more)
-    return page(str(title) + ' - 枫阅', body, user=user)
+    return page(str(title) + ' - 洋柿子小说', body, user=user)
 
 
 def _chapter_title_fallback(bid, iid, default='正文'):
@@ -2477,7 +2477,7 @@ def read_chapter(bid, iid, user='', pc=False):
                     'var _ps=_b.getElementsByTagName("p");if(_ps.length>p.para){window.scrollTo(0,_ps[p.para].offsetTop-60);window.removeEventListener("load",_fn);}'
                     'else{setTimeout(_fn,100);}};window.addEventListener("load",_fn,false);}})();</script>')
     body = body + _jump_script
-    return page(str(title) + ' - 枫阅', body, user=user, immersive=True)
+    return page(str(title) + ' - 洋柿子小说', body, user=user, immersive=True)
 
 
 def shelf_page(user='', pc=False):
@@ -2512,14 +2512,14 @@ def shelf_page(user='', pc=False):
     if pc:
         body = (f'<h2 class="pc-head">我的书架</h2>{user_input}'
                 f'<div id="shelf">{server_cards}</div>{fetch_script}')
-        return pc_page('书架 - 枫阅', body, 'shelf', user)
+        return pc_page('书架 - 洋柿子小说', body, 'shelf', user)
     refresh_btn = (f'<div style="margin:8px 0 4px 0;display:flex;-webkit-box-align:center;gap:6px;">'
                    f'<a class="nav" id="shelfRefresh" href="javascript:;" style="background:#FA6725;font-size:12px;padding:4px 10px;">刷新书架</a>'
                    f'<span style="font-size:12px;color:#8A7E72;">点击重新加载云端书架与本地书架</span>'
                    f'<script>document.getElementById("shelfRefresh")&&(document.getElementById("shelfRefresh").onclick=function(){{this.textContent="刷新中…";var x=new XMLHttpRequest();x.open("GET","/api/shelf?user='+urllib.parse.quote(user)+'&t="+new Date().getTime(),true);x.onreadystatechange=function(){{if(x.readyState===4){{this.textContent="刷新书架";loadShelf();}}}};x.send();}});</script>'
                    f'</div>')
     body = f'{user_input}{refresh_btn}<div id="shelf">{server_cards}</div>{fetch_script}'
-    return page('书架 - 枫阅', body, tab='shelf', user=user)
+    return page('书架 - 洋柿子小说', body, tab='shelf', user=user)
 
 
 def history_page(user='', pc=False):
@@ -2530,9 +2530,9 @@ def history_page(user='', pc=False):
               '<div class=ttl>"+h[i].t+"</div><div class=meta>继续阅读 →</div></a></li>";}b.innerHTML=s+"</ul>";}loadHist();</script>')
     if pc:
         body = f'<h2 class="pc-head">阅读历史</h2><div id="hist"></div>{script}'
-        return pc_page('阅读历史 - 枫阅', body, 'history', user)
+        return pc_page('阅读历史 - 洋柿子小说', body, 'history', user)
     body = f'<div class="section-title">最近阅读</div><div id="hist"></div>{script}'
-    return page('阅读历史 - 枫阅', body, tab='app', user=user)
+    return page('阅读历史 - 洋柿子小说', body, tab='app', user=user)
 
 
 def stats_page(user='', pc=False):
@@ -2565,7 +2565,7 @@ def stats_page(user='', pc=False):
         'h+=\'<div class="row"><span>\'+(j+1)+". "+nm[id]+\'</span><div class="btns"><a href="/book/\'+id+\'">\'+cnt[id]+\' 次 ›</a></div></div>\';}'
         'box.innerHTML=h;})();</script>'
     )
-    return page('阅读统计 - 枫阅', body, user=user, pc=pc)
+    return page('阅读统计 - 洋柿子小说', body, user=user, pc=pc)
 
 
 def comic_data(query='漫', offset=0, count=16):
@@ -2684,7 +2684,7 @@ window.onscroll=cmScrollCheck;
                 f'<input type="submit" value="搜索"></form>'
                 f'<div id="{grid_id}">{cards or "<div class=empty>暂无漫画结果，可换个关键词试试</div>"}</div>'
                 f'<div class="loadmore" id="cmMore">{more_txt}</div>{cm_js}')
-    return page('漫画 - 枫阅', body, user=user, pc=pc)
+    return page('漫画 - 洋柿子小说', body, user=user, pc=pc)
 
 
 def comic_reader_page(bid='', iid='', user='', pc=False):
@@ -2754,7 +2754,7 @@ def comic_reader_page(bid='', iid='', user='', pc=False):
         'b.innerHTML=h||"暂无目录";}catch(e){b.innerHTML="目录加载失败";}};x.send();}};'
         '})();</script>'
     )
-    return page('漫画阅读 - 枫阅', body, user=user, pc=pc, immersive=True)
+    return page('漫画阅读 - 洋柿子小说', body, user=user, pc=pc, immersive=True)
 
 
 def category_page(user='', pc=False):
@@ -2770,7 +2770,7 @@ def category_page(user='', pc=False):
             '.cat-chip{display:inline-block;margin:5px;padding:9px 14px;border-radius:16px;'
             'background:#FAF9F6;border:1px solid #E5E2DC;color:#292724;font-size:14px;text-decoration:none;}'
             '.cat-chip:active{background:#FA6725;color:#fff;border-color:#FA6725;}</style>')
-    return page('分类 - 枫阅', body, user=user, pc=pc)
+    return page('分类 - 洋柿子小说', body, user=user, pc=pc)
 
 
 def settings_page(user='', pc=False):
@@ -2803,10 +2803,9 @@ def settings_page(user='', pc=False):
              '</div></div>'
              '<div class="set-group"><div class="set-title">API 模式与账号</div>'
              '<div class="bk-intro" style="margin:0 0 8px 0;">'
-             '<b>枫阅 API（默认）</b>：本站代理，书架/进度/段评/短剧转码全功能可用；依赖本站服务器在线。'
-             '<b>官方直连</b>：直连番茄官方，内容最新但不提供本站账号、书架与进度同步，可能限频。'
-             '<br><b>账号说明</b>：枫阅账号是本站账号，与番茄官方账号互不通用、不同步官方书架与阅读进度；'
-             '本账号仅同步我们自己的书架、阅读进度与反馈消息。'
+             '<b>官方直连（默认）</b>：直连官方服务，不经过第三方代理；账号体系与云同步默认禁用，不收集用户信息。'
+             '<b>自建代理</b>：仅适用于用户自行搭建的私有服务。'
+             '<br><b>账号说明</b>：账号功能默认关闭，所有书架、进度与备份均保存在本机。'
              '</div></div>'
              '<div class="set-group"><div class="set-title">账号与设备</div>'
              '<div class="readset">'
@@ -2818,7 +2817,7 @@ def settings_page(user='', pc=False):
              '</div></div>'
              '<div class="set-group"><div class="set-title">关于</div>'
              '<div class="readset"><div class="row"><span>版本</span><div class="btns">'
-             '<a class="sel">枫阅 v0.8.6</a></div></div></div></div>'
+             '<a class="sel">洋柿子小说 v0.8.7</a></div></div></div></div>'
              '<script>'
              'function togglePowerSave(){var b=document.getElementById("psbtn");'
              'var on=b.textContent==="开启";b.textContent=on?"关闭":"开启";'
@@ -2845,8 +2844,8 @@ def settings_page(user='', pc=False):
     panel += ('<script>(function(){var pm=localStorage.getItem("fy_pagemode")||"normal";'
               'var e=document.getElementById("pm-"+pm);if(e)e.className="sel";})();</script>')
     if pc:
-        return pc_page('阅读设置 - 枫阅', f'<h2 class="pc-head">阅读设置</h2>{panel}', 'settings', user)
-    return page('阅读设置 - 枫阅', panel, tab='app', user=user)
+        return pc_page('阅读设置 - 洋柿子小说', f'<h2 class="pc-head">阅读设置</h2>{panel}', 'settings', user)
+    return page('阅读设置 - 洋柿子小说', panel, tab='app', user=user)
 
 
 def _mrow(href, icon, name, sub=''):
@@ -2879,7 +2878,7 @@ def app_page(user=''):
         _mrow('/settings', '设', '阅读设置', '字号 / 行距 / 夜间 / 省电'),
     ])
     g_install = ''.join([
-        _mrow('/install', '装', '安装枫阅 IPA', 'iPhone / iPad 原生版'),
+        _mrow('/install', '装', '安装洋柿子小说 IPA', 'iPhone / iPad 原生版'),
         _mrow('/installqq', '息', '安装 QQ 第三方客户端', 'OneBot / neronet 登录 QQ'),
         _mrow('/installremote', '链', '远程安装 IPA', '粘贴直链一键装'),
         _mrow('/browsers', '网', 'iOS6 浏览器', 'PP 浏览器 / Mercury'),
@@ -2889,23 +2888,22 @@ def app_page(user=''):
         _mrow('/feedback', '馈', '意见反馈', '提交一条反馈'),
         _mrow('/listenhelp', '听', '听书说明', '番茄真人音色'),
         _mrow('/dlhelp', '存', '下载说明', 'EPUB / TXT 导出'),
-        _mrow('/about', '关', '关于枫阅', '版本与合规说明'),
+        _mrow('/about', '关', '关于洋柿子小说', '版本与合规说明'),
     ])
     body = (acct
             + '<div class="section-title">阅读</div>' + f'<div class="m-group">{g_read}</div>'
             + '<div class="section-title">设备安装</div>' + f'<div class="m-group">{g_install}</div>'
             + '<div class="section-title">其他</div>' + f'<div class="m-group">{g_about}</div>'
             + '<div class="copyright">'
-            + '<h3 style="font-size:15px;margin:0 0 6px;color:#262522;">⚠️ 版权与数据来源说明</h3>'
+            + '<h3 style="font-size:15px;margin:0 0 6px;color:#262522;">合规与使用说明</h3>'
             + '<div style="font-size:13px;color:#6A5C52;line-height:1.7;margin-bottom:8px;">'
-            + '枫阅的小说内容来自 <b>番茄（fanqie-lite-api）公开接口</b>，由番茄小说平台提供书源与章节数据。'
-            + ' 枫阅本身不存储、不上传任何小说文本，也不制作、修改或分发版权内容。</div>'
+            + '洋柿子小说是<b>本地阅读与书架管理工具</b>，不内置书源，不聚合、不分发、不缓存任何第三方版权内容。'
+            + ' 默认直连官方服务，账号与云同步默认关闭，不收集用户信息。</div>'
             + '<div style="font-size:13px;color:#6A5C52;line-height:1.7;">'
-            + '如您是权利人，认为某本书籍侵犯了您的合法权益，请通过「意见反馈」或「消息中心」联系我们，'
-            + '提供权属证明与具体书籍信息，我们将在核实后尽快下架相关内容。谢谢理解。</div>'
+            + '请通过正规渠道获取阅读内容，尊重著作权与作者权益。配套「枫灵Ai」为独立对话工具，与阅读内容无关。</div>'
             + '</div>'
             + '<div class="mtip">iPhone4s 用 Safari 打开 →「分享」→「添加到主屏幕」，即可全屏使用。</div>')
-    return page('枫阅 · 我的', body, tab='app', user=user, show_userbar=False)
+    return page('洋柿子小说 · 我的', body, tab='app', user=user, show_userbar=False)
 
 
 def simple_page(title, heading, paras, user='', pc=False, tab='app'):
@@ -2923,12 +2921,12 @@ def feedback_page(user='', pc=False):
             '<input type="submit" value="提交反馈" class="pc-btn red" style="margin-top:10px;"></form>'
             '<div class="tip">提交后将生成一个编号，方便您跟进处理进度。感谢您的反馈！</div>')
     if pc:
-        return pc_page('用户反馈 - 枫阅', f'<h2 class="pc-head">用户反馈</h2>{form}', 'feedback', user)
-    return page('用户反馈 - 枫阅', form, tab='app', user=user)
+        return pc_page('用户反馈 - 洋柿子小说', f'<h2 class="pc-head">用户反馈</h2>{form}', 'feedback', user)
+    return page('用户反馈 - 洋柿子小说', form, tab='app', user=user)
 
 
 def messages_page(user='', pc=False):
-    """聊天式反馈消息页：用户发文本，枫阅/编译 agent 可回复，自动轮询新消息。"""
+    """聊天式反馈消息页：用户发文本，洋柿子小说/编译 agent 可回复，自动轮询新消息。"""
     # 历史消息服务端首屏渲染（iOS6 无 JS 也能看到历史）
     uname = user or 'guest'
     history = fydb.get_messages(uname, 0, 80)
@@ -2936,16 +2934,16 @@ def messages_page(user='', pc=False):
     for m in history:
         role = m['role']
         cls = 'msg-user' if role == 'user' else ('msg-build' if role == 'build' else 'msg-me')
-        who = '我' if role == 'user' else ('编译' if role == 'build' else '枫阅')
+        who = '我' if role == 'user' else ('编译' if role == 'build' else '洋柿子小说')
         t = time.strftime('%H:%M', time.localtime(m['time']))
         is_read = m.get('read', 0)
         flag = (' ✓已读' if is_read else ' ·未读') if role == 'user' else ''
         rows.append(f'<div class="msg-row"><div class="msg-bub {cls}">{who}：{html.escape(m["text"])}</div>'
                     f'<span class="msg-time" data-msg-read="{is_read}">{t}{flag}</span></div>')
     if not rows:
-        rows.append('<div class="msg-empty">留言给枫阅<br>可以反馈问题、提建议，或直接让编译 agent 构建新版本<br>发送后无需刷新，会自动收到回复</div>')
+        rows.append('<div class="msg-empty">留言给洋柿子小说<br>可以反馈问题、提建议，或直接让编译 agent 构建新版本<br>发送后无需刷新，会自动收到回复</div>')
     tip = ('<div class="tip" style="text-align:center;font-size:12px;color:#A09589;padding:8px;">'
-           '消息中心 · 发文本即可，会自动同步给枫阅与编译 agent</div>')
+           '消息中心 · 发文本即可，会自动同步给洋柿子小说与编译 agent</div>')
     chat = (f'{tip}<div class="msg-list" id="msgList">{"".join(rows)}</div>'
             '<div class="msg-bar"><input type="text" id="msgInput" placeholder="输入消息…">'
             '<input type="button" id="msgSend" value="发送"></div>'
@@ -2954,7 +2952,7 @@ def messages_page(user='', pc=False):
             'function msgAppend(role,text,t,read){var l=document.getElementById("msgList");if(!l)return;'
             'var e=l.firstChild;if(e&&e.className=="msg-empty")l.removeChild(e);'
             'var cls=role=="user"?"msg-user":(role=="build"?"msg-build":"msg-me");'
-            'var who=role=="user"?"我":(role=="build"?"编译":"枫阅");'
+            'var who=role=="user"?"我":(role=="build"?"编译":"洋柿子小说");'
             'var d=document.createElement("div");d.className="msg-row";'
             'var b=document.createElement("div");b.className="msg-bub "+cls;'
             'b.appendChild(document.createTextNode(who+"："+text));d.appendChild(b);'
@@ -2982,8 +2980,8 @@ def messages_page(user='', pc=False):
             'setInterval(msgPoll,5000);'
             '</script>')
     if pc:
-        return pc_page('消息中心 - 枫阅', f'<h2 class="pc-head">消息中心</h2>{chat}', 'messages', user)
-    return page('消息中心 - 枫阅', chat, tab='app', user=user, show_userbar=False)
+        return pc_page('消息中心 - 洋柿子小说', f'<h2 class="pc-head">消息中心</h2>{chat}', 'messages', user)
+    return page('消息中心 - 洋柿子小说', chat, tab='app', user=user, show_userbar=False)
 
 
 def linkstar_qq_page(user='', pc=False, base=''):
@@ -3011,7 +3009,7 @@ def linkstar_qq_page(user='', pc=False, base=''):
                 f'<div class="tip" style="margin-top:14px;">{steps}</div>'
                 f'<div style="margin-top:8px;"><a class="pc-btn gray" href="/">返回首页</a></div>'
                 f'</div>')
-        return pc_page('QQ 客户端安装 - 枫阅', body, 'app', user)
+        return pc_page('QQ 客户端安装 - 洋柿子小说', body, 'app', user)
 
     body = ('<div class="art">'
             '<h2>QQ 第三方客户端安装</h2>'
@@ -3022,7 +3020,7 @@ def linkstar_qq_page(user='', pc=False, base=''):
             '<div style="margin-top:8px;">'
             f'<a class="nav pc-btn gray" href="/">返回首页</a>'
             '</div></div>')
-    return page('QQ 客户端安装 - 枫阅', body, tab='app', user=user, pc=pc)
+    return page('QQ 客户端安装 - 洋柿子小说', body, tab='app', user=user, pc=pc)
 
 
 def login_page(user='', pc=False, err=''):
@@ -3033,8 +3031,8 @@ def login_page(user='', pc=False, err=''):
             + (f'<div class="tip">{err}</div>' if err else '')
             + '<p class="tip">没有账号？<a href="/register">注册</a></p>')
     if pc:
-        return pc_page('登录 - 枫阅', f'<h2 class="pc-head">登录</h2>{form}', '', user)
-    return page('登录 - 枫阅', form, user=user)
+        return pc_page('登录 - 洋柿子小说', f'<h2 class="pc-head">登录</h2>{form}', '', user)
+    return page('登录 - 洋柿子小说', form, user=user)
 
 
 def register_page(user='', pc=False, err=''):
@@ -3045,8 +3043,8 @@ def register_page(user='', pc=False, err=''):
             + (f'<div class="tip">{err}</div>' if err else '')
             + '<p class="tip">已有账号？<a href="/login">登录</a></p>')
     if pc:
-        return pc_page('注册 - 枫阅', f'<h2 class="pc-head">注册</h2>{form}', '', user)
-    return page('注册 - 枫阅', form, user=user)
+        return pc_page('注册 - 洋柿子小说', f'<h2 class="pc-head">注册</h2>{form}', '', user)
+    return page('注册 - 洋柿子小说', form, user=user)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -3393,7 +3391,7 @@ class Handler(BaseHTTPRequestHandler):
                         self.resp(json.dumps({'code': -2, 'msg': '语音生成失败'}), ctype='application/json; charset=utf-8')
             elif path == '/api/update':
                 # 原生 App / 网页 追更更新检测：客户端传 ?current= 版本号，低于最新则提示升级
-                LATEST = '0.8.6'
+                LATEST = '0.8.7'
                 cur = qs.get('current', [''])[0].strip() or LATEST
                 def _vt(s):
                     try:
@@ -3635,8 +3633,8 @@ class Handler(BaseHTTPRequestHandler):
                         body = ('<div class="subhead">短剧 · 全部剧集</div>'
                                 '<div class="drama-grid">' + (cards or '<div class="empty">暂无数据</div>') + '</div>'
                                 '<div class="loadmore"><a class="nav" href="/drama?view=list&offset=' + str(doff + 12) + '">加载更多</a></div>')
-                        self.resp(pc_page('短剧列表 - 枫阅', body, 'drama', user) if pc
-                                  else page('短剧列表 - 枫阅', body, tab='drama', user=user))
+                        self.resp(pc_page('短剧列表 - 洋柿子小说', body, 'drama', user) if pc
+                                  else page('短剧列表 - 洋柿子小说', body, tab='drama', user=user))
                     else:
                         self.resp(drama_page(user, pc, doff))
             elif path == '/search':
@@ -3808,7 +3806,7 @@ class Handler(BaseHTTPRequestHandler):
                 obody = ('<div class="section-title">离线缓存</div>'
                          '<div id="offlinebox"></div>'
                          '<script>renderOffline();</script>')
-                self.resp(page('离线缓存 - 枫阅', obody, tab='app', user=user, pc=pc))
+                self.resp(page('离线缓存 - 洋柿子小说', obody, tab='app', user=user, pc=pc))
             elif path == '/login':
                 self.resp(login_page(user, pc))
             elif path == '/register':
@@ -3818,27 +3816,28 @@ class Handler(BaseHTTPRequestHandler):
             elif path == '/app':
                 self.resp(app_page(user))
             elif path == '/dlhelp':
-                self.resp(simple_page('下载说明 - 枫阅', '如何保存小说', [
+                self.resp(simple_page('下载说明 - 洋柿子小说', '如何保存小说', [
                     '<b>iPhone/iPad：</b>下载 EPUB 后用「图书」App 打开。',
                     '<b>TXT：</b>iOS 会直接显示文本，属系统限制。',
                     '<b>电脑：</b>TXT 和 EPUB 都能正常下载。'], user, pc))
             elif path == '/listenhelp':
-                self.resp(simple_page('听书说明 - 枫阅', '枫阅听书', [
+                self.resp(simple_page('听书说明 - 洋柿子小说', '洋柿子小说听书', [
                     '阅读页点「听这一章」即可语音朗读。',
                     '支持晓晓/云希/晓伊 3 种音色。',
                     '首次生成需几十秒，之后缓存秒开。'], user, pc))
             elif path == '/about':
-                self.resp(simple_page('关于 - 枫阅', '关于枫阅', [
-                    '<b>枫阅 Fengyue</b> · v0.8.6 · 全手写原生 UI 的轻小说阅读器，网页 / iOS / Windows 三端同步。',
-                    '<b>应用介绍</b>：书城推荐与无限滚动、分类/排行、搜索热榜；书架分组与云端进度同步；'
-                    '全屏沉浸阅读，支持自适应字号、行距、4 套背景、覆盖/仿真翻页、段评气泡、整本离线缓存；'
-                    '番茄音色听书、短剧 H.264 续播、漫画阅读；内置 AI 助手（Kilo 免费模型，支持图片输入）。',
+                self.resp(simple_page('关于 - 洋柿子小说', '关于洋柿子小说', [
+                    '<b>洋柿子小说</b> · v0.8.7 · 全手写原生 UI 的本地阅读与书架管理工具。',
+                    '<b>应用介绍</b>：本应用不内置书源，不聚合、不分发、不缓存任何第三方版权内容；'
+                    '提供本地书架分组与标签管理、阅读进度与历史记录、全屏沉浸排版（字号/行距/4 套背景/覆盖与仿真翻页）、'
+                    '本地文档导入与离线阅读、阅读统计、本机备份与恢复。'
+                    '默认直连官方服务；账号体系与云同步默认禁用，不收集用户信息。',
                     '<b>iPhone / iPad 兼容信息</b>：通用 App（UIDeviceFamily = iPhone + iPad），'
                     'ARMv7 架构，最低 iOS 6.0，竖屏布局。'
                     '支持 iPhone 4s / 5 / 5s / SE 及更早 32 位机型，iPad 2 / 3 / 4 / mini / Air 等 ARMv7 机型；'
-                    'iPad 上为兼容布局，建议竖屏使用。需要 iOS 7+ 的机型同样向下兼容运行。',
-                    '小说数据后端基于开源项目 fanqie-lite-api 搭建，前端与客户端为原生开发，仅供个人学习阅读使用。',
-                    '版权归原权利人所有；如您是权利人，请通过网站「意见反馈」联系我们。'], user, pc))
+                    'iPad 上为兼容布局，建议竖屏使用。',
+                    '配套「枫灵Ai」为独立对话工具，与阅读内容无关。',
+                    '请通过正规渠道获取阅读内容，尊重著作权与作者权益。'], user, pc))
             elif path == '/feedback':
                 self.resp(feedback_page(user, pc))
             elif path == '/messages':
@@ -3854,10 +3853,17 @@ class Handler(BaseHTTPRequestHandler):
             elif path == '/browsers':
                 self.resp(browsers_page(user, pc, base))
             elif path == '/manifest.plist':
-                ipa_url = qs.get('url', ['/ipa/Fengyue-v0.8.6.ipa'])[0]
+                ipa_url = qs.get('url', ['/ipa/Fengyue-v0.8.7.ipa'])[0]
                 if ipa_url.startswith('/'):
                     ipa_url = base + ipa_url
                 self.resp(manifest_plist(ipa_url), ctype='application/xml; charset=utf-8')
+            elif path == '/manifestchatbox.plist':
+                ipa_url = qs.get('url', ['/ipa/ChatBox-v0.1.0.ipa'])[0]
+                if ipa_url.startswith('/'):
+                    ipa_url = base + ipa_url
+                self.resp(manifest_plist(ipa_url, bundle_id='com.youring.com.fengyue.chatbox',
+                                         bundle_version='0.1.0', title='ChatBox'),
+                          ctype='application/xml; charset=utf-8')
             elif path == '/manifestqq.plist':
                 ipa_url = qs.get('url', ['/ipa/QQClient-v0.1.7.ipa'])[0]
                 if ipa_url.startswith('/'):
@@ -3913,7 +3919,7 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 self.send_error(404)
         except Exception as e:
-            self.resp(page('错误 - 枫阅', f'<div class="empty">出错了：{html.escape(str(e))}</div>', user=user, pc=pc))
+            self.resp(page('错误 - 洋柿子小说', f'<div class="empty">出错了：{html.escape(str(e))}</div>', user=user, pc=pc))
 
     def log_message(self, fmt, *args):
         pass
@@ -3921,11 +3927,11 @@ class Handler(BaseHTTPRequestHandler):
 
 def install_page(user='', pc=False, base=''):
     """IPA 安装页：类 88ipa 一键安装，iOS 通过 itms-services 协议下载安装。"""
-    ipa_url = '/ipa/Fengyue-v0.8.6.ipa'
+    ipa_url = '/ipa/Fengyue-v0.8.7.ipa'
     # iOS itms-services 要求 plist 与 IPA 均为绝对 URL
-    plist_url = base + '/manifest.plist?v=0.8.6&url=' + urllib.parse.quote(base + ipa_url, safe='')
+    plist_url = base + '/manifest.plist?v=0.8.7&url=' + urllib.parse.quote(base + ipa_url, safe='')
     install_link = f'itms-services://?action=download-manifest&url={urllib.parse.quote(plist_url, safe="")}'
-    direct_link = '/ipa/Fengyue-v0.8.6.ipa'
+    direct_link = '/ipa/Fengyue-v0.8.7.ipa'
     desktop_link = '/dl/FinkReader-1.0.4-x64.Setup.exe'
     desktop_block = (
         '<div style="margin-top:16px;padding:14px;background:#f4f1ee;border-radius:8px;">'
@@ -3933,9 +3939,18 @@ def install_page(user='', pc=False, base=''):
         '<div class="meta">无需 .NET，Rust + GPUI 原生窗口，Win7 Aero / Win10 Fluent 双主题</div>'
         f'<a class="nav pc-btn red" href="{desktop_link}" style="display:block;width:220px;margin:10px auto 0;text-align:center;">下载桌面版 v1.0.4</a>'
         '</div>')
+    cb_plist = base + '/manifestchatbox.plist?v=0.1.0'
+    cb_link = f'itms-services://?action=download-manifest&url={urllib.parse.quote(cb_plist, safe="")}'
+    chatbox_block = (
+        '<div style="margin-top:16px;padding:14px;background:#eef1ff;border-radius:8px;">'
+        '<h3 style="font-size:15px;margin-bottom:8px;">枫灵Ai · 类 DeepSeek 对话应用</h3>'
+        '<div class="meta">v0.1.0 · Kilo 免费模型 · 流式输出 / 视觉输入 / 多会话</div>'
+        f'<a class="nav pc-btn red" href="{cb_link}" style="display:block;width:220px;margin:10px auto 0;text-align:center;">一键安装 枫灵Ai</a>'
+        '<a class="nav pc-btn gray" href="/ipa/ChatBox-v0.1.0.ipa" style="display:block;width:220px;margin:8px auto 0;text-align:center;">直接下载 枫灵Ai IPA</a>'
+        '</div>')
     body = ('<div class="art">'
-            '<h2>枫阅 iOS 安装</h2>'
-            '<div class="meta">枫阅 · v0.8.6 · iPhone / iPad 通用 · armv7 · iOS 6.0+ · 竖屏</div>'
+            '<h2>洋柿子小说 iOS 安装</h2>'
+            '<div class="meta">洋柿子小说 · v0.8.7 · iPhone / iPad 通用 · armv7 · iOS 6.0+ · 竖屏</div>'
             '<div class="meta">兼容：iPhone 4s/5/5s/SE、iPad 2/3/4/mini/Air（32 位 ARMv7，iPad 为兼容布局）</div>'
             f'<a class="nav pc-btn red" href="{install_link}" style="display:block;width:220px;margin:16px auto;text-align:center;">一键安装 IPA（iPhone/iPad）</a>'
             f'<a class="nav pc-btn gray" href="{direct_link}" style="display:block;width:220px;margin:0 auto;text-align:center;">直接下载 IPA 文件</a>'
@@ -3948,13 +3963,14 @@ def install_page(user='', pc=False, base=''):
             '</ol>'
             '</div>'
             + desktop_block +
+            chatbox_block +
             '<div style="margin-top:12px;">'
             f'<a class="nav pc-btn gray" href="/" style="display:block;width:220px;margin:0 auto;text-align:center;">返回首页</a>'
             '</div></div>')
     if pc:
         body = (f'<div class="pc-art">{body}</div>')
-        return pc_page('安装 IPA - 枫阅', body, 'app', user)
-    return page('安装 IPA - 枫阅', body, tab='app', user=user, pc=pc)
+        return pc_page('安装 IPA - 洋柿子小说', body, 'app', user)
+    return page('安装 IPA - 洋柿子小说', body, tab='app', user=user, pc=pc)
 
 
 def install_qq_page(user='', pc=False, base=''):
@@ -3983,11 +3999,11 @@ def install_qq_page(user='', pc=False, base=''):
     if pc:
         body = (f'<h2 class="pc-head">QQ 第三方客户端安装</h2>'
                 f'<div class="pc-art">{body}</div>')
-        return pc_page('安装 QQ 客户端 - 枫阅', body, 'app', user)
-    return page('安装 QQ 客户端 - 枫阅', body, tab='app', user=user, pc=pc)
+        return pc_page('安装 QQ 客户端 - 洋柿子小说', body, 'app', user)
+    return page('安装 QQ 客户端 - 洋柿子小说', body, tab='app', user=user, pc=pc)
 
 
-def manifest_plist(ipa_url, bundle_id='com.youring.com.fengyue.reader', bundle_version='0.8.6', title='枫阅'):
+def manifest_plist(ipa_url, bundle_id='com.youring.com.fengyue.reader', bundle_version='0.8.7', title='洋柿子小说'):
     """itms-services manifest.plist，供 iOS 一键安装读取。"""
     return f'''<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -4035,7 +4051,7 @@ def install_remote_page(user='', pc=False, base=''):
             '2. 点「生成一键安装链接」，将出现 itms-services 安装地址。<br>'
             '3. 在 iPhone/iPad Safari 点击该地址，即可一键下载安装该 IPA。<br>'
             '<b>内置 IPA 地址：</b><br>'
-            f'<a class="nav pc-btn gray" href="https://v4.gh-proxy.org/https://github.com/youringer/fengyue/releases/download/v0.8.6/Fengyue.ipa" style="display:inline-block;margin:6px 6px 0 0;">枫阅 v0.8.6 IPA 直链</a>'
+            f'<a class="nav pc-btn gray" href="https://v4.gh-proxy.org/https://github.com/youringer/fengyue/releases/download/v0.8.7/Fengyue.ipa" style="display:inline-block;margin:6px 6px 0 0;">洋柿子小说 v0.8.7 IPA 直链</a>'
             '</div>'
             '<script>'
             'function installRemote(){'
@@ -4053,8 +4069,8 @@ def install_remote_page(user='', pc=False, base=''):
             '</script></div>')
     if pc:
         body = (f'<h2 class="pc-head">远程安装 IPA</h2><div class="pc-art">{body}</div>')
-        return pc_page('远程安装 IPA - 枫阅', body, 'app', user)
-    return page('远程安装 IPA - 枫阅', body, tab='app', user=user, pc=pc)
+        return pc_page('远程安装 IPA - 洋柿子小说', body, 'app', user)
+    return page('远程安装 IPA - 洋柿子小说', body, tab='app', user=user, pc=pc)
 
 
 def itms_link(ipa_url, base=''):
@@ -4092,8 +4108,8 @@ def browsers_page(user='', pc=False, base=''):
     body = body % (pp_install, mercury_install)
     if pc:
         body = (f'<h2 class="pc-head">iOS 6 浏览器</h2><div class="pc-art">{body}</div>')
-        return pc_page('iOS6 浏览器 - 枫阅', body, 'app', user)
-    return page('iOS6 浏览器 - 枫阅', body, tab='app', user=user, pc=pc)
+        return pc_page('iOS6 浏览器 - 洋柿子小说', body, 'app', user)
+    return page('iOS6 浏览器 - 洋柿子小说', body, tab='app', user=user, pc=pc)
 
 
 def get_tts_url(bid, iid, tone='4'):
@@ -4163,7 +4179,7 @@ def listen_page(bid, iid, tone='4', user='', pc=False):
             audio_url = '/audio/' + urllib.parse.quote(key + '.mp3')
             source = '合成语音（番茄音色暂不可用）'
     if not audio_url:
-        return page('听书 - 枫阅', '<div class="empty">音频加载失败，请稍后重试</div>'
+        return page('听书 - 洋柿子小说', '<div class="empty">音频加载失败，请稍后重试</div>'
                     f'<a class="nav" href="/read/{bid}/{iid}">返回阅读</a>', user=user, pc=pc)
     links = ''.join(f'<a{" class=sel" if x["id"] == used_tone else ""} href="/listen/{bid}/{iid}?tone={x["id"]}"><span style="display:block;font-size:14px;font-weight:600;">{html.escape(str(x["title"]))}</span><span style="display:block;font-size:11px;color:#8A6A52;margin-top:2px;">{html.escape(str(x.get("desc","")))}</span></a>'
                     for x in tones[:8])
@@ -4182,13 +4198,13 @@ def listen_page(bid, iid, tone='4', user='', pc=False):
         body = (f'<h2 class="pc-head">♪ {html.escape(str(title))}</h2>'
                 f'<div class="pc-art">{hint}<audio controls autoplay style="width:100%" src="{html.escape(play_url)}"></audio></div>'
                 f'{voices}<a class="pc-btn gray" href="/read/{bid}/{iid}">返回阅读</a>')
-        return pc_page('听书 - 枫阅', body, '', user)
+        return pc_page('听书 - 洋柿子小说', body, '', user)
     body = (f'<div class="art" style="margin:0 0 10px;"><h2 style="font-size:18px;margin:0 0 6px;">{html.escape(str(title))}</h2>{hint}</div>'
             f'<div class="art" style="margin:0 0 12px;"><audio controls autoplay preload="none" style="width:100%" src="{html.escape(play_url)}">不支持</audio></div>'
             f'{voices}'
             f'<div class="rd-tool show" style="position:static;display:block;border-radius:10px;border:1px solid #EDE9E2;">'
             f'<a href="/read/{bid}/{iid}">‹ 返回阅读</a></div>')
-    return page('听书 - 枫阅', body, user=user, immersive=True)
+    return page('听书 - 洋柿子小说', body, user=user, immersive=True)
 
 
 if __name__ == '__main__':

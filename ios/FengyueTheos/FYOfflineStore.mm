@@ -401,7 +401,13 @@ static id FYPlistSafe(id v)
 
 + (NSInteger)apiMode
 {
-    return [[NSUserDefaults standardUserDefaults] integerForKey:@"fy_api_mode"];  // 0=枫阅API(默认)
+    NSUserDefaults *ud = [NSUserDefaults standardUserDefaults];
+    if (![ud objectForKey:@"fy_api_mode"]) return 1;   // 默认官方直连，不经过第三方代理
+    return [ud integerForKey:@"fy_api_mode"];
+}
++ (BOOL)accountEnabled
+{
+    return NO;   // 账号体系默认禁用，纯本地使用
 }
 + (void)setApiMode:(NSInteger)mode
 {
@@ -453,7 +459,7 @@ static id FYPlistSafe(id v)
         [shelf addObject:it];
     }
     NSDictionary *d = [NSDictionary dictionaryWithObjectsAndKeys:
-                       @1, @"version", @"枫阅", @"app",
+                       @1, @"version", @"洋柿子小说", @"app",
                        shelf, @"shelf", [self allProgressForSync], @"progress",
                        [self history], @"history", nil];
     NSData *j = [NSJSONSerialization dataWithJSONObject:d options:0 error:nil];

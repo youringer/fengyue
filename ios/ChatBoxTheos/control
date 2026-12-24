@@ -1,6 +1,6 @@
 Package: com.youring.com.fengyue.chatbox
 Name: ChatBox
-Version: 0.1.0
+Version: 0.1.1
 Architecture: iphoneos-arm
 Description: DeepSeek-style AI chat client powered by Kilo free models
 Maintainer: youring
