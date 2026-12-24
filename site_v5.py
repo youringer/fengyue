@@ -3841,7 +3841,8 @@ class Handler(BaseHTTPRequestHandler):
                     '<b>iPhone / iPad 兼容信息</b>：通用 App（UIDeviceFamily = iPhone + iPad），'
                     'ARMv7 架构，最低 iOS 6.0，竖屏布局。'
                     '支持 iPhone 4s / 5 / 5s / SE 及更早 32 位机型，iPad 2 / 3 / 4 / mini / Air 等 ARMv7 机型；'
-                    'iPad 上为兼容布局，建议竖屏使用。'], user, pc))
+                    'iPad 上为兼容布局，建议竖屏使用。',
+                    '<b>枫灵Ai 应用介绍</b>：' + '枫灵Ai 是一款面向移动端对话场景的 AI 助手客户端，定位为轻量概念验证，整体设计简洁清爽，方便用户在手机上随时进行问答、写作与资料查询。应用支持多款免费模型切换、深度思考、智能搜索与图片输入，对话以流式方式逐字呈现，并可按会话分类保存；登录后可与洋柿子小说共用账号，实现对话记录云端同步。它不作复杂扩展，重点放在基础对话体验上，适合希望随时体验轻量 AI 助手的用户。'], user, pc))
             elif path == '/feedback':
                 self.resp(feedback_page(user, pc))
             elif path == '/messages':
@@ -3862,11 +3863,11 @@ class Handler(BaseHTTPRequestHandler):
                     ipa_url = base + ipa_url
                 self.resp(manifest_plist(ipa_url), ctype='application/xml; charset=utf-8')
             elif path == '/manifestchatbox.plist':
-                ipa_url = qs.get('url', ['/ipa/ChatBox-v0.1.4.ipa'])[0]
+                ipa_url = qs.get('url', ['/ipa/ChatBox-v0.1.5.ipa'])[0]
                 if ipa_url.startswith('/'):
                     ipa_url = base + ipa_url
                 self.resp(manifest_plist(ipa_url, bundle_id='com.yl.fengling.ai',
-                                         bundle_version='0.1.4', title='枫灵Ai'),
+                                         bundle_version='0.1.5', title='枫灵Ai'),
                           ctype='application/xml; charset=utf-8')
             elif path == '/manifestqq.plist':
                 ipa_url = qs.get('url', ['/ipa/QQClient-v0.1.7.ipa'])[0]
@@ -3943,14 +3944,15 @@ def install_page(user='', pc=False, base=''):
         '<div class="meta">无需 .NET，Rust + GPUI 原生窗口，Win7 Aero / Win10 Fluent 双主题</div>'
         f'<a class="nav pc-btn red" href="{desktop_link}" style="display:block;width:220px;margin:10px auto 0;text-align:center;">下载桌面版 v1.0.4</a>'
         '</div>')
-    cb_plist = base + '/manifestchatbox.plist?v=0.1.4'
+    cb_plist = base + '/manifestchatbox.plist?v=0.1.5'
     cb_link = f'itms-services://?action=download-manifest&url={urllib.parse.quote(cb_plist, safe="")}'
     chatbox_block = (
         '<div style="margin-top:16px;padding:14px;background:#eef1ff;border-radius:8px;">'
         '<h3 style="font-size:15px;margin-bottom:8px;">枫灵Ai · 类 DeepSeek 对话应用</h3>'
-        '<div class="meta">v0.1.4 · Kilo 免费模型 · 流式输出 / 视觉输入 / 多会话</div>'
+        '<div class="meta">v0.1.5 · Kilo 免费模型 · 流式输出 / 视觉输入 / 多会话</div>'
+        '<div style="font-size:13px;line-height:1.7;margin:8px 0;">'+'枫灵Ai 是一款面向移动端对话场景的 AI 助手客户端，定位为轻量概念验证，整体设计简洁清爽，方便用户在手机上随时进行问答、写作与资料查询。应用支持多款免费模型切换、深度思考、智能搜索与图片输入，对话以流式方式逐字呈现，并可按会话分类保存；登录后可与洋柿子小说共用账号，实现对话记录云端同步。它不作复杂扩展，重点放在基础对话体验上，适合希望随时体验轻量 AI 助手的用户。'+'</div>'
         f'<a class="nav pc-btn red" href="{cb_link}" style="display:block;width:220px;margin:10px auto 0;text-align:center;">一键安装 枫灵Ai</a>'
-        '<a class="nav pc-btn gray" href="/ipa/ChatBox-v0.1.4.ipa" style="display:block;width:220px;margin:8px auto 0;text-align:center;">直接下载 枫灵Ai IPA</a>'
+        '<a class="nav pc-btn gray" href="/ipa/ChatBox-v0.1.5.ipa" style="display:block;width:220px;margin:8px auto 0;text-align:center;">直接下载 枫灵Ai IPA</a>'
         '</div>')
     body = ('<div class="art">'
             '<h2>洋柿子小说 iOS 安装</h2>'

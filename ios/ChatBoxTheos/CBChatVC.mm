@@ -433,6 +433,17 @@ static NSString *CBStr(id v, NSString *d) { return [v isKindOfClass:[NSString cl
     _drawerTV.dataSource = self; _drawerTV.delegate = self;
     _drawerTV.backgroundColor = [CBTheme card];
     _drawerTV.separatorStyle = UITableViewCellSeparatorStyleSingleLine;
+    UIView *foot = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, 250, 48)] autorelease];
+    UIButton *aboutB = [UIButton buttonWithType:UIButtonTypeCustom];
+    aboutB.frame = CGRectMake(12, 8, 226, 32);
+    aboutB.backgroundColor = [CBTheme bg];
+    aboutB.layer.cornerRadius = 8;
+    [aboutB setTitle:@"应用介绍" forState:UIControlStateNormal];
+    [aboutB setTitleColor:[CBTheme inkSub] forState:UIControlStateNormal];
+    aboutB.titleLabel.font = [CBTheme fontSub];
+    [aboutB addTarget:self action:@selector(showAbout) forControlEvents:UIControlEventTouchUpInside];
+    [foot addSubview:aboutB];
+    _drawerTV.tableFooterView = foot;
     [_drawer addSubview:_drawerTV];
     [self.view addSubview:_drawer];
 
@@ -464,6 +475,13 @@ static NSString *CBStr(id v, NSString *d) { return [v isKindOfClass:[NSString cl
     NSString *u = [self sharedUser];
     [_accountB setTitle:u.length ? [NSString stringWithFormat:@"%@ · 已登录（点退出）", u] : @"登录 / 注册"
                forState:UIControlStateNormal];
+}
+- (void)showAbout
+{
+    UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"枫灵Ai · 应用介绍"
+        message:@"枫灵Ai 是一款面向移动端对话场景的 AI 助手客户端，定位为轻量概念验证，整体设计简洁清爽，方便用户在手机上随时进行问答、写作与资料查询。应用支持多款免费模型切换、深度思考、智能搜索与图片输入，对话以流式方式逐字呈现，并可按会话分类保存；登录后可与洋柿子小说共用账号，实现对话记录云端同步。它不作复杂扩展，重点放在基础对话体验上，适合希望随时体验轻量 AI 助手的用户。"
+        delegate:nil cancelButtonTitle:@"知道了" otherButtonTitles:nil];
+    [a show]; [a release];
 }
 - (void)accountAction
 {

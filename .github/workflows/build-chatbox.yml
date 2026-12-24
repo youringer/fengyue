@@ -105,11 +105,7 @@ jobs:
           tag_name: chatbox-v${{ env.VERSION }}
           name: 枫灵Ai v${{ env.VERSION }}
           body: |
-            枫灵Ai v${{ env.VERSION }}（Objective-C UIKit 原生开发），兼容 iPhone 4s（iOS 6.1+，ARMv7）、iPad 通用。
-            独立的类 DeepSeek 风格对话工具，与阅读内容无关。
-            - 流式逐字输出、多会话本地保存、模型切换、图片输入
-            - 默认使用 Kilo 免费模型，支持 iOS6 旧证书环境
-            - 需越狱机 + AppSync 安装。
+            枫灵Ai 是一款面向移动端对话场景的 AI 助手客户端，定位为轻量概念验证，整体设计简洁清爽，方便用户在手机上随时进行问答、写作与资料查询。应用支持多款免费模型切换、深度思考、智能搜索与图片输入，对话以流式方式逐字呈现，并可按会话分类保存；登录后可与洋柿子小说共用账号，实现对话记录云端同步。它不作复杂扩展，重点放在基础对话体验上，适合希望随时体验轻量 AI 助手的用户。
           files: ios/out/*.ipa
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
