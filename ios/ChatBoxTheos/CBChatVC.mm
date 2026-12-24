@@ -138,7 +138,7 @@ static NSString *CBStr(id v, NSString *d) { return [v isKindOfClass:[NSString cl
         _cur = 0;
         _model = [[_sessions objectAtIndex:0] objectForKey:@"model"] ?: @"kilo-auto/free";
         _model = [_model copy];
-        _msgs = [[[(_sessions objectAtIndex:0) objectForKey:@"msgs"] mutableCopy] retain];
+        _msgs = [[[_sessions objectAtIndex:0] objectForKey:@"msgs"] mutableCopy];
         _kbH = 0;
     }
     return self;

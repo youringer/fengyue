@@ -1,8 +1,0 @@
-2026-12-17T04:28:41.4050000Z Evaluating build.if
-2026-12-17T04:28:41.4050000Z Evaluating: success()
-2026-12-17T04:28:41.4050000Z Result: true
-2026-12-17T04:28:41.4110000Z Requested labels: macos-latest
-2026-12-17T04:28:41.4110000Z Job defined at: youringer/fengyue/.github/workflows/build-ipa.yml@refs/heads/main
-2026-12-17T04:28:41.4110000Z Waiting for a runner to pick up this job...
-2026-12-17T04:28:41.8250000Z Job is about to start running on the hosted runner: GitHub Actions 1000000949
-2026-12-17T04:28:41.8240000Z Job is waiting for a hosted runner to come online.
