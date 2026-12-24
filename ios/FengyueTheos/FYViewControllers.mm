@@ -1085,7 +1085,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     sub.textColor = [FYTheme powerSaveEnabled] ? [UIColor darkGrayColor] : [UIColor colorWithWhite:1 alpha:0.8];
     sub.backgroundColor = [UIColor clearColor];
     [head addSubview:sub];
-    // 功能网格：4 个整块矩形入口（对齐 fqapp 我的页）
+    // 功能网格：5 个整块矩形入口（对齐 fqapp 我的页）
     NSArray *gLabels = [NSArray arrayWithObjects:@"历史", @"统计", @"听书", @"AI", @"消息", nil];
     SEL gSels[] = {@selector(goHistory), @selector(goStats), @selector(goListen), @selector(goAI), @selector(openMessages)};
     CGFloat gGap = 6, gMargin = 12;
@@ -1101,10 +1101,13 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         [b setTitle:[gLabels objectAtIndex:i] forState:UIControlStateNormal];
         [b setTitleColor:(i == 2 || i == 3 ? [FYTheme accent] : [FYTheme ink]) forState:UIControlStateNormal];
         b.titleLabel.font = [FYTheme fontSub];
+        b.titleLabel.lineBreakMode = NSLineBreakByClipping;
         [b addTarget:self action:gSels[i] forControlEvents:UIControlEventTouchUpInside];
         [head addSubview:b];
     }
-    self.tableView.tableHeaderView = head;
+    // 将头部作为独立子视图添加到 self.view，避免 tableHeaderView 导致按钮错位/顶部空白
+    [self.view addSubview:head];
+    self.tableView.contentInset = UIEdgeInsetsMake(152, 0, 0, 0);
     // 仅用户卡片区域（上半 84px）承载登录点击，不干扰下方功能网格
     UIView *tapArea = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, self.view.bounds.size.width, 84)] autorelease];
     tapArea.backgroundColor = [UIColor clearColor];
@@ -1165,7 +1168,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     [super viewWillAppear:animated];
     // 登录状态变化时刷新头部卡片
     NSString *uname = [FYOfflineStore userName];
-    UIView *head = self.tableView.tableHeaderView;
+    UIView *head = [[self.view subviews] firstObject];
     if (head && head.subviews.count >= 3) {
         // subviews 顺序：avatar(0), nm(1), sub(2)
         for (UIView *v in head.subviews) {

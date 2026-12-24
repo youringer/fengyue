@@ -184,7 +184,14 @@
     }
 }
 
-- (void)goBack { [self.navigationController popViewControllerAnimated:YES]; }
+- (void)goBack
+{
+    if (self.navigationController && self.navigationController.viewControllers.count > 1) {
+        [self.navigationController popViewControllerAnimated:YES];
+    } else {
+        [self dismissViewControllerAnimated:YES completion:nil];
+    }
+}
 
 - (void)loadFeed:(NSInteger)offset
 {
@@ -257,6 +264,16 @@
         NSDictionary *d = [j isKindOfClass:[NSDictionary class]] ? j : @{};
         NSString *h264 = [d objectForKey:@"h264"] ?: @"";
         NSString *st = [d objectForKey:@"state"] ?: @"";
+        // 优先播放服务器返回的实时流（CENC 已解密，秒开，无需等转码）
+        NSString *stream = [d objectForKey:@"stream"] ?: @"";
+        if (stream.length) {
+            [_readyTimer invalidate]; _readyTimer = nil;
+            _loadL.hidden = YES;
+            NSString *u = [stream hasPrefix:@"http"] ? stream
+                          : [NSString stringWithFormat:@"%@%@", [FYNetwork baseURL], stream];
+            [self playURL:u];
+            return;
+        }
         if (h264.length) {
             [_readyTimer invalidate]; _readyTimer = nil;
             _loadL.hidden = YES;

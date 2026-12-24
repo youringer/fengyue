@@ -398,14 +398,15 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
 - (NSInteger)charsPerPage
 {
     CGFloat h = _text.frame.size.height;
+    CGFloat w = _text.frame.size.width;
     UIFont *font = [UIFont systemFontOfSize:_fontSize];
-    // 中文字符宽度约等于字号；用「测」字实测更准
-    CGFloat charW = [@"测" sizeWithFont:font].width;
-    if (charW < 1) charW = _fontSize;
-    NSInteger cols = MAX(1, (NSInteger)((_text.frame.size.width - 4) / charW));
-    // 行高 = 字号 × 行距（NSParagraphStyle lineSpacing 是额外间距）
+    // 用「测」字实测宽度作为中文字符平均宽度（避免废弃的 sizeWithFont）
+    CGSize charSize = [@"测" sizeWithAttributes:@{NSFontAttributeName: font}];
+    CGFloat charW = charSize.width > 0 ? charSize.width : _fontSize;
+    NSInteger cols = MAX(1, (NSInteger)((w - 8) / charW));
+    // 行高 = 字号 × 行距倍数，加上段间距余量
     CGFloat lineH = _fontSize * _lineSpacing;
-    NSInteger lines = MAX(1, (NSInteger)((h - 8) / lineH));
+    NSInteger lines = MAX(1, (NSInteger)((h - 4) / lineH));
     return MAX(20, lines * cols);
 }
 
@@ -998,14 +999,6 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
 
 - (void)back
 {
-    if (!_exitArmed) {
-        _exitArmed = YES;
-        UIButton *eb = (UIButton *)[_bottomChrome viewWithTag:777];
-        [eb setTitle:@"确认退出" forState:UIControlStateNormal];
-        [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(disarmExit) object:nil];
-        [self performSelector:@selector(disarmExit) afterDelay:3];
-        return;
-    }
     [self.navigationController popViewControllerAnimated:YES];
 }
 - (void)viewWillAppear:(BOOL)a

@@ -23,7 +23,8 @@ static NSString *kReadThemeKey = @"fy_read_theme_v1";
 + (NSInteger)defaultFontSize
 {
     CGFloat w = [UIScreen mainScreen].bounds.size.width;
-    return (NSInteger)floor(w / 16.0);   // 320→20、375→23、414→25，按屏宽自适应
+    NSInteger s = (NSInteger)floor(w / 13.5);   // 320→23、375→27、414→30，默认字号再大一点
+    return MAX(18, MIN(34, s));
 }
 + (NSInteger)fontSize
 {

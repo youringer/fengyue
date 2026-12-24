@@ -75,4 +75,7 @@
 + (void)addReadSeconds:(NSInteger)sec;
 + (NSInteger)readSecondsForDay:(NSString *)dayKey;
 
+// 清除所有本地数据（书架、进度、历史、离线缓存、统计等）
++ (void)clearAll;
+
 @end

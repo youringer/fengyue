@@ -536,4 +536,24 @@ static id FYPlistSafe(id v)
     return [[NSUserDefaults standardUserDefaults] integerForKey:[@"fy_read_day_" stringByAppendingString:dayKey]];
 }
 
+// 清除所有本地数据（书架、进度、历史、离线缓存、统计等）
++ (void)clearAll
+{
+    NSFileManager *fm = [NSFileManager defaultManager];
+    NSString *docs = [self docsDir];
+    if ([fm fileExistsAtPath:docs]) {
+        [fm removeItemAtPath:docs error:nil];
+    }
+    NSUserDefaults *d = [NSUserDefaults standardUserDefaults];
+    [d removeObjectForKey:@"fy_font_v1"];
+    [d removeObjectForKey:@"fy_line_v1"];
+    [d removeObjectForKey:@"fy_align_v1"];
+    [d removeObjectForKey:@"fy_power_save_v1"];
+    [d removeObjectForKey:@"fy_read_theme_v1"];
+    [d removeObjectForKey:@"fy_read_seconds"];
+    [d removeObjectForKey:@"fy_drama_last_vid"];
+    [d removeObjectForKey:@"fy_drama_last_sid"];
+    [d removeObjectForKey:@"fy_page_mode_v1"];
+    [[NSUserDefaults standardUserDefaults] synchronize];
+}
 @end
