@@ -1260,15 +1260,8 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         } else if (ip.row == 1) {
             [self checkForUpdate];
         } else {
-            UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"枫阅 · 应用介绍"
-                message:[NSString stringWithFormat:@"洋柿子小说 v%@ · 本地阅读与书架管理工具\n"
-                        "兼容：iOS 6.0+ / ARMv7 · iPhone / iPad 通用 · 竖屏\n\n"
-                        "· 本应用不内置书源，不聚合、不分发、不缓存任何第三方版权内容\n"
-                        "· 本地书架管理：分组、标签、阅读进度与历史记录\n"
-                        "· 沉浸阅读排版：字号/行距/背景主题/翻页方式\n"
-                        "· 本地文档导入与离线阅读、阅读统计、本机备份恢复\n"
-                        "· 默认官方直连，账号体系与云同步默认关闭，不收集用户信息\n\n"
-                        "请通过正规渠道获取阅读内容，尊重著作权与作者权益。", FYAppVersion()]
+            UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"应用介绍"
+                message:@"西红柿小说是一款面向小说阅读场景的第三方客户端，主要围绕番茄小说内容提供移动端阅读入口。应用定位为概念验证，整体设计以轻量、简洁为主，方便读者在手机上集中浏览和阅读小说内容，适合希望体验第三方小说客户端的用户。它不作复杂扩展，重点放在基础阅读体验上，对喜欢网络文学、习惯使用轻量阅读工具的人群较为友好。感兴趣的朋友欢迎来iOSIPA软件网下载安装。"
                 delegate:nil cancelButtonTitle:@"知道了" otherButtonTitles:nil];
             [a show]; [a release];
         }
