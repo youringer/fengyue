@@ -3845,11 +3845,11 @@ class Handler(BaseHTTPRequestHandler):
                     ipa_url = base + ipa_url
                 self.resp(manifest_plist(ipa_url), ctype='application/xml; charset=utf-8')
             elif path == '/manifestchatbox.plist':
-                ipa_url = qs.get('url', ['/ipa/ChatBox-v0.1.2.ipa'])[0]
+                ipa_url = qs.get('url', ['/ipa/ChatBox-v0.1.3.ipa'])[0]
                 if ipa_url.startswith('/'):
                     ipa_url = base + ipa_url
-                self.resp(manifest_plist(ipa_url, bundle_id='com.yl.com.fengyue.chatbox',
-                                         bundle_version='0.1.2', title='ChatBox'),
+                self.resp(manifest_plist(ipa_url, bundle_id='com.yl.fengling.ai',
+                                         bundle_version='0.1.3', title='枫灵Ai'),
                           ctype='application/xml; charset=utf-8')
             elif path == '/manifestqq.plist':
                 ipa_url = qs.get('url', ['/ipa/QQClient-v0.1.7.ipa'])[0]
@@ -3857,7 +3857,7 @@ class Handler(BaseHTTPRequestHandler):
                     ipa_url = base + ipa_url
                 self.resp(manifest_plist(ipa_url,
                     bundle_id='com.fengyue.qqclient',
-                    bundle_version='0.1.3',
+                    bundle_version='0.1.7',
                     title='Fengyue QQ'),
                     ctype='application/xml; charset=utf-8')
             elif path == '/favicon.ico':
@@ -3926,14 +3926,14 @@ def install_page(user='', pc=False, base=''):
         '<div class="meta">无需 .NET，Rust + GPUI 原生窗口，Win7 Aero / Win10 Fluent 双主题</div>'
         f'<a class="nav pc-btn red" href="{desktop_link}" style="display:block;width:220px;margin:10px auto 0;text-align:center;">下载桌面版 v1.0.4</a>'
         '</div>')
-    cb_plist = base + '/manifestchatbox.plist?v=0.1.2'
+    cb_plist = base + '/manifestchatbox.plist?v=0.1.3'
     cb_link = f'itms-services://?action=download-manifest&url={urllib.parse.quote(cb_plist, safe="")}'
     chatbox_block = (
         '<div style="margin-top:16px;padding:14px;background:#eef1ff;border-radius:8px;">'
         '<h3 style="font-size:15px;margin-bottom:8px;">枫灵Ai · 类 DeepSeek 对话应用</h3>'
-        '<div class="meta">v0.1.2 · Kilo 免费模型 · 流式输出 / 视觉输入 / 多会话</div>'
+        '<div class="meta">v0.1.3 · Kilo 免费模型 · 流式输出 / 视觉输入 / 多会话</div>'
         f'<a class="nav pc-btn red" href="{cb_link}" style="display:block;width:220px;margin:10px auto 0;text-align:center;">一键安装 枫灵Ai</a>'
-        '<a class="nav pc-btn gray" href="/ipa/ChatBox-v0.1.2.ipa" style="display:block;width:220px;margin:8px auto 0;text-align:center;">直接下载 枫灵Ai IPA</a>'
+        '<a class="nav pc-btn gray" href="/ipa/ChatBox-v0.1.3.ipa" style="display:block;width:220px;margin:8px auto 0;text-align:center;">直接下载 枫灵Ai IPA</a>'
         '</div>')
     body = ('<div class="art">'
             '<h2>洋柿子小说 iOS 安装</h2>'
