@@ -671,9 +671,37 @@ static NSString *CBStr(id v, NSString *d) { return [v isKindOfClass:[NSString cl
     [self saveSessions];
 
     NSMutableArray *apiMsgs = [NSMutableArray array];
+    __block NSString *webSources = @"";
     if (_search) {
-        [apiMsgs addObject:@{@"role": @"system",
-                             @"content": @"你可以联网检索最新信息；回答时给出结论并尽量注明来源。"}];
+        NSString *q = text.length ? text : @"图片内容";
+        NSString *sbody = [NSString stringWithFormat:@"q=%@", [self urlEncode:q]];
+        NSMutableURLRequest *sreq = [NSMutableURLRequest requestWithURL:
+                                     [NSURL URLWithString:[NSString stringWithFormat:@"%@/api/ai/search", CB_SHARED_BASE]]];
+        [sreq setHTTPMethod:@"POST"];
+        [sreq setHTTPBody:[sbody dataUsingEncoding:NSUTF8StringEncoding]];
+        [sreq setValue:@"application/x-www-form-urlencoded" forHTTPHeaderField:@"Content-Type"];
+        [sreq setTimeoutInterval:10];
+        NSData *sdata = [NSURLConnection sendSynchronousRequest:sreq returningResponse:nil error:nil];
+        NSDictionary *sj = sdata ? [NSJSONSerialization JSONObjectWithData:sdata options:0 error:nil] : nil;
+        NSArray *results = [sj objectForKey:@"results"];
+        if ([results isKindOfClass:[NSArray class]] && results.count) {
+            NSMutableString *ctx = [NSMutableString stringWithString:@"以下是实时联网检索到的参考资料，请结合回答并注明来源：\n"];
+            NSMutableArray *urls = [NSMutableArray array];
+            int n = 0;
+            for (NSDictionary *r in results) {
+                if (++n > 5) break;
+                [ctx appendFormat:@"[%d] %@\n%@\n来源：%@\n", n,
+                    CBStr([r objectForKey:@"title"], @""), CBStr([r objectForKey:@"snippet"], @""),
+                    CBStr([r objectForKey:@"url"], @"")];
+                NSString *u = CBStr([r objectForKey:@"url"], @"");
+                if (u.length) [urls addObject:[NSString stringWithFormat:@"[%d] %@", n, u]];
+            }
+            webSources = [urls componentsJoinedByString:@"\n"];
+            [apiMsgs addObject:@{@"role": @"system", @"content": ctx}];
+        } else {
+            [apiMsgs addObject:@{@"role": @"system",
+                                 @"content": @"你无法访问实时网络；若问题涉及时效信息，请如实说明无法确认。"}];
+        }
     }
     for (NSDictionary *m in _msgs) {
         NSString *role = [m objectForKey:@"role"];
@@ -716,6 +744,7 @@ static NSString *CBStr(id v, NSString *d) { return [v isKindOfClass:[NSString cl
             [d setObject:@"（无回复，可换个模型试试）" forKey:@"text"];
         }
         if (sources.length) [d setObject:sources forKey:@"sources"];
+        else if (webSources.length) [d setObject:webSources forKey:@"sources"];
         [me->_tv reloadData];
         [me saveSessions];
         [me scrollBottom];

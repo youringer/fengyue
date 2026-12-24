@@ -105,4 +105,13 @@
                  success:(void (^)(NSArray *chapters, NSString *title))success
                  failure:(void (^)(NSError *error))failure;
 
+// Kilo 网关流式对话（用于枫灵Ai 内置页）：深度思考、智能搜索、流式增量、证书信任绕过（iOS6）
++ (void)streamChat:(NSArray *)apiMessages
+             model:(NSString *)model
+      deepThinking:(BOOL)deep
+       smartSearch:(BOOL)search
+             delta:(void (^)(NSString *chunk))delta
+          reasoning:(void (^)(NSString *chunk))reason
+          complete:(void (^)(NSString *full, NSString *sources, NSError *err))complete;
+
 @end

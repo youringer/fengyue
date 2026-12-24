@@ -703,15 +703,12 @@ static UIImage *FYDownsample(NSData *data, CGSize targetSize)
                 NSString *joined = [batch componentsJoinedByString:@","];
                 [self get:@"/api/v1/chapters/full" params:@{@"book_id": bid, @"item_ids": joined}
                   success:^(id j) {
-                    // 兼容两种结构：网关转发回来是 {code,data:{item_infos}}，
-                    // 直连后端是 {item_infos}。必须剥掉 data 层，否则取不到 content。
                     NSDictionary *body = [j isKindOfClass:[NSDictionary class]] ? j : @{};
                     NSDictionary *wrapped = [body objectForKey:@"data"];
                     if ([wrapped isKindOfClass:[NSDictionary class]]) body = wrapped;
                     NSDictionary *infos = [body objectForKey:@"item_infos"] ?: @{};
                     for (NSString *cid in batch) {
                         NSDictionary *c = [infos objectForKey:cid] ?: @{};
-                        // 保持与目录顺序一一对应（row 直接索引 all），不能跳过空章
                         NSString *ct = [c objectForKey:@"title"] ?: @"";
                         NSString *cv = [c objectForKey:@"content"] ?: @"";
                         [all addObject:@{@"iid": cid,
@@ -729,6 +726,229 @@ static UIImage *FYDownsample(NSData *data, CGSize targetSize)
           failure:failure];
       }
       failure:failure];
+}
+
+// ===== Kilo 网关流式对话（枫灵Ai 内置页）=====
+// 参照 CBNetwork.mm 的 CBStreamConn 模式：SSE 流式、include_reasoning/深度思考、iOS6 证书信任绕过
+static NSMutableSet *gFYConns = nil;
+@class FYStreamConn;
+static void FYConnDone(FYStreamConn *c);
+
+static NSMutableSet *FYConns(void)
+{
+    if (!gFYConns) gFYConns = [[NSMutableSet alloc] init];
+    return gFYConns;
+}
+
+static void FYConnDone(FYStreamConn *c)
+{
+    [FYConns() removeObject:c];
+}
+
+#define FY_KILO_BASE @"https://api.kilo.ai/api/gateway"
+
+@interface FYStreamConn : NSObject <NSURLConnectionDelegate, NSURLConnectionDataDelegate>
+{
+    NSURLConnection *_conn;
+    NSMutableData *_buf;
+    NSMutableString *_partial;
+    NSMutableString *_full;
+    NSMutableString *_sources;
+    void (^_delta)(NSString *);
+    void (^_reason)(NSString *);
+    void (^_complete)(NSString *, NSString *, NSError *);
+    BOOL _done;
+}
+- (id)initWithMessages:(NSArray *)msgs model:(NSString *)model
+          deepThinking:(BOOL)deep smartSearch:(BOOL)search
+                 delta:(void (^)(NSString *))delta
+              reasoning:(void (^)(NSString *))reason
+              complete:(void (^)(NSString *, NSString *, NSError *))complete;
+- (void)cancel;
+@end
+
+@implementation FYStreamConn
+
+- (id)initWithMessages:(NSArray *)msgs model:(NSString *)model
+          deepThinking:(BOOL)deep smartSearch:(BOOL)search
+                 delta:(void (^)(NSString *))delta
+              reasoning:(void (^)(NSString *))reason
+              complete:(void (^)(NSString *, NSString *, NSError *))complete
+{
+    self = [super init];
+    if (self) {
+        _delta = [delta copy];
+        _reason = [reason copy];
+        _complete = [complete copy];
+        _full = [[NSMutableString alloc] init];
+        _sources = [[NSMutableString alloc] init];
+        _partial = [[NSMutableString alloc] init];
+        _buf = [[NSMutableData alloc] init];
+        NSMutableDictionary *body = [NSMutableDictionary dictionaryWithObjectsAndKeys:
+                                     model ?: @"kilo-auto/free", @"model",
+                                     msgs, @"messages",
+                                     [NSNumber numberWithBool:YES], @"stream",
+                                     @2048, @"max_tokens", nil];
+        if (deep) {
+            [body setObject:[NSNumber numberWithBool:YES] forKey:@"include_reasoning"];
+            [body setObject:@{@"effort": @"medium"} forKey:@"reasoning"];
+        }
+        NSData *jd = [NSJSONSerialization dataWithJSONObject:body options:0 error:nil];
+        NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:
+                                    [NSURL URLWithString:[NSString stringWithFormat:@"%@/chat/completions", FY_KILO_BASE]]];
+        [req setHTTPMethod:@"POST"];
+        [req setValue:[NSString stringWithFormat:@"Bearer %@", @"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJlbnYiOiJwcm9kdWN0aW9uIiwia2lsb1VzZXJJZCI6IjdjMjE4MmQ5LTZmZDQtNGQ4YS04ODBhLWM1MTc0NjNhZDE4OCIsImFwaVRva2VuUGVwcGVyIjoiNDU3MTBjM2ItNzc5Zi00MjI1LTgwOTQtY2Q2NzExYTU5Y2YwIiwidmVyc2lvbiI6MywiaWF0IjoxNzk4MDQ0NTI0LCJleHAiOjE4MDA2MzY1MjR9.Kv1uC1quX2VCt_ZFKs0amh21s2JN89bebE0hdxwMTcY"] forHTTPHeaderField:@"Authorization"];
+        [req setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
+        [req setValue:@"text/event-stream" forHTTPHeaderField:@"Accept"];
+        [req setHTTPBody:jd];
+        [req setTimeoutInterval:90];
+        _conn = [[NSURLConnection alloc] initWithRequest:req delegate:self];
+        if (!_conn) {
+            _done = YES;
+            FYConnDone(self);
+            if (_complete) _complete(@"", @"", [NSError errorWithDomain:@"FYNetwork" code:-1 userInfo:nil]);
+        }
+    }
+    return self;
+}
+
+- (void)cancel
+{
+    if (!_done) FYConnDone(self);
+    _done = YES;
+    [_conn cancel];
+}
+
+- (BOOL)connection:(NSURLConnection *)c canAuthenticateAgainstProtectionSpace:(NSURLProtectionSpace *)ps
+{
+    return [[ps authenticationMethod] isEqualToString:NSURLAuthenticationMethodServerTrust];
+}
+
+- (void)connection:(NSURLConnection *)c didReceiveAuthenticationChallenge:(NSURLAuthenticationChallenge *)ch
+{
+    if ([[[ch protectionSpace] authenticationMethod] isEqualToString:NSURLAuthenticationMethodServerTrust]) {
+        [ch.sender useCredential:[NSURLCredential credentialForTrust:[[ch protectionSpace] serverTrust]]
+             forAuthenticationChallenge:ch];
+    } else {
+        [ch.sender cancelAuthenticationChallenge:ch];
+    }
+}
+
+- (void)collectSources:(id)obj
+{
+    if ([obj isKindOfClass:[NSArray class]]) {
+        for (id it in obj) {
+            if ([it isKindOfClass:[NSDictionary class]]) {
+                NSString *u = [it objectForKey:@"url"] ?: [it objectForKey:@"uri"];
+                if (![u isKindOfClass:[NSString class]]) u = [[it objectForKey:@"url"] objectForKey:@"url"];
+                if ([u isKindOfClass:[NSString class]] && [u length]) {
+                    NSString *line = [NSString stringWithFormat:@"%@\n", u];
+                    if ([_sources rangeOfString:line].location == NSNotFound) [_sources appendString:line];
+                } else {
+                    [self collectSources:it];
+                }
+            }
+        }
+    } else if ([obj isKindOfClass:[NSDictionary class]]) {
+        for (NSString *k in obj) {
+            if ([k isEqualToString:@"citations"] || [k isEqualToString:@"annotations"] || [k isEqualToString:@"sources"]) {
+                [self collectSources:[obj objectForKey:k]];
+            }
+        }
+    }
+}
+
+- (void)handleLine:(NSString *)line
+{
+    line = [line stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    if (!line.length || [line hasPrefix:@":"] || [line isEqualToString:@"[DONE]"]) return;
+    if ([line hasPrefix:@"data:"]) line = [[line substringFromIndex:5] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+    if (!line.length) return;
+    NSDictionary *j = [NSJSONSerialization JSONObjectWithData:[line dataUsingEncoding:NSUTF8StringEncoding] options:0 error:nil];
+    if (![j isKindOfClass:[NSDictionary class]]) return;
+    [self collectSources:j];
+    if (j[@"error"]) {
+        _done = YES;
+        FYConnDone(self);
+        if (_complete) _complete(_full, _sources, [NSError errorWithDomain:@"FYKilo" code:-1
+                                                             userInfo:@{NSLocalizedDescriptionKey: [[j objectForKey:@"error"] objectForKey:@"message"] ?: @"模型请求失败"}]);
+        return;
+    }
+    NSArray *cs = [j objectForKey:@"choices"];
+    if (![cs isKindOfClass:[NSArray class]] || !cs.count) return;
+    NSDictionary *first = [cs objectAtIndex:0];
+    NSDictionary *msg = [first objectForKey:@"delta"] ?: [first objectForKey:@"message"];
+    id r = [msg objectForKey:@"reasoning"] ?: [msg objectForKey:@"reasoning_content"];
+    if ([r isKindOfClass:[NSString class]] && [r length] && _reason) _reason(r);
+    id content = [msg objectForKey:@"content"];
+    if ([content isKindOfClass:[NSString class]] && [content length]) {
+        [_full appendString:content];
+        if (_delta) _delta(content);
+    } else if ([content isKindOfClass:[NSArray class]]) {
+        for (id p in content) {
+            if ([p isKindOfClass:[NSDictionary class]] && [p objectForKey:@"text"]) {
+                NSString *t = [p objectForKey:@"text"];
+                [_full appendString:t];
+                if (_delta) _delta(t);
+            }
+        }
+    }
+}
+
+- (void)connection:(NSURLConnection *)c didReceiveData:(NSData *)data
+{
+    if (_done) return;
+    [_buf appendData:data];
+    NSString *chunk = [[[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] autorelease];
+    if (!chunk) return;
+    [_partial appendString:chunk];
+    while (YES) {
+        NSRange r = [_partial rangeOfString:@"\n"];
+        if (r.location == NSNotFound) break;
+        NSString *line = [_partial substringToIndex:r.location];
+        [_partial deleteCharactersInRange:NSMakeRange(0, r.location + 1)];
+        [self handleLine:line];
+        if (_done) return;
+    }
+}
+- (void)connectionDidFinishLoading:(NSURLConnection *)c
+{
+    if (_done) return;
+    if (_partial.length) [self handleLine:_partial];
+    _done = YES;
+    FYConnDone(self);
+    if (_complete) _complete(_full, _sources, nil);
+}
+- (void)connection:(NSURLConnection *)c didFailWithError:(NSError *)e
+{
+    if (_done) return;
+    _done = YES;
+    FYConnDone(self);
+    if (_complete) _complete(_full, _sources, e);
+}
+- (void)dealloc
+{
+    [self cancel];
+    [_conn release]; [_buf release]; [_partial release]; [_full release]; [_sources release];
+    [_delta release]; [_reason release]; [_complete release];
+    [super dealloc];
+}
+@end
+
++ (void)streamChat:(NSArray *)apiMessages
+             model:(NSString *)model
+      deepThinking:(BOOL)deep
+       smartSearch:(BOOL)search
+             delta:(void (^)(NSString *chunk))delta
+          reasoning:(void (^)(NSString *chunk))reason
+          complete:(void (^)(NSString *full, NSString *sources, NSError *err))complete
+{
+    if (!gFYConns) gFYConns = [[NSMutableSet alloc] init];
+    FYStreamConn *c = [[FYStreamConn alloc] initWithMessages:apiMessages model:model
+                                               deepThinking:deep smartSearch:search
+                                                      delta:delta reasoning:reason complete:complete];
+    [gFYConns addObject:c];
+    [c release];
 }
 
 @end

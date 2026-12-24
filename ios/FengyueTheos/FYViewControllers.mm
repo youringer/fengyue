@@ -904,6 +904,137 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 @end
 
 // ===== 我的 =====
+// ===== 全手写开关（不依赖系统 UISwitch）=====
+@interface FYToggle : UIControl
+{
+    BOOL _on;
+    UIView *_knob;
+    UIView *_track;
+}
+- (BOOL)on;
+- (void)setOn:(BOOL)on animated:(BOOL)anim;
+@end
+@implementation FYToggle
+- (id)initWithFrame:(CGRect)r
+{
+    self = [super initWithFrame:r];
+    if (self) {
+        self.backgroundColor = [UIColor clearColor];
+        _track = [[[UIView alloc] initWithFrame:self.bounds] autorelease];
+        _track.layer.cornerRadius = r.size.height / 2;
+        _track.layer.masksToBounds = YES;
+        [self addSubview:_track];
+        _knob = [[[UIView alloc] initWithFrame:CGRectMake(2, 2, r.size.height - 4, r.size.height - 4)] autorelease];
+        _knob.backgroundColor = [UIColor whiteColor];
+        _knob.layer.cornerRadius = (r.size.height - 4) / 2;
+        _knob.layer.shadowColor = [[UIColor colorWithWhite:0 alpha:.25] CGColor];
+        _knob.layer.shadowOffset = CGSizeMake(0, 1);
+        _knob.layer.shadowRadius = 1;
+        [self addSubview:_knob];
+        [self setOn:NO animated:NO];
+    }
+    return self;
+}
+- (BOOL)on { return _on; }
+- (void)setOn:(BOOL)on animated:(BOOL)anim
+{
+    _on = on;
+    _track.backgroundColor = on ? [FYTheme accent] : [UIColor colorWithRed:0.82 green:0.84 blue:0.87 alpha:1];
+    CGFloat x = on ? (self.bounds.size.width - self.bounds.size.height + 2) : 2;
+    if (anim) {
+        [UIView beginAnimations:nil context:nil];
+        [UIView setAnimationDuration:0.2];
+        _knob.frame = CGRectMake(x, 2, self.bounds.size.height - 4, self.bounds.size.height - 4);
+        [UIView commitAnimations];
+    } else {
+        _knob.frame = CGRectMake(x, 2, self.bounds.size.height - 4, self.bounds.size.height - 4);
+    }
+}
+- (void)touchesEnded:(NSSet *)touches withEvent:(UIEvent *)event
+{
+    [self setOn:!_on animated:YES];
+    [self sendActionsForControlEvents:UIControlEventValueChanged];
+}
+- (void)dealloc { [_knob release]; [_track release]; [super dealloc]; }
+@end
+
+// ===== 全手写圆角卡片行（图标 + 标题 + 副标题 + 自绘开关/箭头）=====
+@interface FYProfileCell : UITableViewCell
+{
+    UILabel *_icon;
+    UILabel *_title;
+    UILabel *_sub;
+    FYToggle *_toggle;
+    UILabel *_chev;
+    UIView *_card;
+}
+- (void)setIcon:(NSString *)icon tint:(UIColor *)col title:(NSString *)t sub:(NSString *)s
+         toggle:(BOOL)showToggle on:(BOOL)on chevron:(BOOL)chev target:(id)tg action:(SEL)sel;
+@end
+@implementation FYProfileCell
+- (id)initWithStyle:(UITableViewCellStyle)style reuseIdentifier:(NSString *)rid
+{
+    self = [super initWithStyle:style reuseIdentifier:rid];
+    if (self) {
+        self.selectionStyle = UITableViewCellSelectionStyleNone;
+        self.backgroundColor = [FYTheme canvas];
+        _card = [[[UIView alloc] initWithFrame:CGRectZero] autorelease];
+        _card.backgroundColor = [FYTheme surface];
+        _card.layer.cornerRadius = 12;
+        _card.layer.borderWidth = 1;
+        _card.layer.borderColor = [[FYTheme line] CGColor];
+        [self.contentView addSubview:_card];
+        _icon = [[[UILabel alloc] initWithFrame:CGRectZero] autorelease];
+        _icon.textAlignment = NSTextAlignmentCenter;
+        _icon.font = [UIFont boldSystemFontOfSize:15];
+        _icon.layer.cornerRadius = 9;
+        _icon.layer.masksToBounds = YES;
+        [_card addSubview:_icon];
+        _title = [[[UILabel alloc] initWithFrame:CGRectZero] autorelease];
+        _title.font = [FYTheme fontBody];
+        _title.textColor = [FYTheme ink];
+        _title.backgroundColor = [UIColor clearColor];
+        [_card addSubview:_title];
+        _sub = [[[UILabel alloc] initWithFrame:CGRectZero] autorelease];
+        _sub.font = [FYTheme fontSub];
+        _sub.textColor = [FYTheme inkSub];
+        _sub.backgroundColor = [UIColor clearColor];
+        [_card addSubview:_sub];
+        _chev = [[[UILabel alloc] initWithFrame:CGRectZero] autorelease];
+        _chev.text = @"›";
+        _chev.font = [UIFont boldSystemFontOfSize:20];
+        _chev.textColor = [FYTheme inkSub];
+        _chev.backgroundColor = [UIColor clearColor];
+        [_card addSubview:_chev];
+        _toggle = [[FYToggle alloc] initWithFrame:CGRectMake(0, 0, 46, 26)];
+        [_card addSubview:_toggle];
+    }
+    return self;
+}
+- (void)setIcon:(NSString *)icon tint:(UIColor *)col title:(NSString *)t sub:(NSString *)s
+         toggle:(BOOL)showToggle on:(BOOL)on chevron:(BOOL)chev target:(id)tg action:(SEL)sel
+{
+    CGFloat w = self.contentView.bounds.size.width;
+    _card.frame = CGRectMake(12, 3, w - 24, 54);
+    _icon.frame = CGRectMake(12, 12, 30, 30);
+    _icon.text = icon;
+    _icon.textColor = col;
+    _icon.backgroundColor = [col colorWithAlphaComponent:0.14];
+    _title.frame = CGRectMake(52, 8, w - 24 - 64 - (showToggle ? 52 : 20), 21);
+    _title.text = t;
+    _sub.frame = CGRectMake(52, 29, _title.frame.size.width, 18);
+    _sub.text = s;
+    _toggle.hidden = !showToggle;
+    _toggle.frame = CGRectMake(_card.frame.size.width - 58, 14, 46, 26);
+    [_toggle setOn:on animated:NO];
+    [_toggle removeTarget:nil action:NULL forControlEvents:UIControlEventValueChanged];
+    if (showToggle) [_toggle addTarget:tg action:sel forControlEvents:UIControlEventValueChanged];
+    _chev.hidden = showToggle || !chev;
+    _chev.frame = CGRectMake(_card.frame.size.width - 26, 12, 20, 30);
+}
+- (void)dealloc { [_icon release]; [_title release]; [_sub release]; [_toggle release]; [_chev release]; [_card release]; [super dealloc]; }
+@end
+
 @implementation FYProfileVC
 - (id)init
 {

@@ -130,6 +130,29 @@ def _normalize_fq_books(obj, out=None, seen=None):
     return out
 
 
+def _bing_search(q, limit=5):
+    """枫灵Ai 智能搜索：抓取必应结果标题/链接/摘要，作为上下文注入模型。"""
+    try:
+        url = 'https://cn.bing.com/search?q=' + urllib.parse.quote(q) + '&setlang=zh-cn'
+        req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0 (Windows NT 6.1; WOW64) AppleWebKit/537.36'})
+        with urllib.request.urlopen(req, timeout=12) as r:
+            body = r.read().decode('utf-8', 'ignore')
+        out = []
+        for b in re.findall(r'<li class="b_algo".*?</li>', body, re.S)[:limit]:
+            m = re.search(r'<h2[^>]*>\s*<a[^>]*href="([^"]+)"[^>]*>(.*?)</a>', b, re.S)
+            if not m:
+                continue
+            link = html.unescape(m.group(1))
+            title = html.unescape(re.sub(r'<[^>]+>', '', m.group(2))).strip()
+            sp = re.search(r'<p[^>]*>(.*?)</p>', b, re.S)
+            snip = html.unescape(re.sub(r'<[^>]+>', '', sp.group(1))).strip() if sp else ''
+            if title and link.startswith('http'):
+                out.append({'title': title, 'url': link, 'snippet': snip[:300]})
+        return out
+    except Exception:
+        return []
+
+
 def api(path, **params):
     # 优先用缓存的重定向后地址，避免每次都走一次 307 往返
     cached = API_REDIRECT_CACHE.get(path)
@@ -3219,6 +3242,16 @@ class Handler(BaseHTTPRequestHandler):
                             break
                     cid = fydb.add_para_comment(bid, iid, para, fb_user or 'guest', text)
                     self.resp(json.dumps({'code': 0, 'id': cid}, ensure_ascii=False),
+                              ctype='application/json; charset=utf-8')
+                    return
+                if path == '/api/ai/search':
+                    q = data.get('q', [''])[0].strip()
+                    if not q or len(q) > 200:
+                        self.resp(json.dumps({'code': -1, 'msg': '查询为空或过长'}, ensure_ascii=False),
+                                  ctype='application/json; charset=utf-8')
+                        return
+                    res = _bing_search(q)
+                    self.resp(json.dumps({'code': 0, 'results': res}, ensure_ascii=False),
                               ctype='application/json; charset=utf-8')
                     return
                 if path == '/api/chat/sync':

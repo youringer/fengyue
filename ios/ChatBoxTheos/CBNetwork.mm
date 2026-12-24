@@ -95,9 +95,7 @@ static void CBConnDone(CBStreamConn *c) { [gConns removeObject:c]; }
             [body setObject:[NSNumber numberWithBool:YES] forKey:@"include_reasoning"];
             [body setObject:@{@"effort": @"medium"} forKey:@"reasoning"];
         }
-        if (search) {
-            [body setObject:@[@{@"type": @"web_search"}] forKey:@"tools"];
-        }
+        // 智能搜索由本站 /api/ai/search 提供真实检索结果并注入上下文，无需付费工具模型
         NSData *jd = [NSJSONSerialization dataWithJSONObject:body options:0 error:nil];
         NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:
                                     [NSURL URLWithString:[NSString stringWithFormat:@"%@/chat/completions", CB_KILO_BASE]]];
