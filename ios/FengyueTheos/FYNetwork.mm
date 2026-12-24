@@ -365,46 +365,123 @@ static UIImage *FYDownsample(NSData *data, CGSize targetSize)
     NSURLRequest *req = [NSURLRequest requestWithURL:[NSURL URLWithString:full]
                                     cachePolicy:NSURLRequestReloadIgnoringLocalCacheData
                                 timeoutInterval:25];
-    [NSURLConnection sendAsynchronousRequest:req queue:[NSOperationQueue mainQueue]
-                       completionHandler:^(NSURLResponse *resp, NSData *data, NSError *err) {
-        if (err || !data) {
-            // 当前地址连不上，尝试另一套地址重试（缓存地址失效时回退到原始地址）
-            if (cached) {
-                NSString *full2 = [NSString stringWithFormat:@"%@%@%@", gBaseURL, path, [self queryString:params]];
-                NSURLRequest *req2 = [NSURLRequest requestWithURL:[NSURL URLWithString:full2]
-                                            cachePolicy:NSURLRequestReloadIgnoringLocalCacheData
-                                        timeoutInterval:25];
-                [NSURLConnection sendAsynchronousRequest:req2 queue:[NSOperationQueue mainQueue]
-                                       completionHandler:^(NSURLResponse *resp2, NSData *data2, NSError *err2) {
-                    if (err2 || !data2) { if (failure) failure(err2); return; }
-                    id json2 = [NSJSONSerialization JSONObjectWithData:data2 options:0 error:nil];
-                    if (json2) { id safe2 = FYJSONSafe(json2); if (success) success(safe2 ?: json2); }
-                    else if (failure) failure([NSError errorWithDomain:@"FYNetwork" code:-1 userInfo:nil]);
-                }];
-            } else {
-                if (failure) failure(err);
-            }
-            return;
-        }
-        // 记录重定向后的主机前缀到缓存，下次直连不再走 307
-        // 关键：只缓存 scheme://host:port，不能缓存完整URL（否则再拼 path 会路径叠加）
-        if (!cached) {
-            NSURL *finalURL = resp.URL;
-            NSString *prefix = FYURLBasePrefix(finalURL);
-            NSString *origPrefix = FYURLBasePrefix([NSURL URLWithString:gBaseURL]);
-            if (prefix.length && ![prefix isEqualToString:origPrefix]) {
-                [RedirectCache() setObject:prefix forKey:path];
-                NSLog(@"FYNetwork: 缓存重定向主机 %@ -> %@", path, prefix);
-            }
-        }
-        id json = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
-        if (json) {
-            id safe = FYJSONSafe(json);  // 剔除 NSNull，全面防止 ?: 失效与 plist 写入失败
-            if (success) success(safe ?: json);
-        }
-        else if (failure) failure([NSError errorWithDomain:@"FYNetwork" code:-1 userInfo:nil]);
-    }];
+    FYGetConn *conn = [[FYGetConn alloc] initWithRequest:req success:success failure:failure];
+    [conn start];
 }
+
+// ===== FYGetConn：带 iOS6 证书绕过的 GET 连接（参考 FYStreamConn 模式）=====
+// iOS6 旧根证书不信任 Let's Encrypt：对 api.fqnovel.com 等 HTTPS 域名跳过证书校验
+static NSMutableSet *gFYGetConns = nil;
+@class FYGetConn;
+static void FYGetConnDone(FYGetConn *c);
+
+static NSMutableSet *FYGetConns(void)
+{
+    if (!gFYGetConns) gFYGetConns = [[NSMutableSet alloc] init];
+    return gFYGetConns;
+}
+
+static void FYGetConnDone(FYGetConn *c)
+{
+    [FYGetConns() removeObject:c];
+}
+
+@interface FYGetConn : NSObject <NSURLConnectionDelegate, NSURLConnectionDataDelegate>
+{
+    NSURLConnection *_conn;
+    NSMutableData *_data;
+    void (^_success)(id json);
+    void (^_failure)(NSError *);
+    BOOL _done;
+}
+- (id)initWithRequest:(NSURLRequest *)req success:(void (^)(id json))success failure:(void (^)(NSError *))failure;
+- (void)start;
+- (void)cancel;
+@end
+
+@implementation FYGetConn
+
+- (id)initWithRequest:(NSURLRequest *)req success:(void (^)(id json))success failure:(void (^)(NSError *))failure
+{
+    self = [super init];
+    if (self) {
+        _success = [success copy];
+        _failure = [failure copy];
+        _data = [[NSMutableData alloc] init];
+        _conn = [[NSURLConnection alloc] initWithRequest:req delegate:self];
+        if (!_conn) {
+            _done = YES;
+            FYGetConnDone(self);
+            if (_failure) _failure([NSError errorWithDomain:@"FYNetwork" code:-1 userInfo:nil]);
+        }
+    }
+    return self;
+}
+
+- (void)start
+{
+    if (!_conn) return;
+}
+
+- (void)cancel
+{
+    if (!_done) FYGetConnDone(self);
+    _done = YES;
+    [_conn cancel];
+}
+
+// iOS6 旧根证书不信任 Let's Encrypt：跳过证书校验，避免 SSL 错误
+- (BOOL)connection:(NSURLConnection *)c canAuthenticateAgainstProtectionSpace:(NSURLProtectionSpace *)ps
+{
+    return [[ps authenticationMethod] isEqualToString:NSURLAuthenticationMethodServerTrust];
+}
+
+- (void)connection:(NSURLConnection *)c didReceiveAuthenticationChallenge:(NSURLAuthenticationChallenge *)ch
+{
+    if ([[[ch protectionSpace] authenticationMethod] isEqualToString:NSURLAuthenticationMethodServerTrust]) {
+        [ch.sender useCredential:[NSURLCredential credentialForTrust:[[ch protectionSpace] serverTrust]]
+             forAuthenticationChallenge:ch];
+    } else {
+        [ch.sender cancelAuthenticationChallenge:ch];
+    }
+}
+
+- (void)connection:(NSURLConnection *)c didReceiveData:(NSData *)data
+{
+    if (_done) return;
+    [_data appendData:data];
+}
+
+- (void)connectionDidFinishLoading:(NSURLConnection *)c
+{
+    if (_done) return;
+    _done = YES;
+    FYGetConnDone(self);
+    id json = [NSJSONSerialization JSONObjectWithData:_data options:0 error:nil];
+    if (json) {
+        id safe = FYJSONSafe(json);
+        if (_success) _success(safe ?: json);
+    } else if (_failure) {
+        _failure([NSError errorWithDomain:@"FYNetwork" code:-1 userInfo:nil]);
+    }
+}
+
+- (void)connection:(NSURLConnection *)c didFailWithError:(NSError *)e
+{
+    if (_done) return;
+    _done = YES;
+    FYGetConnDone(self);
+    if (_failure) _failure(e);
+}
+
+- (void)dealloc
+{
+    [self cancel];
+    [_conn release]; [_data release];
+    [_success release]; [_failure release];
+    [super dealloc];
+}
+@end
 
 + (void)getData:(NSString *)path params:(NSDictionary *)params
         success:(void (^)(id data))success failure:(void (^)(NSError *error))failure
