@@ -206,7 +206,7 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
     UIButton *rback = [UIButton buttonWithType:UIButtonTypeCustom];
     rback.frame = CGRectMake(0, 0, 78, 44);
     rback.backgroundColor = [UIColor clearColor];
-    [rback setTitle:@"‹ 退出" forState:UIControlStateNormal];
+    [rback setTitle:@"‹ 返回" forState:UIControlStateNormal];
     [rback.titleLabel setFont:[FYTheme fontBody]];
     [rback setTitleColor:[FYTheme accent] forState:UIControlStateNormal];
     [rback addTarget:self action:@selector(back) forControlEvents:UIControlEventTouchUpInside];
@@ -400,9 +400,9 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
     CGFloat h = _text.frame.size.height;
     CGFloat w = _text.frame.size.width;
     UIFont *font = [UIFont systemFontOfSize:_fontSize];
-    // 用「测」字实测宽度作为中文字符平均宽度（避免废弃的 sizeWithFont）
-    CGSize charSize = [@"测" sizeWithAttributes:@{NSFontAttributeName: font}];
-    CGFloat charW = charSize.width > 0 ? charSize.width : _fontSize;
+    // 用「测」字实测宽度作为中文字符平均宽度（iOS 6 兼容：用 sizeWithFont:）
+    CGFloat charW = [@"测" sizeWithFont:font].width;
+    if (charW < 1) charW = _fontSize;
     NSInteger cols = MAX(1, (NSInteger)((w - 8) / charW));
     // 行高 = 字号 × 行距倍数，加上段间距余量
     CGFloat lineH = _fontSize * _lineSpacing;

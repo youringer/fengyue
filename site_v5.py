@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""洋柿子小说 v2 — 番茄小说网页端。iPhone4s/iOS6 + PC 双端。
+"""枫阅 v2 — 番茄小说网页端。iPhone4s/iOS6 + PC 双端。
 新增：账户注册登录、首页推荐、PC 独立 UI。
 端口 8091。后端 fanqie-lite-api:18921。
 """
@@ -3434,9 +3434,10 @@ class Handler(BaseHTTPRequestHandler):
                         self.resp(json.dumps({'code': -2, 'msg': '语音生成失败'}), ctype='application/json; charset=utf-8')
             elif path == '/api/update':
                 # 原生 App / 网页 追更更新检测：客户端传 ?current=&app= 版本号，低于最新则提示升级
-                # app: 'reader' (洋柿子小说 v0.8.11) 或 'ai' (枫灵Ai v0.1.5)
+                # app: 'reader' (枫阅 v0.8.11) / 'ai' (枫灵Ai v0.1.5) / 'special' (特供版独立渠道)
                 LATEST_READER = '0.8.11'
                 LATEST_AI = '0.1.5'
+                LATEST_SPECIAL = '1.0.0'
                 app = qs.get('app', ['reader'])[0].strip()
                 cur = qs.get('current', [''])[0].strip()
                 if app == 'ai':
@@ -3445,12 +3446,19 @@ class Handler(BaseHTTPRequestHandler):
                     ipa_name = 'ChatBox-v0.1.5.ipa'
                     release_tag = 'chatbox-v0.1.5'
                     app_name = '枫灵Ai'
+                elif app == 'special':
+                    # 特供版独立更新渠道，不与主版本混用
+                    LATEST = LATEST_SPECIAL
+                    cur = cur or LATEST_SPECIAL
+                    ipa_name = 'FengyueSpecial-v1.0.0.ipa'
+                    release_tag = 'fengyue-special-v1.0.0'
+                    app_name = '枫阅特供版'
                 else:
                     LATEST = LATEST_READER
                     cur = cur or LATEST_READER
                     ipa_name = 'Fengyue-v0.8.11.ipa'
                     release_tag = 'v0.8.11'
-                    app_name = '洋柿子小说'
+                    app_name = '枫阅'
                 def _vt(s):
                     try:
                         return tuple(int(x) for x in s.split('.'))
