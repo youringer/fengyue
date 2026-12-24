@@ -95,7 +95,8 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     [searchBox setTitleColor:[FYTheme powerSaveEnabled] ? [UIColor blackColor] : [UIColor whiteColor] forState:UIControlStateNormal];
     searchBox.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeft;
     searchBox.titleEdgeInsets = UIEdgeInsetsMake(0, 12, 0, 0);
-    [searchBox setBackgroundImage:[self solidImage:[FYTheme powerSaveEnabled] ? [UIColor whiteColor] : [UIColor colorWithWhite:1 alpha:0.22]] forState:UIControlStateNormal];
+    searchBox.backgroundColor = [FYTheme powerSaveEnabled] ? [UIColor whiteColor] : [UIColor colorWithWhite:1 alpha:0.22];
+    searchBox.layer.masksToBounds = YES;
     searchBox.layer.cornerRadius = 18;
     searchBox.layer.borderWidth = 1;
     searchBox.layer.borderColor = [[FYTheme powerSaveEnabled] ? [UIColor lightGrayColor] : [UIColor colorWithWhite:1 alpha:0.4] CGColor];
@@ -1220,7 +1221,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         } else if (ip.row == 2) {
             UIActionSheet *s = [[UIActionSheet alloc] initWithTitle:@"备份与导入（本机数据）"
                 delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
-                otherButtonTitles:@"导出备份到剪贴板", @"从剪贴板导入", nil];
+                otherButtonTitles:@"导出备份到剪贴板", @"从剪贴板导入", @"导入 fq 账号书架", nil];
             s.tag = 31; [s showInView:self.view]; [s release];
         } else {
             [self openMessages];
@@ -1320,6 +1321,32 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         if (url && [[UIApplication sharedApplication] canOpenURL:url]) {
             [[UIApplication sharedApplication] openURL:url];
         }
+    } else if (a.tag == 306 && b == 1) {
+        NSString *ck = [[a textFieldAtIndex:0] text];
+        if (!ck.length) return;
+        [FYNetwork importFQShelf:ck proxy:@""
+                         success:^(NSArray *books) {
+            NSInteger n = 0;
+            for (NSDictionary *b in books) {
+                NSString *bid = FYStr([b objectForKey:@"bid"], @"");
+                if (!bid.length) continue;
+                [FYOfflineStore addFavorite:bid info:b];
+                n++;
+            }
+            if (n) {
+                NSString *u = [FYOfflineStore userName];
+                if (u.length) [FYNetwork syncShelf:u items:[FYOfflineStore favoritesForCloud] success:^{} failure:^(NSError *e) {}];
+            }
+            UIAlertView *ok = [[UIAlertView alloc] initWithTitle:@"导入完成"
+                message:[NSString stringWithFormat:@"已从 fq 账号导入 %ld 本书到书架", (long)n]
+                delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
+            [ok show]; [ok release];
+        } failure:^(NSError *e) {
+            UIAlertView *err = [[UIAlertView alloc] initWithTitle:@"导入失败"
+                message:[e localizedDescription] ?: @"请检查 Cookie 与账号采集服务"
+                delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
+            [err show]; [err release];
+        }];
     } else if (a.tag == 400 && b == 1) {
         [UIPasteboard generalPasteboard].string = a.message ?: @"";
         UIAlertView *ok = [[UIAlertView alloc] initWithTitle:@"已复制" message:@"消息内容已复制到剪贴板"
@@ -1394,6 +1421,13 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     } else if (s.tag == 2 && b == 0) {
         for (NSString *bid in [FYOfflineStore offlineBookIds]) [FYOfflineStore removeBook:bid];
         [self.tableView reloadData];
+    } else if (s.tag == 31 && b == 2) {
+        UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"导入 fq 账号书架"
+            message:@"粘贴番茄账号 Cookie（仅用于读取你自己的书架，不保存在本机）\n\n需要本机/自建 fanqie-lite-api 账号采集服务在线。"
+            delegate:self cancelButtonTitle:@"取消" otherButtonTitles:@"导入", nil];
+        a.alertViewStyle = UIAlertViewStylePlainTextInput;
+        a.tag = 306;
+        [a show]; [a release];
     } else if (s.tag == 31 && b < 2) {
         if (b == 0) {
             NSString *j = [FYOfflineStore exportBackupJSON];

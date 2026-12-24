@@ -109,6 +109,27 @@ def _resolve_redirect(url, timeout=10):
     return url
 
 
+def _normalize_fq_books(obj, out=None, seen=None):
+    """从番茄账号书架响应里递归提取书籍，统一成枫阅书架条目格式。"""
+    if out is None: out = []
+    if seen is None: seen = set()
+    if isinstance(obj, dict):
+        bid = str(obj.get('book_id') or obj.get('bid') or obj.get('item_id') or obj.get('novel_id') or '').strip()
+        name = str(obj.get('book_name') or obj.get('name') or obj.get('title') or '').strip()
+        if bid and name and bid not in seen:
+            seen.add(bid)
+            out.append({'bid': bid,
+                        'name': name,
+                        'author': str(obj.get('author') or obj.get('author_name') or ''),
+                        'cover': str(obj.get('cover') or obj.get('cover_url') or obj.get('thumb_url') or '')})
+        for v in obj.values():
+            _normalize_fq_books(v, out, seen)
+    elif isinstance(obj, list):
+        for v in obj:
+            _normalize_fq_books(v, out, seen)
+    return out
+
+
 def api(path, **params):
     # 优先用缓存的重定向后地址，避免每次都走一次 307 往返
     cached = API_REDIRECT_CACHE.get(path)
@@ -2797,7 +2818,7 @@ def settings_page(user='', pc=False):
              '</div></div>'
              '<div class="set-group"><div class="set-title">关于</div>'
              '<div class="readset"><div class="row"><span>版本</span><div class="btns">'
-             '<a class="sel">枫阅 v0.8.4</a></div></div></div></div>'
+             '<a class="sel">枫阅 v0.8.5</a></div></div></div></div>'
              '<script>'
              'function togglePowerSave(){var b=document.getElementById("psbtn");'
              'var on=b.textContent==="开启";b.textContent=on?"关闭":"开启";'
@@ -3209,6 +3230,38 @@ class Handler(BaseHTTPRequestHandler):
                     self.resp(json.dumps({'code': 0, 'id': cid}, ensure_ascii=False),
                               ctype='application/json; charset=utf-8')
                     return
+                if path == '/api/fq/import':
+                    # fqapp 番茄账号书架导入：Cookie 仅走 POST body，转发到 lite-api 账号采集端点
+                    cookie = data.get('cookie', [''])[0].strip()
+                    resource = data.get('resource', ['history'])[0].strip() or 'history'
+                    proxy = data.get('proxy', [''])[0].strip() or os.environ.get('FQ_LITE_API', 'http://127.0.0.1:8090')
+                    if not cookie or len(cookie) > 16384:
+                        self.resp(json.dumps({'code': -1, 'msg': '请输入有效的番茄账号 Cookie'}, ensure_ascii=False),
+                                  ctype='application/json; charset=utf-8')
+                        return
+                    payload = json.dumps({'cookie': cookie, 'resource': resource}).encode('utf-8')
+                    req = urllib.request.Request(proxy.rstrip('/') + '/api/v1/account/fanqie/library',
+                                                 data=payload,
+                                                 headers={'Content-Type': 'application/json'},
+                                                 method='POST')
+                    class _NoRedirect(urllib.request.HTTPRedirectHandler):
+                        def redirect_request(self, req, fp, code, msg, headers, newurl):
+                            return None
+                    op = urllib.request.build_opener(_NoRedirect)
+                    try:
+                        with op.open(req, timeout=30) as r:
+                            j = json.loads(r.read().decode('utf-8', 'ignore'))
+                        if isinstance(j, dict) and j.get('code') not in (None, 0, 200, '0'):
+                            self.resp(json.dumps({'code': -1, 'msg': str(j.get('msg') or j.get('message') or '番茄账号验证失败')}, ensure_ascii=False),
+                                      ctype='application/json; charset=utf-8')
+                            return
+                        books = _normalize_fq_books(j)
+                        self.resp(json.dumps({'code': 0, 'books': books, 'count': len(books)}, ensure_ascii=False),
+                                  ctype='application/json; charset=utf-8')
+                    except Exception as e:
+                        self.resp(json.dumps({'code': -1, 'msg': '番茄书架代理不可用：' + str(e)[:120]}, ensure_ascii=False),
+                                  ctype='application/json; charset=utf-8')
+                    return
                 if path == '/api/messages/read':
                     # 标记消息已读（WorkBuddy 轮询看到后调用）
                     try:
@@ -3340,7 +3393,7 @@ class Handler(BaseHTTPRequestHandler):
                         self.resp(json.dumps({'code': -2, 'msg': '语音生成失败'}), ctype='application/json; charset=utf-8')
             elif path == '/api/update':
                 # 原生 App / 网页 追更更新检测：客户端传 ?current= 版本号，低于最新则提示升级
-                LATEST = '0.8.4'
+                LATEST = '0.8.5'
                 cur = qs.get('current', [''])[0].strip() or LATEST
                 def _vt(s):
                     try:
@@ -3776,7 +3829,7 @@ class Handler(BaseHTTPRequestHandler):
                     '首次生成需几十秒，之后缓存秒开。'], user, pc))
             elif path == '/about':
                 self.resp(simple_page('关于 - 枫阅', '关于枫阅', [
-                    '<b>枫阅 Fengyue</b> · v0.8.4 · 全手写原生 UI 的轻小说阅读器，网页 / iOS / Windows 三端同步。',
+                    '<b>枫阅 Fengyue</b> · v0.8.5 · 全手写原生 UI 的轻小说阅读器，网页 / iOS / Windows 三端同步。',
                     '<b>应用介绍</b>：书城推荐与无限滚动、分类/排行、搜索热榜；书架分组与云端进度同步；'
                     '全屏沉浸阅读，支持自适应字号、行距、4 套背景、覆盖/仿真翻页、段评气泡、整本离线缓存；'
                     '番茄音色听书、短剧 H.264 续播、漫画阅读；内置 AI 助手（Kilo 免费模型，支持图片输入）。',
@@ -3801,7 +3854,7 @@ class Handler(BaseHTTPRequestHandler):
             elif path == '/browsers':
                 self.resp(browsers_page(user, pc, base))
             elif path == '/manifest.plist':
-                ipa_url = qs.get('url', ['/ipa/Fengyue-v0.8.4.ipa'])[0]
+                ipa_url = qs.get('url', ['/ipa/Fengyue-v0.8.5.ipa'])[0]
                 if ipa_url.startswith('/'):
                     ipa_url = base + ipa_url
                 self.resp(manifest_plist(ipa_url), ctype='application/xml; charset=utf-8')
@@ -3868,11 +3921,11 @@ class Handler(BaseHTTPRequestHandler):
 
 def install_page(user='', pc=False, base=''):
     """IPA 安装页：类 88ipa 一键安装，iOS 通过 itms-services 协议下载安装。"""
-    ipa_url = '/ipa/Fengyue-v0.8.4.ipa'
+    ipa_url = '/ipa/Fengyue-v0.8.5.ipa'
     # iOS itms-services 要求 plist 与 IPA 均为绝对 URL
-    plist_url = base + '/manifest.plist?v=0.8.4&url=' + urllib.parse.quote(base + ipa_url, safe='')
+    plist_url = base + '/manifest.plist?v=0.8.5&url=' + urllib.parse.quote(base + ipa_url, safe='')
     install_link = f'itms-services://?action=download-manifest&url={urllib.parse.quote(plist_url, safe="")}'
-    direct_link = '/ipa/Fengyue-v0.8.4.ipa'
+    direct_link = '/ipa/Fengyue-v0.8.5.ipa'
     desktop_link = '/dl/FinkReader-1.0.4-x64.Setup.exe'
     desktop_block = (
         '<div style="margin-top:16px;padding:14px;background:#f4f1ee;border-radius:8px;">'
@@ -3882,7 +3935,7 @@ def install_page(user='', pc=False, base=''):
         '</div>')
     body = ('<div class="art">'
             '<h2>枫阅 iOS 安装</h2>'
-            '<div class="meta">枫阅 · v0.8.4 · iPhone / iPad 通用 · armv7 · iOS 6.0+ · 竖屏</div>'
+            '<div class="meta">枫阅 · v0.8.5 · iPhone / iPad 通用 · armv7 · iOS 6.0+ · 竖屏</div>'
             '<div class="meta">兼容：iPhone 4s/5/5s/SE、iPad 2/3/4/mini/Air（32 位 ARMv7，iPad 为兼容布局）</div>'
             f'<a class="nav pc-btn red" href="{install_link}" style="display:block;width:220px;margin:16px auto;text-align:center;">一键安装 IPA（iPhone/iPad）</a>'
             f'<a class="nav pc-btn gray" href="{direct_link}" style="display:block;width:220px;margin:0 auto;text-align:center;">直接下载 IPA 文件</a>'
@@ -3934,7 +3987,7 @@ def install_qq_page(user='', pc=False, base=''):
     return page('安装 QQ 客户端 - 枫阅', body, tab='app', user=user, pc=pc)
 
 
-def manifest_plist(ipa_url, bundle_id='com.fengyue.reader', bundle_version='0.8.4', title='枫阅'):
+def manifest_plist(ipa_url, bundle_id='com.youring.fengyue', bundle_version='0.8.5', title='枫阅'):
     """itms-services manifest.plist，供 iOS 一键安装读取。"""
     return f'''<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -3982,7 +4035,7 @@ def install_remote_page(user='', pc=False, base=''):
             '2. 点「生成一键安装链接」，将出现 itms-services 安装地址。<br>'
             '3. 在 iPhone/iPad Safari 点击该地址，即可一键下载安装该 IPA。<br>'
             '<b>内置 IPA 地址：</b><br>'
-            f'<a class="nav pc-btn gray" href="https://v4.gh-proxy.org/https://github.com/youringer/fengyue/releases/download/v0.8.4/Fengyue.ipa" style="display:inline-block;margin:6px 6px 0 0;">枫阅 v0.8.4 IPA 直链</a>'
+            f'<a class="nav pc-btn gray" href="https://v4.gh-proxy.org/https://github.com/youringer/fengyue/releases/download/v0.8.5/Fengyue.ipa" style="display:inline-block;margin:6px 6px 0 0;">枫阅 v0.8.5 IPA 直链</a>'
             '</div>'
             '<script>'
             'function installRemote(){'

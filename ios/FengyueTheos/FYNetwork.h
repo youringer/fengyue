@@ -52,6 +52,8 @@
 
 // 书架云端同步：登录后从云端拉取/上传收藏
 + (void)fetchShelf:(NSString *)user success:(void (^)(NSArray *items))success failure:(void (^)(NSError *error))failure;
++ (void)importFQShelf:(NSString *)cookie proxy:(NSString *)proxy
+              success:(void (^)(NSArray *books))success failure:(void (^)(NSError *error))failure;
 + (void)syncShelf:(NSString *)user items:(NSArray *)items success:(void (^)(void))success failure:(void (^)(NSError *error))failure;
 
 // 番茄真人音色列表 -> @{@"id":..., @"title":...} 数组

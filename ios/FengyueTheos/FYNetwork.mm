@@ -246,6 +246,31 @@ static UIImage *FYDownsample(NSData *data, CGSize targetSize)
       } failure:failure];
 }
 
++ (void)importFQShelf:(NSString *)cookie proxy:(NSString *)proxy
+              success:(void (^)(NSArray *))success failure:(void (^)(NSError *))failure
+{
+    NSString *body = [NSString stringWithFormat:@"cookie=%@&resource=history&proxy=%@",
+                      [self encode:cookie ?: @""], [self encode:proxy ?: @""]];
+    NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:[NSString stringWithFormat:@"%@/api/fq/import", gBaseURL]]
+                                                     cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:40];
+    [req setHTTPMethod:@"POST"];
+    [req setHTTPBody:[body dataUsingEncoding:NSUTF8StringEncoding]];
+    [req setValue:@"application/x-www-form-urlencoded" forHTTPHeaderField:@"Content-Type"];
+    [NSURLConnection sendAsynchronousRequest:req queue:[NSOperationQueue mainQueue]
+                           completionHandler:^(NSURLResponse *resp, NSData *data, NSError *err) {
+        if (err || !data) { if (failure) failure(err); return; }
+        NSDictionary *j = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
+        if (![j isKindOfClass:[NSDictionary class]] || [[j objectForKey:@"code"] integerValue] != 0) {
+            NSError *e = [NSError errorWithDomain:@"FYImport" code:-1
+                                         userInfo:@{NSLocalizedDescriptionKey: [j objectForKey:@"msg"] ?: @"导入失败"}];
+            if (failure) failure(e);
+            return;
+        }
+        NSArray *bs = [j objectForKey:@"books"];
+        if (success) success([bs isKindOfClass:[NSArray class]] ? bs : @[]);
+    }];
+}
+
 + (void)sendParaComment:(NSString *)bid iid:(NSString *)iid para:(NSInteger)para text:(NSString *)text
                 success:(void (^)(void))success failure:(void (^)(NSError *))failure
 {
