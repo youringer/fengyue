@@ -1,0 +1,74 @@
+﻿2026-12-17T04:10:21.0771670Z ##[group]Run actions/checkout@v4
+2026-12-17T04:10:21.0772370Z with:
+2026-12-17T04:10:21.0772740Z   repository: youringer/fengyue
+2026-12-17T04:10:21.0775830Z   token: ***
+2026-12-17T04:10:21.0776260Z   ssh-strict: true
+2026-12-17T04:10:21.0776630Z   ssh-user: git
+2026-12-17T04:10:21.0776990Z   persist-credentials: true
+2026-12-17T04:10:21.0777480Z   clean: true
+2026-12-17T04:10:21.0777840Z   sparse-checkout-cone-mode: true
+2026-12-17T04:10:21.0778280Z   fetch-depth: 1
+2026-12-17T04:10:21.0778670Z   fetch-tags: false
+2026-12-17T04:10:21.0779270Z   show-progress: true
+2026-12-17T04:10:21.0779620Z   lfs: false
+2026-12-17T04:10:21.0779950Z   submodules: false
+2026-12-17T04:10:21.0780320Z   set-safe-directory: true
+2026-12-17T04:10:21.0780720Z   allow-unsafe-pr-checkout: false
+2026-12-17T04:10:21.0781390Z ##[endgroup]
+2026-12-17T04:10:21.3895580Z Syncing repository: youringer/fengyue
+2026-12-17T04:10:21.3897260Z ##[group]Getting Git version info
+2026-12-17T04:10:21.3897930Z Working directory is '/Users/runner/work/fengyue/fengyue'
+2026-12-17T04:10:21.3898910Z [command]/opt/homebrew/bin/git version
+2026-12-17T04:10:21.4145980Z git version 2.56.1
+2026-12-17T04:10:21.4159980Z ##[endgroup]
+2026-12-17T04:10:21.4168600Z Copying '/Users/runner/.gitconfig' to '/Users/runner/work/_temp/6754cf1c-4398-42b2-a0ad-0a0e3e54ebd2/.gitconfig'
+2026-12-17T04:10:21.4175000Z Temporarily overriding HOME='/Users/runner/work/_temp/6754cf1c-4398-42b2-a0ad-0a0e3e54ebd2' before making global git config changes
+2026-12-17T04:10:21.4176340Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-17T04:10:21.4181640Z [command]/opt/homebrew/bin/git config --global --add safe.directory /Users/runner/work/fengyue/fengyue
+2026-12-17T04:10:21.4291040Z Deleting the contents of '/Users/runner/work/fengyue/fengyue'
+2026-12-17T04:10:21.4295700Z ##[group]Initializing the repository
+2026-12-17T04:10:21.4298200Z [command]/opt/homebrew/bin/git init /Users/runner/work/fengyue/fengyue
+2026-12-17T04:10:21.4512670Z hint: Using 'master' as the name for the initial branch. This default branch name
+2026-12-17T04:10:21.4514130Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+2026-12-17T04:10:21.4515310Z hint: to use in all of your new repositories, which will suppress this warning,
+2026-12-17T04:10:21.4516800Z hint: call:
+2026-12-17T04:10:21.4517260Z hint:
+2026-12-17T04:10:21.4517910Z hint: 	git config --global init.defaultBranch <name>
+2026-12-17T04:10:21.4518470Z hint:
+2026-12-17T04:10:21.4519020Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+2026-12-17T04:10:21.4519930Z hint: 'development'. The just-created branch can be renamed via this command:
+2026-12-17T04:10:21.4520640Z hint:
+2026-12-17T04:10:21.4521050Z hint: 	git branch -m <name>
+2026-12-17T04:10:21.4521510Z hint:
+2026-12-17T04:10:21.4522110Z hint: Disable this message with "git config set advice.defaultBranchName false"
+2026-12-17T04:10:21.4526980Z Initialized empty Git repository in /Users/runner/work/fengyue/fengyue/.git/
+2026-12-17T04:10:21.4535820Z [command]/opt/homebrew/bin/git remote add origin https://github.com/youringer/fengyue
+2026-12-17T04:10:21.4618010Z ##[endgroup]
+2026-12-17T04:10:21.4618920Z ##[group]Disabling automatic garbage collection
+2026-12-17T04:10:21.4621580Z [command]/opt/homebrew/bin/git config --local gc.auto 0
+2026-12-17T04:10:21.4696390Z ##[endgroup]
+2026-12-17T04:10:21.4697960Z ##[group]Setting up auth
+2026-12-17T04:10:21.4700690Z [command]/opt/homebrew/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-17T04:10:21.4777260Z [command]/opt/homebrew/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-17T04:10:21.5727090Z [command]/opt/homebrew/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-17T04:10:21.5790560Z [command]/opt/homebrew/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-17T04:10:21.6614280Z [command]/opt/homebrew/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-17T04:10:21.6677220Z [command]/opt/homebrew/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-17T04:10:21.7474610Z [command]/opt/homebrew/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+2026-12-17T04:10:21.7517850Z ##[endgroup]
+2026-12-17T04:10:21.7518890Z ##[group]Fetching the repository
+2026-12-17T04:10:21.7523830Z [command]/opt/homebrew/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +4537b0851935f8015711c1b5dad1b4a488ddda89:refs/remotes/origin/main
+2026-12-17T04:10:22.1686030Z From https://github.com/youringer/fengyue
+2026-12-17T04:10:22.1687660Z  * [new ref]         4537b0851935f8015711c1b5dad1b4a488ddda89 -> origin/main
+2026-12-17T04:10:22.1691070Z ##[endgroup]
+2026-12-17T04:10:22.1692250Z ##[group]Determining the checkout info
+2026-12-17T04:10:22.1693930Z ##[endgroup]
+2026-12-17T04:10:22.1695110Z [command]/opt/homebrew/bin/git sparse-checkout disable
+2026-12-17T04:10:22.1773120Z [command]/opt/homebrew/bin/git config --local --unset-all extensions.worktreeConfig
+2026-12-17T04:10:22.1839420Z ##[group]Checking out the ref
+2026-12-17T04:10:22.1841570Z [command]/opt/homebrew/bin/git checkout --progress --force -B main refs/remotes/origin/main
+2026-12-17T04:10:22.2024280Z Switched to a new branch 'main'
+2026-12-17T04:10:22.2032990Z branch 'main' set up to track 'origin/main'.
+2026-12-17T04:10:22.2038510Z ##[endgroup]
+2026-12-17T04:10:22.2131410Z [command]/opt/homebrew/bin/git log -1 --format=%H
+2026-12-17T04:10:22.2208100Z 4537b0851935f8015711c1b5dad1b4a488ddda89
