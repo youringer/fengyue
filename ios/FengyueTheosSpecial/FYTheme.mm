@@ -54,7 +54,7 @@ static NSString *kReadThemeKey = @"fy_read_theme_v1";
 {
     if ([self powerSaveEnabled]) return [UIColor whiteColor];
     switch ([self readTheme]) {
-        case 1: return [UIColor colorWithRed:0x17/255.0 green:0x17/255.0 blue:0x17/255.0 alpha:1];  // 夜间(fqapp)
+        case 1: return [UIColor colorWithRed:0x17/255.0 green:0x19/255.0 blue:0x1A/255.0 alpha:1];  // 夜间 #17191A(fqapp)
         case 2: return [UIColor colorWithRed:0xF3/255.0 green:0xE4/255.0 blue:0xC2/255.0 alpha:1];  // 羊皮纸(fqapp)
         case 3: return [UIColor colorWithRed:0xE8/255.0 green:0xF1/255.0 blue:0xDF/255.0 alpha:1];  // 护眼绿(fqapp)
         default: return [UIColor colorWithRed:0xF4/255.0 green:0xF3/255.0 blue:0xEF/255.0 alpha:1]; // fqapp #F4F3EF
@@ -64,7 +64,7 @@ static NSString *kReadThemeKey = @"fy_read_theme_v1";
 {
     if ([self powerSaveEnabled]) return [UIColor blackColor];
     switch ([self readTheme]) {
-        case 1: return [UIColor colorWithRed:0xD2/255.0 green:0xD2/255.0 blue:0xD2/255.0 alpha:1];  // 夜间(fqapp)
+        case 1: return [UIColor colorWithRed:0xF4/255.0 green:0xF4/255.0 blue:0xF5/255.0 alpha:1];  // 夜间文字 #F4F4F5(fqapp)
         case 2: return [UIColor colorWithRed:0.32 green:0.26 blue:0.18 alpha:1];  // sepia
         case 3: return [UIColor colorWithRed:0.15 green:0.28 blue:0.15 alpha:1];  // 绿色
         default: return [UIColor colorWithRed:0x2B/255.0 green:0x2A/255.0 blue:0x27/255.0 alpha:1]; // fqapp ink
@@ -153,14 +153,14 @@ static NSString *kReadThemeKey = @"fy_read_theme_v1";
 + (UIColor *)cardShadow
 {
     if ([self powerSaveEnabled]) return [UIColor colorWithWhite:0.9 alpha:1];
-    return [UIColor colorWithRed:0.89 green:0.85 blue:0.82 alpha:1];
+    return [self line];
 }
 
 // 胶囊标签底色（评分/在读）
 + (UIColor *)tagBackground
 {
     if ([self powerSaveEnabled]) return [UIColor colorWithWhite:0.95 alpha:1];
-    return [UIColor colorWithRed:0.99 green:0.96 blue:0.94 alpha:1];
+    return [UIColor colorWithRed:1 green:0.925 blue:0.91 alpha:1];  // fqapp #FFECE8
 }
 
 // 绘制封面图（纯色 + 书首字，省电模式黑白）——用 v0.2.1 已真机验证的简单绘制，

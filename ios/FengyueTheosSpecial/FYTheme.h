@@ -43,8 +43,8 @@
 
 // 统一 fqapp 设计系统（4s 紧凑布局）
 + (CGFloat)pad;            // 统一内边距 12
-+ (CGFloat)radius;         // 统一卡片圆角 10
-+ (CGFloat)rowH;           // 统一列表行高 46
++ (CGFloat)radius;         // 统一卡片圆角 12（fqapp）
++ (CGFloat)rowH;           // 统一列表行高 48（fqapp）
 + (UIFont *)fontTitle;     // 17 粗
 + (UIFont *)fontBody;      // 14
 + (UIFont *)fontSub;       // 12

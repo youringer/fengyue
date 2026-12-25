@@ -143,12 +143,12 @@ static UIImage *FYDownsample(NSData *data, CGSize targetSize)
 
 + (void)fetchSync:(NSString *)user success:(void (^)(NSArray *, NSDictionary *))success failure:(void (^)(NSError *))failure
 {
-    // 特供版：纯本地账户，不做云端同步
+    // 特供版：纯本机存储，不做云端同步
 }
 
 + (void)uploadSync:(NSString *)user shelf:(NSArray *)shelf progress:(NSArray *)progress success:(void (^)(void))success failure:(void (^)(NSError *))failure
 {
-    // 特供版：纯本地账户，不做云端同步
+    // 特供版：纯本机存储，不做云端同步
 }
 
 + (void)fetchMessages:(NSString *)user success:(void (^)(NSArray *))success failure:(void (^)(NSError *))failure
@@ -583,7 +583,7 @@ static UIImage *FYDownsample(NSData *data, CGSize targetSize)
 // 上传书架：POST /api/shelf user=&items=JSON（网页端同名接口）
 + (void)syncShelf:(NSString *)user items:(NSArray *)items success:(void (^)(void))success failure:(void (^)(NSError *))failure
 {
-    // 特供版：纯本地账户，不做云端同步
+    // 特供版：纯本机存储，不做云端同步
 }
 
 + (void)tonesForBook:(NSString *)bid success:(void (^)(NSArray *))success failure:(void (^)(NSError *))failure

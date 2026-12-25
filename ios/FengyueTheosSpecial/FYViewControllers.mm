@@ -83,14 +83,14 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     brand.textColor = [FYTheme powerSaveEnabled] ? [UIColor blackColor] : [UIColor whiteColor];
     brand.backgroundColor = [UIColor clearColor];
     [head addSubview:brand];
-    UILabel *slogan = [[[UILabel alloc] initWithFrame:CGRectMake(72, 16, 160, 18)] autorelease];
+    UILabel *slogan = [[[UILabel alloc] initWithFrame:CGRectMake(136, 12, 160, 18)] autorelease];
     slogan.text = @"FENGYUE · 阅读";
     slogan.font = [UIFont systemFontOfSize:10];
     slogan.textColor = [FYTheme powerSaveEnabled] ? [UIColor darkGrayColor] : [UIColor colorWithWhite:1 alpha:0.75];
     slogan.backgroundColor = [UIColor clearColor];
     [head addSubview:slogan];
     UIButton *searchBox = [UIButton buttonWithType:UIButtonTypeCustom];
-    searchBox.frame = CGRectMake(12, 42, vw - 24, 34);
+    searchBox.frame = CGRectMake(12, 42, vw - 24, 36);
     searchBox.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     [searchBox setTitle:@" 搜索小说、作者" forState:UIControlStateNormal];
     searchBox.titleLabel.font = [UIFont systemFontOfSize:14];
@@ -943,7 +943,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 - (void)setOn:(BOOL)on animated:(BOOL)anim
 {
     _on = on;
-    _track.backgroundColor = on ? [FYTheme accent] : [UIColor colorWithRed:0.82 green:0.84 blue:0.87 alpha:1];
+    _track.backgroundColor = on ? [FYTheme accent] : [FYTheme line];
     CGFloat x = on ? (self.bounds.size.width - self.bounds.size.height + 2) : 2;
     if (anim) {
         [UIView beginAnimations:nil context:nil];
@@ -1065,7 +1065,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     avatar.layer.borderWidth = 2;
     avatar.layer.borderColor = [[UIColor whiteColor] CGColor];
     UILabel *av = [[[UILabel alloc] initWithFrame:avatar.bounds] autorelease];
-    av.text = [FYOfflineStore userName].length ? [[FYOfflineStore userName] substringToIndex:1] : @"阅";
+    av.text = @"阅";
     av.textAlignment = NSTextAlignmentCenter;
     av.font = [UIFont boldSystemFontOfSize:24];
     av.textColor = [FYTheme accent];
@@ -1073,13 +1073,13 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     [avatar addSubview:av];
     [head addSubview:avatar];
     UILabel *nm = [[[UILabel alloc] initWithFrame:CGRectMake(76, 24, 210, 22)] autorelease];
-    nm.text = [FYOfflineStore userName].length ? [FYOfflineStore userName] : @"点击登录本地账户";
+    nm.text = @"枫阅特供版 · 本地阅读";
     nm.font = [UIFont boldSystemFontOfSize:16];
     nm.textColor = [UIColor whiteColor];
     nm.backgroundColor = [UIColor clearColor];
     [head addSubview:nm];
     UILabel *sub = [[[UILabel alloc] initWithFrame:CGRectMake(76, 48, 210, 16)] autorelease];
-    sub.text = [FYOfflineStore accountEnabled] ? @"本地账户 · 无云同步 · 纯本机" : @"纯本地阅读 · 不留痕迹";
+    sub.text = @"纯本机存储 · 无账号 · 无官网";
     sub.font = [UIFont systemFontOfSize:12];
     sub.textColor = [UIColor colorWithWhite:1 alpha:0.8];
     sub.backgroundColor = [UIColor clearColor];
@@ -1091,7 +1091,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     CGFloat gw = (self.view.bounds.size.width - gMargin * 2 - gGap * 3) / 4;
     for (int i = 0; i < 4; i++) {
         UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
-        b.frame = CGRectMake(gMargin + i * (gw + gGap), 94, gw, 48);
+        b.frame = CGRectMake(gMargin + i * (gw + gGap), 94, gw, 52);
         b.backgroundColor = [FYTheme surface];
         b.layer.cornerRadius = [FYTheme radius];
         b.layer.borderWidth = 1;
@@ -1149,50 +1149,17 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 }
 - (void)tapHeaderCard
 {
-    if ([FYOfflineStore accountEnabled]) {
-        UIActionSheet *s = [[UIActionSheet alloc] initWithTitle:[NSString stringWithFormat:@"本地账户：%@", [FYOfflineStore userName]]
-            delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:@"退出本地账户" otherButtonTitles:nil];
-        s.tag = 42;
-        [s showInView:self.view];
-        [s release];
-    } else {
-        UIActionSheet *s = [[UIActionSheet alloc] initWithTitle:@"本地账户（仅存本机，不连服务器）"
-            delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
-            otherButtonTitles:@"登录本地账户", @"注册本地账户", nil];
-        s.tag = 43;
-        [s showInView:self.view];
-        [s release];
-    }
-}
-- (void)showLoginOptions { [self tapHeaderCard]; }
-- (void)doLocalAuth:(BOOL)reg
-{
-    UIAlertView *a = [[UIAlertView alloc] initWithTitle:(reg ? @"注册本地账户" : @"登录本地账户")
-        message:(reg ? @"用户名至少2字，密码至少4位；仅保存在本机" : @"输入本机注册的用户名与密码")
-        delegate:self cancelButtonTitle:@"取消" otherButtonTitles:(reg ? @"注册" : @"登录"), nil];
-    a.alertViewStyle = UIAlertViewStyleLoginAndPasswordInput;
-    a.tag = reg ? 601 : 600;
+    UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"枫阅特供版"
+        message:@"纯本机存储，无账号、无云同步、无官网入口，不留痕迹。"
+        delegate:nil cancelButtonTitle:@"知道了" otherButtonTitles:nil];
     [a show]; [a release];
 }
-- (void)refreshProfileHeader
-{
-    NSString *uname = [FYOfflineStore userName];
-    UIView *head = [[self.view subviews] firstObject];
-    if (!head) return;
-    for (UIView *v in head.subviews) {
-        if ([v isKindOfClass:[UILabel class]] && v.frame.origin.y < 40) {
-            ((UILabel *)v).text = uname.length ? uname : @"点击登录本地账户";
-        } else if ([v isKindOfClass:[UILabel class]] && v.frame.origin.y >= 40 && v.frame.origin.y < 70) {
-            ((UILabel *)v).text = uname.length ? @"本地账户 · 无云同步 · 纯本机" : @"纯本地阅读 · 不留痕迹";
-        }
-    }
-}
+- (void)showLoginOptions { [self tapHeaderCard]; }
 - (NSString *)topRightTitle { return nil; }
 - (void)topRightAction {}
 - (void)viewWillAppear:(BOOL)animated
 {
     [super viewWillAppear:animated];
-    [self refreshProfileHeader];
     [self.tableView reloadData];
 }
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tv { return 4; }
@@ -1259,7 +1226,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         }
     } else if (ip.section == 2) {
         c.textLabel.text = @"应用介绍";
-        c.detailTextLabel.text = @"特供版功能与本地账户说明";
+        c.detailTextLabel.text = @"纯本机存储 · 无账号";
         c.selectionStyle = UITableViewCellSelectionStyleDefault;
         c.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
     } else {
@@ -1332,7 +1299,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     }
     if (ip.section == 2) {
         UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"应用介绍"
-            message:@"枫阅特供版：本地账户、纯本机数据、无官网入口、不云同步、不通过服务器转发、不留痕迹、不加私货。仅直连官方公开内容接口。"
+            message:@"枫阅特供版：纯本机存储、无账号、无官网入口、不云同步、不通过服务器转发、不留痕迹、不加私货。仅直连官方公开内容接口。"
             delegate:nil cancelButtonTitle:@"知道了" otherButtonTitles:nil];
         [a show]; [a release];
         return;
@@ -1346,7 +1313,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
             [a show]; [a release];
         } else {
             UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"关于"
-                message:@"枫阅特供版 · 本地账户\n纯本机数据 · 无官网入口 · 不云同步"
+                message:@"枫阅特供版 · 纯本机存储\n无账号 · 无官网入口 · 不云同步"
                 delegate:nil cancelButtonTitle:@"知道了" otherButtonTitles:nil];
             [a show]; [a release];
         }
@@ -1365,19 +1332,6 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     if (a.tag == 1 && b == 1) {
         NSString *u = [[a textFieldAtIndex:0] text];
         if (u.length) { [FYNetwork setBaseURL:u]; [self.tableView reloadData]; }
-    } else if ((a.tag == 600 || a.tag == 601) && b == 1) {
-        NSString *u = [[a textFieldAtIndex:0] text];
-        NSString *pw = [[a textFieldAtIndex:1] text];
-        BOOL ok = (a.tag == 601) ? [FYOfflineStore registerLocalUser:u password:pw]
-                                 : [FYOfflineStore loginLocalUser:u password:pw];
-        if (ok) {
-            [self refreshProfileHeader];
-            [self.tableView reloadData];
-        }
-        UIAlertView *r = [[UIAlertView alloc] initWithTitle:(ok ? @"成功" : @"失败")
-            message:(ok ? @"本地账户已生效，仅保存在本机" : @"用户名或密码不符合要求")
-            delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
-        [r show]; [r release];
     } else if (a.tag == 306 && b == 1) {
         NSString *ck = [[a textFieldAtIndex:0] text];
         if (!ck.length) return;
@@ -1450,14 +1404,6 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         [[NSUserDefaults standardUserDefaults] setObject:[names objectAtIndex:b] forKey:@"fy_tone_name"];
         [[NSUserDefaults standardUserDefaults] synchronize];
         [self.tableView reloadData];
-    } else if (s.tag == 42 && b == 0) {
-        [FYOfflineStore logout];
-        [self refreshProfileHeader];
-        [self.tableView reloadData];
-    } else if (s.tag == 43 && b == 1) {
-        [self doLocalAuth:NO];
-    } else if (s.tag == 43 && b == 2) {
-        [self doLocalAuth:YES];
     } else if (s.tag == 2 && b == 0) {
         for (NSString *bid in [FYOfflineStore offlineBookIds]) [FYOfflineStore removeBook:bid];
         [self.tableView reloadData];

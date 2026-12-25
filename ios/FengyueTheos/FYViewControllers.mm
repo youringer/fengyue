@@ -83,7 +83,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     brand.textColor = [FYTheme powerSaveEnabled] ? [UIColor blackColor] : [UIColor whiteColor];
     brand.backgroundColor = [UIColor clearColor];
     [head addSubview:brand];
-    UILabel *slogan = [[[UILabel alloc] initWithFrame:CGRectMake(72, 16, 160, 18)] autorelease];
+    UILabel *slogan = [[[UILabel alloc] initWithFrame:CGRectMake(136, 12, 160, 18)] autorelease];
     slogan.text = @"FENGYUE · 阅读";
     slogan.font = [UIFont systemFontOfSize:10];
     slogan.textColor = [FYTheme powerSaveEnabled] ? [UIColor darkGrayColor] : [UIColor colorWithWhite:1 alpha:0.75];

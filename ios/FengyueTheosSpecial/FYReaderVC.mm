@@ -788,13 +788,145 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
     [a show]; [a release];
 }
 
+// fqapp 风格自绘阅读设置面板（白色圆角卡片 + 橙色主色，不再用系统 UIActionSheet）
+static UIButton *FYSettingBtn(CGRect r, NSString *t, NSInteger tag, BOOL selected)
+{
+    UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
+    b.frame = r;
+    b.tag = tag;
+    b.layer.cornerRadius = 10;
+    b.layer.masksToBounds = YES;
+    b.layer.borderWidth = 1;
+    b.layer.borderColor = [[FYTheme line] CGColor];
+    b.backgroundColor = selected ? [FYTheme accent] : [FYTheme canvas];
+    [b setTitle:t forState:UIControlStateNormal];
+    [b setTitleColor:selected ? [UIColor whiteColor] : [FYTheme ink] forState:UIControlStateNormal];
+    b.titleLabel.font = [FYTheme fontSub];
+    return b;
+}
+static UILabel *FYSettingLabel(CGRect r, NSString *t)
+{
+    UILabel *l = [[[UILabel alloc] initWithFrame:r] autorelease];
+    l.text = t;
+    l.font = [FYTheme fontSub];
+    l.textColor = [FYTheme inkSub];
+    l.backgroundColor = [UIColor clearColor];
+    return l;
+}
+
+- (void)closeSettings
+{
+    [_settingsPanel removeFromSuperview];
+    [_settingsPanel release];
+    _settingsPanel = nil;
+}
+
+- (void)applyReadSettingsAndClose
+{
+    _fontSize = MAX(12, MIN(34, [FYTheme fontSize]));
+    _lineSpacing = [FYTheme lineSpacing];
+    _night = [FYTheme nightMode];
+    self.view.backgroundColor = [self pageBackground];
+    if ([_pageMode isEqualToString:@"scroll"]) [self renderScrollAll];
+    else [self renderPage];
+    [self closeSettings];
+}
+
+- (void)settingsAction:(UIButton *)b
+{
+    NSInteger k = b.tag;
+    if (k == 900) { [self closeSettings]; return; }
+    if (k == 901) [FYTheme setFontSize:[FYTheme fontSize] - 1];
+    else if (k == 902) [FYTheme setFontSize:[FYTheme fontSize] + 1];
+    else if (k == 910) [FYTheme setLineSpacing:1.4];
+    else if (k == 911) [FYTheme setLineSpacing:1.7];
+    else if (k == 912) [FYTheme setLineSpacing:1.9];
+    else if (k >= 920 && k <= 923) {
+        if ([FYTheme powerSaveEnabled]) return;
+        [FYTheme setReadTheme:k - 920];
+    }
+    else if (k == 930) { [self togglePageMode]; [self closeSettings]; return; }
+    else if (k == 931) { [self closeSettings]; [self toggleAutoScroll]; return; }
+    else if (k == 932) { [self closeSettings]; [self openParaComment]; return; }
+    else if (k == 933) { [self closeSettings]; [self showBookIntro]; return; }
+    else if (k == 934) [FYTheme setTextAlignment:[FYTheme textAlignment] == 0 ? 1 : 0];
+    [self applyReadSettingsAndClose];
+}
+
 - (void)showSettings
 {
-    UIActionSheet *s = [[[UIActionSheet alloc] initWithTitle:[NSString stringWithFormat:@"阅读设置 · 字号 %ld / 行距 %.1f", (long)_fontSize, _lineSpacing]
-                            delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
-                            otherButtonTitles:@"字号 -", @"字号 +", @"恢复默认字号", @"行距切换", @"对齐方式切换", @"背景主题(4种)", @"翻页模式切换", @"段评", @"书籍简介", @"自动滚动", nil] autorelease];
-    s.tag = 1;
-    [s showInView:self.view];
+    if (_settingsPanel) { [self closeSettings]; return; }
+    CGFloat vw = self.view.bounds.size.width, vh = self.view.bounds.size.height;
+    CGFloat ph = 272;
+    UIView *mask = [[UIView alloc] initWithFrame:self.view.bounds];
+    mask.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    mask.backgroundColor = [UIColor colorWithWhite:0 alpha:.45];
+    UITapGestureRecognizer *tg = [[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(closeSettings)] autorelease];
+    [mask addGestureRecognizer:tg];
+
+    UIView *p = [[[UIView alloc] initWithFrame:CGRectMake(0, vh - ph, vw, ph)] autorelease];
+    p.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleTopMargin;
+    p.backgroundColor = [FYTheme surface];
+    p.layer.cornerRadius = 16;
+    p.layer.masksToBounds = YES;
+    [mask addSubview:p];
+
+    [p addSubview:FYSettingLabel(CGRectMake(14, 10, 120, 24), @"阅读设置")];
+    UIButton *close = FYSettingBtn(CGRectMake(vw - 46, 8, 32, 28), @"✕", 900, NO);
+    [p addSubview:close];
+    UIView *hl = [[[UIView alloc] initWithFrame:CGRectMake(0, 40, vw, 1)] autorelease];
+    hl.backgroundColor = [FYTheme line];
+    [p addSubview:hl];
+
+    CGFloat x0 = 14, lw = 42, bw = (vw - x0 * 2 - lw - 16) / 3;
+    // 字号
+    [p addSubview:FYSettingLabel(CGRectMake(x0, 52, lw, 30), @"字号")];
+    [p addSubview:FYSettingBtn(CGRectMake(x0 + lw + 4, 50, bw, 32), @"A-", 901, NO)];
+    [p addSubview:FYSettingBtn(CGRectMake(x0 + lw + 8 + bw, 50, bw, 32),
+        [NSString stringWithFormat:@"%ld", (long)_fontSize], 999, NO)];
+    [p addSubview:FYSettingBtn(CGRectMake(x0 + lw + 12 + bw * 2, 50, bw, 32), @"A+", 902, NO)];
+    // 行距
+    [p addSubview:FYSettingLabel(CGRectMake(x0, 94, lw, 30), @"行距")];
+    [p addSubview:FYSettingBtn(CGRectMake(x0 + lw + 4, 92, bw, 32), @"紧凑", 910, _lineSpacing < 1.55)];
+    [p addSubview:FYSettingBtn(CGRectMake(x0 + lw + 8 + bw, 92, bw, 32), @"适中", 911, _lineSpacing >= 1.55 && _lineSpacing <= 1.8)];
+    [p addSubview:FYSettingBtn(CGRectMake(x0 + lw + 12 + bw * 2, 92, bw, 32), @"宽松", 912, _lineSpacing > 1.8)];
+    // 背景 4 主题
+    [p addSubview:FYSettingLabel(CGRectMake(x0, 136, lw, 30), @"背景")];
+    NSArray *bgs = [NSArray arrayWithObjects:@"纸白", @"夜间", @"羊皮", @"护眼", nil];
+    UIColor *bcols[4] = {
+        [UIColor colorWithRed:0xF4/255.0 green:0xF3/255.0 blue:0xEF/255.0 alpha:1],
+        [UIColor colorWithRed:0x17/255.0 green:0x19/255.0 blue:0x1A/255.0 alpha:1],
+        [UIColor colorWithRed:0xF5/255.0 green:0xF1/255.0 blue:0xE8/255.0 alpha:1],
+        [UIColor colorWithRed:0xE8/255.0 green:0xF1/255.0 blue:0xDF/255.0 alpha:1]
+    };
+    UIColor *tcols[4] = {
+        [FYTheme ink], [UIColor whiteColor], [FYTheme ink], [FYTheme ink]
+    };
+    CGFloat sw = (vw - x0 * 2 - lw - 24 - 18) / 4;
+    for (int i = 0; i < 4; i++) {
+        UIButton *b = FYSettingBtn(CGRectMake(x0 + lw + 4 + i * (sw + 6), 134, sw, 32),
+                                   [bgs objectAtIndex:i], 920 + i, [FYTheme readTheme] == i);
+        b.backgroundColor = bcols[i];
+        [b setTitleColor:tcols[i] forState:UIControlStateNormal];
+        [p addSubview:b];
+    }
+    // 翻页 + 对齐
+    [p addSubview:FYSettingLabel(CGRectMake(x0, 178, lw, 30), @"翻页")];
+    NSString *pm = [_pageMode isEqualToString:@"scroll"] ? @"滚动" : ([_pageMode isEqualToString:@"page"] ? @"上下" : @"左右");
+    [p addSubview:FYSettingBtn(CGRectMake(x0 + lw + 4, 176, bw, 32), pm, 930, YES)];
+    [p addSubview:FYSettingBtn(CGRectMake(x0 + lw + 8 + bw, 176, bw, 32),
+        [FYTheme textAlignment] == 0 ? @"左对齐" : @"首行缩进", 934, NO)];
+    [p addSubview:FYSettingBtn(CGRectMake(x0 + lw + 12 + bw * 2, 176, bw, 32), @"自动滚动", 931, NO)];
+    // 快捷
+    [p addSubview:FYSettingBtn(CGRectMake(x0 + 4, 220, (vw - 24) / 3 - 4, 34), @"段评", 932, NO)];
+    [p addSubview:FYSettingBtn(CGRectMake(x0 + 10 + (vw - 24) / 3, 220, (vw - 24) / 3 - 4, 34), @"书籍简介", 933, NO)];
+    [p addSubview:FYSettingBtn(CGRectMake(x0 + 16 + ((vw - 24) / 3) * 2, 220, (vw - 24) / 3 - 4, 34), @"关闭", 900, NO)];
+
+    for (UIView *v in p.subviews) {
+        if ([v isKindOfClass:[UIButton class]]) [(UIButton *)v addTarget:self action:@selector(settingsAction:) forControlEvents:UIControlEventTouchUpInside];
+    }
+    [self.view addSubview:mask];
+    _settingsPanel = mask;
 }
 
 - (void)togglePageMode

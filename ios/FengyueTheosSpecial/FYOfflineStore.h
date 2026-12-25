@@ -59,13 +59,11 @@
 + (void)setAccountEnabled:(BOOL)on;
 + (void)setApiMode:(NSInteger)mode;
 
-// 本地账户（纯本机，不连服务器、不云同步）
+// 纯本地存储（无账户体系，不连服务器、不云同步）
 + (NSString *)userName;
 + (NSString *)authToken;
 + (void)saveUser:(NSString *)uname token:(NSString *)token;
 + (void)logout;
-+ (BOOL)registerLocalUser:(NSString *)uname password:(NSString *)pw;
-+ (BOOL)loginLocalUser:(NSString *)uname password:(NSString *)pw;
 
 // 备份与导入（书架/进度/历史/分组，JSON 文本，适合 4s 剪贴板传递）
 + (NSString *)exportBackupJSON;

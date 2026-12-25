@@ -76,7 +76,7 @@ static NSString *FYAIBase64(NSData *data)
         _reasonL.numberOfLines = 0;
         _reasonL.font = [FYTheme fontSub];
         _reasonL.textColor = [FYTheme inkSub];
-        _reasonL.backgroundColor = [UIColor colorWithRed:0.925 green:0.937 blue:0.965 alpha:1];
+        _reasonL.backgroundColor = [FYTheme tagBackground];
         _reasonL.layer.cornerRadius = 8;
         _reasonL.layer.masksToBounds = YES;
         [self.contentView addSubview:_reasonL];
@@ -243,8 +243,8 @@ static NSString *FYAIBase64(NSData *data)
 
 - (NSString *)sharedUser
 {
-    // 特供版：仅返回本地账户名（用于界面显示，绝不用于云端同步）
-    return [FYOfflineStore userName];
+    // 特供版：纯本机存储，无账号体系
+    return @"";
 }
 
 - (void)saveSessions
@@ -397,10 +397,10 @@ static NSString *FYAIBase64(NSData *data)
     UITapGestureRecognizer *mt = [[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(toggleDrawer)] autorelease];
     [_mask addGestureRecognizer:mt];
     _drawer = [[UIView alloc] initWithFrame:CGRectMake(-250, 0, 250, vh)];
-    _drawer.backgroundColor = [FYTheme card];
+    _drawer.backgroundColor = [FYTheme surface];
     _drawer.autoresizingMask = UIViewAutoresizingFlexibleHeight;
     UIView *ah = [[[UIView alloc] initWithFrame:CGRectMake(0, top, 250, 92)] autorelease];
-    ah.backgroundColor = [FYTheme bg];
+    ah.backgroundColor = [FYTheme canvas];
     _accountB = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
     _accountB.frame = CGRectMake(12, 8, 226, 36);
     _accountB.backgroundColor = [FYTheme accent];
@@ -410,7 +410,7 @@ static NSString *FYAIBase64(NSData *data)
     [_accountB addTarget:self action:@selector(accountAction) forControlEvents:UIControlEventTouchUpInside];
     [ah addSubview:_accountB];
     UILabel *hint = [[[UILabel alloc] initWithFrame:CGRectMake(12, 48, 226, 36)] autorelease];
-    hint.text = @"本地账户 · 纯本机对话\n不云同步 · 不留痕迹";
+    hint.text = @"特供版 · 纯本地对话\n无账号同步 · 不留痕迹";
     hint.numberOfLines = 2;
     hint.font = [UIFont systemFontOfSize:11];
     hint.textColor = [FYTheme inkSub];
@@ -422,7 +422,7 @@ static NSString *FYAIBase64(NSData *data)
     _drawerTV = [[UITableView alloc] initWithFrame:CGRectMake(0, top + 92, 250, vh - top - 92) style:UITableViewStylePlain];
     _drawerTV.autoresizingMask = UIViewAutoresizingFlexibleHeight;
     _drawerTV.dataSource = self; _drawerTV.delegate = self;
-    _drawerTV.backgroundColor = [FYTheme card];
+    _drawerTV.backgroundColor = [FYTheme surface];
     _drawerTV.separatorStyle = UITableViewCellSeparatorStyleSingleLine;
     UIView *foot = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, 250, 48)] autorelease];
     UIButton *aboutB = [UIButton buttonWithType:UIButtonTypeCustom];
@@ -464,7 +464,7 @@ static NSString *FYAIBase64(NSData *data)
 - (void)refreshAccountButton
 {
     NSString *u = [self sharedUser];
-    [_accountB setTitle:u.length ? [NSString stringWithFormat:@"%@ · 本地账户", u] : @"本地账户（我的页登录）" forState:UIControlStateNormal];
+    [_accountB setTitle:@"纯本地 · 无账号同步" forState:UIControlStateNormal];
 }
 - (void)showAbout
 {
@@ -708,7 +708,7 @@ static NSString *FYAIBase64(NSData *data)
         c.textLabel.text = [s objectForKey:@"title"] ?: @"新对话";
         c.textLabel.font = [FYTheme fontBody];
         c.textLabel.textColor = (ip.row == _cur) ? [FYTheme accent] : [FYTheme ink];
-        c.backgroundColor = [FYTheme card];
+        c.backgroundColor = [FYTheme surface];
         return c;
     }
     static NSString *idn = @"bcell";
