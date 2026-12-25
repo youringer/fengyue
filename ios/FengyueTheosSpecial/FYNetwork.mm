@@ -138,75 +138,27 @@ static UIImage *FYDownsample(NSData *data, CGSize targetSize)
 + (void)checkUpdate:(void (^)(NSString *, NSString *, NSString *))success
            failure:(void (^)(NSError *))failure
 {
-    NSString *cur = [[[NSBundle mainBundle] infoDictionary] objectForKey:@"CFBundleShortVersionString"] ?: @"0.0.0";
-    [self get:@"/api/update" params:@{@"app": @"special", @"current": cur} success:^(id j) {
-        NSDictionary *d = [j isKindOfClass:[NSDictionary class]] ? j : @{};
-        NSDictionary *wrapped = [d objectForKey:@"data"];
-        if ([wrapped isKindOfClass:[NSDictionary class]]) d = wrapped;
-        id nv = [d objectForKey:@"new_version"];
-        if (nv == [NSNull null]) nv = nil;
-        NSString *newV = [nv isKindOfClass:[NSString class]] ? nv : nil;
-        NSString *url = [d objectForKey:@"ipa_url"] ?: @"";
-        NSString *msg = [d objectForKey:@"msg"] ?: @"";
-        if (success) success(newV, url, msg);
-    } failure:failure];
+    // 特供版：独立纯净版，不做在线更新检查
 }
 
 + (void)fetchSync:(NSString *)user success:(void (^)(NSArray *, NSDictionary *))success failure:(void (^)(NSError *))failure
 {
-    [self get:@"/api/sync" params:@{@"user": user ?: @""} success:^(id j) {
-        NSDictionary *d = [j isKindOfClass:[NSDictionary class]] ? j : @{};
-        if ([[d objectForKey:@"code"] integerValue] != 0) { if (failure) failure(nil); return; }
-        NSArray *shelf = [d objectForKey:@"shelf"] ?: @[];
-        NSDictionary *prog = [d objectForKey:@"progress"] ?: @{};
-        if (success) success(shelf, prog);
-    } failure:failure];
+    // 特供版：纯本地账户，不做云端同步
 }
 
 + (void)uploadSync:(NSString *)user shelf:(NSArray *)shelf progress:(NSArray *)progress success:(void (^)(void))success failure:(void (^)(NSError *))failure
 {
-    NSData *sj = [NSJSONSerialization dataWithJSONObject:shelf ?: @[] options:0 error:nil];
-    NSData *pj = [NSJSONSerialization dataWithJSONObject:progress ?: @[] options:0 error:nil];
-    NSString *ss = sj ? [[NSString alloc] initWithData:sj encoding:NSUTF8StringEncoding] : @"[]";
-    NSString *ps = pj ? [[NSString alloc] initWithData:pj encoding:NSUTF8StringEncoding] : @"[]";
-    NSString *body = [NSString stringWithFormat:@"user=%@&shelf=%@&progress=%@",
-                      [self encode:user ?: @""], [self encode:ss], [self encode:ps]];
-    NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:[NSString stringWithFormat:@"%@/api/sync", gBaseURL]]
-                                                     cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:25];
-    [req setHTTPMethod:@"POST"];
-    [req setHTTPBody:[body dataUsingEncoding:NSUTF8StringEncoding]];
-    [req setValue:@"application/x-www-form-urlencoded" forHTTPHeaderField:@"Content-Type"];
-    [NSURLConnection sendAsynchronousRequest:req queue:[NSOperationQueue mainQueue]
-                           completionHandler:^(NSURLResponse *resp, NSData *data, NSError *err) {
-        if (err || !data) { if (failure) failure(err); return; }
-        if (success) success();
-    }];
+    // 特供版：纯本地账户，不做云端同步
 }
 
 + (void)fetchMessages:(NSString *)user success:(void (^)(NSArray *))success failure:(void (^)(NSError *))failure
 {
-    [self get:@"/api/messages" params:@{@"user": user ?: @"guest"} success:^(id j) {
-        NSDictionary *d = [j isKindOfClass:[NSDictionary class]] ? j : @{};
-        NSDictionary *wrapped = [d objectForKey:@"data"];
-        if ([wrapped isKindOfClass:[NSDictionary class]]) d = wrapped;
-        NSArray *ms = [d objectForKey:@"messages"] ?: @[];
-        if (success) success(ms);
-    } failure:failure];
+    // 特供版：不连接消息中心
 }
 
 + (void)sendMessage:(NSString *)text user:(NSString *)user success:(void (^)(void))success failure:(void (^)(NSError *))failure
 {
-    NSString *body = [NSString stringWithFormat:@"text=%@&user=%@", [self encode:text ?: @""], [self encode:user ?: @"guest"]];
-    NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:[NSString stringWithFormat:@"%@/api/message", gBaseURL]]
-                                                     cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:20];
-    [req setHTTPMethod:@"POST"];
-    [req setHTTPBody:[body dataUsingEncoding:NSUTF8StringEncoding]];
-    [req setValue:@"application/x-www-form-urlencoded" forHTTPHeaderField:@"Content-Type"];
-    [NSURLConnection sendAsynchronousRequest:req queue:[NSOperationQueue mainQueue]
-                           completionHandler:^(NSURLResponse *resp, NSData *data, NSError *err) {
-        if (err || !data) { if (failure) failure(err); return; }
-        if (success) success();
-    }];
+    // 特供版：不连接消息中心
 }
 
 + (void)directory:(NSString *)bid success:(void (^)(NSArray *))success failure:(void (^)(NSError *))failure
@@ -631,22 +583,7 @@ static UIImage *FYDownsample(NSData *data, CGSize targetSize)
 // 上传书架：POST /api/shelf user=&items=JSON（网页端同名接口）
 + (void)syncShelf:(NSString *)user items:(NSArray *)items success:(void (^)(void))success failure:(void (^)(NSError *))failure
 {
-    if (!user.length || !items) { if (failure) failure([NSError errorWithDomain:@"FYNetwork" code:-1 userInfo:nil]); return; }
-    NSData *jsonData = [NSJSONSerialization dataWithJSONObject:items options:0 error:nil];
-    NSString *jsonStr = [[[NSString alloc] initWithData:jsonData encoding:NSUTF8StringEncoding] autorelease] ?: @"[]";
-    NSString *body = [NSString stringWithFormat:@"user=%@&items=%@", [self encode:user], [self encode:jsonStr]];
-    NSString *full = [NSString stringWithFormat:@"%@/api/shelf", gBaseURL];
-    NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:full]
-                                                      cachePolicy:NSURLRequestReloadIgnoringLocalCacheData
-                                                  timeoutInterval:25];
-    [req setHTTPMethod:@"POST"];
-    [req setHTTPBody:[body dataUsingEncoding:NSUTF8StringEncoding]];
-    [req setValue:@"application/x-www-form-urlencoded" forHTTPHeaderField:@"Content-Type"];
-    [NSURLConnection sendAsynchronousRequest:req queue:[NSOperationQueue mainQueue]
-                           completionHandler:^(NSURLResponse *resp, NSData *data, NSError *err) {
-        if (err) { if (failure) failure(err); return; }
-        if (success) success();
-    }];
+    // 特供版：纯本地账户，不做云端同步
 }
 
 + (void)tonesForBook:(NSString *)bid success:(void (^)(NSArray *))success failure:(void (^)(NSError *))failure

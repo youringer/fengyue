@@ -57,7 +57,7 @@ static NSString *kReadThemeKey = @"fy_read_theme_v1";
         case 1: return [UIColor colorWithRed:0x17/255.0 green:0x17/255.0 blue:0x17/255.0 alpha:1];  // 夜间(fqapp)
         case 2: return [UIColor colorWithRed:0xF3/255.0 green:0xE4/255.0 blue:0xC2/255.0 alpha:1];  // 羊皮纸(fqapp)
         case 3: return [UIColor colorWithRed:0xE8/255.0 green:0xF1/255.0 blue:0xDF/255.0 alpha:1];  // 护眼绿(fqapp)
-        default: return [UIColor colorWithRed:0xFA/255.0 green:0xF9/255.0 blue:0xF6/255.0 alpha:1]; // 纸白(对齐fqapp)
+        default: return [UIColor colorWithRed:0xF4/255.0 green:0xF3/255.0 blue:0xEF/255.0 alpha:1]; // fqapp #F4F3EF
     }
 }
 + (UIColor *)readForeground
@@ -67,52 +67,52 @@ static NSString *kReadThemeKey = @"fy_read_theme_v1";
         case 1: return [UIColor colorWithRed:0xD2/255.0 green:0xD2/255.0 blue:0xD2/255.0 alpha:1];  // 夜间(fqapp)
         case 2: return [UIColor colorWithRed:0.32 green:0.26 blue:0.18 alpha:1];  // sepia
         case 3: return [UIColor colorWithRed:0.15 green:0.28 blue:0.15 alpha:1];  // 绿色
-        default: return [UIColor colorWithRed:0x29/255.0 green:0x27/255.0 blue:0x24/255.0 alpha:1]; // 纸白(fqapp)
+        default: return [UIColor colorWithRed:0x2B/255.0 green:0x2A/255.0 blue:0x27/255.0 alpha:1]; // fqapp ink
     }
 }
 
 + (UIColor *)accent
 {
     if ([self powerSaveEnabled]) return [UIColor blackColor];
-    return [UIColor colorWithRed:0xFA/255.0 green:0x67/255.0 blue:0x25/255.0 alpha:1];
+    return [UIColor colorWithRed:0xEF/255.0 green:0x50/255.0 blue:0x38/255.0 alpha:1];
 }
 
 + (UIColor *)accentStrong
 {
     if ([self powerSaveEnabled]) return [UIColor blackColor];
-    return [UIColor colorWithRed:0xDC/255.0 green:0x55/255.0 blue:0x18/255.0 alpha:1];
+    return [UIColor colorWithRed:0xC7/255.0 green:0x3D/255.0 blue:0x29/255.0 alpha:1];
 }
 
 + (UIColor *)canvas
 {
     if ([self powerSaveEnabled]) return [UIColor whiteColor];
     // 纸质书米白，更护眼、更有阅读APP质感
-    return [UIColor colorWithRed:0xFA/255.0 green:0xF9/255.0 blue:0xF6/255.0 alpha:1];
+    return [UIColor colorWithRed:0xF4/255.0 green:0xF3/255.0 blue:0xEF/255.0 alpha:1];
 }
 
 + (UIColor *)surface
 {
     if ([self powerSaveEnabled]) return [UIColor whiteColor];
     // 卡片底色略带暖色，区别于纯白背景
-    return [UIColor colorWithRed:0xFF/255.0 green:0xFF/255.0 blue:0xFE/255.0 alpha:1];
+    return [UIColor colorWithRed:1 green:1 blue:1 alpha:1];
 }
 
 + (UIColor *)ink
 {
     if ([self powerSaveEnabled]) return [UIColor blackColor];
-    return [UIColor colorWithRed:0x29/255.0 green:0x27/255.0 blue:0x24/255.0 alpha:1];
+    return [UIColor colorWithRed:0x2B/255.0 green:0x2A/255.0 blue:0x27/255.0 alpha:1];
 }
 
 + (UIColor *)inkSub
 {
     if ([self powerSaveEnabled]) return [UIColor colorWithWhite:0.35 alpha:1];
-    return [UIColor colorWithRed:0x55/255.0 green:0x4E/255.0 blue:0x47/255.0 alpha:1];
+    return [UIColor colorWithRed:0x75/255.0 green:0x70/255.0 blue:0x6A/255.0 alpha:1];
 }
 
 + (UIColor *)line
 {
     if ([self powerSaveEnabled]) return [UIColor colorWithWhite:0.85 alpha:1];
-    return [UIColor colorWithRed:0xE5/255.0 green:0xE2/255.0 blue:0xDC/255.0 alpha:1];
+    return [UIColor colorWithRed:0xE8/255.0 green:0xE4/255.0 blue:0xDE/255.0 alpha:1];
 }
 
 + (UIColor *)coverColorForIndex:(NSInteger)i
@@ -223,8 +223,8 @@ static NSString *kReadThemeKey = @"fy_read_theme_v1";
 }
 
 + (CGFloat)pad { return 12; }
-+ (CGFloat)radius { return 10; }
-+ (CGFloat)rowH { return 46; }
++ (CGFloat)radius { return 12; }
++ (CGFloat)rowH { return 48; }
 + (UIFont *)fontTitle { return [UIFont boldSystemFontOfSize:17]; }
 + (UIFont *)fontBody { return [UIFont systemFontOfSize:14]; }
 + (UIFont *)fontSub { return [UIFont systemFontOfSize:12]; }

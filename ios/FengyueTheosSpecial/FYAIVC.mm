@@ -243,8 +243,8 @@ static NSString *FYAIBase64(NSData *data)
 
 - (NSString *)sharedUser
 {
-    // 特供版：无账号同步，始终返回空
-    return @"";
+    // 特供版：仅返回本地账户名（用于界面显示，绝不用于云端同步）
+    return [FYOfflineStore userName];
 }
 
 - (void)saveSessions
@@ -410,7 +410,7 @@ static NSString *FYAIBase64(NSData *data)
     [_accountB addTarget:self action:@selector(accountAction) forControlEvents:UIControlEventTouchUpInside];
     [ah addSubview:_accountB];
     UILabel *hint = [[[UILabel alloc] initWithFrame:CGRectMake(12, 48, 226, 36)] autorelease];
-    hint.text = @"特供版 · 纯本地对话\n无账号同步 · 不留痕迹";
+    hint.text = @"本地账户 · 纯本机对话\n不云同步 · 不留痕迹";
     hint.numberOfLines = 2;
     hint.font = [UIFont systemFontOfSize:11];
     hint.textColor = [FYTheme inkSub];
@@ -464,7 +464,7 @@ static NSString *FYAIBase64(NSData *data)
 - (void)refreshAccountButton
 {
     NSString *u = [self sharedUser];
-    [_accountB setTitle:@"纯本地 · 无账号同步" forState:UIControlStateNormal];
+    [_accountB setTitle:u.length ? [NSString stringWithFormat:@"%@ · 本地账户", u] : @"本地账户（我的页登录）" forState:UIControlStateNormal];
 }
 - (void)showAbout
 {

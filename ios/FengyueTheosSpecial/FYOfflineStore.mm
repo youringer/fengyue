@@ -403,18 +403,64 @@ static id FYPlistSafe(id v)
 {
     return 1;   // API 写死官方直连；体验优化开关只影响请求转发，不改变此处
 }
-// 特供版：云端账户、同步、体验优化转发全部硬禁用，不留任何痕迹
+// 特供版：纯本地账户，不连服务器、不云同步、不转发
+static NSString *kLocalUserName = @"fy_local_user";
+static NSString *kLocalUserPass = @"fy_local_pass";
+static NSString *kLocalUserOn   = @"fy_local_account_on";
+
 + (BOOL)optimizationEnabled { return NO; }
 + (void)setOptimizationEnabled:(BOOL)on {}
-+ (BOOL)accountEnabled { return NO; }
-+ (void)setAccountEnabled:(BOOL)on {}
++ (BOOL)accountEnabled { return [[NSUserDefaults standardUserDefaults] boolForKey:kLocalUserOn]; }
++ (void)setAccountEnabled:(BOOL)on
+{
+    NSUserDefaults *d = [NSUserDefaults standardUserDefaults];
+    [d setBool:on forKey:kLocalUserOn];
+    [d synchronize];
+}
 + (void)setApiMode:(NSInteger)mode {}
 
-#pragma mark - 账号（特供版禁用）
-+ (NSString *)userName { return @""; }
-+ (NSString *)authToken { return @""; }
-+ (void)saveUser:(NSString *)uname token:(NSString *)token {}
-+ (void)logout {}
+#pragma mark - 本地账户
++ (NSString *)userName
+{
+    return [self accountEnabled] ? ([[NSUserDefaults standardUserDefaults] stringForKey:kLocalUserName] ?: @"") : @"";
+}
++ (NSString *)authToken { return @""; }  // 本地账户无服务器令牌
++ (void)saveUser:(NSString *)uname token:(NSString *)token
+{
+    if (!uname.length) return;
+    NSUserDefaults *d = [NSUserDefaults standardUserDefaults];
+    [d setObject:uname forKey:kLocalUserName];
+    [d setBool:YES forKey:kLocalUserOn];
+    [d synchronize];
+}
++ (void)logout
+{
+    NSUserDefaults *d = [NSUserDefaults standardUserDefaults];
+    [d removeObjectForKey:kLocalUserOn];
+    [d removeObjectForKey:kLocalUserName];
+    [d removeObjectForKey:kLocalUserPass];
+    [d synchronize];
+}
++ (BOOL)registerLocalUser:(NSString *)uname password:(NSString *)pw
+{
+    if (uname.length < 2 || pw.length < 4) return NO;
+    NSUserDefaults *d = [NSUserDefaults standardUserDefaults];
+    [d setObject:uname forKey:kLocalUserName];
+    [d setObject:pw forKey:kLocalUserPass];
+    [d setBool:YES forKey:kLocalUserOn];
+    [d synchronize];
+    return YES;
+}
++ (BOOL)loginLocalUser:(NSString *)uname password:(NSString *)pw
+{
+    NSUserDefaults *d = [NSUserDefaults standardUserDefaults];
+    NSString *savedName = [d stringForKey:kLocalUserName];
+    NSString *savedPass = [d stringForKey:kLocalUserPass];
+    if (!savedName.length || ![savedName isEqualToString:uname] || ![savedPass isEqualToString:pw]) return NO;
+    [d setBool:YES forKey:kLocalUserOn];
+    [d synchronize];
+    return YES;
+}
 
 + (NSInteger)totalCachedChapters
 {
