@@ -64,7 +64,7 @@
         [self addSubview:back];
     } else {
         UILabel *logo = [[[UILabel alloc] initWithFrame:CGRectMake(12, 8, 140, 28)] autorelease];
-        logo.text = @"洋柿子小说";
+        logo.text = @"枫阅特供版";
         logo.font = [FYTheme fontTitle];
         logo.textColor = [FYTheme accent];
         logo.backgroundColor = [UIColor clearColor];

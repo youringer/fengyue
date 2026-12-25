@@ -50,6 +50,8 @@ static id FYJSONSafe(id v)
     return nil;
 }
 
+static NSMutableSet *gFYConns = nil;  // FYStreamConn 连接池，供 +streamChat: 使用
+
 @interface FYGetConn : NSObject <NSURLConnectionDelegate, NSURLConnectionDataDelegate>
 {
     NSURLConnection *_conn;
@@ -845,7 +847,6 @@ static void FYGetConnDone(FYGetConn *c)
 
 // ===== Kilo 网关流式对话（枫灵Ai 内置页）=====
 // 参照 CBNetwork.mm 的 CBStreamConn 模式：SSE 流式、include_reasoning/深度思考、iOS6 证书信任绕过
-static NSMutableSet *gFYConns = nil;
 @class FYStreamConn;
 static void FYConnDone(FYStreamConn *c);
 

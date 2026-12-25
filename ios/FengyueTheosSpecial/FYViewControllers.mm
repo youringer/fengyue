@@ -78,7 +78,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     headBg.image = [FYTheme mastheadImage];
     [head addSubview:headBg];
     UILabel *brand = [[[UILabel alloc] initWithFrame:CGRectMake(14, top + 8, 200, 28)] autorelease];
-    brand.text = @"洋柿子小说";
+    brand.text = @"枫阅特供版";
     brand.font = [UIFont boldSystemFontOfSize:21];
     brand.textColor = [FYTheme powerSaveEnabled] ? [UIColor blackColor] : [UIColor whiteColor];
     brand.backgroundColor = [UIColor clearColor];
@@ -1369,7 +1369,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         if (!ms.count) [txt appendString:@"还没有消息，点「发送消息」反馈问题或联系编译 agent"];
         NSArray *recent = ms.count > 12 ? [ms subarrayWithRange:NSMakeRange(ms.count - 12, 12)] : ms;
         for (NSDictionary *m in recent) {
-            NSString *who = [[m objectForKey:@"role"] isEqualToString:@"user"] ? @"我" : @"洋柿子小说";
+            NSString *who = [[m objectForKey:@"role"] isEqualToString:@"user"] ? @"我" : @"枫阅特供版";
             NSString *t = [m objectForKey:@"text"] ?: @"";
             [txt appendFormat:@"%@：%@\n\n", who, t];
         }
