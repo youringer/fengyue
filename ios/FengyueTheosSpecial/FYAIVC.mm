@@ -639,7 +639,7 @@ static NSString *FYAIBase64(NSData *data)
     UIImage *im = [info objectForKey:UIImagePickerControllerOriginalImage];
     NSData *jpg = UIImageJPEGRepresentation(im, 0.5);
     [_pendingImg release];
-    _pendingImg = [[FYAIBase64(jpg)] copy];
+    _pendingImg = [FYAIBase64(jpg) copy];
     [self dismissModalViewControllerAnimated:YES];
     UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"已选图片" message:@"点发送即可发给视觉模型（★）"
                                       delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
