@@ -3469,7 +3469,7 @@ class Handler(BaseHTTPRequestHandler):
                     'code': 0, 'current': LATEST, 'app': app, 'app_name': app_name,
                     'new_version': LATEST if has_new else None,
                     'msg': '发现新版本 v' + LATEST if has_new else '已是最新版本',
-                    'ipa_url': 'https://v4.gh-proxy.org/https://github.com/youringer/fengyue/releases/download/' + release_tag + '/' + ipa_name,
+                    'ipa_url': 'https://v4.gh-proxy.org/https://github.com/youringer/fengyue/releases/download/' + release_tag + '/' + ('Fengyue.ipa' if app == 'reader' else ipa_name),
                     'local_url': '/ipa/' + ipa_name,
                 }, ensure_ascii=False), ctype='application/json; charset=utf-8')
             elif path == '/api/dlstatus':
