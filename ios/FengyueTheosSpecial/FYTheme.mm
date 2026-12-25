@@ -1,0 +1,234 @@
+#import "FYTheme.h"
+
+static NSString *kPowerSaveKey = @"fy_power_save_v1";
+static NSString *kFontSizeKey = @"fy_font_v1";
+static NSString *kLineKey = @"fy_line_v1";
+static NSString *kAlignKey = @"fy_align_v1";
+static NSString *kNightKey = @"fy_night_v1";
+static NSString *kReadThemeKey = @"fy_read_theme_v1";
+
+@implementation FYTheme
+
++ (BOOL)powerSaveEnabled
+{
+    return [[NSUserDefaults standardUserDefaults] boolForKey:kPowerSaveKey];
+}
+
++ (void)setPowerSave:(BOOL)on
+{
+    [[NSUserDefaults standardUserDefaults] setBool:on forKey:kPowerSaveKey];
+    [[NSUserDefaults standardUserDefaults] synchronize];
+}
+
++ (NSInteger)defaultFontSize
+{
+    CGFloat w = [UIScreen mainScreen].bounds.size.width;
+    NSInteger s = (NSInteger)floor(w / 13.5);   // 320→23、375→27、414→30，默认字号再大一点
+    return MAX(18, MIN(34, s));
+}
++ (NSInteger)fontSize
+{
+    NSInteger v = [[NSUserDefaults standardUserDefaults] integerForKey:kFontSizeKey];
+    return v > 0 ? v : [self defaultFontSize];
+}
++ (void)setFontSize:(NSInteger)s { [[NSUserDefaults standardUserDefaults] setInteger:MAX(12, MIN(34,s)) forKey:kFontSizeKey]; [[NSUserDefaults standardUserDefaults] synchronize]; }
++ (CGFloat)lineSpacing { return [[NSUserDefaults standardUserDefaults] floatForKey:kLineKey] ?: 1.7; }
++ (void)setLineSpacing:(CGFloat)s { [[NSUserDefaults standardUserDefaults] setFloat:MAX(1.2, MIN(3.0,s)) forKey:kLineKey]; [[NSUserDefaults standardUserDefaults] synchronize]; }
++ (NSUInteger)textAlignment { return [[NSUserDefaults standardUserDefaults] integerForKey:kAlignKey] ?: 1; }
++ (void)setTextAlignment:(NSUInteger)a { [[NSUserDefaults standardUserDefaults] setInteger:a forKey:kAlignKey]; [[NSUserDefaults standardUserDefaults] synchronize]; }
++ (BOOL)nightMode { return [[NSUserDefaults standardUserDefaults] boolForKey:kNightKey]; }
++ (void)setNightMode:(BOOL)on { [[NSUserDefaults standardUserDefaults] setBool:on forKey:kNightKey]; [[NSUserDefaults standardUserDefaults] synchronize]; }
+
+// 阅读页 4 主题（对齐网页版 normal/night/sepia/green）
++ (NSInteger)readTheme
+{
+    NSInteger t = [[NSUserDefaults standardUserDefaults] integerForKey:kReadThemeKey];
+    return MAX(0, MIN(3, t));
+}
++ (void)setReadTheme:(NSInteger)t
+{
+    [[NSUserDefaults standardUserDefaults] setInteger:MAX(0, MIN(3, t)) forKey:kReadThemeKey];
+    [[NSUserDefaults standardUserDefaults] synchronize];
+}
++ (UIColor *)readBackground
+{
+    if ([self powerSaveEnabled]) return [UIColor whiteColor];
+    switch ([self readTheme]) {
+        case 1: return [UIColor colorWithRed:0x17/255.0 green:0x17/255.0 blue:0x17/255.0 alpha:1];  // 夜间(fqapp)
+        case 2: return [UIColor colorWithRed:0xF3/255.0 green:0xE4/255.0 blue:0xC2/255.0 alpha:1];  // 羊皮纸(fqapp)
+        case 3: return [UIColor colorWithRed:0xE8/255.0 green:0xF1/255.0 blue:0xDF/255.0 alpha:1];  // 护眼绿(fqapp)
+        default: return [UIColor colorWithRed:0xFA/255.0 green:0xF9/255.0 blue:0xF6/255.0 alpha:1]; // 纸白(对齐fqapp)
+    }
+}
++ (UIColor *)readForeground
+{
+    if ([self powerSaveEnabled]) return [UIColor blackColor];
+    switch ([self readTheme]) {
+        case 1: return [UIColor colorWithRed:0xD2/255.0 green:0xD2/255.0 blue:0xD2/255.0 alpha:1];  // 夜间(fqapp)
+        case 2: return [UIColor colorWithRed:0.32 green:0.26 blue:0.18 alpha:1];  // sepia
+        case 3: return [UIColor colorWithRed:0.15 green:0.28 blue:0.15 alpha:1];  // 绿色
+        default: return [UIColor colorWithRed:0x29/255.0 green:0x27/255.0 blue:0x24/255.0 alpha:1]; // 纸白(fqapp)
+    }
+}
+
++ (UIColor *)accent
+{
+    if ([self powerSaveEnabled]) return [UIColor blackColor];
+    return [UIColor colorWithRed:0xFA/255.0 green:0x67/255.0 blue:0x25/255.0 alpha:1];
+}
+
++ (UIColor *)accentStrong
+{
+    if ([self powerSaveEnabled]) return [UIColor blackColor];
+    return [UIColor colorWithRed:0xDC/255.0 green:0x55/255.0 blue:0x18/255.0 alpha:1];
+}
+
++ (UIColor *)canvas
+{
+    if ([self powerSaveEnabled]) return [UIColor whiteColor];
+    // 纸质书米白，更护眼、更有阅读APP质感
+    return [UIColor colorWithRed:0xFA/255.0 green:0xF9/255.0 blue:0xF6/255.0 alpha:1];
+}
+
++ (UIColor *)surface
+{
+    if ([self powerSaveEnabled]) return [UIColor whiteColor];
+    // 卡片底色略带暖色，区别于纯白背景
+    return [UIColor colorWithRed:0xFF/255.0 green:0xFF/255.0 blue:0xFE/255.0 alpha:1];
+}
+
++ (UIColor *)ink
+{
+    if ([self powerSaveEnabled]) return [UIColor blackColor];
+    return [UIColor colorWithRed:0x29/255.0 green:0x27/255.0 blue:0x24/255.0 alpha:1];
+}
+
++ (UIColor *)inkSub
+{
+    if ([self powerSaveEnabled]) return [UIColor colorWithWhite:0.35 alpha:1];
+    return [UIColor colorWithRed:0x55/255.0 green:0x4E/255.0 blue:0x47/255.0 alpha:1];
+}
+
++ (UIColor *)line
+{
+    if ([self powerSaveEnabled]) return [UIColor colorWithWhite:0.85 alpha:1];
+    return [UIColor colorWithRed:0xE5/255.0 green:0xE2/255.0 blue:0xDC/255.0 alpha:1];
+}
+
++ (UIColor *)coverColorForIndex:(NSInteger)i
+{
+    if ([self powerSaveEnabled]) {
+        return (i % 2 == 0) ? [UIColor whiteColor] : [UIColor colorWithWhite:0.94 alpha:1];
+    }
+    // fqapp 风格封面色板：更饱和的渐变基底
+    NSArray *cols = [NSArray arrayWithObjects:
+        [UIColor colorWithRed:0xE8/255.0 green:0x4C/255.0 blue:0x34/255.0 alpha:1],
+        [UIColor colorWithRed:0x3E/255.0 green:0x6A/255.0 blue:0x72/255.0 alpha:1],
+        [UIColor colorWithRed:0x8A/255.0 green:0x6A/255.0 blue:0x52/255.0 alpha:1],
+        [UIColor colorWithRed:0x6B/255.0 green:0x7A/255.0 blue:0x9A/255.0 alpha:1],
+        [UIColor colorWithRed:0xA0/255.0 green:0x6A/255.0 blue:0x8A/255.0 alpha:1],
+        [UIColor colorWithRed:0xA0/255.0 green:0x8A/255.0 blue:0x4A/255.0 alpha:1],
+        [UIColor colorWithRed:0x4A/255.0 green:0x7A/255.0 blue:0x6A/255.0 alpha:1],
+        [UIColor colorWithRed:0x7A/255.0 green:0x5A/255.0 blue:0x8A/255.0 alpha:1], nil];
+    return [cols objectAtIndex:i % cols.count];
+}
+
+// 封面渐变：返回底部深色（做竖向渐变）
++ (UIColor *)coverShadeForIndex:(NSInteger)i
+{
+    if ([self powerSaveEnabled]) return [UIColor colorWithWhite:0.9 alpha:1];
+    NSArray *cols = [NSArray arrayWithObjects:
+        [UIColor colorWithRed:0xB8/255.0 green:0x30/255.0 blue:0x20/255.0 alpha:1],
+        [UIColor colorWithRed:0x28/255.0 green:0x4A/255.0 blue:0x52/255.0 alpha:1],
+        [UIColor colorWithRed:0x6A/255.0 green:0x4C/255.0 blue:0x38/255.0 alpha:1],
+        [UIColor colorWithRed:0x48/255.0 green:0x56/255.0 blue:0x76/255.0 alpha:1],
+        [UIColor colorWithRed:0x78/255.0 green:0x48/255.0 blue:0x68/255.0 alpha:1],
+        [UIColor colorWithRed:0x78/255.0 green:0x68/255.0 blue:0x30/255.0 alpha:1],
+        [UIColor colorWithRed:0x30/255.0 green:0x5A/255.0 blue:0x4C/255.0 alpha:1],
+        [UIColor colorWithRed:0x5A/255.0 green:0x3C/255.0 blue:0x6A/255.0 alpha:1], nil];
+    return [cols objectAtIndex:i % cols.count];
+}
+
+// 卡片阴影/分割底色
++ (UIColor *)cardShadow
+{
+    if ([self powerSaveEnabled]) return [UIColor colorWithWhite:0.9 alpha:1];
+    return [UIColor colorWithRed:0.89 green:0.85 blue:0.82 alpha:1];
+}
+
+// 胶囊标签底色（评分/在读）
++ (UIColor *)tagBackground
+{
+    if ([self powerSaveEnabled]) return [UIColor colorWithWhite:0.95 alpha:1];
+    return [UIColor colorWithRed:0.99 green:0.96 blue:0.94 alpha:1];
+}
+
+// 绘制封面图（纯色 + 书首字，省电模式黑白）——用 v0.2.1 已真机验证的简单绘制，
+// 去掉 CGGradient/CGColorGetComponents 等较重调用，规避 iOS 6 上的兼容风险
++ (UIImage *)coverImageForName:(NSString *)name index:(NSInteger)i size:(CGSize)size
+{
+    UIGraphicsBeginImageContext(size);
+    UIColor *c = [self coverColorForIndex:i];
+    [c setFill];
+    UIRectFill(CGRectMake(0, 0, size.width, size.height));
+    if ([self powerSaveEnabled]) {
+        [[UIColor blackColor] setStroke];
+        CGContextRef ctx = UIGraphicsGetCurrentContext();
+        CGContextSetLineWidth(ctx, 1.5);
+        CGContextStrokeRect(ctx, CGRectMake(1, 1, size.width - 2, size.height - 2));
+        [[UIColor blackColor] setFill];
+    } else {
+        [[UIColor whiteColor] setFill];
+    }
+    // 类型加固：name 若非 NSString（如 NSNull）一律回退，避免 length 触发 unrecognized selector
+    NSString *safeName = [name isKindOfClass:[NSString class]] ? name : nil;
+    NSString *first = (safeName.length) ? [safeName substringToIndex:1] : @"书";
+    [first drawInRect:CGRectMake(0, size.height/2 - 18, size.width, 32)
+             withFont:[UIFont boldSystemFontOfSize:24] lineBreakMode:NSLineBreakByClipping alignment:NSTextAlignmentCenter];
+    UIImage *img = UIGraphicsGetImageFromCurrentImageContext();
+    UIGraphicsEndImageContext();
+    return img;
+}
+
+// 书城顶部 Masthead 背景（纯色 + 分隔线，v0.2.1 已验证的简单绘制）
++ (UIImage *)mastheadImage
+{
+    CGFloat w = [[UIScreen mainScreen] bounds].size.width;
+    CGRect r = CGRectMake(0, 0, w, 96);
+    UIGraphicsBeginImageContext(r.size);
+    if ([self powerSaveEnabled]) {
+        [[UIColor whiteColor] setFill]; UIRectFill(r);
+        [[UIColor blackColor] setFill]; UIRectFill(CGRectMake(0, 95, w, 1));
+    } else {
+        [[self accent] setFill]; UIRectFill(r);
+    }
+    UIImage *img = UIGraphicsGetImageFromCurrentImageContext();
+    UIGraphicsEndImageContext();
+    return img;
+}
+
++ (NSTimeInterval)transitionDuration
+{
+    return [self powerSaveEnabled] ? 0.0 : 0.25;
+}
+
++ (BOOL)animationsEnabled
+{
+    return ![self powerSaveEnabled];
+}
+
++ (void)applyCanvasToView:(UIView *)view
+{
+    view.backgroundColor = [self canvas];
+}
+
++ (CGFloat)pad { return 12; }
++ (CGFloat)radius { return 10; }
++ (CGFloat)rowH { return 46; }
++ (UIFont *)fontTitle { return [UIFont boldSystemFontOfSize:17]; }
++ (UIFont *)fontBody { return [UIFont systemFontOfSize:14]; }
++ (UIFont *)fontSub { return [UIFont systemFontOfSize:12]; }
++ (UIFont *)fontCaption { return [UIFont systemFontOfSize:11]; }
++ (UIColor *)cardBorder { return [self line]; }
+
+@end

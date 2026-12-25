@@ -1,0 +1,111 @@
+name: Build Fengyue Special IPA (iOS6 / Ubuntu)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    # 与本地验证环境完全一致：Ubuntu + clang-18 + 自建 cctools-port ld64 + iOS6.1 SDK
+    # 关键：显式框架绑定，不使用 -undefined dynamic_lookup（该选项会让 dyld 把
+    # NSMutableURLRequest 等符号错误绑定到 CFNetwork，导致 iOS6 真机启动 SIGTRAP）
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-18 libtinfo6 libssl3 zlib1g-dev
+          clang++-18 --version
+
+      - name: Fetch iOS 6.1 SDK (armv7 / iPhone 4s)
+        run: |
+          set -e
+          git clone --depth 1 --filter=blob:none --sparse \
+            https://github.com/itsMaz1n/ios-sdk.git "$RUNNER_TEMP/ios-sdk"
+          cd "$RUNNER_TEMP/ios-sdk"
+          git sparse-checkout set iPhoneOS6.1.sdk
+          SDK="$RUNNER_TEMP/ios-sdk/iPhoneOS6.1.sdk"
+          test -d "$SDK/System/Library/Frameworks/UIKit.framework" || { echo "SDK 不完整: UIKit 缺失"; exit 1; }
+          test -f "$SDK/usr/lib/libobjc.dylib" || { echo "SDK 不完整: libobjc 缺失"; exit 1; }
+          echo "SDK=$SDK" >> "$GITHUB_ENV"
+          echo "SDK 就绪: $(du -sh "$SDK" | cut -f1)"
+
+      - name: Prepare iOS6 toolchain (ld64 + ldid)
+        run: |
+          set -e
+          TC="$RUNNER_TEMP/ios6-toolchain"
+          mkdir -p "$TC"
+          tar xzf ios/toolchain/ios6-toolchain.tar.gz -C "$TC"
+          echo "TOOLCHAIN=$TC" >> "$GITHUB_ENV"
+          echo "LD_LIBRARY_PATH=$TC/lib" >> "$GITHUB_ENV"
+          export LD_LIBRARY_PATH="$TC/lib"
+          echo -n "ld64: "; "$TC/bin/arm-apple-darwin11-ld" -v 2>&1 | head -1
+          echo -n "ldid: "; "$TC/bin/ldid" -V 2>&1 | head -1
+
+      - name: Compile & link (clang18 + 自建ld64, 显式框架, 无dynamic_lookup)
+        run: |
+          set -e
+          SDK="$SDK"; TC="$TOOLCHAIN"; LD="$TC/bin/arm-apple-darwin11-ld"
+          OUT="$RUNNER_TEMP/fybuild"; rm -rf "$OUT"; mkdir -p "$OUT"
+          cd ios/FengyueTheosSpecial
+          for f in main FYAppDelegate FYNetwork FYOfflineStore FYViewControllers FYReaderVC FYTheme FYBookCell FYGridCell FYDramaVC FYAudioPlayerVC FYShellVC FYTopBarView FYStatsVC FYOfflineBooksVC FYCategoryVC FYComicVC FYComicReaderVC FYAIVC; do
+            echo "CC $f.mm"
+            clang++-18 -target armv7-apple-ios6.0 -miphoneos-version-min=6.0 -arch armv7 \
+              -isysroot "$SDK" -I. -O2 -fobjc-abi-version=2 \
+              -c "$f.mm" -o "$OUT/$f.o"
+          done
+          cd "$OUT"
+          clang++-18 -target armv7-apple-ios6.0 -miphoneos-version-min=6.0 -arch armv7 \
+            -isysroot "$SDK" -F"$SDK/System/Library/Frameworks" -fuse-ld="$LD" \
+            -framework UIKit -framework Foundation -framework CoreGraphics \
+            -framework QuartzCore -framework CoreFoundation -framework ImageIO \
+            -framework MediaPlayer -framework AVFoundation -framework CoreMedia \
+            -lobjc -lc++ *.o -o Fengyue
+          file Fengyue
+          echo "FY_BUILD=$OUT" >> "$GITHUB_ENV"
+
+      - name: Sign & package IPA
+        run: |
+          set -e
+          OUT="$FY_BUILD"; TC="$TOOLCHAIN"; SRC="$GITHUB_WORKSPACE/ios/FengyueTheosSpecial"
+          "$TC/bin/ldid" -S "$OUT/Fengyue"
+          cd "$OUT"
+          rm -rf Payload; mkdir -p Payload/Fengyue.app
+          cp Fengyue Payload/Fengyue.app/Fengyue
+          cp "$SRC/Resources/Info.plist" Payload/Fengyue.app/Info.plist
+          cp "$SRC/Resources"/Icon*.png Payload/Fengyue.app/ 2>/dev/null || true
+          chmod +x Payload/Fengyue.app/Fengyue
+          zip -qr FengyueSpecial-v1.0.0.ipa Payload
+          mkdir -p "$GITHUB_WORKSPACE/ios/out"
+          cp FengyueSpecial-v1.0.0.ipa "$GITHUB_WORKSPACE/ios/out/"
+          VERSION=$(python3 -c "import plistlib; print(plistlib.load(open('Payload/Fengyue.app/Info.plist','rb'))['CFBundleVersion'])")
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "打包完成 v$VERSION: $(stat -c%s FengyueSpecial-v1.0.0.ipa) bytes"
+          echo "SHA256: $(sha256sum FengyueSpecial-v1.0.0.ipa | cut -d' ' -f1)"
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: FengyueSpecial-IPA
+          path: ios/out/*.ipa
+          if-no-files-found: error
+
+      - name: Create Release
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: fengyue-special-v1.0.0
+          name: 枫阅特供版 v1.0.0
+          body: |
+            枫阅特供版：去官网入口、去账号同步、体验优化仅提示不加载、不通过服务器转发、不留痕迹、不加私货。独立更新渠道（app=special），支持 iOS 6.0 - 9.3.6。
+          files: ios/out/*.ipa
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

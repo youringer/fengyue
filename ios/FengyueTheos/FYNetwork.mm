@@ -50,6 +50,39 @@ static id FYJSONSafe(id v)
     return nil;
 }
 
+@interface FYGetConn : NSObject <NSURLConnectionDelegate, NSURLConnectionDataDelegate>
+{
+    NSURLConnection *_conn;
+    NSMutableData *_data;
+    void (^_success)(id json);
+    void (^_failure)(NSError *);
+    BOOL _done;
+}
+- (id)initWithRequest:(NSURLRequest *)req success:(void (^)(id json))success failure:(void (^)(NSError *))failure;
+- (void)start;
+- (void)cancel;
+@end
+
+@interface FYStreamConn : NSObject <NSURLConnectionDelegate, NSURLConnectionDataDelegate>
+{
+    NSURLConnection *_conn;
+    NSMutableData *_buf;
+    NSMutableString *_partial;
+    NSMutableString *_full;
+    NSMutableString *_sources;
+    void (^_delta)(NSString *);
+    void (^_reason)(NSString *);
+    void (^_complete)(NSString *, NSString *, NSError *);
+    BOOL _done;
+}
+- (id)initWithMessages:(NSArray *)msgs model:(NSString *)model
+          deepThinking:(BOOL)deep smartSearch:(BOOL)search
+                 delta:(void (^)(NSString *))delta
+              reasoning:(void (^)(NSString *))reason
+              complete:(void (^)(NSString *, NSString *, NSError *))complete;
+- (void)cancel;
+@end
+
 @implementation FYNetwork
 
 // ===== 网络封面加载（低内存）=====
@@ -368,120 +401,6 @@ static UIImage *FYDownsample(NSData *data, CGSize targetSize)
     FYGetConn *conn = [[FYGetConn alloc] initWithRequest:req success:success failure:failure];
     [conn start];
 }
-
-// ===== FYGetConn：带 iOS6 证书绕过的 GET 连接（参考 FYStreamConn 模式）=====
-// iOS6 旧根证书不信任 Let's Encrypt：对 api.fqnovel.com 等 HTTPS 域名跳过证书校验
-static NSMutableSet *gFYGetConns = nil;
-@class FYGetConn;
-static void FYGetConnDone(FYGetConn *c);
-
-static NSMutableSet *FYGetConns(void)
-{
-    if (!gFYGetConns) gFYGetConns = [[NSMutableSet alloc] init];
-    return gFYGetConns;
-}
-
-static void FYGetConnDone(FYGetConn *c)
-{
-    [FYGetConns() removeObject:c];
-}
-
-@interface FYGetConn : NSObject <NSURLConnectionDelegate, NSURLConnectionDataDelegate>
-{
-    NSURLConnection *_conn;
-    NSMutableData *_data;
-    void (^_success)(id json);
-    void (^_failure)(NSError *);
-    BOOL _done;
-}
-- (id)initWithRequest:(NSURLRequest *)req success:(void (^)(id json))success failure:(void (^)(NSError *))failure;
-- (void)start;
-- (void)cancel;
-@end
-
-@implementation FYGetConn
-
-- (id)initWithRequest:(NSURLRequest *)req success:(void (^)(id json))success failure:(void (^)(NSError *))failure
-{
-    self = [super init];
-    if (self) {
-        _success = [success copy];
-        _failure = [failure copy];
-        _data = [[NSMutableData alloc] init];
-        _conn = [[NSURLConnection alloc] initWithRequest:req delegate:self];
-        if (!_conn) {
-            _done = YES;
-            FYGetConnDone(self);
-            if (_failure) _failure([NSError errorWithDomain:@"FYNetwork" code:-1 userInfo:nil]);
-        }
-    }
-    return self;
-}
-
-- (void)start
-{
-    if (!_conn) return;
-}
-
-- (void)cancel
-{
-    if (!_done) FYGetConnDone(self);
-    _done = YES;
-    [_conn cancel];
-}
-
-// iOS6 旧根证书不信任 Let's Encrypt：跳过证书校验，避免 SSL 错误
-- (BOOL)connection:(NSURLConnection *)c canAuthenticateAgainstProtectionSpace:(NSURLProtectionSpace *)ps
-{
-    return [[ps authenticationMethod] isEqualToString:NSURLAuthenticationMethodServerTrust];
-}
-
-- (void)connection:(NSURLConnection *)c didReceiveAuthenticationChallenge:(NSURLAuthenticationChallenge *)ch
-{
-    if ([[[ch protectionSpace] authenticationMethod] isEqualToString:NSURLAuthenticationMethodServerTrust]) {
-        [ch.sender useCredential:[NSURLCredential credentialForTrust:[[ch protectionSpace] serverTrust]]
-             forAuthenticationChallenge:ch];
-    } else {
-        [ch.sender cancelAuthenticationChallenge:ch];
-    }
-}
-
-- (void)connection:(NSURLConnection *)c didReceiveData:(NSData *)data
-{
-    if (_done) return;
-    [_data appendData:data];
-}
-
-- (void)connectionDidFinishLoading:(NSURLConnection *)c
-{
-    if (_done) return;
-    _done = YES;
-    FYGetConnDone(self);
-    id json = [NSJSONSerialization JSONObjectWithData:_data options:0 error:nil];
-    if (json) {
-        id safe = FYJSONSafe(json);
-        if (_success) _success(safe ?: json);
-    } else if (_failure) {
-        _failure([NSError errorWithDomain:@"FYNetwork" code:-1 userInfo:nil]);
-    }
-}
-
-- (void)connection:(NSURLConnection *)c didFailWithError:(NSError *)e
-{
-    if (_done) return;
-    _done = YES;
-    FYGetConnDone(self);
-    if (_failure) _failure(e);
-}
-
-- (void)dealloc
-{
-    [self cancel];
-    [_conn release]; [_data release];
-    [_success release]; [_failure release];
-    [super dealloc];
-}
-@end
 
 + (void)getData:(NSString *)path params:(NSDictionary *)params
         success:(void (^)(id data))success failure:(void (^)(NSError *error))failure
@@ -805,6 +724,125 @@ static void FYGetConnDone(FYGetConn *c)
       failure:failure];
 }
 
++ (void)streamChat:(NSArray *)apiMessages
+             model:(NSString *)model
+      deepThinking:(BOOL)deep
+       smartSearch:(BOOL)search
+             delta:(void (^)(NSString *chunk))delta
+          reasoning:(void (^)(NSString *chunk))reason
+          complete:(void (^)(NSString *full, NSString *sources, NSError *err))complete
+{
+    if (!gFYConns) gFYConns = [[NSMutableSet alloc] init];
+    FYStreamConn *c = [[FYStreamConn alloc] initWithMessages:apiMessages model:model
+                                               deepThinking:deep smartSearch:search
+                                                      delta:delta reasoning:reason complete:complete];
+    [gFYConns addObject:c];
+    [c release];
+}
+
+@end
+
+// ===== FYGetConn：带 iOS6 证书绕过的 GET 连接（参考 FYStreamConn 模式）=====
+// iOS6 旧根证书不信任 Let's Encrypt：对 api.fqnovel.com 等 HTTPS 域名跳过证书校验
+static NSMutableSet *gFYGetConns = nil;
+@class FYGetConn;
+static void FYGetConnDone(FYGetConn *c);
+
+static NSMutableSet *FYGetConns(void)
+{
+    if (!gFYGetConns) gFYGetConns = [[NSMutableSet alloc] init];
+    return gFYGetConns;
+}
+
+static void FYGetConnDone(FYGetConn *c)
+{
+    [FYGetConns() removeObject:c];
+}
+
+@implementation FYGetConn
+
+- (id)initWithRequest:(NSURLRequest *)req success:(void (^)(id json))success failure:(void (^)(NSError *))failure
+{
+    self = [super init];
+    if (self) {
+        _success = [success copy];
+        _failure = [failure copy];
+        _data = [[NSMutableData alloc] init];
+        _conn = [[NSURLConnection alloc] initWithRequest:req delegate:self];
+        if (!_conn) {
+            _done = YES;
+            FYGetConnDone(self);
+            if (_failure) _failure([NSError errorWithDomain:@"FYNetwork" code:-1 userInfo:nil]);
+        }
+    }
+    return self;
+}
+
+- (void)start
+{
+    if (!_conn) return;
+}
+
+- (void)cancel
+{
+    if (!_done) FYGetConnDone(self);
+    _done = YES;
+    [_conn cancel];
+}
+
+// iOS6 旧根证书不信任 Let's Encrypt：跳过证书校验，避免 SSL 错误
+- (BOOL)connection:(NSURLConnection *)c canAuthenticateAgainstProtectionSpace:(NSURLProtectionSpace *)ps
+{
+    return [[ps authenticationMethod] isEqualToString:NSURLAuthenticationMethodServerTrust];
+}
+
+- (void)connection:(NSURLConnection *)c didReceiveAuthenticationChallenge:(NSURLAuthenticationChallenge *)ch
+{
+    if ([[[ch protectionSpace] authenticationMethod] isEqualToString:NSURLAuthenticationMethodServerTrust]) {
+        [ch.sender useCredential:[NSURLCredential credentialForTrust:[[ch protectionSpace] serverTrust]]
+             forAuthenticationChallenge:ch];
+    } else {
+        [ch.sender cancelAuthenticationChallenge:ch];
+    }
+}
+
+- (void)connection:(NSURLConnection *)c didReceiveData:(NSData *)data
+{
+    if (_done) return;
+    [_data appendData:data];
+}
+
+- (void)connectionDidFinishLoading:(NSURLConnection *)c
+{
+    if (_done) return;
+    _done = YES;
+    FYGetConnDone(self);
+    id json = [NSJSONSerialization JSONObjectWithData:_data options:0 error:nil];
+    if (json) {
+        id safe = FYJSONSafe(json);
+        if (_success) _success(safe ?: json);
+    } else if (_failure) {
+        _failure([NSError errorWithDomain:@"FYNetwork" code:-1 userInfo:nil]);
+    }
+}
+
+- (void)connection:(NSURLConnection *)c didFailWithError:(NSError *)e
+{
+    if (_done) return;
+    _done = YES;
+    FYGetConnDone(self);
+    if (_failure) _failure(e);
+}
+
+- (void)dealloc
+{
+    [self cancel];
+    [_conn release]; [_data release];
+    [_success release]; [_failure release];
+    [super dealloc];
+}
+@end
+
 // ===== Kilo 网关流式对话（枫灵Ai 内置页）=====
 // 参照 CBNetwork.mm 的 CBStreamConn 模式：SSE 流式、include_reasoning/深度思考、iOS6 证书信任绕过
 static NSMutableSet *gFYConns = nil;
@@ -823,26 +861,6 @@ static void FYConnDone(FYStreamConn *c)
 }
 
 #define FY_KILO_BASE @"https://api.kilo.ai/api/gateway"
-
-@interface FYStreamConn : NSObject <NSURLConnectionDelegate, NSURLConnectionDataDelegate>
-{
-    NSURLConnection *_conn;
-    NSMutableData *_buf;
-    NSMutableString *_partial;
-    NSMutableString *_full;
-    NSMutableString *_sources;
-    void (^_delta)(NSString *);
-    void (^_reason)(NSString *);
-    void (^_complete)(NSString *, NSString *, NSError *);
-    BOOL _done;
-}
-- (id)initWithMessages:(NSArray *)msgs model:(NSString *)model
-          deepThinking:(BOOL)deep smartSearch:(BOOL)search
-                 delta:(void (^)(NSString *))delta
-              reasoning:(void (^)(NSString *))reason
-              complete:(void (^)(NSString *, NSString *, NSError *))complete;
-- (void)cancel;
-@end
 
 @implementation FYStreamConn
 
@@ -1010,22 +1028,4 @@ static void FYConnDone(FYStreamConn *c)
     [_delta release]; [_reason release]; [_complete release];
     [super dealloc];
 }
-@end
-
-+ (void)streamChat:(NSArray *)apiMessages
-             model:(NSString *)model
-      deepThinking:(BOOL)deep
-       smartSearch:(BOOL)search
-             delta:(void (^)(NSString *chunk))delta
-          reasoning:(void (^)(NSString *chunk))reason
-          complete:(void (^)(NSString *full, NSString *sources, NSError *err))complete
-{
-    if (!gFYConns) gFYConns = [[NSMutableSet alloc] init];
-    FYStreamConn *c = [[FYStreamConn alloc] initWithMessages:apiMessages model:model
-                                               deepThinking:deep smartSearch:search
-                                                      delta:delta reasoning:reason complete:complete];
-    [gFYConns addObject:c];
-    [c release];
-}
-
 @end

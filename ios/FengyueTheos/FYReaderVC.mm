@@ -270,7 +270,7 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
     topLine.backgroundColor = [FYTheme line];
     topLine.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     [_bottomChrome addSubview:topLine];
-    NSArray *titles = [NSArray arrayWithObjects:@"退出", @"目录", @"上一章", @"下一章", @"设置", nil];
+    NSArray *titles = [NSArray arrayWithObjects:@"返回", @"目录", @"上一章", @"下一章", @"设置", nil];
     SEL sels[] = {@selector(back), @selector(openTOC), @selector(prevChapter), @selector(nextChapter), @selector(showSettings)};
     CGFloat bw = _bottomChrome.bounds.size.width / 5;
     for (int i = 0; i < 5; i++) {
@@ -469,7 +469,7 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
 {
     _exitArmed = NO;
     UIButton *eb = (UIButton *)[_bottomChrome viewWithTag:777];
-    [eb setTitle:@"退出" forState:UIControlStateNormal];
+    [eb setTitle:@"返回" forState:UIControlStateNormal];
 }
 - (void)swipeLeft:(id)s { if (![_pageMode isEqualToString:@"scroll"]) [self nextPage]; }
 - (void)swipeRight:(id)s { if (![_pageMode isEqualToString:@"scroll"]) [self prevPage]; }

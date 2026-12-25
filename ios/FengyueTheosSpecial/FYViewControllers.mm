@@ -1409,8 +1409,8 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         NSString *u = [[a textFieldAtIndex:0] text];
         if (u.length) { [FYNetwork setBaseURL:u]; [self.tableView reloadData]; }
     } else if (a.tag == 200 && b == 1) {
-        // 特供版更新：提示前往官网安装页（无私货）
-        NSString *u = [NSString stringWithFormat:@"%@/install", [FYNetwork baseURL]];
+        // 特供版独立更新渠道
+        NSString *u = [NSString stringWithFormat:@"%@/install-special", [FYNetwork baseURL]];
         NSURL *url = [NSURL URLWithString:u];
         if (url && [[UIApplication sharedApplication] canOpenURL:url]) {
             [[UIApplication sharedApplication] openURL:url];

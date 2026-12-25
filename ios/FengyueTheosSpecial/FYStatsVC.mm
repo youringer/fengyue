@@ -1,0 +1,118 @@
+#import "FYStatsVC.h"
+#import "FYOfflineStore.h"
+#import "FYTheme.h"
+#import "FYViewControllers.h"
+
+@implementation FYStatsVC
+{
+    NSArray *_rows;
+    NSArray *_topBooks;
+}
+
+- (id)init
+{
+    self = [super initWithStyle:UITableViewStyleGrouped];
+    if (self) self.title = @"阅读统计";
+    return self;
+}
+
+- (void)viewDidLoad
+{
+    [super viewDidLoad];
+    self.view.backgroundColor = [FYTheme canvas];
+    self.tableView.backgroundColor = [FYTheme canvas];
+    self.tableView.separatorStyle = UITableViewCellSeparatorStyleSingleLine;
+}
+
+- (void)viewWillAppear:(BOOL)a
+{
+    [super viewWillAppear:a];
+    NSInteger sec = [FYOfflineStore totalReadSeconds];
+    NSInteger mins = sec / 60;
+    NSString *dur = mins >= 60
+        ? [NSString stringWithFormat:@"%ld 小时 %ld 分", (long)(mins / 60), (long)(mins % 60)]
+        : [NSString stringWithFormat:@"%ld 分钟", (long)mins];
+
+    NSDateFormatter *f = [[[NSDateFormatter alloc] init] autorelease];
+    [f setDateFormat:@"yyyy-MM-dd"];
+    NSInteger today = [FYOfflineStore readSecondsForDay:[f stringFromDate:[NSDate date]]] / 60;
+    NSInteger fav = [FYOfflineStore favorites].count;
+    NSInteger off = [FYOfflineStore offlineBookIds].count;
+    NSInteger chs = [FYOfflineStore totalCachedChapters];
+    NSInteger hist = [FYOfflineStore history].count;
+
+    _rows = [[NSArray alloc] initWithObjects:
+             [NSArray arrayWithObjects:@"累计阅读时长", dur, nil],
+             [NSArray arrayWithObjects:@"今日阅读", [NSString stringWithFormat:@"%ld 分钟", (long)today], nil],
+             [NSArray arrayWithObjects:@"书架藏书", [NSString stringWithFormat:@"%ld 本", (long)fav], nil],
+             [NSArray arrayWithObjects:@"离线书籍", [NSString stringWithFormat:@"%ld 本 / %ld 章", (long)off, (long)chs], nil],
+             [NSArray arrayWithObjects:@"阅读记录", [NSString stringWithFormat:@"%ld 本", (long)hist], nil],
+             nil];
+
+    // 从历史统计常读 TOP 5（按出现次数）
+    NSMutableDictionary *cnt = [NSMutableDictionary dictionary];
+    NSMutableDictionary *names = [NSMutableDictionary dictionary];
+    for (NSDictionary *h in [FYOfflineStore history]) {
+        NSString *bid = [NSString stringWithFormat:@"%@", [h objectForKey:@"bid"] ?: @""];
+        if (!bid.length) continue;
+        [cnt setObject:[NSNumber numberWithInteger:[[cnt objectForKey:bid] integerValue] + 1] forKey:bid];
+        [names setObject:[h objectForKey:@"name"] ?: @"未知" forKey:bid];
+    }
+    NSMutableArray *top = [NSMutableArray array];
+    for (NSString *bid in [cnt allKeys]) {
+        [top addObject:[NSDictionary dictionaryWithObjectsAndKeys:
+                        bid, @"bid", [names objectForKey:bid], @"name",
+                        [cnt objectForKey:bid], @"cnt", nil]];
+    }
+    [top sortUsingComparator:^NSComparisonResult(id a, id b) {
+        return [[b objectForKey:@"cnt"] compare:[a objectForKey:@"cnt"]];
+    }];
+    [_topBooks release]; _topBooks = [[top subarrayWithRange:NSMakeRange(0, MIN(5, (int)top.count))] copy];
+    [self.tableView reloadData];
+}
+
+- (NSInteger)numberOfSectionsInTableView:(UITableView *)tv { return 2; }
+- (NSString *)tableView:(UITableView *)tv titleForHeaderInSection:(NSInteger)s
+{
+    return s == 0 ? @"阅读概览" : @"常读 TOP 5";
+}
+- (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s
+{
+    return s == 0 ? _rows.count : _topBooks.count;
+}
+- (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip
+{
+    static NSString *idn = @"scell";
+    UITableViewCell *c = [tv dequeueReusableCellWithIdentifier:idn];
+    if (!c) c = [[[UITableViewCell alloc] initWithStyle:UITableViewCellStyleValue1 reuseIdentifier:idn] autorelease];
+    c.backgroundColor = [FYTheme surface];
+    c.textLabel.textColor = [FYTheme ink];
+    c.detailTextLabel.textColor = [FYTheme inkSub];
+    c.accessoryType = UITableViewCellAccessoryNone;
+    if (ip.section == 0) {
+        NSArray *r = [_rows objectAtIndex:ip.row];
+        c.textLabel.text = [r objectAtIndex:0];
+        c.detailTextLabel.text = [r objectAtIndex:1];
+    } else {
+        NSDictionary *b = [_topBooks objectAtIndex:ip.row];
+        c.textLabel.text = [NSString stringWithFormat:@"%ld. %@", (long)(ip.row + 1), [b objectForKey:@"name"]];
+        c.detailTextLabel.text = [NSString stringWithFormat:@"%@ 次", [b objectForKey:@"cnt"]];
+        c.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
+    }
+    return c;
+}
+- (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip
+{
+    [tv deselectRowAtIndexPath:ip animated:YES];
+    if (ip.section != 1) return;
+    NSString *bid = [[_topBooks objectAtIndex:ip.row] objectForKey:@"bid"];
+    FYBookDetailVC *d = [[FYBookDetailVC alloc] initWithBookId:bid
+                                                          name:[[_topBooks objectAtIndex:ip.row] objectForKey:@"name"] info:nil];
+    [self.navigationController pushViewController:d animated:YES];
+    [d release];
+}
+- (void)dealloc
+{
+    [_rows release]; [_topBooks release]; [super dealloc];
+}
+@end
