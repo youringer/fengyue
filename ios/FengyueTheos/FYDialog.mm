@@ -204,8 +204,15 @@ static void FYDialogButtonStyle(UIButton *b, BOOL primary, BOOL destructive)
             y += 30;
         }
         if (message.length) {
+            UIScrollView *msgScroll = [[[UIScrollView alloc] initWithFrame:CGRectMake(0, y, pw, 0)] autorelease];
+            msgScroll.showsVerticalScrollIndicator = YES;
+            msgScroll.showsHorizontalScrollIndicator = NO;
+            msgScroll.bounces = YES;
+            msgScroll.scrollEnabled = YES;
+            msgScroll.tag = 998;
+            [_panel addSubview:msgScroll];
             CGFloat mh = [message sizeWithFont:[FYTheme fontBody]
-                             constrainedToSize:CGSizeMake(pw - 32, 220)
+                             constrainedToSize:CGSizeMake(pw - 32, 10000)
                                  lineBreakMode:NSLineBreakByWordWrapping].height + 8;
             UILabel *ml = [[[UILabel alloc] initWithFrame:CGRectMake(16, y, pw - 32, mh)] autorelease];
             ml.text = message;
@@ -215,8 +222,12 @@ static void FYDialogButtonStyle(UIButton *b, BOOL primary, BOOL destructive)
             ml.numberOfLines = 0;
             ml.backgroundColor = [UIColor clearColor];
             ml.tag = 999;
-            [_panel addSubview:ml];
-            y += mh + 10;
+            [msgScroll addSubview:ml];
+            msgScroll.contentSize = CGSizeMake(pw, mh + 16);
+            y += MIN(mh + 26, 240); // 内容过长时限制弹窗高度，超出部分滚动
+            if (mh + 16 > 240) {
+                msgScroll.frame = CGRectMake(0, y - 240 + 14, pw, 226);
+            }
         }
         _panel.tag = 500 + (NSInteger)y; // 记录内容高度，show 时布局按钮/输入框
     }

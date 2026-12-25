@@ -102,7 +102,7 @@
     [_coverLayer.layer addSublayer:g];
     [self.view addSubview:_coverLayer];
 
-    // 顶部透明栏
+    // 顶部透明栏（仅保留一个返回，避免两个退出按钮重复）
     UIButton *back = [UIButton buttonWithType:UIButtonTypeCustom];
     back.frame = CGRectMake(4, 18, 88, 40);
     back.backgroundColor = [UIColor clearColor];
@@ -110,15 +110,7 @@
     back.titleLabel.font = [UIFont systemFontOfSize:15];
     [back addTarget:self action:@selector(goBack) forControlEvents:UIControlEventTouchUpInside];
     [self.view addSubview:back];
-    UIButton *close = [UIButton buttonWithType:UIButtonTypeCustom];
-    close.frame = CGRectMake(vw - 56, 18, 48, 40);
-    close.backgroundColor = [UIColor clearColor];
-    [close setTitle:@"X" forState:UIControlStateNormal];
-    close.titleLabel.font = [UIFont systemFontOfSize:19];
-    [close addTarget:self action:@selector(goBack) forControlEvents:UIControlEventTouchUpInside];
-    [self.view addSubview:close];
     [self.view bringSubviewToFront:back];
-    [self.view bringSubviewToFront:close];
     UILabel *top = [[[UILabel alloc] initWithFrame:CGRectMake(vw/2 - 50, 24, 100, 30)] autorelease];
     top.text = @"推荐";
     top.textColor = [UIColor whiteColor];
@@ -145,23 +137,26 @@
     _metaL.backgroundColor = [UIColor clearColor];
     [self.view addSubview:_metaL];
 
-    // 右侧操作栏
-    NSArray *titles = [NSArray arrayWithObjects:@"赞\n点赞", @"藏\n收藏", @"享\n分享", @"集\n选集", nil];
+    // 右侧操作栏：图标替代文字，fqapp 风格
+    NSArray *iconTitles = [NSArray arrayWithObjects:@"♥ 赞", @"☆ 收", @"↗ 分", @"≡ 集", @"📚 架", nil];
     // 4s（480高）空间紧张：按钮压到右上下方，避开左下文案区
-    CGFloat btnTop = vh - 190;
-    for (int i = 0; i < 4; i++) {
+    CGFloat btnTop = vh - 235;
+    for (int i = 0; i < 5; i++) {
         UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
-        b.frame = CGRectMake(vw - 52, btnTop + i * 44, 44, 40);
+        b.frame = CGRectMake(vw - 46, btnTop + i * 42, 42, 36);
         [[b titleLabel] setNumberOfLines:2];
-        b.titleLabel.font = [UIFont systemFontOfSize:12];
-        [b setTitle:[titles objectAtIndex:i] forState:UIControlStateNormal];
+        b.titleLabel.font = [UIFont systemFontOfSize:11];
+        [b setTitle:[iconTitles objectAtIndex:i] forState:UIControlStateNormal];
         [b setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
-        b.tag = 100 + i;
+        b.backgroundColor = [UIColor colorWithWhite:0 alpha:0.35];
+        b.layer.cornerRadius = 6;
+        b.layer.masksToBounds = YES;
+        b.tag = 200 + i;
         [b addTarget:self action:@selector(action:) forControlEvents:UIControlEventTouchUpInside];
         [self.view addSubview:b];
     }
-    _diggB = (UIButton *)[self.view viewWithTag:100];
-    _favB = (UIButton *)[self.view viewWithTag:101];
+    _diggB = (UIButton *)[self.view viewWithTag:200];
+    _favB = (UIButton *)[self.view viewWithTag:201];
 
     // 上下滑切换、点屏暂停
     UISwipeGestureRecognizer *up = [[[UISwipeGestureRecognizer alloc] initWithTarget:self action:@selector(swipe:)] autorelease];
@@ -359,7 +354,7 @@
 
 - (void)action:(UIButton *)b
 {
-    NSInteger k = b.tag - 100;
+    NSInteger k = b.tag - 200;
     NSString *key = [NSString stringWithFormat:@"dy_%@_", _sid];
     NSUserDefaults *ud = [NSUserDefaults standardUserDefaults];
     if (k == 0) {
@@ -375,8 +370,21 @@
         FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"分享短剧" message:u
                                         delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
         [a show]; [a release];
-    } else {
+    } else if (k == 3) {
         [self openEpisodes];
+    } else if (k == 4) {
+        // 加入书架：把当前短剧条目保存到离线书架
+        NSDictionary *d = _idx >= 0 && _idx < (NSInteger)_items.count ? [_items objectAtIndex:_idx] : nil;
+        if (d) {
+            [FYOfflineStore addFavorite:[d objectForKey:@"id"] ?: @""
+                               info:@{@"book_name": [d objectForKey:@"title"] ?: @"短剧",
+                                      @"cover": [d objectForKey:@"cover"] ?: @"",
+                                      @"author": @"",
+                                      @"finish": @"1"}];
+            FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"已加入书架"
+                message:@"可在「我的 → 离线缓存」中查看" delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
+            [a show]; [a release];
+        }
     }
 }
 

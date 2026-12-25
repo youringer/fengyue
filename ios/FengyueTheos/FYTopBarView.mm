@@ -12,16 +12,20 @@
 
 + (UIView *)shellHostFor:(UIViewController *)vc
 {
+    // 优先返回 UINavigationController 的根容器（tag=8898），避免把头部
+    // 添加到 navigationController.view 导致页面跳转时残留/重叠/空白。
     UIView *h = vc.view;
     while (h && h.tag != kFYShellHostTag) h = h.superview;
-    return h;
+    if (h) return h;
+    // 兜底：当前 vc 的 view 本身作为容器，确保头部随页面一起进入/离开
+    return vc.view;
 }
 
 + (void)installOn:(UIViewController *)vc
 {
     if (!vc || !vc.isViewLoaded) return;
-   UIView *host = [self shellHostFor:vc];
-    if (!host) host = vc.view.superview ?: vc.view;
+    UIView *host = [self shellHostFor:vc];
+    if (!host) host = vc.view;
     vc.navigationController.navigationBarHidden = YES;
     FYTopBarView *bar = (FYTopBarView *)[host viewWithTag:kFYTopBarTag];
     if (!bar) {

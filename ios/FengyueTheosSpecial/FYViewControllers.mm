@@ -25,7 +25,7 @@ static NSString *FYToneName(NSString *tid) {
     if (saved.length) return saved;
     NSDictionary *m = [NSDictionary dictionaryWithObjectsAndKeys:
         @"成熟大叔音", @"4", @"甜美少女音", @"1", @"开朗青年音", @"5",
-        @"磁性男声", @"74", @"温柔女声", @"2", @"清亮少年音", @"6", nil];
+        @"磁性男声", @"74", @"温柔女声", @"2", @"温柔淑女音", @"2", @"清亮少年音", @"6", nil];
     return [m objectForKey:tid ?: @"4"] ?: @"成熟大叔音";
 }
 static UIColor *FYPaper(void) { return [FYTheme canvas]; }
@@ -85,7 +85,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     brand.backgroundColor = [UIColor clearColor];
     [head addSubview:brand];
     UILabel *slogan = [[[UILabel alloc] initWithFrame:CGRectMake(136, 12, 160, 18)] autorelease];
-    slogan.text = @"FENGYUE · 阅读";
+    slogan.text = @"洋柿子小说 · 阅读";
     slogan.font = [UIFont systemFontOfSize:10];
     slogan.textColor = [FYTheme powerSaveEnabled] ? [UIColor darkGrayColor] : [UIColor colorWithWhite:1 alpha:0.75];
     slogan.backgroundColor = [UIColor clearColor];
@@ -104,9 +104,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     searchBox.layer.borderWidth = 1;
     searchBox.layer.borderColor = [[FYTheme powerSaveEnabled] ? [UIColor lightGrayColor] : [UIColor colorWithWhite:1 alpha:0.4] CGColor];
     [searchBox addTarget:self action:@selector(gotoSearch) forControlEvents:UIControlEventTouchUpInside];
-    [head addSubview:searchBox];
-    UIView *host = self.navigationController.view ?: self.view;
-    [host addSubview:head];
+    [self.view addSubview:head];
     self.tableView.contentInset = UIEdgeInsetsMake(top + 84, 0, 52, 0);
     [self loadData];
 }
@@ -498,7 +496,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     tl.textAlignment = NSTextAlignmentCenter;
     tl.backgroundColor = [UIColor clearColor];
     [bar addSubview:tl];
-    [host addSubview:bar];
+    [self.view addSubview:bar];
 
     // 全自绘搜索框（fqapp 风格：白底圆角输入 + 橙色搜索按钮）
     UIView *sbar = [[[UIView alloc] initWithFrame:CGRectMake(0, top + 44, vw, 52)] autorelease];
@@ -1059,8 +1057,8 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     self.tableView.backgroundColor = [FYTheme canvas];
     self.tableView.rowHeight = 60;
     self.tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
-    // 用户卡片 + 功能网格
-    UIView *head = [[[UIView alloc] initWithFrame:CGRectMake(0, 64, self.view.bounds.size.width, 152)] autorelease];
+    // 用户卡片 + 功能网格（作为 tableHeaderView，随表格滚动，不固定置顶）
+    UIView *head = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, self.view.bounds.size.width, 216)] autorelease];
     head.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     head.backgroundColor = [FYTheme accent];
     UIView *avatar = [[[UIView alloc] initWithFrame:CGRectMake(16, 18, 48, 48)] autorelease];
@@ -1088,7 +1086,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     sub.textColor = [UIColor colorWithWhite:1 alpha:0.8];
     sub.backgroundColor = [UIColor clearColor];
     [head addSubview:sub];
-    // 功能网格：5 个整块矩形入口（对齐 fqapp 我的页）
+    // 功能网格：4 个整块矩形入口（对齐 fqapp 我的页，无消息中心/网站版/云同步）
     NSArray *gLabels = [NSArray arrayWithObjects:@"历史", @"统计", @"听书", @"AI", nil];
     SEL gSels[] = {@selector(goHistory), @selector(goStats), @selector(goListen), @selector(goAI)};
     CGFloat gGap = 6, gMargin = 12;
@@ -1108,11 +1106,9 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         [b addTarget:self action:gSels[i] forControlEvents:UIControlEventTouchUpInside];
         [head addSubview:b];
     }
-    // 头部挂到导航容器（不随表格滚动），避免与列表内容重合
-    UIView *profileHost = self.navigationController.view ?: self.view;
-    [profileHost addSubview:head];
-    self.tableView.contentInset = UIEdgeInsetsMake(216, 0, 52, 0);
-
+    // 头部作为表格头部视图，随内容一起滚动
+    self.tableView.tableHeaderView = head;
+    self.tableView.contentInset = UIEdgeInsetsMake(0, 0, 52, 0);
 }
 - (void)goHistory
 {
@@ -1245,7 +1241,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         if (ip.row == 0) {
             FYActionSheet *s = [[FYActionSheet alloc] initWithTitle:@"选择听书音色"
                 delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
-                otherButtonTitles:@"甜美少女音", @"成熟大叔音", @"开朗青年音", @"温柔知性音", @"活力少年音", nil];
+                otherButtonTitles:@"甜美少女音", @"成熟大叔音", @"开朗青年音", @"温柔知性音", @"温柔淑女音", @"活力少年音", nil];
             s.tag = 41; [s showInView:self.view]; [s release];
         } else if (ip.row == 1) {
             FYOfflineBooksVC *o = [[FYOfflineBooksVC alloc] init];
@@ -1318,9 +1314,9 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 }
 - (void)actionSheet:(UIActionSheet *)s clickedButtonAtIndex:(NSInteger)b
 {
-    if (s.tag == 41 && b < 5) {
-        NSArray *tids = [NSArray arrayWithObjects:@"1", @"4", @"5", @"2", @"3", nil];
-        NSArray *names = [NSArray arrayWithObjects:@"甜美少女音", @"成熟大叔音", @"开朗青年音", @"温柔知性音", @"活力少年音", nil];
+    if (s.tag == 41 && b < 6) {
+        NSArray *tids = [NSArray arrayWithObjects:@"1", @"4", @"5", @"2", @"3", @"2", nil];
+        NSArray *names = [NSArray arrayWithObjects:@"甜美少女音", @"成熟大叔音", @"开朗青年音", @"温柔知性音", @"温柔淑女音", @"活力少年音", nil];
         [FYOfflineStore setToneId:[tids objectAtIndex:b]];
         [[NSUserDefaults standardUserDefaults] setObject:[names objectAtIndex:b] forKey:@"fy_tone_name"];
         [[NSUserDefaults standardUserDefaults] synchronize];

@@ -235,7 +235,6 @@ static NSString *FYAIBase64(NSData *data)
     BOOL _search;
     UIButton *_deepB;
     UIButton *_searchB;
-    UIButton *_accountB;
     NSString *_pendingImg;
     CGFloat _kbH;
     CGFloat _top;
@@ -417,7 +416,7 @@ static NSString *FYAIBase64(NSData *data)
     [bar addSubview:send];
     [self.view addSubview:bar];
 
-    // 会话抽屉（含共用账号入口）
+    // 会话抽屉（纯本地对话，无账号入口）
     _mask = [[UIView alloc] initWithFrame:self.view.bounds];
     _mask.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     _mask.backgroundColor = [UIColor colorWithWhite:0 alpha:.35];
@@ -430,24 +429,14 @@ static NSString *FYAIBase64(NSData *data)
     _drawer.autoresizingMask = UIViewAutoresizingFlexibleHeight;
     UIView *ah = [[[UIView alloc] initWithFrame:CGRectMake(0, top, 250, 92)] autorelease];
     ah.backgroundColor = [FYTheme canvas];
-    _accountB = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
-    _accountB.frame = CGRectMake(12, 8, 226, 36);
-    _accountB.backgroundColor = [FYTheme accent];
-    _accountB.layer.cornerRadius = 10;
-    _accountB.titleLabel.font = [FYTheme fontBody];
-    [_accountB setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
-    [_accountB addTarget:self action:@selector(accountAction) forControlEvents:UIControlEventTouchUpInside];
-    [ah addSubview:_accountB];
-    UILabel *hint = [[[UILabel alloc] initWithFrame:CGRectMake(12, 48, 226, 36)] autorelease];
-    hint.text = @"流式对话 · 多模型切换";
-    hint.numberOfLines = 2;
+    UILabel *hint = [[[UILabel alloc] initWithFrame:CGRectMake(12, 12, 226, 72)] autorelease];
+    hint.text = @"洋柿子小说 · 纯本地对话\n对话记录仅保存在本机，不上传云端";
+    hint.numberOfLines = 3;
     hint.font = [UIFont systemFontOfSize:11];
     hint.textColor = [FYTheme inkSub];
     hint.backgroundColor = [UIColor clearColor];
     [ah addSubview:hint];
-    ah.hidden = YES;
     [_drawer addSubview:ah];
-    [self refreshAccountButton];
     _drawerTV = [[UITableView alloc] initWithFrame:CGRectMake(0, top + 92, 250, vh - top - 92) style:UITableViewStylePlain];
     _drawerTV.autoresizingMask = UIViewAutoresizingFlexibleHeight;
     _drawerTV.dataSource = self; _drawerTV.delegate = self;
@@ -492,20 +481,19 @@ static NSString *FYAIBase64(NSData *data)
 - (void)toggleSearch { _search = !_search; [self refreshToolButtons]; }
 - (void)refreshAccountButton
 {
-    NSString *u = [self sharedUser];
-    [_accountB setTitle:@"对话设置" forState:UIControlStateNormal];
+    // 特供版：无账号入口，无操作
 }
 - (void)showAbout
 {
-    FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"枫灵Ai · 应用介绍"
-        message:@"枫灵Ai 是一款面向移动端对话场景的 AI 助手客户端，定位为轻量概念验证，整体设计简洁清爽，方便用户在手机上随时进行问答、写作与资料查询。应用支持多款免费模型切换、深度思考、智能搜索与图片输入，对话以流式方式逐字呈现，并可按会话分类保存；对话记录保存在本机。它不作复杂扩展，重点放在基础对话体验上，适合希望随时体验轻量 AI 助手的用户。"
+    FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"洋柿子小说 · 应用介绍"
+        message:@"洋柿子小说 是一款面向移动端对话场景的 AI 助手客户端，纯本地对话，不上传云端。应用支持多款免费模型切换、深度思考、智能搜索与图片输入，对话以流式方式逐字呈现，并可按会话分类保存；对话记录保存在本机。它不作复杂扩展，重点放在基础对话体验上，适合希望随时体验轻量 AI 助手的用户。"
         delegate:nil cancelButtonTitle:@"知道了" otherButtonTitles:nil];
     [a show]; [a release];
 }
 - (void)accountAction
 {
-    FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"枫灵Ai"
-        message:@"对话记录保存在本机。"
+    FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"洋柿子小说"
+        message:@"对话记录保存在本机，不上传云端。"
         delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
     [a show]; [a release];
 }
@@ -785,7 +773,7 @@ static NSString *FYAIBase64(NSData *data)
     [[NSNotificationCenter defaultCenter] removeObserver:self];
     [_sessions release]; [_msgs release]; [_model release]; [_tv release]; [_input release];
     [_modelL release]; [_drawer release]; [_drawerTV release]; [_mask release]; [_pendingImg release];
-    [_deepB release]; [_searchB release]; [_accountB release];
+    [_deepB release]; [_searchB release];
     [super dealloc];
 }
 @end
