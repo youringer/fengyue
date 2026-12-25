@@ -1217,7 +1217,8 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     [super viewWillAppear:animated];
     // 登录状态变化时刷新头部卡片
     NSString *uname = [FYOfflineStore userName];
-    UIView *head = [[self.navigationController.view ?: self.view] viewWithTag:8888];
+    UIView *profileHost = self.navigationController.view ?: self.view;
+    UIView *head = [profileHost viewWithTag:8888];
     if (head && head.subviews.count >= 3) {
         // subviews 顺序：avatar(0), nm(1), sub(2)
         for (UIView *v in head.subviews) {
