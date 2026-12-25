@@ -1,4 +1,5 @@
 #import "FYViewControllers.h"
+#import "FYDialog.h"
 #import "FYAIVC.h"
 #import <QuartzCore/QuartzCore.h>
 // iOS6 SDK 兼容：SelectionStyleDefault 是 iOS7 才引入，iOS6 用 Blue 代替
@@ -78,7 +79,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     headBg.image = [FYTheme mastheadImage];
     [head addSubview:headBg];
     UILabel *brand = [[[UILabel alloc] initWithFrame:CGRectMake(14, 6, 200, 28)] autorelease];
-    brand.text = @"枫阅特供版";
+    brand.text = @"洋柿子小说";
     brand.font = [UIFont boldSystemFontOfSize:21];
     brand.textColor = [FYTheme powerSaveEnabled] ? [UIColor blackColor] : [UIColor whiteColor];
     brand.backgroundColor = [UIColor clearColor];
@@ -201,6 +202,13 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     if (idx < (NSInteger)_cats.count && [[_cats objectAtIndex:idx] isEqualToString:@"漫画"]) {
         FYComicVC *c = [[[FYComicVC alloc] init] autorelease];
         [self.navigationController pushViewController:c animated:YES];
+        return;
+    }
+    if (idx < (NSInteger)_cats.count && [[_cats objectAtIndex:idx] isEqualToString:@"听书"]) {
+        NSArray *favs = [FYOfflineStore favorites];
+        NSString *bid = favs.count ? FYStr([[favs objectAtIndex:0] objectForKey:@"bid"], @"") : @"7143038691944959011";
+        FYToneVC *t = [[FYToneVC alloc] initWithBookId:bid chapter:@""];
+        [self.navigationController pushViewController:t animated:YES];
         return;
     }
     _selCat = idx;
@@ -330,7 +338,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     if (gi < 0 || gi >= (NSInteger)_books.count) return;
     NSDictionary *b = [_books objectAtIndex:gi];
     _menuBook = [b retain];
-    UIActionSheet *s = [[UIActionSheet alloc] initWithTitle:[b objectForKey:@"book_name"] ?: @"书籍操作"
+    FYActionSheet *s = [[FYActionSheet alloc] initWithTitle:[b objectForKey:@"book_name"] ?: @"书籍操作"
                                         delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
                                         otherButtonTitles:@"加入书架", @"缓存全书", @"听书", @"分享", @"查看详情", nil];
     s.tag = 10;
@@ -340,7 +348,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 - (void)didLongPressAtBook:(NSDictionary *)b
 {
     _menuBook = [b retain];
-    UIActionSheet *s = [[UIActionSheet alloc] initWithTitle:[b objectForKey:@"book_name"] ?: @"书籍操作"
+    FYActionSheet *s = [[FYActionSheet alloc] initWithTitle:[b objectForKey:@"book_name"] ?: @"书籍操作"
                                         delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
                                         otherButtonTitles:@"加入书架", @"缓存全书", @"听书", @"分享", @"查看详情", nil];
     s.tag = 10;
@@ -361,7 +369,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
             [[NSUserDefaults standardUserDefaults] synchronize];
             NSString *u = [FYOfflineStore userName];
             if (u.length) [FYNetwork uploadSync:u shelf:[FYOfflineStore favoritesForCloud] progress:[FYOfflineStore allProgressForSync] success:^{} failure:^(NSError *e) {}];
-            UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"已加入书架" message:[NSString stringWithFormat:@"%@（%@）", name, [groups objectAtIndex:b]] delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
+            FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"已加入书架" message:[NSString stringWithFormat:@"%@（%@）", name, [groups objectAtIndex:b]] delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
             [a show]; [a release];
         }
         [_menuBook release]; _menuBook = nil;
@@ -372,7 +380,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         NSString *url = [NSString stringWithFormat:@"%@/book/%@", [FYNetwork baseURL], bid];
         if (b == 0) {
             [[UIPasteboard generalPasteboard] setString:url];
-            UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"已复制链接" message:url delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
+            FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"已复制链接" message:url delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
             [a show]; [a release];
         } else if (b == 1) {
             [[UIApplication sharedApplication] openURL:[NSURL URLWithString:[NSString stringWithFormat:@"sms:?body=%@", url]]];
@@ -382,7 +390,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     }
     if (s.tag != 10) return;
     if (b == 0) {
-        UIActionSheet *sub = [[UIActionSheet alloc] initWithTitle:[NSString stringWithFormat:@"加入书架 · %@", name]
+        FYActionSheet *sub = [[FYActionSheet alloc] initWithTitle:[NSString stringWithFormat:@"加入书架 · %@", name]
                                              delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
                                              otherButtonTitles:@"默认", @"正在读", @"想读", @"已读完", nil];
         sub.tag = 11; [sub showInView:self.view]; [sub release];
@@ -396,7 +404,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         [self.navigationController pushViewController:t animated:YES];
         [t release];
     } else if (b == 3) {
-        UIActionSheet *sub = [[UIActionSheet alloc] initWithTitle:[NSString stringWithFormat:@"分享 · %@", name]
+        FYActionSheet *sub = [[FYActionSheet alloc] initWithTitle:[NSString stringWithFormat:@"分享 · %@", name]
                                              delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
                                              otherButtonTitles:@"复制链接", @"短信分享", nil];
         sub.tag = 12; [sub showInView:self.view]; [sub release];
@@ -608,7 +616,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
             // 搜索历史：ActionSheet 选择
             NSArray *hist = [FYOfflineStore searchHistory];
             if (!hist.count) return;
-            UIActionSheet *s = [[[UIActionSheet alloc] initWithTitle:@"搜索历史" delegate:self
+            FYActionSheet *s = [[[FYActionSheet alloc] initWithTitle:@"搜索历史" delegate:self
                                                   cancelButtonTitle:@"取消" destructiveButtonTitle:@"清除历史"
                                                   otherButtonTitles:nil] autorelease];
             for (NSString *w in hist) [s addButtonWithTitle:w];
@@ -821,13 +829,13 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         [self openReaderForBook:bid name:[f objectForKey:@"name"] info:f];
     }
 }
-- (NSString *)topRightTitle { return nil; }  // 特供版：无云端同步
+- (NSString *)topRightTitle { return nil; }
 - (void)topRightAction
 {
     [self syncShelfToCloud];
     NSString *u = [FYOfflineStore userName];
     if (!u.length) {
-        UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"云端同步" message:@"请先在「我的」开启账号与云同步并同意用户协议。"
+        FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"云端同步" message:@"请先在「我的」开启账号与云同步并同意用户协议。"
             delegate:nil cancelButtonTitle:@"知道了" otherButtonTitles:nil];
         [a show]; [a release];
         return;
@@ -839,11 +847,11 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
             [self applyGroupFilter];
             [self.tableView reloadData];
         }
-        UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"同步完成" message:@"书架与阅读进度已与云端对齐"
+        FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"同步完成" message:@"书架与阅读进度已与云端对齐"
             delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
         [a show]; [a release];
     } failure:^(NSError *e) {
-        UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"同步失败" message:@"网络不可用，请稍后重试"
+        FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"同步失败" message:@"网络不可用，请稍后重试"
             delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
         [a show]; [a release];
     }];
@@ -1055,7 +1063,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     self.view.backgroundColor = [FYTheme canvas];
     self.tableView.backgroundColor = [FYTheme canvas];
     self.tableView.rowHeight = [FYTheme rowH];
-    // 特供版头部：本地阅读，无账号、无登录、无官网入口
+    // 用户卡片 + 功能网格
     UIView *head = [[[UIView alloc] initWithFrame:CGRectMake(0, 64, self.view.bounds.size.width, 152)] autorelease];
     head.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     head.backgroundColor = [FYTheme accent];
@@ -1073,13 +1081,13 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     [avatar addSubview:av];
     [head addSubview:avatar];
     UILabel *nm = [[[UILabel alloc] initWithFrame:CGRectMake(76, 24, 210, 22)] autorelease];
-    nm.text = @"枫阅特供版 · 本地阅读";
+    nm.text = @"洋柿子小说";
     nm.font = [UIFont boldSystemFontOfSize:16];
     nm.textColor = [UIColor whiteColor];
     nm.backgroundColor = [UIColor clearColor];
     [head addSubview:nm];
     UILabel *sub = [[[UILabel alloc] initWithFrame:CGRectMake(76, 48, 210, 16)] autorelease];
-    sub.text = @"纯本机存储 · 无账号 · 无官网";
+    sub.text = @"本地阅读";
     sub.font = [UIFont systemFontOfSize:12];
     sub.textColor = [UIColor colorWithWhite:1 alpha:0.8];
     sub.backgroundColor = [UIColor clearColor];
@@ -1107,12 +1115,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     // 将头部作为独立子视图添加到 self.view，避免 tableHeaderView 导致按钮错位/顶部空白
     [self.view addSubview:head];
     self.tableView.contentInset = UIEdgeInsetsMake(216, 0, 52, 0);
-    // 仅用户卡片区域（上半 84px）承载登录点击，不干扰下方功能网格
-    UIView *tapArea = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, self.view.bounds.size.width, 84)] autorelease];
-    tapArea.backgroundColor = [UIColor clearColor];
-    UITapGestureRecognizer *ht = [[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(tapHeaderCard)] autorelease];
-    [tapArea addGestureRecognizer:ht];
-    [head addSubview:tapArea];
+
 }
 - (void)goHistory
 {
@@ -1135,26 +1138,14 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 - (void)goListen
 {
     NSArray *favs = [FYOfflineStore favorites];
-    if (!favs.count) {
-        UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"听书" message:@"请先在书城把书加入书架，再点这里选择番茄音色听书。"
-            delegate:nil cancelButtonTitle:@"知道了" otherButtonTitles:nil];
-        [a show]; [a release];
-        return;
-    }
-    NSDictionary *first = [favs objectAtIndex:0];
-    NSString *bid = FYStr([first objectForKey:@"bid"], @"");
+    NSString *bid = favs.count ? FYStr([[favs objectAtIndex:0] objectForKey:@"bid"], @"") : @"";
+    if (!bid.length) bid = @"7143038691944959011";  // 书架为空时默认热门书，保证随时可听
     FYToneVC *t = [[FYToneVC alloc] initWithBookId:bid chapter:@""];
     [self.navigationController pushViewController:t animated:YES];
     [t release];
 }
-- (void)tapHeaderCard
-{
-    UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"枫阅特供版"
-        message:@"纯本机存储，无账号、无云同步、无官网入口，不留痕迹。"
-        delegate:nil cancelButtonTitle:@"知道了" otherButtonTitles:nil];
-    [a show]; [a release];
-}
-- (void)showLoginOptions { [self tapHeaderCard]; }
+- (void)tapHeaderCard {}
+- (void)showLoginOptions {}
 - (NSString *)topRightTitle { return nil; }
 - (void)topRightAction {}
 - (void)viewWillAppear:(BOOL)animated
@@ -1162,19 +1153,17 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     [super viewWillAppear:animated];
     [self.tableView reloadData];
 }
-- (NSInteger)numberOfSectionsInTableView:(UITableView *)tv { return 4; }
+- (NSInteger)numberOfSectionsInTableView:(UITableView *)tv { return 3; }
 - (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s
 {
     if (s == 0) return 2;   // 省电 + 体验优化
     if (s == 1) return 3;   // 听书音色 + 离线书籍 + 清除
-    if (s == 2) return 1;   // 应用介绍（特供版无官网/更新入口）
-    return 2;               // 关于 / 清除缓存
+    return 1;               // 清除本地数据
 }
 - (NSString *)tableView:(UITableView *)tv titleForHeaderInSection:(NSInteger)s
 {
     if (s == 0) return @"阅读偏好";
     if (s == 1) return @"听书与离线";
-    if (s == 2) return @"关于";
     return @"";
 }
 - (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip
@@ -1197,12 +1186,12 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
             [sw addTarget:self action:@selector(togglePowerSave:) forControlEvents:UIControlEventValueChanged];
             [c.contentView addSubview:sw];
         } else {
-            c.textLabel.text = @"体验优化（仅提示）";
-            c.detailTextLabel.text = @"特供版不通过服务器加载，仅在限频时提示";
+            c.textLabel.text = @"体验优化";
+            c.detailTextLabel.text = @"限频时提示";
             FYToggle *sw = [[[FYToggle alloc] initWithFrame:CGRectMake(254, 10, 46, 26)] autorelease];
             [sw setOn:NO animated:NO];
             sw.tag = 779;
-            sw.enabled = NO;  // 特供版禁用，仅提示不加载
+            sw.enabled = NO;
             [sw addTarget:self action:@selector(toggleOptimization:) forControlEvents:UIControlEventValueChanged];
             [c.contentView addSubview:sw];
         }
@@ -1224,19 +1213,9 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
             c.detailTextLabel.text = @"";
             c.selectionStyle = UITableViewCellSelectionStyleDefault;
         }
-    } else if (ip.section == 2) {
-        c.textLabel.text = @"应用介绍";
-        c.detailTextLabel.text = @"纯本机存储 · 无账号";
-        c.selectionStyle = UITableViewCellSelectionStyleDefault;
-        c.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
     } else {
-        if (ip.row == 0) {
-            c.textLabel.text = @"清除本地数据";
-            c.detailTextLabel.text = @"删除书架、阅读记录与离线缓存";
-        } else {
-            c.textLabel.text = @"关于";
-            c.detailTextLabel.text = @"特供版 · 纯本地阅读";
-        }
+        c.textLabel.text = @"清除本地数据";
+        c.detailTextLabel.text = @"删除书架、阅读记录与离线缓存";
         c.selectionStyle = UITableViewCellSelectionStyleDefault;
         c.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
     }
@@ -1273,17 +1252,16 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         if (ip.row == 0) {
             [self togglePowerSaveAction];
         } else {
-            // 特供版：体验优化仅提示，不加载、不转发
-            UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"体验优化"
-                message:@"特供版始终直连官方接口，不通过我们的服务器转发数据，不留痕迹。如遇官方接口限频，请稍后再试。"
-                delegate:nil cancelButtonTitle:@"知道了" otherButtonTitles:nil];
+            FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"体验优化"
+                message:@"暂不可用，请稍后再试。"
+                delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
             [a show]; [a release];
         }
         return;
     }
     if (ip.section == 1) {
         if (ip.row == 0) {
-            UIActionSheet *s = [[UIActionSheet alloc] initWithTitle:@"选择听书音色"
+            FYActionSheet *s = [[FYActionSheet alloc] initWithTitle:@"选择听书音色"
                 delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
                 otherButtonTitles:@"甜美少女音", @"成熟大叔音", @"开朗青年音", @"温柔知性音", @"活力少年音", nil];
             s.tag = 41; [s showInView:self.view]; [s release];
@@ -1292,38 +1270,24 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
             [self.navigationController pushViewController:o animated:YES];
             [o release];
         } else {
-            UIActionSheet *s = [[UIActionSheet alloc] initWithTitle:@"确定清除所有离线缓存？" delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:@"清除" otherButtonTitles:nil];
+            FYActionSheet *s = [[FYActionSheet alloc] initWithTitle:@"确定清除所有离线缓存？" delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:@"清除" otherButtonTitles:nil];
             s.tag = 2; [s showInView:self.view]; [s release];
         }
         return;
     }
     if (ip.section == 2) {
-        UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"应用介绍"
-            message:@"枫阅特供版：纯本机存储、无账号、无官网入口、不云同步、不通过服务器转发、不留痕迹、不加私货。仅直连官方公开内容接口。"
-            delegate:nil cancelButtonTitle:@"知道了" otherButtonTitles:nil];
+        FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"确定清除本地数据？"
+            message:@"将删除书架、阅读进度与离线缓存，此操作不可恢复。"
+            delegate:self cancelButtonTitle:@"取消" otherButtonTitles:@"确认清除", nil];
+        a.tag = 900;
         [a show]; [a release];
-        return;
-    }
-    if (ip.section == 3) {
-        if (ip.row == 0) {
-            UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"确定清除本地数据？"
-                message:@"将删除书架、阅读进度与离线缓存，此操作不可恢复。"
-                delegate:self cancelButtonTitle:@"取消" otherButtonTitles:@"确认清除", nil];
-            a.tag = 900;
-            [a show]; [a release];
-        } else {
-            UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"关于"
-                message:@"枫阅特供版 · 纯本机存储\n无账号 · 无官网入口 · 不云同步"
-                delegate:nil cancelButtonTitle:@"知道了" otherButtonTitles:nil];
-            [a show]; [a release];
-        }
         return;
     }
 }
 - (void)openMessages
 {
-    UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"消息中心"
-        message:@"特供版不连接服务器，无消息中心与反馈通道。"
+    FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"消息中心"
+        message:@"暂无消息。"
         delegate:nil cancelButtonTitle:@"知道了" otherButtonTitles:nil];
     [a show]; [a release];
 }
@@ -1348,23 +1312,23 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
                 NSString *u = [FYOfflineStore userName];
                 if (u.length) [FYNetwork syncShelf:u items:[FYOfflineStore favoritesForCloud] success:^{} failure:^(NSError *e) {}];
             }
-            UIAlertView *ok = [[UIAlertView alloc] initWithTitle:@"导入完成"
+            FYAlertView *ok = [[FYAlertView alloc] initWithTitle:@"导入完成"
                 message:[NSString stringWithFormat:@"已从 fq 账号导入 %ld 本书到书架", (long)n]
                 delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
             [ok show]; [ok release];
         } failure:^(NSError *e) {
-            UIAlertView *err = [[UIAlertView alloc] initWithTitle:@"导入失败"
+            FYAlertView *err = [[FYAlertView alloc] initWithTitle:@"导入失败"
                 message:[e localizedDescription] ?: @"请检查 Cookie 与账号采集服务"
                 delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
             [err show]; [err release];
         }];
     } else if (a.tag == 400 && b == 1) {
         [UIPasteboard generalPasteboard].string = a.message ?: @"";
-        UIAlertView *ok = [[UIAlertView alloc] initWithTitle:@"已复制" message:@"消息内容已复制到剪贴板"
+        FYAlertView *ok = [[FYAlertView alloc] initWithTitle:@"已复制" message:@"消息内容已复制到剪贴板"
             delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
         [ok show]; [ok release];
     } else if (a.tag == 400 && b == 2) {
-        UIAlertView *in = [[UIAlertView alloc] initWithTitle:@"发送消息" message:@"反馈问题 / 联系编译 agent"
+        FYAlertView *in = [[FYAlertView alloc] initWithTitle:@"发送消息" message:@"反馈问题 / 联系编译 agent"
             delegate:self cancelButtonTitle:@"取消" otherButtonTitles:@"发送", nil];
         in.alertViewStyle = UIAlertViewStylePlainTextInput;
         in.tag = 401;
@@ -1376,7 +1340,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         [FYNetwork sendMessage:text user:uname.length ? uname : @"guest" success:^{
             [self openMessages];
         } failure:^(NSError *e) {
-            UIAlertView *x = [[UIAlertView alloc] initWithTitle:@"消息" message:@"发送失败，请检查网络"
+            FYAlertView *x = [[FYAlertView alloc] initWithTitle:@"消息" message:@"发送失败，请检查网络"
                 delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
             [x show]; [x release];
         }];
@@ -1388,7 +1352,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         [t release];
     } else if (a.tag == 410 && b == 1) {
         BOOL ok = [FYOfflineStore importBackupJSON:[[a textFieldAtIndex:0] text]];
-        UIAlertView *r = [[UIAlertView alloc] initWithTitle:ok ? @"导入成功" : @"导入失败"
+        FYAlertView *r = [[FYAlertView alloc] initWithTitle:ok ? @"导入成功" : @"导入失败"
             message:ok ? @"书架、阅读进度与分组已恢复" : @"备份格式不正确"
             delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
         [r show]; [r release];
@@ -1411,18 +1375,18 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         if (b == 0) {
             NSString *j = [FYOfflineStore exportBackupJSON];
             [UIPasteboard generalPasteboard].string = j;
-            UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"已导出"
+            FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"已导出"
                 message:[NSString stringWithFormat:@"书架/进度/分组已复制到剪贴板（%lu 字节），可粘贴保存到备忘录或发给自己。", (unsigned long)j.length]
                 delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
             [a show]; [a release];
         } else {
             NSString *j = [UIPasteboard generalPasteboard].string;
             if (!j.length) {
-                UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"导入" message:@"剪贴板为空，请先复制备份内容" delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
+                FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"导入" message:@"剪贴板为空，请先复制备份内容" delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
                 [a show]; [a release];
                 return;
             }
-            UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"从剪贴板导入"
+            FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"从剪贴板导入"
                 message:@"将覆盖/合并同名书架与进度，确认继续？" delegate:self
                 cancelButtonTitle:@"取消" otherButtonTitles:@"导入", nil];
             a.alertViewStyle = UIAlertViewStylePlainTextInput;
@@ -1434,13 +1398,13 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         [FYOfflineStore setApiMode:(b == 0 ? 1 : 0)];
         if (b == 0) {
             [FYNetwork setBaseURL:@"https://api.fqnovel.com"];
-            UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"已切换：官方直连"
+            FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"已切换：官方直连"
                 message:@"默认模式：直连官方服务，不经过第三方代理，不保存任何账号信息。"
                 delegate:nil cancelButtonTitle:@"知道了" otherButtonTitles:nil];
             [a show]; [a release];
         } else {
             [FYNetwork setBaseURL:@"http://novel.148368.xyz"];
-            UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"已切换：自建代理"
+            FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"已切换：自建代理"
                 message:@"仅适用于自己搭建的私有服务；账号与云同步功能默认不启用。"
                 delegate:nil cancelButtonTitle:@"知道了" otherButtonTitles:nil];
             [a show]; [a release];
@@ -1510,7 +1474,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 - (void)topRightAction
 {
     if (!_items.count) return;
-    UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"跳转到章节"
+    FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"跳转到章节"
         message:[NSString stringWithFormat:@"输入章号（1 ~ %ld）", (long)_items.count]
         delegate:self cancelButtonTitle:@"取消" otherButtonTitles:@"跳转", nil];
     a.alertViewStyle = UIAlertViewStylePlainTextInput;
@@ -1726,7 +1690,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
             if (u.length) [FYNetwork syncShelf:u items:[FYOfflineStore favoritesForCloud] success:^{} failure:^(NSError *e) {}];
             [tv reloadData];
         } else if (ip.row == 5) {
-            UIActionSheet *s = [[UIActionSheet alloc] initWithTitle:@"听书 / 离线缓存" delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
+            FYActionSheet *s = [[FYActionSheet alloc] initWithTitle:@"听书 / 离线缓存" delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
                                                   otherButtonTitles:@"番茄音色听书", @"缓存全书离线", nil];
             s.tag = 20; [s showInView:self.view]; [s release];
         }
@@ -1756,7 +1720,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
             [FYNetwork fetchAllChapters:_bid progress:^(NSInteger done, NSInteger total) {
             } success:^(NSArray *chs, NSString *title) {
                 [FYOfflineStore saveBook:_bid title:title chapters:chs];
-                UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"缓存完成" message:[NSString stringWithFormat:@"《%@》共 %lu 章", title, (unsigned long)chs.count] delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
+                FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"缓存完成" message:[NSString stringWithFormat:@"《%@》共 %lu 章", title, (unsigned long)chs.count] delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
                 [a show]; [a release];
             } failure:^(NSError *e) { }];
         }
@@ -1872,13 +1836,19 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     [super viewDidLoad];
     self.view.backgroundColor = FYPaper();
     self.tableView.backgroundColor = FYPaper();
+    NSArray *fallback = @[@{@"id": @51, @"title": @"经典版"},
+                          @{@"id": @74, @"title": @"成熟大叔音升级版"},
+                          @{@"id": @4, @"title": @"成熟大叔音"},
+                          @{@"id": @1, @"title": @"甜美少女音"},
+                          @{@"id": @5, @"title": @"开朗青年音"}];
     [FYNetwork tonesForBook:_bid success:^(NSArray *tones) {
-        [_tones release]; _tones = [tones copy];
-        if (!_tones.count) _tones = [@[@{@"id": @4, @"title": @"成熟大叔音"},
-                                      @{@"id": @1, @"title": @"甜美少女音"},
-                                      @{@"id": @5, @"title": @"开朗青年音"}] retain];
+        [_tones release];
+        _tones = [tones.count ? tones : fallback copy];
         [self.tableView reloadData];
-    } failure:^(NSError *e) { [self.tableView reloadData]; }];
+    } failure:^(NSError *e) {
+        [_tones release]; _tones = [fallback copy];
+        [self.tableView reloadData];
+    }];
 }
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tv { return 3; }
 - (NSString *)tableView:(UITableView *)tv titleForHeaderInSection:(NSInteger)s
@@ -1955,11 +1925,30 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     [[NSUserDefaults standardUserDefaults] setObject:[t objectForKey:@"title"] ?: @"默认音色" forKey:@"fy_tone_name"];
     [[NSUserDefaults standardUserDefaults] synchronize];
     [tv reloadData];
-    if (!_iid.length) return;
-    // 进内嵌播放器：倍速 / 上下章 / 定时真正停止（不再跳 Safari）
-    FYAudioPlayerVC *p = [[FYAudioPlayerVC alloc] initWithBookId:_bid chapter:_iid tone:tid];
-    [self.navigationController pushViewController:p animated:YES];
-    [p release];
+    // 进内嵌播放器：倍速 / 上下章 / 定时真正停止
+    if (_iid.length) {
+        FYAudioPlayerVC *p = [[FYAudioPlayerVC alloc] initWithBookId:_bid chapter:_iid tone:tid];
+        [self.navigationController pushViewController:p animated:YES];
+        [p release];
+        return;
+    }
+    // 未指定章节（从「听书」「听书音色」入口进）：自动取第一章，保证一定能开始听
+    [FYNetwork directory:_bid success:^(NSArray *items) {
+        if (!items.count) {
+            FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"听书" message:@"这本书暂无可用章节" delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
+            [a show]; [a release];
+            return;
+        }
+        NSDictionary *first = [items objectAtIndex:0];
+        NSString *iid = [NSString stringWithFormat:@"%@", [first objectForKey:@"item_id"] ?: [first objectForKey:@"iid"] ?: @""];
+        if (!iid.length) return;
+        FYAudioPlayerVC *p = [[FYAudioPlayerVC alloc] initWithBookId:_bid chapter:iid tone:tid];
+        [self.navigationController pushViewController:p animated:YES];
+        [p release];
+    } failure:^(NSError *e) {
+        FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"听书" message:@"目录加载失败，请检查网络后重试" delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
+        [a show]; [a release];
+    }];
 }
 
 - (void)sleepTick:(NSTimer *)t
@@ -1969,7 +1958,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         [self stopSleepTimer];
         _sleepMinutes = 0;  // 清除“已开启”标记
         // 关闭音频：返回首页/锁屏即可中断播放（iOS6 无法直接杀掉 Safari 音频）
-        UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"定时已到" message:@"听书已自动停止，祝您好梦" delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
+        FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"定时已到" message:@"听书已自动停止，祝您好梦" delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
         [a show]; [a release];
         [self.tableView reloadData];
     }

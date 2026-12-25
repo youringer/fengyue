@@ -1,4 +1,5 @@
 #import "FYReaderVC.h"
+#import "FYDialog.h"
 #import <QuartzCore/QuartzCore.h>
 #import "FYViewControllers.h"
 #import "FYOfflineStore.h"
@@ -531,7 +532,7 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
 {
     if (_autoTimer) {
         [_autoTimer invalidate]; _autoTimer = nil;
-        UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"自动滚动" message:@"已停止" delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
+        FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"自动滚动" message:@"已停止" delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
         [a show]; [a release];
         return;
     }
@@ -542,7 +543,7 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
         [self applyPageModeLayout];
     }
     _autoTimer = [NSTimer scheduledTimerWithTimeInterval:0.1 target:self selector:@selector(autoScrollTick:) userInfo:nil repeats:YES];
-    UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"自动滚动" message:@"已开启，点「更多 → 自动滚动」停止" delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
+    FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"自动滚动" message:@"已开启，点「更多 → 自动滚动」停止" delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
     [a show]; [a release];
 }
 - (void)autoScrollTick:(NSTimer *)t
@@ -562,7 +563,7 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
     CGFloat lineH = _fontSize * _lineSpacing;
     NSInteger line = (NSInteger)(p.y / lineH);
     _paraNo = MAX(0, _paraNo + line);  // 以最近一次段评定位为基准
-    UIActionSheet *s = [[UIActionSheet alloc] initWithTitle:[NSString stringWithFormat:@"第%ld段 · 操作", (long)(_paraNo + 1)]
+    FYActionSheet *s = [[FYActionSheet alloc] initWithTitle:[NSString stringWithFormat:@"第%ld段 · 操作", (long)(_paraNo + 1)]
                                         delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
                                         otherButtonTitles:@"复制段落", @"朗读本段", @"加入书签", @"段评", @"搜索", @"分享", nil];
     s.tag = 3;
@@ -575,7 +576,7 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
         _idx++; _page = 0;
         [self loadChapterAtIndex:_idx];
     } else {
-        UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"已经是最后一章" message:nil delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
+        FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"已经是最后一章" message:nil delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
         [a show]; [a release];
     }
 }
@@ -585,7 +586,7 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
         _idx--; _page = 0;
         [self loadChapterAtIndex:_idx];
     } else {
-        UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"已经是第一章" message:nil delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
+        FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"已经是第一章" message:nil delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
         [a show]; [a release];
     }
 }
@@ -773,7 +774,7 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
 }
 - (void)showMore
 {
-    UIActionSheet *s = [[UIActionSheet alloc] initWithTitle:@"更多"
+    FYActionSheet *s = [[FYActionSheet alloc] initWithTitle:@"更多"
                             delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
                             otherButtonTitles:@"书籍简介", @"阅读设置", @"自动滚动", @"跳转到指定章节", nil];
     s.tag = 5;
@@ -783,7 +784,7 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
 - (void)showBookIntro
 {
     NSString *intro = _bookIntro.length ? _bookIntro : @"暂无简介";
-    UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"书籍简介" message:intro
+    FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"书籍简介" message:intro
                                     delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
     [a show]; [a release];
 }
@@ -957,7 +958,7 @@ static UILabel *FYSettingLabel(CGRect r, NSString *t)
         else if (b == 2) {
             [self toggleAutoScroll];
         } else if (b == 3) {
-            UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"跳转到章节"
+            FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"跳转到章节"
                 message:[NSString stringWithFormat:@"输入章号（1 ~ %ld）", (long)_chapters.count]
                 delegate:self cancelButtonTitle:@"取消" otherButtonTitles:@"跳转", nil];
             a.alertViewStyle = UIAlertViewStylePlainTextInput;
@@ -978,15 +979,15 @@ static UILabel *FYSettingLabel(CGRect r, NSString *t)
             NSString *key = [NSString stringWithFormat:@"fy_bm_%@_%ld", _bid, (long)_paraNo];
             [[NSUserDefaults standardUserDefaults] setObject:[[_chapters objectAtIndex:_idx] objectForKey:@"iid"] ?: @"" forKey:key];
             [[NSUserDefaults standardUserDefaults] synchronize];
-            UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"已加入书签" message:nil delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
+            FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"已加入书签" message:nil delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
             [a show]; [a release];
         } else if (b == 3) {
             [self openParaComment];
         } else if (b == 4) {
-            UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"搜索" message:[NSString stringWithFormat:@"第%ld段内容已复制，可到书城搜索", (long)(_paraNo + 1)] delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
+            FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"搜索" message:[NSString stringWithFormat:@"第%ld段内容已复制，可到书城搜索", (long)(_paraNo + 1)] delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
             [a show]; [a release];
         } else if (b == 5) {
-            UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"分享" message:[NSString stringWithFormat:@"%@/book/%@", [FYNetwork baseURL], _bid] delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
+            FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"分享" message:[NSString stringWithFormat:@"%@/book/%@", [FYNetwork baseURL], _bid] delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
             [a show]; [a release];
         }
         return;
@@ -1017,7 +1018,7 @@ static UILabel *FYSettingLabel(CGRect r, NSString *t)
         else [self renderPage];
     } else if (s.tag == 2 && b == 0) {
         if (_progressAlert) { [_progressAlert release]; _progressAlert = nil; }  // 防止重复缓存泄漏
-        _progressAlert = [[UIAlertView alloc] initWithTitle:@"正在缓存" message:@"0/0 章" delegate:nil cancelButtonTitle:nil otherButtonTitles:nil];
+        _progressAlert = [[FYAlertView alloc] initWithTitle:@"正在缓存" message:@"0/0 章" delegate:nil cancelButtonTitle:nil otherButtonTitles:nil];
         [_progressAlert show];
         [FYNetwork fetchAllChapters:_bid
                            progress:^(NSInteger done, NSInteger total) {
@@ -1026,12 +1027,12 @@ static UILabel *FYSettingLabel(CGRect r, NSString *t)
             [_progressAlert dismissWithClickedButtonIndex:0 animated:YES];
             [_progressAlert release]; _progressAlert = nil;
             [FYOfflineStore saveBook:_bid title:title chapters:chapters];
-            UIAlertView *a = [[[UIAlertView alloc] initWithTitle:@"缓存完成" message:[NSString stringWithFormat:@"《%@》共 %lu 章，断网也可阅读", title, (unsigned long)chapters.count] delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil] autorelease];
+            FYAlertView *a = [[[FYAlertView alloc] initWithTitle:@"缓存完成" message:[NSString stringWithFormat:@"《%@》共 %lu 章，断网也可阅读", title, (unsigned long)chapters.count] delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil] autorelease];
             [a show];
         } failure:^(NSError *e) {
             [_progressAlert dismissWithClickedButtonIndex:0 animated:YES];
             [_progressAlert release]; _progressAlert = nil;
-            UIAlertView *a = [[[UIAlertView alloc] initWithTitle:@"缓存失败" message:[e localizedDescription] delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil] autorelease];
+            FYAlertView *a = [[[FYAlertView alloc] initWithTitle:@"缓存失败" message:[e localizedDescription] delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil] autorelease];
             [a show];
         }];
     }
@@ -1040,11 +1041,11 @@ static UILabel *FYSettingLabel(CGRect r, NSString *t)
 - (void)cacheBook
 {
     if (_offline) {
-        UIAlertView *a = [[[UIAlertView alloc] initWithTitle:@"已缓存" message:@"这本书已在离线缓存中" delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil] autorelease];
+        FYAlertView *a = [[[FYAlertView alloc] initWithTitle:@"已缓存" message:@"这本书已在离线缓存中" delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil] autorelease];
         [a show];
         return;
     }
-    UIActionSheet *s = [[[UIActionSheet alloc] initWithTitle:@"缓存整本书到本地？\n缓存后断网也能阅读"
+    FYActionSheet *s = [[[FYActionSheet alloc] initWithTitle:@"缓存整本书到本地？\n缓存后断网也能阅读"
                             delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
                             otherButtonTitles:@"缓存全书", nil] autorelease];
     s.tag = 2;
@@ -1057,7 +1058,7 @@ static UILabel *FYSettingLabel(CGRect r, NSString *t)
     NSInteger maxPara = (NSInteger)_paragraphs.count;
     if (maxPara < 1) maxPara = 1;
     NSString *iid = [[_chapters objectAtIndex:_idx] objectForKey:@"iid"] ?: @"";
-    UIAlertView *a = [[[UIAlertView alloc] initWithTitle:@"段评"
+    FYAlertView *a = [[[FYAlertView alloc] initWithTitle:@"段评"
         message:[NSString stringWithFormat:@"输入段落号（1~%ld），查看/发表该段评论", (long)maxPara]
         delegate:self cancelButtonTitle:@"取消" otherButtonTitles:@"查看", nil] autorelease];
     a.alertViewStyle = UIAlertViewStylePlainTextInput;
@@ -1077,12 +1078,12 @@ static UILabel *FYSettingLabel(CGRect r, NSString *t)
             NSString *t = [c objectForKey:@"text"] ?: @"";
             [txt appendFormat:@"%@：%@\n\n", u, t];
         }
-        UIAlertView *a = [[[UIAlertView alloc] initWithTitle:[NSString stringWithFormat:@"第%ld段 · 段评", (long)(_paraNo+1)]
+        FYAlertView *a = [[[FYAlertView alloc] initWithTitle:[NSString stringWithFormat:@"第%ld段 · 段评", (long)(_paraNo+1)]
             message:txt delegate:self cancelButtonTitle:@"关闭" otherButtonTitles:@"发表评论", nil] autorelease];
         a.tag = 301;
         [a show];
     } failure:^(NSError *e) {
-        UIAlertView *a = [[[UIAlertView alloc] initWithTitle:@"段评" message:@"加载失败，请检查网络" delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil] autorelease];
+        FYAlertView *a = [[[FYAlertView alloc] initWithTitle:@"段评" message:@"加载失败，请检查网络" delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil] autorelease];
         [a show];
     }];
 }
@@ -1099,7 +1100,7 @@ static UILabel *FYSettingLabel(CGRect r, NSString *t)
         _paraNo = p - 1;
         [self loadParaComments];
     } else if (a.tag == 301 && b == 1) {
-        UIAlertView *in = [[[UIAlertView alloc] initWithTitle:@"发表段评"
+        FYAlertView *in = [[[FYAlertView alloc] initWithTitle:@"发表段评"
             message:[NSString stringWithFormat:@"第%ld段", (long)(_paraNo+1)] delegate:self
             cancelButtonTitle:@"取消" otherButtonTitles:@"发送", nil] autorelease];
         in.alertViewStyle = UIAlertViewStylePlainTextInput;
@@ -1112,7 +1113,7 @@ static UILabel *FYSettingLabel(CGRect r, NSString *t)
         [FYNetwork sendParaComment:_bid iid:iid para:_paraNo text:text success:^{
             [self loadParaComments];  // 刷新列表
         } failure:^(NSError *e) {
-            UIAlertView *x = [[[UIAlertView alloc] initWithTitle:@"段评" message:@"发送失败，请检查网络" delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil] autorelease];
+            FYAlertView *x = [[[FYAlertView alloc] initWithTitle:@"段评" message:@"发送失败，请检查网络" delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil] autorelease];
             [x show];
         }];
     }

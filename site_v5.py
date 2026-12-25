@@ -3452,7 +3452,7 @@ class Handler(BaseHTTPRequestHandler):
                     cur = cur or LATEST_SPECIAL
                     ipa_name = 'FengyueSpecial-v1.0.0.ipa'
                     release_tag = 'fengyue-special-v1.0.0'
-                    app_name = '枫阅特供版'
+                    app_name = '洋柿子小说'
                 else:
                     LATEST = LATEST_READER
                     cur = cur or LATEST_READER
@@ -3925,7 +3925,7 @@ class Handler(BaseHTTPRequestHandler):
                 if ipa_url.startswith('/'):
                     ipa_url = base + ipa_url
                 self.resp(manifest_plist(ipa_url, bundle_id='com.yl.com.fengyue.special',
-                                         bundle_version='1.0.0', title='枫阅特供版'),
+                                         bundle_version='1.0.0', title='洋柿子小说'),
                           ctype='application/xml; charset=utf-8')
             elif path == '/manifestchatbox.plist':
                 ipa_url = qs.get('url', ['/ipa/ChatBox-v0.1.5.ipa'])[0]
@@ -4050,10 +4050,10 @@ def install_special_page(user='', pc=False, base=''):
     plist_url = base + '/manifest-special.plist?url=' + urllib.parse.quote(base + ipa_url, safe='')
     install_link = f'itms-services://?action=download-manifest&url={urllib.parse.quote(plist_url, safe="")}'
     body = ('<div class="art">'
-            '<h2>枫阅特供版 · 独立更新渠道</h2>'
+            '<h2>洋柿子小说</h2>'
             '<div class="meta">v1.0.0 · iPhone / iPad 通用 · armv7 · iOS 6.0 - 9.3.6</div>'
             '<div class="tip" style="margin-top:12px;">'
-            '去官网入口 · 去账号同步 · 体验优化仅提示不加载 · 不通过服务器转发 · 不留痕迹 · 不加私货'
+            'iPhone / iPad 原生版 · 本地阅读'
             '</div>'
             f'<a class="nav pc-btn red" href="{install_link}" style="display:block;width:220px;margin:16px auto;text-align:center;">一键安装 特供版</a>'
             f'<a class="nav pc-btn gray" href="{ipa_url}" style="display:block;width:220px;margin:0 auto;text-align:center;">直接下载 IPA 文件</a>'
@@ -4061,8 +4061,8 @@ def install_special_page(user='', pc=False, base=''):
             f'<a class="nav pc-btn gray" href="/" style="display:block;width:220px;margin:0 auto;text-align:center;">返回首页</a>'
             '</div></div>')
     if pc:
-        return pc_page('安装 枫阅特供版', f'<div class="pc-art">{body}</div>', 'app', user)
-    return page('安装 枫阅特供版', body, tab='app', user=user, pc=pc)
+        return pc_page('安装 洋柿子小说', f'<div class="pc-art">{body}</div>', 'app', user)
+    return page('安装 洋柿子小说', body, tab='app', user=user, pc=pc)
 
 
 def install_qq_page(user='', pc=False, base=''):

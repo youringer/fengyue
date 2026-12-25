@@ -1,4 +1,5 @@
 #import "FYDramaVC.h"
+#import "FYDialog.h"
 #import <QuartzCore/QuartzCore.h>
 #import <AVFoundation/AVFoundation.h>
 #import "FYNetwork.h"
@@ -370,7 +371,7 @@
         [b setTitleColor:!on ? [UIColor colorWithRed:1 green:.8 blue:.3 alpha:1] : [UIColor whiteColor] forState:UIControlStateNormal];
     } else if (k == 2) {
         NSString *u = [NSString stringWithFormat:@"%@/drama/%@", [FYNetwork baseURL], _sid];
-        UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"分享短剧" message:u
+        FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"分享短剧" message:u
                                         delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
         [a show]; [a release];
     } else {
@@ -393,7 +394,7 @@
             [titles addObject:[NSString stringWithFormat:@"第%@集",
                                [[_eps objectAtIndex:i] objectForKey:@"index"] ?: [NSNumber numberWithInteger:i + 1]]];
         }
-        UIActionSheet *s = [[UIActionSheet alloc] initWithTitle:[d objectForKey:@"title"] ?: @"选集"
+        FYActionSheet *s = [[FYActionSheet alloc] initWithTitle:[d objectForKey:@"title"] ?: @"选集"
                                           delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
                                           otherButtonTitles:nil];
         for (NSString *t in titles) [s addButtonWithTitle:t];

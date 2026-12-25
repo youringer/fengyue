@@ -203,6 +203,13 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         [self.navigationController pushViewController:c animated:YES];
         return;
     }
+    if (idx < (NSInteger)_cats.count && [[_cats objectAtIndex:idx] isEqualToString:@"听书"]) {
+        NSArray *favs = [FYOfflineStore favorites];
+        NSString *bid = favs.count ? FYStr([[favs objectAtIndex:0] objectForKey:@"bid"], @"") : @"7143038691944959011";
+        FYToneVC *t = [[FYToneVC alloc] initWithBookId:bid chapter:@""];
+        [self.navigationController pushViewController:t animated:YES];
+        return;
+    }
     _selCat = idx;
     [_rank release]; _rank = [[NSArray alloc] init];
     [self loadData];
@@ -1136,14 +1143,8 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 - (void)goListen
 {
     NSArray *favs = [FYOfflineStore favorites];
-    if (!favs.count) {
-        UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"听书" message:@"请先在书城把书加入书架，再点这里选择番茄音色听书。"
-            delegate:nil cancelButtonTitle:@"知道了" otherButtonTitles:nil];
-        [a show]; [a release];
-        return;
-    }
-    NSDictionary *first = [favs objectAtIndex:0];
-    NSString *bid = FYStr([first objectForKey:@"bid"], @"");
+    NSString *bid = favs.count ? FYStr([[favs objectAtIndex:0] objectForKey:@"bid"], @"") : @"";
+    if (!bid.length) bid = @"7143038691944959011";  // 书架为空时默认热门书，保证随时可听
     FYToneVC *t = [[FYToneVC alloc] initWithBookId:bid chapter:@""];
     [self.navigationController pushViewController:t animated:YES];
     [t release];
@@ -2040,13 +2041,19 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     [super viewDidLoad];
     self.view.backgroundColor = FYPaper();
     self.tableView.backgroundColor = FYPaper();
+    NSArray *fallback = @[@{@"id": @51, @"title": @"经典版"},
+                          @{@"id": @74, @"title": @"成熟大叔音升级版"},
+                          @{@"id": @4, @"title": @"成熟大叔音"},
+                          @{@"id": @1, @"title": @"甜美少女音"},
+                          @{@"id": @5, @"title": @"开朗青年音"}];
     [FYNetwork tonesForBook:_bid success:^(NSArray *tones) {
-        [_tones release]; _tones = [tones copy];
-        if (!_tones.count) _tones = [@[@{@"id": @4, @"title": @"成熟大叔音"},
-                                      @{@"id": @1, @"title": @"甜美少女音"},
-                                      @{@"id": @5, @"title": @"开朗青年音"}] retain];
+        [_tones release];
+        _tones = [tones.count ? tones : fallback copy];
         [self.tableView reloadData];
-    } failure:^(NSError *e) { [self.tableView reloadData]; }];
+    } failure:^(NSError *e) {
+        [_tones release]; _tones = [fallback copy];
+        [self.tableView reloadData];
+    }];
 }
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tv { return 3; }
 - (NSString *)tableView:(UITableView *)tv titleForHeaderInSection:(NSInteger)s
@@ -2123,11 +2130,30 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     [[NSUserDefaults standardUserDefaults] setObject:[t objectForKey:@"title"] ?: @"默认音色" forKey:@"fy_tone_name"];
     [[NSUserDefaults standardUserDefaults] synchronize];
     [tv reloadData];
-    if (!_iid.length) return;
-    // 进内嵌播放器：倍速 / 上下章 / 定时真正停止（不再跳 Safari）
-    FYAudioPlayerVC *p = [[FYAudioPlayerVC alloc] initWithBookId:_bid chapter:_iid tone:tid];
-    [self.navigationController pushViewController:p animated:YES];
-    [p release];
+    // 进内嵌播放器：倍速 / 上下章 / 定时真正停止
+    if (_iid.length) {
+        FYAudioPlayerVC *p = [[FYAudioPlayerVC alloc] initWithBookId:_bid chapter:_iid tone:tid];
+        [self.navigationController pushViewController:p animated:YES];
+        [p release];
+        return;
+    }
+    // 未指定章节（从「听书」「听书音色」入口进）：自动取第一章，保证一定能开始听
+    [FYNetwork directory:_bid success:^(NSArray *items) {
+        if (!items.count) {
+            UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"听书" message:@"这本书暂无可用章节" delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
+            [a show]; [a release];
+            return;
+        }
+        NSDictionary *first = [items objectAtIndex:0];
+        NSString *iid = [NSString stringWithFormat:@"%@", [first objectForKey:@"item_id"] ?: [first objectForKey:@"iid"] ?: @""];
+        if (!iid.length) return;
+        FYAudioPlayerVC *p = [[FYAudioPlayerVC alloc] initWithBookId:_bid chapter:iid tone:tid];
+        [self.navigationController pushViewController:p animated:YES];
+        [p release];
+    } failure:^(NSError *e) {
+        UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"听书" message:@"目录加载失败，请检查网络后重试" delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
+        [a show]; [a release];
+    }];
 }
 
 - (void)sleepTick:(NSTimer *)t

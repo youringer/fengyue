@@ -1,4 +1,5 @@
 #import "FYAIVC.h"
+#import "FYDialog.h"
 #import <QuartzCore/QuartzCore.h>
 #import "FYTheme.h"
 #import "FYNetwork.h"
@@ -410,7 +411,7 @@ static NSString *FYAIBase64(NSData *data)
     [_accountB addTarget:self action:@selector(accountAction) forControlEvents:UIControlEventTouchUpInside];
     [ah addSubview:_accountB];
     UILabel *hint = [[[UILabel alloc] initWithFrame:CGRectMake(12, 48, 226, 36)] autorelease];
-    hint.text = @"特供版 · 纯本地对话\n无账号同步 · 不留痕迹";
+    hint.text = @"流式对话 · 多模型切换";
     hint.numberOfLines = 2;
     hint.font = [UIFont systemFontOfSize:11];
     hint.textColor = [FYTheme inkSub];
@@ -464,20 +465,20 @@ static NSString *FYAIBase64(NSData *data)
 - (void)refreshAccountButton
 {
     NSString *u = [self sharedUser];
-    [_accountB setTitle:@"纯本地 · 无账号同步" forState:UIControlStateNormal];
+    [_accountB setTitle:@"对话设置" forState:UIControlStateNormal];
 }
 - (void)showAbout
 {
-    UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"枫灵Ai · 应用介绍"
-        message:@"枫灵Ai 是一款面向移动端对话场景的 AI 助手客户端，定位为轻量概念验证，整体设计简洁清爽，方便用户在手机上随时进行问答、写作与资料查询。应用支持多款免费模型切换、深度思考、智能搜索与图片输入，对话以流式方式逐字呈现，并可按会话分类保存；特供版无账号同步，不留痕迹、不加私货。它不作复杂扩展，重点放在基础对话体验上，适合希望随时体验轻量 AI 助手的用户。"
+    FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"枫灵Ai · 应用介绍"
+        message:@"枫灵Ai 是一款面向移动端对话场景的 AI 助手客户端，定位为轻量概念验证，整体设计简洁清爽，方便用户在手机上随时进行问答、写作与资料查询。应用支持多款免费模型切换、深度思考、智能搜索与图片输入，对话以流式方式逐字呈现，并可按会话分类保存；对话记录保存在本机。它不作复杂扩展，重点放在基础对话体验上，适合希望随时体验轻量 AI 助手的用户。"
         delegate:nil cancelButtonTitle:@"知道了" otherButtonTitles:nil];
     [a show]; [a release];
 }
 - (void)accountAction
 {
-    UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"特供版"
-        message:@"特供版纯本地使用，无账号与云同步，不通过服务器转发，不留痕迹。"
-        delegate:nil cancelButtonTitle:@"知道了" otherButtonTitles:nil];
+    FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"枫灵Ai"
+        message:@"对话记录保存在本机。"
+        delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
     [a show]; [a release];
 }
 - (void)alertView:(UIAlertView *)a clickedButtonAtIndex:(NSInteger)b
@@ -530,7 +531,7 @@ static NSString *FYAIBase64(NSData *data)
 }
 - (void)pickModel
 {
-    UIActionSheet *s = [[UIActionSheet alloc] initWithTitle:@"选择模型（★视觉 · ◉推理）" delegate:self
+    FYActionSheet *s = [[FYActionSheet alloc] initWithTitle:@"选择模型（★视觉 · ◉推理）" delegate:self
                                     cancelButtonTitle:@"取消" destructiveButtonTitle:nil otherButtonTitles:nil];
     for (NSString *m in FYAI_MODELS) {
         BOOL vis = [FYAI_VISION containsObject:m];
@@ -568,7 +569,7 @@ static NSString *FYAIBase64(NSData *data)
     [_pendingImg release];
     _pendingImg = [FYAIBase64(jpg) copy];
     [self dismissModalViewControllerAnimated:YES];
-    UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"已选图片" message:@"点发送即可发给视觉模型（★）"
+    FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"已选图片" message:@"点发送即可发给视觉模型（★）"
                                       delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
     [a show]; [a release];
 }
