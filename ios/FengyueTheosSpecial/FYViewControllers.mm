@@ -25,7 +25,7 @@ static NSString *FYToneName(NSString *tid) {
     if (saved.length) return saved;
     NSDictionary *m = [NSDictionary dictionaryWithObjectsAndKeys:
         @"成熟大叔音", @"4", @"甜美少女音", @"1", @"开朗青年音", @"5",
-        @"磁性男声", @"74", @"温柔女声", @"2", @"温柔淑女音", @"2", @"清亮少年音", @"6", nil];
+        @"磁性男声", @"74", @"温柔女声", @"2", @"温柔淑女音", @"3", @"清亮少年音", @"6", nil];
     return [m objectForKey:tid ?: @"4"] ?: @"成熟大叔音";
 }
 static UIColor *FYPaper(void) { return [FYTheme canvas]; }
@@ -1315,7 +1315,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 - (void)actionSheet:(UIActionSheet *)s clickedButtonAtIndex:(NSInteger)b
 {
     if (s.tag == 41 && b < 6) {
-        NSArray *tids = [NSArray arrayWithObjects:@"1", @"4", @"5", @"2", @"3", @"2", nil];
+        NSArray *tids = [NSArray arrayWithObjects:@"1", @"4", @"5", @"2", @"3", @"6", nil];
         NSArray *names = [NSArray arrayWithObjects:@"甜美少女音", @"成熟大叔音", @"开朗青年音", @"温柔知性音", @"温柔淑女音", @"活力少年音", nil];
         [FYOfflineStore setToneId:[tids objectAtIndex:b]];
         [[NSUserDefaults standardUserDefaults] setObject:[names objectAtIndex:b] forKey:@"fy_tone_name"];
