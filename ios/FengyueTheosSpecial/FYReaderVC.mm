@@ -401,8 +401,8 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
     CGFloat w = _text.frame.size.width;
     UIFont *font = [UIFont systemFontOfSize:_fontSize];
     // 用「测」字实测宽度作为中文字符平均宽度（避免废弃的 sizeWithFont）
-    CGSize charSize = [@"测" sizeWithAttributes:@{NSFontAttributeName: font}];
-    CGFloat charW = charSize.width > 0 ? charSize.width : _fontSize;
+    CGFloat charW = [@"测" sizeWithFont:font].width;
+    if (charW < 1) charW = _fontSize;
     NSInteger cols = MAX(1, (NSInteger)((w - 8) / charW));
     // 行高 = 字号 × 行距倍数，加上段间距余量
     CGFloat lineH = _fontSize * _lineSpacing;
