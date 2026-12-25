@@ -292,7 +292,7 @@ header a{color:#292724;text-decoration:none;}
 .logo-sub{font-size:9px;opacity:.85;letter-spacing:.5px;}
 header .hdr-spacer{-webkit-box-flex:1;}
 /* 返回按钮：非首页始终在左上角，近乎透明（背景极浅、无粗边框，不抢书名/菜单视觉） */
-.hdr-back{display:none;-webkit-box-flex:0;flex:0 0 auto;color:#8A7E72;font-size:13px;font-weight:600;padding:6px 10px;
+.hdr-back{display:none;position:relative;z-index:30;cursor:pointer;-webkit-box-flex:0;flex:0 0 auto;color:#8A7E72;font-size:13px;font-weight:600;padding:6px 10px;
  margin-right:8px;white-space:nowrap;border-radius:14px;background:rgba(244,243,239,.55);
  border:1px solid rgba(244,243,239,.5);font-weight:600;}
 .hdr-back.show{display:block;}
@@ -482,7 +482,7 @@ ul.list li a.bookrow .ttl,ul.list li a.bookrow .meta{display:block;}
 .loadmore a{color:#8A6A52;text-decoration:underline;}
 /* 短剧 · 抖音式全屏沉浸流 */
 .dy-wrap{position:fixed;left:0;top:0;right:0;bottom:0;background:#000;z-index:100;overflow:hidden;}
-.dy-top{position:absolute;left:0;top:0;right:0;z-index:5;display:-webkit-box;-webkit-box-align:center;
+.dy-top{position:absolute;left:0;top:0;right:0;z-index:10;display:-webkit-box;-webkit-box-align:center;
  -webkit-box-pack:justify;padding:10px 14px;color:#fff;font-size:15px;}
 .dy-top a{color:#fff;text-decoration:none;}
 .dy-tabs{display:-webkit-box;-webkit-box-align:center;font-size:16px;font-weight:bold;}
@@ -973,6 +973,7 @@ document.onclick=function(){var m=document.getElementById('hdrMenuPop');if(m)m.c
 function closeMenuOnScroll(){var m=document.getElementById('hdrMenuPop');if(m&&m.className.indexOf('open')>=0)m.className='hdr-menu-pop';
   var d=document.getElementById('pcMoreDrop');if(d&&d.className.indexOf('open')>=0)d.className='pc-more-drop';}
 if(window.addEventListener)window.addEventListener('scroll',closeMenuOnScroll,false);
+function goBackOrHome(){if(history.length>1){history.back();}else{location.href='/';}}
 window.onload=function(){
   applyRead();fillHeaderSearch();var b=document.body;
   // 应用翻页模式
@@ -1056,7 +1057,7 @@ body{background:#FAF9F6;font-family:-webkit-system-font,"Helvetica Neue",Helveti
 header{position:sticky;top:0;z-index:20;background:#FFFFFF;border-bottom:1px solid #E5E2DC;
  display:flex;align-items:center;gap:14px;padding:10px 24px;flex-wrap:wrap;color:#292724;}
 header a{color:#292724;text-decoration:none;}
-.hdr-back{display:none;flex:0 0 auto;color:#8A7E72;font-size:13px;padding:8px 10px 8px 8px;
+.hdr-back{display:none;position:relative;z-index:30;cursor:pointer;flex:0 0 auto;color:#8A7E72;font-size:13px;padding:8px 10px 8px 8px;
  margin-right:6px;white-space:nowrap;border-radius:14px;background:rgba(244,243,239,.55);
  border:1px solid rgba(244,243,239,.5);}
 .hdr-back.show{display:block;}
@@ -1150,7 +1151,7 @@ ul.list li a .meta{font-size:12px;color:#A08E80;margin-top:4px;}
 .empty{text-align:center;color:#A08E80;padding:60px 0;font-size:14px;}
 /* 短剧（PC · 抖音式全屏，居中竖屏） */
 .dy-wrap{position:fixed;left:0;top:0;right:0;bottom:0;background:#000;z-index:100;overflow:hidden;}
-.dy-top{position:absolute;left:0;top:0;right:0;z-index:5;display:flex;align-items:center;justify-content:space-between;padding:14px 28px;color:#fff;font-size:15px;}
+.dy-top{position:absolute;left:0;top:0;right:0;z-index:10;display:flex;align-items:center;justify-content:space-between;padding:14px 28px;color:#fff;font-size:15px;}
 .dy-top a{color:#fff;text-decoration:none;}
 .dy-tabs{display:flex;align-items:center;font-size:17px;font-weight:bold;}
 .dy-tabs .on{color:#fff;border-bottom:2px solid #fff;padding-bottom:2px;margin-right:28px;}
@@ -1302,7 +1303,7 @@ def page(title, body, tab='', user='', pc=False, show_userbar=False, immersive=F
 <link rel="apple-touch-icon-precomposed" href="/apple-touch-icon.png">
 <title>{html.escape(title)}</title><style>{CSS}</style><script>{JS}</script></head>
 <body data-tab="{tab}" class="{'immersive' if immersive else ''}"><header>
-<a href="javascript:history.back()" class="hdr-back" id="hdrBack"><i></i>返回</a>
+<a href="javascript:goBackOrHome()" class="hdr-back" id="hdrBack"><i></i>返回</a>
 <a href="/" class="logo"><div class="logo-mark"><i class="lmi"></i></div><div class="logo-name">枫阅</div></a>
 <div class="hdr-spacer"></div>{menu}
 </header>
@@ -1369,7 +1370,7 @@ def pc_page(title, body, tab, user):
     main_nav = [('/', '书城', 'search'), ('/drama', '短剧', 'drama'), ('/comic', '漫画', 'comic'), ('/rank', '排行', 'rank'),
                 ('/shelf', '书架', 'shelf'), ('/history', '历史', 'history'),
                 ('/settings', '设置', 'settings'), ('/feedback', '反馈', 'feedback')]
-    more_nav = [('/qq', 'QQ OneBot 安装'), ('/install', '安装 IPA'),
+    more_nav = [('/qq', 'QQ OneBot 安装'), ('/install', '安装 IPA'), ('/install-special', '安装洋柿子小说'),
                 ('/installremote', '远程安装 IPA'), ('/browsers', 'iOS6 浏览器'),
                 ('/dl/FinkReader-1.0.4-x64.Setup.exe', '桌面端下载')]
     def pclink(href):
@@ -2942,7 +2943,7 @@ def comic_reader_page(bid='', iid='', user='', pc=False):
             urls = re.findall(r'<img[^>]+src=["\']([^"\']+)["\']', html_s, re.I)
             if urls: break
     body = (
-        '<div class="cm-bar"><a href="javascript:history.back()">‹ 返回</a>'
+        '<div class="cm-bar"><a href="javascript:goBackOrHome()">‹ 返回</a>'
         '<span>漫画阅读</span><a id="cmDir" href="javascript:;" onclick="cmToggleDir()">目录</a></div>'
         '<div class="cm-pages" id="cmPages">')
     if urls:
@@ -3096,6 +3097,7 @@ def app_page(user=''):
     ])
     g_install = ''.join([
         _mrow('/install', '装', '安装枫阅 IPA', 'iPhone / iPad 原生版'),
+        _mrow('/install-special', '柿', '安装洋柿子小说', 'iPhone / iPad 原生版'),
         _mrow('/installqq', '息', '安装 QQ 第三方客户端', 'OneBot / neronet 登录 QQ'),
         _mrow('/installremote', '链', '远程安装 IPA', '粘贴直链一键装'),
         _mrow('/browsers', '网', 'iOS6 浏览器', 'PP 浏览器 / Mercury'),
@@ -4232,6 +4234,13 @@ def install_page(user='', pc=False, base=''):
         f'<a class="nav pc-btn red" href="{cb_link}" style="display:block;width:220px;margin:10px auto 0;text-align:center;">一键安装 枫灵Ai</a>'
         '<a class="nav pc-btn gray" href="/ipa/ChatBox-v0.1.5.ipa" style="display:block;width:220px;margin:8px auto 0;text-align:center;">直接下载 枫灵Ai IPA</a>'
         '</div>')
+    special_block = (
+        '<div style="margin-top:16px;padding:14px;background:#FFF1EE;border-radius:8px;">'
+        '<h3 style="font-size:15px;margin-bottom:8px;">洋柿子小说 · 原生版</h3>'
+        '<div class="meta">v1.0.1 · 本地阅读 · iPhone / iPad 通用 · armv7 · iOS 6.0 - 9.3.6</div>'
+        + (f'<a class="nav pc-btn red" href="/install-special" style="display:block;width:220px;margin:10px auto 0;text-align:center;">前往安装 洋柿子小说</a>'
+           if not pc else f'<a class="nav pc-btn red" href="/install-special?pc=1" style="display:block;width:220px;margin:10px auto 0;text-align:center;">前往安装 洋柿子小说</a>')
+        + '</div>')
     body = ('<div class="art">'
             '<h2>枫阅 iOS 安装</h2>'
             '<div class="meta">枫阅 · v0.8.12 · iPhone / iPad 通用 · armv7 · iOS 6.0+ · 竖屏</div>'
@@ -4248,6 +4257,7 @@ def install_page(user='', pc=False, base=''):
             '</div>'
             + desktop_block +
             chatbox_block +
+            special_block +
             '<div style="margin-top:12px;">'
             f'<a class="nav pc-btn gray" href="/" style="display:block;width:220px;margin:0 auto;text-align:center;">返回首页</a>'
             '</div></div>')
@@ -4264,11 +4274,11 @@ def install_special_page(user='', pc=False, base=''):
     install_link = f'itms-services://?action=download-manifest&url={urllib.parse.quote(plist_url, safe="")}'
     body = ('<div class="art">'
             '<h2>洋柿子小说 v1.0.1</h2>'
-            '<div class="meta">v1.0.0 · iPhone / iPad 通用 · armv7 · iOS 6.0 - 9.3.6</div>'
+            '<div class="meta">v1.0.1 · iPhone / iPad 通用 · armv7 · iOS 6.0 - 9.3.6</div>'
             '<div class="tip" style="margin-top:12px;">'
             'iPhone / iPad 原生版 · 本地阅读'
             '</div>'
-            f'<a class="nav pc-btn red" href="{install_link}" style="display:block;width:220px;margin:16px auto;text-align:center;">一键安装 特供版</a>'
+            f'<a class="nav pc-btn red" href="{install_link}" style="display:block;width:220px;margin:16px auto;text-align:center;">一键安装 洋柿子小说</a>'
             f'<a class="nav pc-btn gray" href="{ipa_url}" style="display:block;width:220px;margin:0 auto;text-align:center;">直接下载 IPA 文件</a>'
             '<div style="margin-top:12px;">'
             f'<a class="nav pc-btn gray" href="/" style="display:block;width:220px;margin:0 auto;text-align:center;">返回首页</a>'

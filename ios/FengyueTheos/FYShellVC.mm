@@ -132,6 +132,8 @@
 
     [self.view addSubview:_dock];
     [self selectTab:0];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(goHomeTab)
+                                                 name:@"FYGoHomeTab" object:nil];
 }
 
 - (void)tapTab:(UIButton *)b
@@ -214,8 +216,10 @@
                                self.view.bounds.size.height - (full ? 0 : 52));
 }
 
+- (void)goHomeTab { [self selectTab:0]; }
 - (void)dealloc
 {
+    [[NSNotificationCenter defaultCenter] removeObserver:self];
     [_vcs release]; [_titles release]; [_dock release]; [_pill release]; [_items release];
     [_lastTapTime release];
     [super dealloc];

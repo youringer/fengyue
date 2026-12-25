@@ -1,4 +1,5 @@
 #import "FYComicReaderVC.h"
+#import "FYDialog.h"
 #import "FYNetwork.h"
 #import "FYTheme.h"
 
@@ -138,7 +139,7 @@
 {
     NSInteger n = MIN((NSInteger)_chapters.count, 24);
     if (!n) return;
-    UIActionSheet *s = [[UIActionSheet alloc] initWithTitle:@"漫画目录（前24话）" delegate:self
+    FYActionSheet *s = [[FYActionSheet alloc] initWithTitle:@"漫画目录（前24话）" delegate:self
                                         cancelButtonTitle:@"取消" destructiveButtonTitle:nil otherButtonTitles:nil];
     for (int i = 0; i < (int)n; i++) {
         [s addButtonWithTitle:[NSString stringWithFormat:@"%d. %@", i + 1,

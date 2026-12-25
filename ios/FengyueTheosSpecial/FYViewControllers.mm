@@ -105,9 +105,9 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     searchBox.layer.borderColor = [[FYTheme powerSaveEnabled] ? [UIColor lightGrayColor] : [UIColor colorWithWhite:1 alpha:0.4] CGColor];
     [searchBox addTarget:self action:@selector(gotoSearch) forControlEvents:UIControlEventTouchUpInside];
     [head addSubview:searchBox];
-    [self.view addSubview:head];
-    self.tableView.frame = CGRectMake(0, top + 84, vw, vh - top - 84);
-    self.tableView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    UIView *host = self.navigationController.view ?: self.view;
+    [host addSubview:head];
+    self.tableView.contentInset = UIEdgeInsetsMake(top + 84, 0, 52, 0);
     [self loadData];
 }
 - (void)gotoSearch
@@ -449,7 +449,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     NSArray *_results;
     NSArray *_hotWords;
     NSArray *_suggestWords;   // 联想词独立存放，不污染热搜榜
-    UISearchBar *_sb;
+    UITextField *_sb;
     BOOL _searching;
     BOOL _suggesting;         // 正在展示联想词
     NSInteger _searchOffset;  // 无限滚动分页偏移
@@ -476,7 +476,8 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     self.tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
     self.tableView.rowHeight = 98;
     CGFloat vw = self.view.bounds.size.width;
-    CGFloat top = 0;
+    CGFloat top = 20;
+    UIView *host = self.navigationController.view ?: self.view;
     UIView *bar = [[[UIView alloc] initWithFrame:CGRectMake(0, top, vw, 44)] autorelease];
     bar.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     bar.backgroundColor = [FYTheme surface];
@@ -498,21 +499,62 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     tl.textAlignment = NSTextAlignmentCenter;
     tl.backgroundColor = [UIColor clearColor];
     [bar addSubview:tl];
-    [self.view addSubview:bar];
+    [host addSubview:bar];
 
-    _sb = [[UISearchBar alloc] initWithFrame:CGRectMake(0, top + 44, vw, 44)];
+    // 全自绘搜索框（fqapp 风格：白底圆角输入 + 橙色搜索按钮）
+    UIView *sbar = [[[UIView alloc] initWithFrame:CGRectMake(0, top + 44, vw, 52)] autorelease];
+    sbar.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    sbar.backgroundColor = [FYTheme canvas];
+    UIView *box = [[[UIView alloc] initWithFrame:CGRectMake(12, 8, vw - 82, 36)] autorelease];
+    box.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    box.backgroundColor = [FYTheme surface];
+    box.layer.cornerRadius = 18;
+    box.layer.borderWidth = 1;
+    box.layer.borderColor = [[FYTheme line] CGColor];
+    [sbar addSubview:box];
+    _sb = [[UITextField alloc] initWithFrame:CGRectMake(12, 0, box.bounds.size.width - 56, 36)];
     _sb.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     _sb.delegate = self;
     _sb.placeholder = @"搜索小说、作者";
-    _sb.backgroundColor = [FYTheme canvas];
-    [self.view addSubview:_sb];
-    self.tableView.frame = CGRectMake(0, top + 88, vw, self.view.bounds.size.height - top - 88);
-    self.tableView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    _sb.font = [FYTheme fontBody];
+    _sb.textColor = [FYTheme ink];
+    _sb.backgroundColor = [UIColor clearColor];
+    _sb.returnKeyType = UIReturnKeySearch;
+    _sb.enablesReturnKeyAutomatically = YES;
+    [box addSubview:_sb];
+    UIButton *go = [UIButton buttonWithType:UIButtonTypeCustom];
+    go.frame = CGRectMake(box.bounds.size.width - 48, 2, 46, 32);
+    go.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin;
+    go.backgroundColor = [FYTheme accent];
+    go.layer.cornerRadius = 16;
+    [go setTitle:@"搜索" forState:UIControlStateNormal];
+    [go setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+    go.titleLabel.font = [FYTheme fontSub];
+    [go addTarget:self action:@selector(doSearchSubmit) forControlEvents:UIControlEventTouchUpInside];
+    [box addSubview:go];
+    UIButton *cancel = [UIButton buttonWithType:UIButtonTypeCustom];
+    cancel.frame = CGRectMake(vw - 64, 8, 56, 36);
+    cancel.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin;
+    [cancel setTitle:@"取消" forState:UIControlStateNormal];
+    [cancel setTitleColor:[FYTheme accent] forState:UIControlStateNormal];
+    cancel.titleLabel.font = [FYTheme fontBody];
+    [cancel addTarget:self action:@selector(goSearchBack) forControlEvents:UIControlEventTouchUpInside];
+    [sbar addSubview:cancel];
+    [host addSubview:sbar];
+    self.tableView.contentInset = UIEdgeInsetsMake(top + 96, 0, 52, 0);
     // 热搜
     [FYNetwork hotSearch:^(NSArray *items) {
         [_hotWords release]; _hotWords = [items copy];
         if (!_searching) [self.tableView reloadData];
     } failure:^(NSError *e) { }];
+}
+- (void)doSearchSubmit { [self searchBarSearchButtonClicked:_sb]; }
+- (BOOL)textFieldShouldReturn:(UITextField *)tf { [self doSearchSubmit]; return YES; }
+- (BOOL)textField:(UITextField *)tf shouldChangeCharactersInRange:(NSRange)range replacementString:(NSString *)str
+{
+    NSString *next = [tf.text stringByReplacingCharactersInRange:range withString:str];
+    [self searchBar:tf textDidChange:next];
+    return YES;
 }
 - (void)goSearchBack { [self.navigationController popViewControllerAnimated:YES]; }
 - (void)viewWillAppear:(BOOL)animated
@@ -520,7 +562,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     [super viewWillAppear:animated];
     [self.tableView reloadData];
 }
-- (void)searchBarSearchButtonClicked:(UISearchBar *)sb
+- (void)searchBarSearchButtonClicked:(UITextField *)sb
 {
     [sb resignFirstResponder];
     if (!sb.text.length) return;
@@ -552,7 +594,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         [self.tableView reloadData];
     } failure:^(NSError *e) { _loadingMore = NO; }];
 }
-- (void)searchBar:(UISearchBar *)sb textDidChange:(NSString *)text
+- (void)searchBar:(UITextField *)sb textDidChange:(NSString *)text
 {
     if (_searching) return;
     if (text.length < 2) {
@@ -1112,8 +1154,9 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         [b addTarget:self action:gSels[i] forControlEvents:UIControlEventTouchUpInside];
         [head addSubview:b];
     }
-    // 将头部作为独立子视图添加到 self.view，避免 tableHeaderView 导致按钮错位/顶部空白
-    [self.view addSubview:head];
+    // 头部挂到导航容器（不随表格滚动），避免与列表内容重合
+    UIView *profileHost = self.navigationController.view ?: self.view;
+    [profileHost addSubview:head];
     self.tableView.contentInset = UIEdgeInsetsMake(216, 0, 52, 0);
 
 }

@@ -4,7 +4,7 @@
 @interface FYBookStoreVC : UITableViewController <FYGridCellDelegate, UIActionSheetDelegate>
 @end
 
-@interface FYSearchVC : UITableViewController <UISearchBarDelegate, UIActionSheetDelegate>
+@interface FYSearchVC : UITableViewController <UITextFieldDelegate, UIActionSheetDelegate>
 @end
 
 @interface FYShelfVC : UITableViewController

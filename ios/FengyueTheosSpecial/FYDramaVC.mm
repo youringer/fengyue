@@ -30,228 +30,6 @@
 - (void)saveDramaProgress;
 - (void)loadFeed:(NSInteger)offset;
 - (void)showItem:(NSInteger)i;
-- (void)playVid:(NSString *)vid;
-@end
-
-@implementation FYDramaVC
-
-- (id)init
-{
-    self = [super init];
-    if (self) {
-        self.title = @"短剧";
-        self.tabBarItem = [[[UITabBarItem alloc] initWithTitle:@"短剧" image:nil tag:1] autorelease];
-        _items = [[NSMutableArray alloc] init];
-        _idx = 0;
-    }
-    return self;
-}
-
-- (void)viewDidLoad
-{
-    [super viewDidLoad];
-    self.view.backgroundColor = [UIColor blackColor];
-    self.navigationController.navigationBarHidden = YES;
-    CGFloat vw = self.view.bounds.size.width;
-    CGFloat vh = self.view.bounds.size.height;
-
-    // 自绘播放器：AVPlayer + AVPlayerLayer，完全无原生控件，aspectFill 铺满竖屏
-    _videoHost = [[UIView alloc] initWithFrame:CGRectMake(0, 0, vw, vh)];
-    _videoHost.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-    _videoHost.backgroundColor = [UIColor blackColor];
-    _playerLayer = [[AVPlayerLayer playerLayerWithPlayer:nil] retain];
-    _playerLayer.frame = _videoHost.bounds;
-    _playerLayer.videoGravity = AVLayerVideoGravityResizeAspectFill;
-    [_videoHost.layer addSublayer:_playerLayer];
-    [self.view addSubview:_videoHost];
-
-    _loadL = [[UILabel alloc] initWithFrame:CGRectMake(vw/2 - 90, vh/2 - 16, 180, 32)];
-    _loadL.text = @"正在加载视频…";
-    _loadL.font = [UIFont systemFontOfSize:13];
-    _loadL.textColor = [UIColor whiteColor];
-    _loadL.textAlignment = NSTextAlignmentCenter;
-    _loadL.backgroundColor = [UIColor clearColor];
-    _loadL.hidden = YES;
-    [self.view addSubview:_loadL];
-    _pauseL = [[UILabel alloc] initWithFrame:CGRectMake(vw/2 - 40, vh/2 - 40, 80, 80)];
-    _pauseL.text = @"▶";
-    _pauseL.font = [UIFont boldSystemFontOfSize:40];
-    _pauseL.textColor = [UIColor colorWithWhite:1 alpha:.8];
-    _pauseL.textAlignment = NSTextAlignmentCenter;
-    _pauseL.backgroundColor = [UIColor colorWithWhite:0 alpha:.35];
-    _pauseL.layer.cornerRadius = 40;
-    _pauseL.hidden = YES;
-    [self.view addSubview:_pauseL];
-    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(playDidEnd:)
-                                                 name:AVPlayerItemDidPlayToEndTimeNotification object:nil];
-
-    // 渐变遮罩（上下黑，中间透明）
-    _coverLayer = [[UIView alloc] initWithFrame:CGRectMake(0, 0, vw, vh)];
-    _coverLayer.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-    _coverLayer.userInteractionEnabled = NO;
-    CAGradientLayer *g = [CAGradientLayer layer];
-    g.frame = _coverLayer.bounds;
-    g.colors = [NSArray arrayWithObjects:
-                (id)[[UIColor colorWithWhite:0 alpha:.45] CGColor],
-                (id)[[UIColor clearColor] CGColor],
-                (id)[[UIColor clearColor] CGColor],
-                (id)[[UIColor colorWithWhite:0 alpha:.8] CGColor], nil];
-    g.locations = [NSArray arrayWithObjects:[NSNumber numberWithFloat:0],
-                   [NSNumber numberWithFloat:.35], [NSNumber numberWithFloat:.6],
-                   [NSNumber numberWithFloat:1], nil];
-    [_coverLayer.layer addSublayer:g];
-    [self.view addSubview:_coverLayer];
-
-    // 顶部透明栏
-    UIButton *back = [UIButton buttonWithType:UIButtonTypeCustom];
-    back.frame = CGRectMake(4, 18, 88, 40);
-    back.backgroundColor = [UIColor clearColor];
-    [back setTitle:@"‹ 返回" forState:UIControlStateNormal];
-    back.titleLabel.font = [UIFont systemFontOfSize:15];
-    [back addTarget:self action:@selector(goBack) forControlEvents:UIControlEventTouchUpInside];
-    [self.view addSubview:back];
-    UIButton *close = [UIButton buttonWithType:UIButtonTypeCustom];
-    close.frame = CGRectMake(vw - 56, 18, 48, 40);
-    close.backgroundColor = [UIColor clearColor];
-    [close setTitle:@"X" forState:UIControlStateNormal];
-    close.titleLabel.font = [UIFont systemFontOfSize:19];
-    [close addTarget:self action:@selector(goBack) forControlEvents:UIControlEventTouchUpInside];
-    [self.view addSubview:close];
-    UILabel *top = [[[UILabel alloc] initWithFrame:CGRectMake(vw/2 - 50, 24, 100, 30)] autorelease];
-    top.text = @"推荐";
-    top.textColor = [UIColor whiteColor];
-    top.font = [UIFont boldSystemFontOfSize:17];
-    top.textAlignment = NSTextAlignmentCenter;
-    top.backgroundColor = [UIColor clearColor];
-    [self.view addSubview:top];
-
-    // 左下信息
-    _titleL = [[UILabel alloc] initWithFrame:CGRectMake(14, vh - 106, vw - 72, 20)];
-    _titleL.font = [UIFont boldSystemFontOfSize:17];
-    _titleL.textColor = [UIColor whiteColor];
-    _titleL.backgroundColor = [UIColor clearColor];
-    [self.view addSubview:_titleL];
-    _descL = [[UILabel alloc] initWithFrame:CGRectMake(14, vh - 84, vw - 72, 30)];
-    _descL.font = [UIFont systemFontOfSize:12];
-    _descL.textColor = [UIColor colorWithWhite:1 alpha:.85];
-    _descL.numberOfLines = 2;
-    _descL.backgroundColor = [UIColor clearColor];
-    [self.view addSubview:_descL];
-    _metaL = [[UILabel alloc] initWithFrame:CGRectMake(14, vh - 52, vw - 72, 16)];
-    _metaL.font = [UIFont systemFontOfSize:12];
-    _metaL.textColor = [UIColor colorWithWhite:1 alpha:.8];
-    _metaL.backgroundColor = [UIColor clearColor];
-    [self.view addSubview:_metaL];
-
-    // 右侧操作栏
-    NSArray *titles = [NSArray arrayWithObjects:@"赞\n点赞", @"藏\n收藏", @"享\n分享", @"集\n选集", nil];
-    // 4s（480高）空间紧张：按钮压到右上下方，避开左下文案区
-    CGFloat btnTop = vh - 190;
-    for (int i = 0; i < 4; i++) {
-        UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
-        b.frame = CGRectMake(vw - 52, btnTop + i * 44, 44, 40);
-        [[b titleLabel] setNumberOfLines:2];
-        b.titleLabel.font = [UIFont systemFontOfSize:12];
-        [b setTitle:[titles objectAtIndex:i] forState:UIControlStateNormal];
-        [b setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
-        b.tag = 100 + i;
-        [b addTarget:self action:@selector(action:) forControlEvents:UIControlEventTouchUpInside];
-        [self.view addSubview:b];
-    }
-    _diggB = (UIButton *)[self.view viewWithTag:100];
-    _favB = (UIButton *)[self.view viewWithTag:101];
-
-    // 上下滑切换、点屏暂停
-    UISwipeGestureRecognizer *up = [[[UISwipeGestureRecognizer alloc] initWithTarget:self action:@selector(swipe:)] autorelease];
-    up.direction = UISwipeGestureRecognizerDirectionUp; [self.view addGestureRecognizer:up];
-    UISwipeGestureRecognizer *down = [[[UISwipeGestureRecognizer alloc] initWithTarget:self action:@selector(swipe:)] autorelease];
-    down.direction = UISwipeGestureRecognizerDirectionDown; [self.view addGestureRecognizer:down];
-    UITapGestureRecognizer *tap = [[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(tapScreen:)] autorelease];
-    [self.view addGestureRecognizer:tap];
-
-    [self loadFeed:0];
-    if (!_progTimer) _progTimer = [NSTimer scheduledTimerWithTimeInterval:2 target:self
-                                                  selector:@selector(saveDramaProgress) userInfo:nil repeats:YES];
-}
-
-- (void)saveDramaProgress
-{
-    if (!_player || !_lastVid.length || [_player rate] < 0.01) return;
-    Float64 t = CMTimeGetSeconds([_player currentTime]);
-    if (t > 0 && t < 7200) {
-        [[NSUserDefaults standardUserDefaults] setDouble:t forKey:[@"fy_drama_time_" stringByAppendingString:_lastVid]];
-        [[NSUserDefaults standardUserDefaults] setObject:_lastVid forKey:@"fy_drama_last_vid"];
-        [[NSUserDefaults standardUserDefaults] setObject:_sid ?: @"" forKey:@"fy_drama_last_sid"];
-    }
-}
-
-- (void)goBack
-{
-    if (self.navigationController && self.navigationController.viewControllers.count > 1) {
-        [self.navigationController popViewControllerAnimated:YES];
-    } else {
-        [self dismissViewControllerAnimated:YES completion:nil];
-    }
-}
-
-- (void)loadFeed:(NSInteger)offset
-{
-    if (_loading) return;
-    _loading = YES;
-    [FYNetwork get:@"/api/drama/feed" params:@{@"offset": [NSNumber numberWithInteger:offset]}
-           success:^(id j) {
-        _loading = NO;
-        NSDictionary *d = [j isKindOfClass:[NSDictionary class]] ? j : @{};
-        NSArray *arr = [d objectForKey:@"items"] ?: @[];
-        if (!_items.count) {
-            [_items addObjectsFromArray:arr];
-            NSString *lastSid = [[NSUserDefaults standardUserDefaults] stringForKey:@"fy_drama_last_sid"];
-            NSInteger start = 0;
-            if (lastSid.length) {
-                for (int i = 0; i < (int)_items.count; i++) {
-                    if ([[[_items objectAtIndex:i] objectForKey:@"id"] isEqual:lastSid]) { start = i; break; }
-                }
-            }
-            [self showItem:start];
-        } else {
-            // 去重追加
-            for (NSDictionary *b in arr) {
-                BOOL has = NO;
-                for (NSDictionary *x in _items) {
-                    if ([[x objectForKey:@"id"] isEqual:[b objectForKey:@"id"]]) { has = YES; break; }
-                }
-                if (!has) [_items addObject:b];
-            }
-        }
-    } failure:^(NSError *e) { _loading = NO; }];
-}
-
-- (void)showItem:(NSInteger)i
-{
-    if (i < 0 || i >= (NSInteger)_items.count) return;
-    _idx = i;
-    _epIdx = -1;
-    [_eps release]; _eps = nil;
-    NSDictionary *d = [_items objectAtIndex:i];
-    _sid = [d objectForKey:@"id"] ?: @"";
-    [[NSUserDefaults standardUserDefaults] setObject:_sid forKey:@"fy_drama_last_sid"];
-    _titleL.text = [d objectForKey:@"title"] ?: @"";
-    _descL.text = [d objectForKey:@"desc"] ?: @"";
-    NSMutableArray *meta = [NSMutableArray array];
-    NSString *score = [d objectForKey:@"score"] ?: @"";
-    if (score.length) [meta addObject:[NSString stringWithFormat:@"%@分", score]];
-    id eps = [d objectForKey:@"episodes"];
-    if (eps) [meta addObject:[NSString stringWithFormat:@"%@集", eps]];
-    _metaL.text = [meta componentsJoinedByString:@" · "];
-    NSString *key = [NSString stringWithFormat:@"dy_%@_", _sid];
-    NSUserDefaults *ud = [NSUserDefaults standardUserDefaults];
-    [_diggB setTitleColor:[ud boolForKey:[key stringByAppendingString:@"d"]] ? [UIColor colorWithRed:1 green:.35 blue:.3 alpha:1] : [UIColor whiteColor] forState:UIControlStateNormal];
-    [_favB setTitleColor:[ud boolForKey:[key stringByAppendingString:@"f"]] ? [UIColor colorWithRed:1 green:.8 blue:.3 alpha:1] : [UIColor whiteColor] forState:UIControlStateNormal];
-    // 预加载下一批
-    if (_idx >= (NSInteger)_items.count - 3) [self loadFeed:_items.count];
-    [self playVid:[d objectForKey:@"vid"] ?: @""];
-}
-
 - (void)playVid:(NSString *)vid
 {
     if (!vid.length) return;
@@ -259,22 +37,12 @@
     [_lastVid release]; _lastVid = [vid copy];
     [[NSUserDefaults standardUserDefaults] setObject:vid forKey:@"fy_drama_last_vid"];
     _loadL.hidden = NO;
-    _loadL.text = @"正在加载 H.264 片源…";
+    _loadL.text = @"正在加载视频…";
     [FYNetwork get:@"/api/drama/ready" params:@{@"vid": vid, @"q": @"720"} success:^(id j) {
         if (![vid isEqualToString:_pendingVid]) return;
         NSDictionary *d = [j isKindOfClass:[NSDictionary class]] ? j : @{};
         NSString *h264 = [d objectForKey:@"h264"] ?: @"";
         NSString *st = [d objectForKey:@"state"] ?: @"";
-        // 优先播放服务器返回的实时流（CENC 已解密，秒开，无需等转码）
-        NSString *stream = [d objectForKey:@"stream"] ?: @"";
-        if (stream.length) {
-            [_readyTimer invalidate]; _readyTimer = nil;
-            _loadL.hidden = YES;
-            NSString *u = [stream hasPrefix:@"http"] ? stream
-                          : [NSString stringWithFormat:@"%@%@", [FYNetwork baseURL], stream];
-            [self playURL:u];
-            return;
-        }
         if (h264.length) {
             [_readyTimer invalidate]; _readyTimer = nil;
             _loadL.hidden = YES;
@@ -283,15 +51,21 @@
             [self playURL:u];
         } else if ([st isEqualToString:@"error"]) {
             [_readyTimer invalidate]; _readyTimer = nil;
-            _loadL.hidden = YES;
-            [self swipeUp];
+            _loadL.hidden = NO;
+            _loadL.text = @"片源加载失败，上滑切换下一段";
         } else {
+            // H.264 缓存尚未就绪：显示进度并继续轮询，直到 ready 后自动播放
+            _loadL.hidden = NO;
             _loadL.text = [NSString stringWithFormat:@"转码中 %@，请稍候…", [d objectForKey:@"msg"] ?: @"…"];
             if (!_readyTimer) _readyTimer = [NSTimer scheduledTimerWithTimeInterval:1.5 target:self
                                                     selector:@selector(retryReady) userInfo:nil repeats:NO];
         }
     } failure:^(NSError *e) {
-        _loadL.hidden = YES;
+        if (![vid isEqualToString:_pendingVid]) return;
+        _loadL.hidden = NO;
+        _loadL.text = @"网络异常，重试中…";
+        if (!_readyTimer) _readyTimer = [NSTimer scheduledTimerWithTimeInterval:2.0 target:self
+                                                selector:@selector(retryReady) userInfo:nil repeats:NO];
     }];
 }
 - (void)playURL:(NSString *)u
@@ -430,6 +204,7 @@
 - (void)viewWillDisappear:(BOOL)a
 {
     [super viewWillDisappear:a];
+    [_readyTimer invalidate]; _readyTimer = nil;
     [self saveDramaProgress];
     [_player pause];
     self.navigationController.navigationBarHidden = NO;

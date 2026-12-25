@@ -1,4 +1,5 @@
 #import "FYAudioPlayerVC.h"
+#import "FYDialog.h"
 #import <QuartzCore/QuartzCore.h>
 #import "FYNetwork.h"
 #import "FYTheme.h"
@@ -201,15 +202,15 @@
 {
     NSInteger k = b.tag - 200;
     if (k == 0) {
-        UIActionSheet *s = [[UIActionSheet alloc] initWithTitle:@"播放倍速" delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
+        FYActionSheet *s = [[FYActionSheet alloc] initWithTitle:@"播放倍速" delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
                                        otherButtonTitles:@"0.75x", @"1.0x", @"1.25x", @"1.5x", @"2.0x", nil];
         s.tag = 1; [s showInView:self.view]; [s release];
     } else if (k == 1) {
-        UIActionSheet *s = [[UIActionSheet alloc] initWithTitle:@"定时关闭" delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
+        FYActionSheet *s = [[FYActionSheet alloc] initWithTitle:@"定时关闭" delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
                                        otherButtonTitles:@"15 分钟", @"30 分钟", @"60 分钟", @"关闭定时", nil];
         s.tag = 2; [s showInView:self.view]; [s release];
     } else {
-        UIActionSheet *s = [[UIActionSheet alloc] initWithTitle:@"切换听书音色" delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
+        FYActionSheet *s = [[FYActionSheet alloc] initWithTitle:@"切换听书音色" delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
                                        otherButtonTitles:@"甜美少女音", @"成熟大叔音", @"开朗青年音", @"温柔知性音", @"活力少年音", nil];
         s.tag = 3; [s showInView:self.view]; [s release];
     }
@@ -247,7 +248,7 @@
         [_player stop];
         [_playB setTitle:@"播放" forState:UIControlStateNormal];
         _sleepL.text = @"已停止";
-        UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"定时已到" message:@"听书已停止" delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
+        FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"定时已到" message:@"听书已停止" delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
         [a show]; [a release];
     } else {
         _sleepL.text = [NSString stringWithFormat:@"%ld分", (long)(_sleepSec/60 + 1)];

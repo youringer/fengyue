@@ -10,7 +10,7 @@
     NSString *_keyword;
     NSInteger _offset;
     BOOL _loading;
-    UISearchBar *_sb;
+    UITextField *_sb;
 }
 
 - (id)init
@@ -31,12 +31,43 @@
     self.tableView.backgroundColor = [FYTheme canvas];
     self.tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
     self.tableView.rowHeight = 98;
-    _sb = [[UISearchBar alloc] initWithFrame:CGRectMake(0, 0, self.view.bounds.size.width, 44)];
-    _sb.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    CGFloat vw = self.view.bounds.size.width;
+    UIView *sbar = [[[UIView alloc] initWithFrame:CGRectMake(0, 20, vw, 52)] autorelease];
+    sbar.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    sbar.backgroundColor = [FYTheme canvas];
+    UIView *box = [[[UIView alloc] initWithFrame:CGRectMake(12, 8, vw - 82, 36)] autorelease];
+    box.backgroundColor = [FYTheme surface];
+    box.layer.cornerRadius = 18;
+    box.layer.borderWidth = 1;
+    box.layer.borderColor = [[FYTheme line] CGColor];
+    [sbar addSubview:box];
+    _sb = [[UITextField alloc] initWithFrame:CGRectMake(12, 0, box.bounds.size.width - 56, 36)];
     _sb.delegate = self;
     _sb.placeholder = @"搜索漫画";
+    _sb.font = [FYTheme fontBody];
+    _sb.textColor = [FYTheme ink];
     _sb.text = _keyword;
-    self.tableView.tableHeaderView = _sb;
+    _sb.returnKeyType = UIReturnKeySearch;
+    [box addSubview:_sb];
+    UIButton *go = [UIButton buttonWithType:UIButtonTypeCustom];
+    go.frame = CGRectMake(box.bounds.size.width - 48, 2, 46, 32);
+    go.backgroundColor = [FYTheme accent];
+    go.layer.cornerRadius = 16;
+    [go setTitle:@"搜索" forState:UIControlStateNormal];
+    [go setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+    go.titleLabel.font = [FYTheme fontSub];
+    [go addTarget:self action:@selector(doSearchSubmit) forControlEvents:UIControlEventTouchUpInside];
+    [box addSubview:go];
+    UIButton *back = [UIButton buttonWithType:UIButtonTypeCustom];
+    back.frame = CGRectMake(vw - 64, 8, 56, 36);
+    [back setTitle:@"返回" forState:UIControlStateNormal];
+    [back setTitleColor:[FYTheme accent] forState:UIControlStateNormal];
+    back.titleLabel.font = [FYTheme fontBody];
+    [back addTarget:self action:@selector(goComicBack) forControlEvents:UIControlEventTouchUpInside];
+    [sbar addSubview:back];
+    UIView *host = self.navigationController.view ?: self.view;
+    [host addSubview:sbar];
+    self.tableView.contentInset = UIEdgeInsetsMake(72, 0, 52, 0);
     [self loadMore];
 }
 - (void)loadMore
@@ -54,7 +85,17 @@
         [self.tableView reloadData];
     }];
 }
-- (void)searchBarSearchButtonClicked:(UISearchBar *)sb
+- (void)doSearchSubmit
+{
+    [self searchBarSearchButtonClicked:_sb];
+}
+- (BOOL)textFieldShouldReturn:(UITextField *)tf
+{
+    [self doSearchSubmit];
+    return YES;
+}
+- (void)goComicBack { [self.navigationController popViewControllerAnimated:YES]; }
+- (void)searchBarSearchButtonClicked:(UITextField *)sb
 {
     [sb resignFirstResponder];
     [_keyword release]; _keyword = [sb.text.length ? sb.text : @"漫" copy];

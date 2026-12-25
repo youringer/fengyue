@@ -1,4 +1,5 @@
 #import "FYAIVC.h"
+#import "FYDialog.h"
 #import <QuartzCore/QuartzCore.h>
 #import "FYTheme.h"
 #import "FYNetwork.h"
@@ -432,10 +433,10 @@ static NSString *FYAIBase64(NSData *data)
     UITapGestureRecognizer *mt = [[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(toggleDrawer)] autorelease];
     [_mask addGestureRecognizer:mt];
     _drawer = [[UIView alloc] initWithFrame:CGRectMake(-250, 0, 250, vh)];
-    _drawer.backgroundColor = [FYTheme card];
+    _drawer.backgroundColor = [FYTheme surface];
     _drawer.autoresizingMask = UIViewAutoresizingFlexibleHeight;
     UIView *ah = [[[UIView alloc] initWithFrame:CGRectMake(0, top, 250, 92)] autorelease];
-    ah.backgroundColor = [FYTheme bg];
+    ah.backgroundColor = [FYTheme canvas];
     _accountB = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
     _accountB.frame = CGRectMake(12, 8, 226, 36);
     _accountB.backgroundColor = [FYTheme accent];
@@ -456,7 +457,7 @@ static NSString *FYAIBase64(NSData *data)
     _drawerTV = [[UITableView alloc] initWithFrame:CGRectMake(0, top + 92, 250, vh - top - 92) style:UITableViewStylePlain];
     _drawerTV.autoresizingMask = UIViewAutoresizingFlexibleHeight;
     _drawerTV.dataSource = self; _drawerTV.delegate = self;
-    _drawerTV.backgroundColor = [FYTheme card];
+    _drawerTV.backgroundColor = [FYTheme surface];
     _drawerTV.separatorStyle = UITableViewCellSeparatorStyleSingleLine;
     UIView *foot = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, 250, 48)] autorelease];
     UIButton *aboutB = [UIButton buttonWithType:UIButtonTypeCustom];
@@ -503,7 +504,7 @@ static NSString *FYAIBase64(NSData *data)
 }
 - (void)showAbout
 {
-    UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"枫灵Ai · 应用介绍"
+    FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"枫灵Ai · 应用介绍"
         message:@"枫灵Ai 是一款面向移动端对话场景的 AI 助手客户端，定位为轻量概念验证，整体设计简洁清爽，方便用户在手机上随时进行问答、写作与资料查询。应用支持多款免费模型切换、深度思考、智能搜索与图片输入，对话以流式方式逐字呈现，并可按会话分类保存；登录后可与枫阅共用账号，实现对话记录云端同步。它不作复杂扩展，重点放在基础对话体验上，适合希望随时体验轻量 AI 助手的用户。"
         delegate:nil cancelButtonTitle:@"知道了" otherButtonTitles:nil];
     [a show]; [a release];
@@ -511,7 +512,7 @@ static NSString *FYAIBase64(NSData *data)
 - (void)accountAction
 {
     if ([self sharedUser].length) {
-        UIActionSheet *s = [[UIActionSheet alloc] initWithTitle:@"与枫阅共用同一账号，退出仅影响本机登录态"
+        FYActionSheet *s = [[FYActionSheet alloc] initWithTitle:@"与枫阅共用同一账号，退出仅影响本机登录态"
                                         delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:@"退出登录"
                                         otherButtonTitles:nil];
         s.tag = 51;
@@ -519,7 +520,7 @@ static NSString *FYAIBase64(NSData *data)
         [s release];
         return;
     }
-    UIActionSheet *s = [[UIActionSheet alloc] initWithTitle:@"与枫阅共用账号\n登录后对话可云端同步"
+    FYActionSheet *s = [[FYActionSheet alloc] initWithTitle:@"与枫阅共用账号\n登录后对话可云端同步"
                                     delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
                                     otherButtonTitles:@"登录", @"注册", nil];
     s.tag = 50;
@@ -528,7 +529,7 @@ static NSString *FYAIBase64(NSData *data)
 }
 - (void)doAuth:(BOOL)reg
 {
-    UIAlertView *a = [[UIAlertView alloc] initWithTitle:(reg ? @"注册共用账号" : @"登录共用账号")
+    FYAlertView *a = [[FYAlertView alloc] initWithTitle:(reg ? @"注册共用账号" : @"登录共用账号")
         message:@"与枫阅使用同一账号与服务器" delegate:self
         cancelButtonTitle:@"取消" otherButtonTitles:(reg ? @"注册" : @"登录"), nil];
     a.alertViewStyle = UIAlertViewStyleLoginAndPasswordInput;
@@ -554,7 +555,7 @@ static NSString *FYAIBase64(NSData *data)
                            completionHandler:^(NSURLResponse *resp, NSData *data, NSError *e) {
         NSDictionary *j = data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
         if (e || ![j isKindOfClass:[NSDictionary class]] || [[j objectForKey:@"code"] integerValue] != 0) {
-            UIAlertView *err = [[UIAlertView alloc] initWithTitle:@"登录失败"
+            FYAlertView *err = [[FYAlertView alloc] initWithTitle:@"登录失败"
                 message:[[j objectForKey:@"msg"] isKindOfClass:[NSString class]] ? [j objectForKey:@"msg"] : @"网络异常，请稍后重试"
                 delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
             [err show]; [err release];
@@ -564,7 +565,7 @@ static NSString *FYAIBase64(NSData *data)
         [[NSUserDefaults standardUserDefaults] synchronize];
         [self refreshAccountButton];
         [self syncCloud:YES];
-        UIAlertView *ok = [[UIAlertView alloc] initWithTitle:@"已登录"
+        FYAlertView *ok = [[FYAlertView alloc] initWithTitle:@"已登录"
             message:@"已与枫阅共用同一账号，对话记录将自动云端同步" delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
         [ok show]; [ok release];
     }];
@@ -622,7 +623,7 @@ static NSString *FYAIBase64(NSData *data)
 }
 - (void)pickModel
 {
-    UIActionSheet *s = [[UIActionSheet alloc] initWithTitle:@"选择模型（★视觉 · ◉推理）" delegate:self
+    FYActionSheet *s = [[FYActionSheet alloc] initWithTitle:@"选择模型（★视觉 · ◉推理）" delegate:self
                                     cancelButtonTitle:@"取消" destructiveButtonTitle:nil otherButtonTitles:nil];
     for (NSString *m in FYAI_MODELS) {
         BOOL vis = [FYAI_VISION containsObject:m];
@@ -660,7 +661,7 @@ static NSString *FYAIBase64(NSData *data)
     [_pendingImg release];
     _pendingImg = [FYAIBase64(jpg) copy];
     [self dismissModalViewControllerAnimated:YES];
-    UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"已选图片" message:@"点发送即可发给视觉模型（★）"
+    FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"已选图片" message:@"点发送即可发给视觉模型（★）"
                                       delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
     [a show]; [a release];
 }
@@ -800,7 +801,7 @@ static NSString *FYAIBase64(NSData *data)
         c.textLabel.text = [s objectForKey:@"title"] ?: @"新对话";
         c.textLabel.font = [FYTheme fontBody];
         c.textLabel.textColor = (ip.row == _cur) ? [FYTheme accent] : [FYTheme ink];
-        c.backgroundColor = [FYTheme card];
+        c.backgroundColor = [FYTheme surface];
         return c;
     }
     static NSString *idn = @"bcell";

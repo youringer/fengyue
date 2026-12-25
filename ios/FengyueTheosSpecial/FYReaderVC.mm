@@ -165,7 +165,7 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
                 }
             }
         }
-        _fontSize = MAX(12, MIN(34, [FYTheme fontSize]));
+        _fontSize = MAX(14, MIN(40, [FYTheme fontSize]));
         _joinedNext = -1;
         _lineSpacing = [FYTheme lineSpacing];
         _night = [FYTheme nightMode];
@@ -394,21 +394,37 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
     }
 }
 
-// 按可视区域估算每页字符数（仅分页模式使用）
-// 用真实字体测量算出「每行字数 × 每页行数」，避免估算导致一页放不满就翻页
-- (NSInteger)charsPerPage
+// 精确分页：按渲染行高逐行累加，保证文字撑满整页且不被裁切（iOS 6 兼容）
+- (NSArray *)pageStartsForAll:(NSString *)all
 {
-    CGFloat h = _text.frame.size.height;
-    CGFloat w = _text.frame.size.width;
+    NSMutableArray *starts = [NSMutableArray array];
+    if (!all.length) { [starts addObject:[NSNumber numberWithInteger:0]]; return starts; }
+    CGFloat w = MAX(80, _text.frame.size.width - 16);   // UITextView 左右各 8pt 内边距
+    CGFloat h = MAX(120, _text.frame.size.height - 10); // 留出底部余量，避免末行裁切
     UIFont *font = [UIFont systemFontOfSize:_fontSize];
-    // 用「测」字实测宽度作为中文字符平均宽度（避免废弃的 sizeWithFont）
-    CGFloat charW = [@"测" sizeWithFont:font].width;
-    if (charW < 1) charW = _fontSize;
-    NSInteger cols = MAX(1, (NSInteger)((w - 8) / charW));
-    // 行高 = 字号 × 行距倍数，加上段间距余量
-    CGFloat lineH = _fontSize * _lineSpacing;
-    NSInteger lines = MAX(1, (NSInteger)((h - 4) / lineH));
-    return MAX(20, lines * cols);
+    CGFloat extra = (_lineSpacing - 1.0) * _fontSize;
+    NSInteger len = (NSInteger)all.length;
+    NSInteger cur = 0;
+    while (cur < len) {
+        [starts addObject:[NSNumber numberWithInteger:cur]];
+        NSInteger usedEnd = cur;
+        CGFloat used = 0;
+        while (usedEnd < len) {
+            NSRange nl = [all rangeOfString:@"\n" options:NSLiteralSearch range:NSMakeRange(usedEnd, len - usedEnd)];
+            NSInteger segEnd = (nl.location == NSNotFound) ? len : (NSInteger)nl.location + 1;
+            NSString *line = [all substringWithRange:NSMakeRange(usedEnd, segEnd - usedEnd)];
+            CGFloat lh = [line sizeWithFont:font
+                         constrainedToSize:CGSizeMake(w, 10000)
+                             lineBreakMode:NSLineBreakByWordWrapping].height + extra;
+            // 第一段即使超高一页也至少放一行，避免死循环
+            if (used + lh > h && usedEnd > cur) break;
+            used += lh;
+            usedEnd = segEnd;
+        }
+        if (usedEnd <= cur) usedEnd = MIN(len, cur + 1);
+        cur = usedEnd;
+    }
+    return starts;
 }
 
 - (void)renderPage
@@ -423,22 +439,20 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
         NSDictionary *attrs = [NSDictionary dictionaryWithObjectsAndKeys:
                                [UIFont systemFontOfSize:_fontSize], UITextAttributeFont,
                                fg, UITextAttributeTextColor, ps, NSParagraphStyleAttributeName, nil];
+        _text.font = [UIFont systemFontOfSize:_fontSize];
         [_text setAttributedText:[[[NSAttributedString alloc] initWithString:all attributes:attrs] autorelease]];
         _pageInfo.text = @"";
         return;
     }
 
-    // 分页 / 仿真书模式：按字符分页
-    NSInteger cpp = [self charsPerPage];
-    NSInteger start = _page * cpp;
-    NSString *all = [_paragraphs componentsJoinedByString:@"\n"];
-    NSInteger len = (NSInteger)all.length;
-    if (start >= len) { _page = 0; start = 0; }
-    NSInteger end = MIN(start + cpp, len);
-    NSString *seg = @"";
-    if (start < len) seg = [all substringWithRange:NSMakeRange(start, end - start)];
-    // 首行缩进（仅首行对齐方式为 1 时缩进，左对齐不缩进）
-    if ([FYTheme textAlignment] == 1) seg = [@"\u3000\u3000" stringByAppendingString:seg];
+    // 分页 / 仿真书模式：按真实渲染行高精确分页，文字撑满一页
+    NSString *all = [_paragraphs componentsJoinedByString:@"\n"] ?: @"";
+    NSArray *starts = [self pageStartsForAll:all];
+    if (_page < 0 || _page >= (NSInteger)starts.count) _page = 0;
+    NSInteger start = [[starts objectAtIndex:_page] integerValue];
+    NSInteger end = (_page + 1 < (NSInteger)starts.count) ? [[starts objectAtIndex:_page + 1] integerValue] : (NSInteger)all.length;
+    NSString *seg = (start < end && end <= (NSInteger)all.length) ? [all substringWithRange:NSMakeRange(start, end - start)] : @"";
+    if ([FYTheme textAlignment] == 1 && seg.length) seg = [@"\u3000\u3000" stringByAppendingString:seg];
 
     NSMutableParagraphStyle *ps = [[[NSMutableParagraphStyle alloc] init] autorelease];
     ps.lineSpacing = (_lineSpacing - 1.0) * _fontSize;
@@ -448,8 +462,9 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
     NSDictionary *attrs = [NSDictionary dictionaryWithObjectsAndKeys:
                            [UIFont systemFontOfSize:_fontSize], UITextAttributeFont,
                            fg, UITextAttributeTextColor, ps, NSParagraphStyleAttributeName, nil];
+    _text.font = [UIFont systemFontOfSize:_fontSize];
     [_text setAttributedText:[[[NSAttributedString alloc] initWithString:seg attributes:attrs] autorelease]];
-    _pagesCount = MAX(1, (len + cpp - 1) / cpp);
+    _pagesCount = MAX(1, (NSInteger)starts.count);
     _pageInfo.text = [NSString stringWithFormat:@"%d/%d 页", (int)_page + 1, (int)_pagesCount];
 }
 
@@ -824,7 +839,7 @@ static UILabel *FYSettingLabel(CGRect r, NSString *t)
 
 - (void)applyReadSettingsAndClose
 {
-    _fontSize = MAX(12, MIN(34, [FYTheme fontSize]));
+    _fontSize = MAX(14, MIN(40, [FYTheme fontSize]));
     _lineSpacing = [FYTheme lineSpacing];
     _night = [FYTheme nightMode];
     self.view.backgroundColor = [self pageBackground];
@@ -1010,7 +1025,7 @@ static UILabel *FYSettingLabel(CGRect r, NSString *t)
         else if (b == 9) { [self toggleAutoScroll]; return; }
         else return;
         [[NSUserDefaults standardUserDefaults] synchronize];
-        _fontSize = MAX(12, MIN(34, [FYTheme fontSize]));
+        _fontSize = MAX(14, MIN(40, [FYTheme fontSize]));
         _lineSpacing = [FYTheme lineSpacing];
         _night = [FYTheme nightMode];
         self.view.backgroundColor = [self pageBackground];
