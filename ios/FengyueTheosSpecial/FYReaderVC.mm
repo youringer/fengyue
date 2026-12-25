@@ -86,7 +86,7 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
     NSInteger _page;
     NSInteger _pagesCount;
     UIView *_settingsPanel;
-    UIAlertView *_progressAlert;
+    FYAlertView *_progressAlert;
     NSString *_pageMode;   // @"scroll" @"page" @"book"
     NSInteger _paraNo;     // 当前段评的段落号
     NSString *_bookIntro;  // 书籍简介（对齐 fqapp 阅读页）

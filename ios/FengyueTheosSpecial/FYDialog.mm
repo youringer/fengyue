@@ -214,12 +214,34 @@ static void FYDialogButtonStyle(UIButton *b, BOOL primary, BOOL destructive)
             ml.textAlignment = title.length ? NSTextAlignmentCenter : NSTextAlignmentLeft;
             ml.numberOfLines = 0;
             ml.backgroundColor = [UIColor clearColor];
+            ml.tag = 999;
             [_panel addSubview:ml];
             y += mh + 10;
         }
         _panel.tag = 500 + (NSInteger)y; // 记录内容高度，show 时布局按钮/输入框
     }
     return self;
+}
+
+- (void)setMessage:(NSString *)m
+{
+    [_message release];
+    _message = [m copy];
+    UILabel *ml = (UILabel *)[_panel viewWithTag:999];
+    if (ml) {
+        ml.text = _message;
+        CGFloat mh = [_message sizeWithFont:[FYTheme fontBody]
+                          constrainedToSize:CGSizeMake(_panel.bounds.size.width - 32, 220)
+                              lineBreakMode:NSLineBreakByWordWrapping].height + 8;
+        CGRect f = ml.frame;
+        f.size.height = mh;
+        ml.frame = f;
+    }
+}
+
+- (void)dismissWithClickedButtonIndex:(NSInteger)buttonIndex animated:(BOOL)animated
+{
+    [self dismiss];
 }
 
 - (UITextField *)textFieldAtIndex:(NSInteger)index
