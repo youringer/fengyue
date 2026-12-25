@@ -26,7 +26,7 @@
     FYTopBarView *bar = (FYTopBarView *)[host viewWithTag:kFYTopBarTag];
     if (!bar) {
         CGFloat top = 0;
-        bar = [[[FYTopBarView alloc] initWithFrame:CGRectMake(0, top, host.bounds.size.width, 44)] autorelease];
+        bar = [[[FYTopBarView alloc] initWithFrame:CGRectMake(0, 20, host.bounds.size.width, 44)] autorelease];
         bar.tag = kFYTopBarTag;
         bar.autoresizingMask = UIViewAutoresizingFlexibleWidth;
         bar.backgroundColor = [FYTheme surface];
@@ -39,8 +39,9 @@
 {
     _owner = vc;
     NSString *cn = NSStringFromClass([vc class]);
-    BOOL standalone = [cn isEqualToString:@"FYDramaVC"] || [cn isEqualToString:@"FYSearchVC"] ||
-                      [cn isEqualToString:@"FYReaderVC"] || [cn isEqualToString:@"FYComicReaderVC"];
+    BOOL standalone = [cn isEqualToString:@"FYBookStoreVC"] || [cn isEqualToString:@"FYDramaVC"] ||
+                      [cn isEqualToString:@"FYSearchVC"] || [cn isEqualToString:@"FYReaderVC"] ||
+                      [cn isEqualToString:@"FYComicReaderVC"];
     self.hidden = standalone;
     for (UIView *v in [self.subviews copy]) [v removeFromSuperview];
     if (standalone) return;
@@ -64,7 +65,7 @@
         [self addSubview:back];
     } else {
         UILabel *logo = [[[UILabel alloc] initWithFrame:CGRectMake(12, 8, 140, 28)] autorelease];
-        logo.text = @"洋柿子小说";
+        logo.text = @"枫阅";
         logo.font = [FYTheme fontTitle];
         logo.textColor = [FYTheme accent];
         logo.backgroundColor = [UIColor clearColor];
@@ -94,7 +95,7 @@
         t.backgroundColor = [UIColor clearColor];
         [self addSubview:t];
     }
-    CGFloat top = 0;
+    CGFloat top = 20;
     if ([vc respondsToSelector:@selector(tableView)]) {
         UITableView *tv = [vc performSelector:@selector(tableView)];
         UIEdgeInsets in = tv.contentInset;

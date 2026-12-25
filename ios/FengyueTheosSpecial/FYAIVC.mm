@@ -267,43 +267,7 @@ static NSString *FYAIBase64(NSData *data)
 
 - (void)syncCloud:(BOOL)pull
 {
-    NSString *u = [self sharedUser];
-    if (!u.length) return;
-    NSError *err = nil;
-    NSData *jd = [NSJSONSerialization dataWithJSONObject:_sessions options:0 error:&err];
-    if (!jd) return;
-    NSString *sjson = [[[NSString alloc] initWithData:jd encoding:NSUTF8StringEncoding] autorelease];
-    NSString *body = [NSString stringWithFormat:@"user=%@&sessions=%@",
-                      [self urlEncode:u], [self urlEncode:sjson]];
-    NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:
-                                [NSURL URLWithString:[NSString stringWithFormat:@"%@/api/chat/sync", FYAI_SHARED_BASE]]];
-    [req setHTTPMethod:@"POST"];
-    [req setHTTPBody:[body dataUsingEncoding:NSUTF8StringEncoding]];
-    [req setValue:@"application/x-www-form-urlencoded" forHTTPHeaderField:@"Content-Type"];
-    [req setTimeoutInterval:20];
-    [NSURLConnection sendAsynchronousRequest:req queue:[NSOperationQueue mainQueue]
-                           completionHandler:^(NSURLResponse *resp, NSData *data, NSError *e) {
-        if (e || !data) return;
-        NSDictionary *j = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
-        if (![j isKindOfClass:[NSDictionary class]] || [[j objectForKey:@"code"] integerValue] != 0) return;
-        NSString *remote = [j objectForKey:@"sessions"];
-        if (pull && [remote isKindOfClass:[NSString class]] && remote.length) {
-            NSArray *arr = [NSJSONSerialization JSONObjectWithData:[remote dataUsingEncoding:NSUTF8StringEncoding] options:0 error:nil];
-            if ([arr isKindOfClass:[NSArray class]] && arr.count) {
-                [_sessions release];
-                _sessions = [[NSMutableArray alloc] initWithArray:arr];
-                _cur = 0;
-                [_model release];
-                _model = [[[_sessions objectAtIndex:0] objectForKey:@"model"] ?: @"kilo-auto/free" copy];
-                [_msgs release];
-                _msgs = [[[_sessions objectAtIndex:0] objectForKey:@"msgs"] mutableCopy];
-                [[NSUserDefaults standardUserDefaults] setObject:_sessions forKey:@"fyai_sessions"];
-                [[NSUserDefaults standardUserDefaults] synchronize];
-                [_tv reloadData];
-                [_drawerTV reloadData];
-            }
-        }
-    }];
+    // 特供版：不做任何云端同步
 }
 
 - (void)viewDidLoad
@@ -518,48 +482,11 @@ static NSString *FYAIBase64(NSData *data)
 }
 - (void)alertView:(UIAlertView *)a clickedButtonAtIndex:(NSInteger)b
 {
-    if (b == 0) return;
-    if (a.tag != 601 && a.tag != 602) return;
-    NSString *u = [[a textFieldAtIndex:0] text];
-    NSString *p = [[a textFieldAtIndex:1] text];
-    if (!u.length || !p.length) return;
-    NSString *path = (a.tag == 602) ? @"/api/auth/register" : @"/api/auth/login";
-    NSString *body = [NSString stringWithFormat:@"username=%@&password=%@", [self urlEncode:u], [self urlEncode:p]];
-    NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:
-                                [NSURL URLWithString:[NSString stringWithFormat:@"%@%@", FYAI_SHARED_BASE, path]]];
-    [req setHTTPMethod:@"POST"];
-    [req setHTTPBody:[body dataUsingEncoding:NSUTF8StringEncoding]];
-    [req setValue:@"application/x-www-form-urlencoded" forHTTPHeaderField:@"Content-Type"];
-    [req setTimeoutInterval:20];
-    [NSURLConnection sendAsynchronousRequest:req queue:[NSOperationQueue mainQueue]
-                           completionHandler:^(NSURLResponse *resp, NSData *data, NSError *e) {
-        NSDictionary *j = data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
-        if (e || ![j isKindOfClass:[NSDictionary class]] || [[j objectForKey:@"code"] integerValue] != 0) {
-            UIAlertView *err = [[UIAlertView alloc] initWithTitle:@"登录失败"
-                message:[[j objectForKey:@"msg"] isKindOfClass:[NSString class]] ? [j objectForKey:@"msg"] : @"网络异常，请稍后重试"
-                delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
-            [err show]; [err release];
-            return;
-        }
-        [[NSUserDefaults standardUserDefaults] setObject:u forKey:@"fyai_user"];
-        [[NSUserDefaults standardUserDefaults] synchronize];
-        [self refreshAccountButton];
-        [self syncCloud:YES];
-        UIAlertView *ok = [[UIAlertView alloc] initWithTitle:@"已登录"
-            message:@"特供版纯本地使用，无账号同步" delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
-        [ok show]; [ok release];
-    }];
 }
+
 - (void)actionSheet:(UIActionSheet *)s clickedButtonAtIndex:(NSInteger)b
 {
-    if (s.tag == 50) {
-        if (b == 1) [self doAuth:NO];
-        else if (b == 2) [self doAuth:YES];
-    } else if (s.tag == 51 && b == 0) {
-        [[NSUserDefaults standardUserDefaults] removeObjectForKey:@"fyai_user"];
-        [[NSUserDefaults standardUserDefaults] synchronize];
-        [self refreshAccountButton];
-    } else if (s.tag == 1 && b > 0 && b <= (NSInteger)[FYAI_MODELS count]) {
+    if (s.tag == 1 && b > 0 && b <= (NSInteger)[FYAI_MODELS count]) {
         [_model release];
         _model = [[FYAI_MODELS objectAtIndex:b - 1] copy];
         _modelL.text = [NSString stringWithFormat:@"%@ ›", _model];

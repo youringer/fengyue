@@ -69,7 +69,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     self.tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
     self.tableView.rowHeight = 98;
     CGFloat vw = self.view.bounds.size.width, vh = self.view.bounds.size.height;
-    CGFloat top = ([[[UIDevice currentDevice] systemVersion] floatValue] >= 7.0) ? 20 : 20;
+    CGFloat top = 20;
     // 顶栏头部（书城品牌 + 搜索框），作为 tableView 上方的独立子视图，避免 tableHeaderView 导致顶部空白/错位
     UIView *head = [[[UIView alloc] initWithFrame:CGRectMake(0, top, vw, 84)] autorelease];
     head.autoresizingMask = UIViewAutoresizingFlexibleWidth;
@@ -77,20 +77,20 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     headBg.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     headBg.image = [FYTheme mastheadImage];
     [head addSubview:headBg];
-    UILabel *brand = [[[UILabel alloc] initWithFrame:CGRectMake(14, top + 8, 200, 28)] autorelease];
-    brand.text = @"洋柿子小说";
+    UILabel *brand = [[[UILabel alloc] initWithFrame:CGRectMake(14, 6, 200, 28)] autorelease];
+    brand.text = @"枫阅";
     brand.font = [UIFont boldSystemFontOfSize:21];
     brand.textColor = [FYTheme powerSaveEnabled] ? [UIColor blackColor] : [UIColor whiteColor];
     brand.backgroundColor = [UIColor clearColor];
     [head addSubview:brand];
-    UILabel *slogan = [[[UILabel alloc] initWithFrame:CGRectMake(72, top + 18, 160, 18)] autorelease];
+    UILabel *slogan = [[[UILabel alloc] initWithFrame:CGRectMake(72, 16, 160, 18)] autorelease];
     slogan.text = @"FENGYUE · 阅读";
     slogan.font = [UIFont systemFontOfSize:10];
     slogan.textColor = [FYTheme powerSaveEnabled] ? [UIColor darkGrayColor] : [UIColor colorWithWhite:1 alpha:0.75];
     slogan.backgroundColor = [UIColor clearColor];
     [head addSubview:slogan];
     UIButton *searchBox = [UIButton buttonWithType:UIButtonTypeCustom];
-    searchBox.frame = CGRectMake(12, top + 42, vw - 24, 34);
+    searchBox.frame = CGRectMake(12, 42, vw - 24, 34);
     searchBox.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     [searchBox setTitle:@" 搜索小说、作者" forState:UIControlStateNormal];
     searchBox.titleLabel.font = [UIFont systemFontOfSize:14];
@@ -1057,7 +1057,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     self.tableView.rowHeight = [FYTheme rowH];
     // fqapp 风格顶部用户卡片：橙色底 + 圆形头像 + 昵称/登录提示
     NSString *uname = [FYOfflineStore userName];
-    UIView *head = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, self.view.bounds.size.width, 152)] autorelease];
+    UIView *head = [[[UIView alloc] initWithFrame:CGRectMake(0, 64, self.view.bounds.size.width, 152)] autorelease];
     head.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     head.backgroundColor = [FYTheme powerSaveEnabled] ? [UIColor whiteColor] : [FYTheme accent];
     UIView *avatar = [[[UIView alloc] initWithFrame:CGRectMake(16, 18, 48, 48)] autorelease];
@@ -1107,7 +1107,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     }
     // 将头部作为独立子视图添加到 self.view，避免 tableHeaderView 导致按钮错位/顶部空白
     [self.view addSubview:head];
-    self.tableView.contentInset = UIEdgeInsetsMake(152, 0, 0, 0);
+    self.tableView.contentInset = UIEdgeInsetsMake(216, 0, 52, 0);
     // 仅用户卡片区域（上半 84px）承载登录点击，不干扰下方功能网格
     UIView *tapArea = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, self.view.bounds.size.width, 84)] autorelease];
     tapArea.backgroundColor = [UIColor clearColor];
@@ -1201,7 +1201,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     if (s == 1) return 2;   // 省电 + 体验优化
     if (s == 2) return [FYOfflineStore accountEnabled] ? 4 : 3;   // 无账号时隐藏消息中心
     if (s == 3) return 3;   // 听书音色 + 离线书籍 + 清除
-    return 2;               // 检查更新 + 应用介绍（已去掉网站版跳转官网入口）
+    return 3;               // 网站版 + 检查更新 + 应用介绍（标准版恢复全部功能）
 }
 - (NSString *)tableView:(UITableView *)tv titleForHeaderInSection:(NSInteger)s
 {
@@ -1209,7 +1209,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     if (s == 1) return @"阅读偏好";
     if (s == 2) return @"阅读";
     if (s == 3) return @"听书与离线";
-    return @"关于洋柿子小说";
+    return @"关于枫阅";
 }
 - (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip
 {
@@ -1225,8 +1225,8 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         BOOL on = [FYOfflineStore accountEnabled];
         c.textLabel.text = @"账号与云同步";
         c.detailTextLabel.text = on ? @"已开启 · 数据经我们的服务器同步" : @"默认关闭 · 纯本地使用";
-        UISwitch *sw = [[[UISwitch alloc] initWithFrame:CGRectMake(258, 8, 49, 27)] autorelease];
-        sw.on = on;
+        FYToggle *sw = [[[FYToggle alloc] initWithFrame:CGRectMake(254, 10, 46, 26)] autorelease];
+        [sw setOn:on animated:NO];
         sw.tag = 778;
         [sw addTarget:self action:@selector(toggleAccount:) forControlEvents:UIControlEventValueChanged];
         [c.contentView addSubview:sw];
@@ -1241,8 +1241,8 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         if (ip.row == 0) {
             c.textLabel.text = @"省电模式";
             c.detailTextLabel.text = [FYTheme powerSaveEnabled] ? @"黑白界面·无动画·省电" : @"关闭";
-            UISwitch *sw = [[[UISwitch alloc] initWithFrame:CGRectMake(258, 8, 49, 27)] autorelease];
-            sw.on = [FYTheme powerSaveEnabled];
+            FYToggle *sw = [[[FYToggle alloc] initWithFrame:CGRectMake(254, 10, 46, 26)] autorelease];
+            [sw setOn:[FYTheme powerSaveEnabled] animated:NO];
             sw.tag = 777;
             [sw addTarget:self action:@selector(togglePowerSave:) forControlEvents:UIControlEventValueChanged];
             [c.contentView addSubview:sw];
@@ -1250,8 +1250,8 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
             c.textLabel.text = @"体验优化";
             c.detailTextLabel.text = [FYOfflineStore optimizationEnabled]
                 ? @"已开启 · 数据可能经我们的服务器" : @"官方 API 限频时启用";
-            UISwitch *sw = [[[UISwitch alloc] initWithFrame:CGRectMake(258, 8, 49, 27)] autorelease];
-            sw.on = [FYOfflineStore optimizationEnabled];
+            FYToggle *sw = [[[FYToggle alloc] initWithFrame:CGRectMake(254, 10, 46, 26)] autorelease];
+            [sw setOn:[FYOfflineStore optimizationEnabled] animated:NO];
             sw.tag = 779;
             [sw addTarget:self action:@selector(toggleOptimization:) forControlEvents:UIControlEventValueChanged];
             [c.contentView addSubview:sw];
@@ -1293,6 +1293,9 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         }
     } else {
         if (ip.row == 0) {
+            c.textLabel.text = @" 网站版（可下载小说）";
+            c.detailTextLabel.text = @"浏览器打开 · 支持整本下载";
+        } else if (ip.row == 1) {
             c.textLabel.text = @"检查更新";
             c.detailTextLabel.text = [NSString stringWithFormat:@"当前 v%@", FYAppVersion()];
         } else {
@@ -1307,15 +1310,15 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     c.backgroundColor = [FYTheme surface];
     return c;
 }
-- (void)togglePowerSave:(UISwitch *)sw
+- (void)togglePowerSave:(FYToggle *)sw
 {
-    [FYTheme setPowerSave:sw.on];
+    [FYTheme setPowerSave:[sw on]];
     [self.tableView reloadData];
     [[NSNotificationCenter defaultCenter] postNotificationName:@"FYThemeChanged" object:nil];
 }
-- (void)toggleAccount:(UISwitch *)sw
+- (void)toggleAccount:(FYToggle *)sw
 {
-    if (sw.on) {
+    if ([sw on]) {
         [sw setOn:NO animated:NO];
         UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"用户协议与数据说明"
             message:@"1. 账号与云同步默认关闭。开启后，你的书架、阅读进度、分组及反馈消息会上传至我们的服务器，用于多设备同步。\n\n"
@@ -1335,11 +1338,11 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         [self.tableView reloadData];
     }
 }
-- (void)toggleOptimization:(UISwitch *)sw
+- (void)toggleOptimization:(FYToggle *)sw
 {
-    [FYOfflineStore setOptimizationEnabled:sw.on];
-    [FYNetwork setBaseURL:sw.on ? @"http://novel.148368.xyz" : @"https://api.fqnovel.com"];
-    if (!sw.on && [FYOfflineStore accountEnabled]) [FYOfflineStore setAccountEnabled:NO];
+    [FYOfflineStore setOptimizationEnabled:[sw on]];
+    [FYNetwork setBaseURL:[sw on] ? @"http://novel.148368.xyz" : @"https://api.fqnovel.com"];
+    if (![sw on] && [FYOfflineStore accountEnabled]) [FYOfflineStore setAccountEnabled:NO];
     [self.tableView reloadData];
 }
 - (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip
@@ -1389,10 +1392,17 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         s.tag = 2; [s showInView:self.view]; [s release];
     } else if (ip.section == 4) {
         if (ip.row == 0) {
+            // 跳转网站版（可下载小说 EPUB）
+            NSString *u = [NSString stringWithFormat:@"%@/", [FYNetwork baseURL]];
+            NSURL *url = [NSURL URLWithString:u];
+            if (url && [[UIApplication sharedApplication] canOpenURL:url]) {
+                [[UIApplication sharedApplication] openURL:url];
+            }
+        } else if (ip.row == 1) {
             [self checkForUpdate];
         } else {
             UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"应用介绍"
-                message:@"洋柿子小说是一款面向小说阅读场景的第三方客户端，主要围绕番茄小说内容提供移动端阅读入口。应用定位为概念验证，整体设计以轻量、简洁为主，方便读者在手机上集中浏览和阅读小说内容，适合希望体验第三方小说客户端的用户。它不作复杂扩展，重点放在基础阅读体验上，对喜欢网络文学、习惯使用轻量阅读工具的人群较为友好。应用默认直连官方接口，账号与云同步默认关闭，可在官方接口限频时按需开启体验优化。"
+                message:@"枫阅是一款面向小说阅读场景的第三方客户端，主要围绕番茄小说内容提供移动端阅读入口。应用定位为概念验证，整体设计以轻量、简洁为主，方便读者在手机上集中浏览和阅读小说内容，适合希望体验第三方小说客户端的用户。它不作复杂扩展，重点放在基础阅读体验上，对喜欢网络文学、习惯使用轻量阅读工具的人群较为友好。应用默认直连官方接口，账号与云同步默认关闭，可在官方接口限频时按需开启体验优化。"
                 delegate:nil cancelButtonTitle:@"知道了" otherButtonTitles:nil];
             [a show]; [a release];
         }
@@ -1407,7 +1417,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         if (!ms.count) [txt appendString:@"还没有消息，点「发送消息」反馈问题或联系编译 agent"];
         NSArray *recent = ms.count > 12 ? [ms subarrayWithRange:NSMakeRange(ms.count - 12, 12)] : ms;
         for (NSDictionary *m in recent) {
-            NSString *who = [[m objectForKey:@"role"] isEqualToString:@"user"] ? @"我" : @"洋柿子小说";
+            NSString *who = [[m objectForKey:@"role"] isEqualToString:@"user"] ? @"我" : @"枫阅";
             NSString *t = [m objectForKey:@"text"] ?: @"";
             [txt appendFormat:@"%@：%@\n\n", who, t];
         }

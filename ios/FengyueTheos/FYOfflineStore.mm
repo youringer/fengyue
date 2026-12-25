@@ -470,7 +470,7 @@ static id FYPlistSafe(id v)
         [shelf addObject:it];
     }
     NSDictionary *d = [NSDictionary dictionaryWithObjectsAndKeys:
-                       @1, @"version", @"洋柿子小说", @"app",
+                       @1, @"version", @"枫阅", @"app",
                        shelf, @"shelf", [self allProgressForSync], @"progress",
                        [self history], @"history", nil];
     NSData *j = [NSJSONSerialization dataWithJSONObject:d options:0 error:nil];

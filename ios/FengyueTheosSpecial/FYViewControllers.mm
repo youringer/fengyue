@@ -69,7 +69,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     self.tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
     self.tableView.rowHeight = 98;
     CGFloat vw = self.view.bounds.size.width, vh = self.view.bounds.size.height;
-    CGFloat top = ([[[UIDevice currentDevice] systemVersion] floatValue] >= 7.0) ? 20 : 20;
+    CGFloat top = 20;
     // 顶栏头部（书城品牌 + 搜索框），作为 tableView 上方的独立子视图，避免 tableHeaderView 导致顶部空白/错位
     UIView *head = [[[UIView alloc] initWithFrame:CGRectMake(0, top, vw, 84)] autorelease];
     head.autoresizingMask = UIViewAutoresizingFlexibleWidth;
@@ -77,20 +77,20 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     headBg.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     headBg.image = [FYTheme mastheadImage];
     [head addSubview:headBg];
-    UILabel *brand = [[[UILabel alloc] initWithFrame:CGRectMake(14, top + 8, 200, 28)] autorelease];
+    UILabel *brand = [[[UILabel alloc] initWithFrame:CGRectMake(14, 6, 200, 28)] autorelease];
     brand.text = @"枫阅特供版";
     brand.font = [UIFont boldSystemFontOfSize:21];
     brand.textColor = [FYTheme powerSaveEnabled] ? [UIColor blackColor] : [UIColor whiteColor];
     brand.backgroundColor = [UIColor clearColor];
     [head addSubview:brand];
-    UILabel *slogan = [[[UILabel alloc] initWithFrame:CGRectMake(72, top + 18, 160, 18)] autorelease];
+    UILabel *slogan = [[[UILabel alloc] initWithFrame:CGRectMake(72, 16, 160, 18)] autorelease];
     slogan.text = @"FENGYUE · 阅读";
     slogan.font = [UIFont systemFontOfSize:10];
     slogan.textColor = [FYTheme powerSaveEnabled] ? [UIColor darkGrayColor] : [UIColor colorWithWhite:1 alpha:0.75];
     slogan.backgroundColor = [UIColor clearColor];
     [head addSubview:slogan];
     UIButton *searchBox = [UIButton buttonWithType:UIButtonTypeCustom];
-    searchBox.frame = CGRectMake(12, top + 42, vw - 24, 34);
+    searchBox.frame = CGRectMake(12, 42, vw - 24, 34);
     searchBox.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     [searchBox setTitle:@" 搜索小说、作者" forState:UIControlStateNormal];
     searchBox.titleLabel.font = [UIFont systemFontOfSize:14];
@@ -821,7 +821,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         [self openReaderForBook:bid name:[f objectForKey:@"name"] info:f];
     }
 }
-- (NSString *)topRightTitle { return [FYOfflineStore accountEnabled] ? @"同步" : nil; }
+- (NSString *)topRightTitle { return nil; }  // 特供版：无云端同步
 - (void)topRightAction
 {
     [self syncShelfToCloud];
@@ -1056,7 +1056,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     self.tableView.backgroundColor = [FYTheme canvas];
     self.tableView.rowHeight = [FYTheme rowH];
     // 特供版头部：本地阅读，无账号、无登录、无官网入口
-    UIView *head = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, self.view.bounds.size.width, 152)] autorelease];
+    UIView *head = [[[UIView alloc] initWithFrame:CGRectMake(0, 64, self.view.bounds.size.width, 152)] autorelease];
     head.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     head.backgroundColor = [FYTheme accent];
     UIView *avatar = [[[UIView alloc] initWithFrame:CGRectMake(16, 18, 48, 48)] autorelease];
@@ -1085,11 +1085,11 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     sub.backgroundColor = [UIColor clearColor];
     [head addSubview:sub];
     // 功能网格：5 个整块矩形入口（对齐 fqapp 我的页）
-    NSArray *gLabels = [NSArray arrayWithObjects:@"历史", @"统计", @"听书", @"AI", @"消息", nil];
-    SEL gSels[] = {@selector(goHistory), @selector(goStats), @selector(goListen), @selector(goAI), @selector(openMessages)};
+    NSArray *gLabels = [NSArray arrayWithObjects:@"历史", @"统计", @"听书", @"AI", nil];
+    SEL gSels[] = {@selector(goHistory), @selector(goStats), @selector(goListen), @selector(goAI)};
     CGFloat gGap = 6, gMargin = 12;
-    CGFloat gw = (self.view.bounds.size.width - gMargin * 2 - gGap * 4) / 5;
-    for (int i = 0; i < 5; i++) {
+    CGFloat gw = (self.view.bounds.size.width - gMargin * 2 - gGap * 3) / 4;
+    for (int i = 0; i < 4; i++) {
         UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
         b.frame = CGRectMake(gMargin + i * (gw + gGap), 94, gw, 48);
         b.backgroundColor = [FYTheme surface];
@@ -1106,7 +1106,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     }
     // 将头部作为独立子视图添加到 self.view，避免 tableHeaderView 导致按钮错位/顶部空白
     [self.view addSubview:head];
-    self.tableView.contentInset = UIEdgeInsetsMake(152, 0, 0, 0);
+    self.tableView.contentInset = UIEdgeInsetsMake(216, 0, 52, 0);
     // 仅用户卡片区域（上半 84px）承载登录点击，不干扰下方功能网格
     UIView *tapArea = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, self.view.bounds.size.width, 84)] autorelease];
     tapArea.backgroundColor = [UIColor clearColor];
@@ -1149,19 +1149,14 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 }
 - (void)tapHeaderCard
 {
-    if (![FYOfflineStore userName].length) [self showLoginOptions];
+    UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"枫阅特供版"
+        message:@"纯本地阅读，无账号与云同步，不通过服务器加载，不留痕迹。"
+        delegate:nil cancelButtonTitle:@"知道了" otherButtonTitles:nil];
+    [a show]; [a release];
 }
-- (void)showLoginOptions
-{
-    UIActionSheet *s = [[UIActionSheet alloc] initWithTitle:@"账号与云同步"
-        delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
-        otherButtonTitles:@"登录", @"注册", nil];
-    s.tag = 40;
-    [s showInView:self.view];
-    [s release];
-}
-- (NSString *)topRightTitle { return [FYOfflineStore accountEnabled] ? @"消息" : nil; }
-- (void)topRightAction { [self openMessages]; }
+- (void)showLoginOptions { [self tapHeaderCard]; }
+- (NSString *)topRightTitle { return nil; }
+- (void)topRightAction {}
 - (void)viewWillAppear:(BOOL)animated
 {
     [super viewWillAppear:animated];
@@ -1172,7 +1167,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         // subviews 顺序：avatar(0), nm(1), sub(2)
         for (UIView *v in head.subviews) {
             if ([v isKindOfClass:[UILabel class]] && v.frame.origin.y < 40) {
-                ((UILabel *)v).text = uname.length ? uname : @"点击登录，同步你的书架";
+                ((UILabel *)v).text = @"枫阅特供版 · 本地阅读";
                 break;
             }
         }
@@ -1185,8 +1180,8 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
             if (newV.length && ![lastPrompted isEqualToString:newV]) {
                 lastPrompted = [newV copy];
                 UIAlertView *a = [[UIAlertView alloc] initWithTitle:[NSString stringWithFormat:@"发现新版本 %@", newV]
-                    message:@"点击「去官网下载」前往安装页更新" delegate:self cancelButtonTitle:@"稍后"
-                    otherButtonTitles:@"去官网下载", nil];
+                    message:@"特供版有独立更新渠道，点击「前往更新」安装新版本" delegate:self cancelButtonTitle:@"稍后"
+                    otherButtonTitles:@"前往更新", nil];
                 a.tag = 200;
                 [a show]; [a release];
             }
@@ -1222,16 +1217,16 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         if (ip.row == 0) {
             c.textLabel.text = @"省电模式";
             c.detailTextLabel.text = [FYTheme powerSaveEnabled] ? @"黑白界面·无动画·省电" : @"关闭";
-            UISwitch *sw = [[[UISwitch alloc] initWithFrame:CGRectMake(258, 8, 49, 27)] autorelease];
-            sw.on = [FYTheme powerSaveEnabled];
+            FYToggle *sw = [[[FYToggle alloc] initWithFrame:CGRectMake(254, 10, 46, 26)] autorelease];
+            [sw setOn:[FYTheme powerSaveEnabled] animated:NO];
             sw.tag = 777;
             [sw addTarget:self action:@selector(togglePowerSave:) forControlEvents:UIControlEventValueChanged];
             [c.contentView addSubview:sw];
         } else {
             c.textLabel.text = @"体验优化（仅提示）";
             c.detailTextLabel.text = @"特供版不通过服务器加载，仅在限频时提示";
-            UISwitch *sw = [[[UISwitch alloc] initWithFrame:CGRectMake(258, 8, 49, 27)] autorelease];
-            sw.on = NO;
+            FYToggle *sw = [[[FYToggle alloc] initWithFrame:CGRectMake(254, 10, 46, 26)] autorelease];
+            [sw setOn:NO animated:NO];
             sw.tag = 779;
             sw.enabled = NO;  // 特供版禁用，仅提示不加载
             [sw addTarget:self action:@selector(toggleOptimization:) forControlEvents:UIControlEventValueChanged];
@@ -1281,9 +1276,9 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     c.backgroundColor = [FYTheme surface];
     return c;
 }
-- (void)togglePowerSave:(UISwitch *)sw
+- (void)togglePowerSave:(FYToggle *)sw
 {
-    [FYTheme setPowerSave:sw.on];
+    [FYTheme setPowerSave:[sw on]];
     [self.tableView reloadData];
     [[NSNotificationCenter defaultCenter] postNotificationName:@"FYThemeChanged" object:nil];
 }
@@ -1296,10 +1291,10 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     [[NSNotificationCenter defaultCenter] postNotificationName:@"FYThemeChanged" object:nil];
 }
 
-- (void)toggleOptimization:(UISwitch *)sw
+- (void)toggleOptimization:(FYToggle *)sw
 {
     // 特供版：体验优化仅提示，不执行任何服务器转发切换
-    sw.on = NO;
+    [sw setOn:NO animated:NO];
     [self.tableView reloadData];
 }
 - (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip
@@ -1362,34 +1357,18 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 }
 - (void)openMessages
 {
-    NSString *uname = [FYOfflineStore userName];
-    if (!uname.length) uname = @"guest";
-    [FYNetwork fetchMessages:uname success:^(NSArray *ms) {
-        NSMutableString *txt = [NSMutableString string];
-        if (!ms.count) [txt appendString:@"还没有消息，点「发送消息」反馈问题或联系编译 agent"];
-        NSArray *recent = ms.count > 12 ? [ms subarrayWithRange:NSMakeRange(ms.count - 12, 12)] : ms;
-        for (NSDictionary *m in recent) {
-            NSString *who = [[m objectForKey:@"role"] isEqualToString:@"user"] ? @"我" : @"枫阅特供版";
-            NSString *t = [m objectForKey:@"text"] ?: @"";
-            [txt appendFormat:@"%@：%@\n\n", who, t];
-        }
-        UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"消息中心 / 反馈"
-            message:txt delegate:self cancelButtonTitle:@"关闭" otherButtonTitles:@"复制全部", @"发送消息", nil];
-        a.tag = 400;
-        [a show]; [a release];
-    } failure:^(NSError *e) {
-        UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"消息中心"
-            message:@"网络异常，暂时无法拉取消息" delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
-        [a show]; [a release];
-    }];
+    UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"消息中心"
+        message:@"特供版不连接服务器，无消息中心与反馈通道。"
+        delegate:nil cancelButtonTitle:@"知道了" otherButtonTitles:nil];
+    [a show]; [a release];
 }
 - (void)checkForUpdate
 {
     [FYNetwork checkUpdate:^(NSString *newV, NSString *ipaURL, NSString *msg) {
         if (newV.length) {
             UIAlertView *a = [[UIAlertView alloc] initWithTitle:[NSString stringWithFormat:@"发现新版本 %@", newV]
-                message:[NSString stringWithFormat:@"当前版本 v%@，有新版本可用。\n点击「去官网下载」前往安装页更新。\n\n%@", FYAppVersion(), msg.length ? msg : @""]
-                delegate:self cancelButtonTitle:@"稍后" otherButtonTitles:@"去官网下载", nil];
+                message:[NSString stringWithFormat:@"当前版本 v%@，有新版本可用。\n特供版独立更新渠道，点击「前往更新」安装。\n\n%@", FYAppVersion(), msg.length ? msg : @""]
+                delegate:self cancelButtonTitle:@"稍后" otherButtonTitles:@"前往更新", nil];
             a.tag = 200;
             [a show]; [a release];
         } else {
@@ -1476,23 +1455,6 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
             delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
         [r show]; [r release];
         [self.tableView reloadData];
-    } else if ((a.tag == 100 || a.tag == 101) && b == 1) {
-        NSString *u = [[a textFieldAtIndex:0] text];
-        NSString *p = [[a textFieldAtIndex:1] text];
-        void (^ok)(NSDictionary *) = ^(NSDictionary *user) {
-            [FYOfflineStore saveUser:[user objectForKey:@"username"] token:[user objectForKey:@"token"]];
-            [self.tableView reloadData];
-            UIAlertView *s = [[UIAlertView alloc] initWithTitle:@"成功" message:@"登录成功" delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
-            [s show]; [s release];
-        };
-        void (^bad)(NSError *) = ^(NSError *e) {
-            UIAlertView *s = [[UIAlertView alloc] initWithTitle:@"失败"
-                                                        message:[[e userInfo] objectForKey:NSLocalizedDescriptionKey] ?: @"网络错误"
-                                                       delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
-            [s show]; [s release];
-        };
-        if (a.tag == 100) [FYNetwork loginUser:u password:p success:ok failure:bad];
-        else [FYNetwork registerUser:u password:p success:ok failure:bad];
     }
 }
 - (void)actionSheet:(UIActionSheet *)s clickedButtonAtIndex:(NSInteger)b
@@ -1504,14 +1466,6 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         [[NSUserDefaults standardUserDefaults] setObject:[names objectAtIndex:b] forKey:@"fy_tone_name"];
         [[NSUserDefaults standardUserDefaults] synchronize];
         [self.tableView reloadData];
-    } else if (s.tag == 40 && b < 2) {
-        UIAlertView *a = [[UIAlertView alloc] initWithTitle:(b == 0 ? @"登录" : @"注册")
-                                                    message:(b == 0 ? @"输入用户名和密码" : @"用户名至少2字，密码至少4位")
-                                                   delegate:self cancelButtonTitle:@"取消"
-                                          otherButtonTitles:(b == 0 ? @"登录" : @"注册"), nil];
-        a.alertViewStyle = UIAlertViewStyleLoginAndPasswordInput;
-        a.tag = b == 0 ? 100 : 101;
-        [a show]; [a release];
     } else if (s.tag == 2 && b == 0) {
         for (NSString *bid in [FYOfflineStore offlineBookIds]) [FYOfflineStore removeBook:bid];
         [self.tableView reloadData];
@@ -1834,8 +1788,8 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
             if (u.length) [FYNetwork syncShelf:u items:[FYOfflineStore favoritesForCloud] success:^{} failure:^(NSError *e) {}];
             [tv reloadData];
         } else if (ip.row == 5) {
-            UIActionSheet *s = [[UIActionSheet alloc] initWithTitle:@"听书 / 缓存 / 下载" delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
-                                                  otherButtonTitles:@"番茄音色听书", @"缓存全书离线", @"下载 EPUB（官网）", nil];
+            UIActionSheet *s = [[UIActionSheet alloc] initWithTitle:@"听书 / 离线缓存" delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
+                                                  otherButtonTitles:@"番茄音色听书", @"缓存全书离线", nil];
             s.tag = 20; [s showInView:self.view]; [s release];
         }
         return;
@@ -1867,13 +1821,6 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
                 UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"缓存完成" message:[NSString stringWithFormat:@"《%@》共 %lu 章", title, (unsigned long)chs.count] delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
                 [a show]; [a release];
             } failure:^(NSError *e) { }];
-        } else if (b == 2) {
-            // 下载 EPUB：打开官网下载页（网站版支持整本 EPUB 下载）
-            NSString *u = [NSString stringWithFormat:@"%@/download/%@", [FYNetwork baseURL], _bid ?: @""];
-            NSURL *url = [NSURL URLWithString:u];
-            if (url && [[UIApplication sharedApplication] canOpenURL:url]) {
-                [[UIApplication sharedApplication] openURL:url];
-            }
         }
     }
 }

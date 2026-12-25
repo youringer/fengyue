@@ -403,52 +403,18 @@ static id FYPlistSafe(id v)
 {
     return 1;   // API 写死官方直连；体验优化开关只影响请求转发，不改变此处
 }
-+ (BOOL)optimizationEnabled
-{
-    return [[NSUserDefaults standardUserDefaults] boolForKey:@"fy_opt_enabled"];
-}
-+ (void)setOptimizationEnabled:(BOOL)on
-{
-    [[NSUserDefaults standardUserDefaults] setBool:on forKey:@"fy_opt_enabled"];
-    [[NSUserDefaults standardUserDefaults] synchronize];
-}
-+ (BOOL)accountEnabled
-{
-    return [[NSUserDefaults standardUserDefaults] boolForKey:@"fy_account_enabled"];
-}
-+ (void)setAccountEnabled:(BOOL)on
-{
-    [[NSUserDefaults standardUserDefaults] setBool:on forKey:@"fy_account_enabled"];
-    [[NSUserDefaults standardUserDefaults] synchronize];
-}
-+ (void)setApiMode:(NSInteger)mode
-{
-    [self setOptimizationEnabled:(mode == 0)];
-}
+// 特供版：云端账户、同步、体验优化转发全部硬禁用，不留任何痕迹
++ (BOOL)optimizationEnabled { return NO; }
++ (void)setOptimizationEnabled:(BOOL)on {}
++ (BOOL)accountEnabled { return NO; }
++ (void)setAccountEnabled:(BOOL)on {}
++ (void)setApiMode:(NSInteger)mode {}
 
-#pragma mark - 账号
-+ (NSString *)userName
-{
-    return [[NSUserDefaults standardUserDefaults] stringForKey:@"fy_user"] ?: @"";
-}
-+ (NSString *)authToken
-{
-    return [[NSUserDefaults standardUserDefaults] stringForKey:@"fy_token"] ?: @"";
-}
-+ (void)saveUser:(NSString *)uname token:(NSString *)token
-{
-    NSUserDefaults *d = [NSUserDefaults standardUserDefaults];
-    if (uname.length) [d setObject:uname forKey:@"fy_user"];
-    if (token.length) [d setObject:token forKey:@"fy_token"];
-    [d synchronize];
-}
-+ (void)logout
-{
-    NSUserDefaults *d = [NSUserDefaults standardUserDefaults];
-    [d removeObjectForKey:@"fy_user"];
-    [d removeObjectForKey:@"fy_token"];
-    [d synchronize];
-}
+#pragma mark - 账号（特供版禁用）
++ (NSString *)userName { return @""; }
++ (NSString *)authToken { return @""; }
++ (void)saveUser:(NSString *)uname token:(NSString *)token {}
++ (void)logout {}
 
 + (NSInteger)totalCachedChapters
 {
