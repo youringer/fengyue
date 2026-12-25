@@ -387,6 +387,26 @@ static id FYPlistSafe(id v)
     [[NSUserDefaults standardUserDefaults] synchronize];
 }
 
+// 段评（纯本地，无云端）：按 bid+iid+para 存储评论列表
+static NSString *FYParaKey(NSString *bid, NSString *iid, NSInteger para)
+{
+    return [NSString stringWithFormat:@"fy_para_%@_%@_%ld", bid ?: @"", iid ?: @"", (long)para];
+}
++ (NSArray *)paraCommentsFor:(NSString *)bid iid:(NSString *)iid para:(NSInteger)para
+{
+    return [[NSUserDefaults standardUserDefaults] arrayForKey:FYParaKey(bid, iid, para)] ?: @[];
+}
++ (void)addParaComment:(NSString *)text forBook:(NSString *)bid iid:(NSString *)iid para:(NSInteger)para
+{
+    if (!text.length) return;
+    NSMutableArray *c = [NSMutableArray arrayWithArray:[self paraCommentsFor:bid iid:iid para:para]];
+    NSDictionary *item = @{@"t": text, @"ts": @((long long)[[NSDate date] timeIntervalSince1970])};
+    [c addObject:item];
+    while (c.count > 50) [c removeObjectAtIndex:0];
+    [[NSUserDefaults standardUserDefaults] setObject:c forKey:FYParaKey(bid, iid, para)];
+    [[NSUserDefaults standardUserDefaults] synchronize];
+}
+
 #pragma mark - 音色
 + (NSString *)toneId
 {

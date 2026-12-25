@@ -180,12 +180,12 @@ static UIImage *FYDownsample(NSData *data, CGSize targetSize)
 + (void)paraComments:(NSString *)bid iid:(NSString *)iid para:(NSInteger)para
             success:(void (^)(NSArray *))success failure:(void (^)(NSError *))failure
 {
-    // 特供版：纯本机存储，不走官方 API
-    if (success) success(@[]);
+    // 特供版：纯本机存储，段评在本地
+    if (success) success([FYOfflineStore paraCommentsFor:bid iid:iid para:para]);
 }
 
 + (void)importFQShelf:(NSString *)cookie proxy:(NSString *)proxy
-              success:(void (^)(NSArray *))success failure:(void (^)(NSError *))failure
+          success:(void (^)(NSArray *))success failure:(void (^)(NSError *))failure
 {
     // 特供版：纯本机存储，不走官方 API
     if (success) success(@[]);
@@ -194,7 +194,8 @@ static UIImage *FYDownsample(NSData *data, CGSize targetSize)
 + (void)sendParaComment:(NSString *)bid iid:(NSString *)iid para:(NSInteger)para text:(NSString *)text
                 success:(void (^)(void))success failure:(void (^)(NSError *))failure
 {
-    // 特供版：纯本机存储，不走官方 API
+    // 特供版：段评保存到本地
+    [FYOfflineStore addParaComment:text forBook:bid iid:iid para:para];
     if (success) success();
 }
 

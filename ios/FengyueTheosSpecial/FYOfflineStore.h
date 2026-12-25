@@ -47,6 +47,10 @@
 + (void)addSearchHistory:(NSString *)keyword;
 + (void)clearSearchHistory;
 
+// 段评（纯本地，无云端）：按 bid+iid+para 存储评论列表
++ (NSArray *)paraCommentsFor:(NSString *)bid iid:(NSString *)iid para:(NSInteger)para;
++ (void)addParaComment:(NSString *)text forBook:(NSString *)bid iid:(NSString *)iid para:(NSInteger)para;
+
 // 听书音色（记住用户上次选的番茄音色 id）
 + (NSString *)toneId;
 + (void)setToneId:(NSString *)tid;
