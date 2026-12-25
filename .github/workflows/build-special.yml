@@ -83,13 +83,13 @@ jobs:
           cp "$SRC/Resources/Info.plist" Payload/Fengyue.app/Info.plist
           cp "$SRC/Resources"/Icon*.png Payload/Fengyue.app/ 2>/dev/null || true
           chmod +x Payload/Fengyue.app/Fengyue
-          zip -qr FengyueSpecial-v1.0.0.ipa Payload
+          zip -qr FengyueSpecial-v1.0.1.ipa Payload
           mkdir -p "$GITHUB_WORKSPACE/ios/out"
-          cp FengyueSpecial-v1.0.0.ipa "$GITHUB_WORKSPACE/ios/out/"
+          cp FengyueSpecial-v1.0.1.ipa "$GITHUB_WORKSPACE/ios/out/"
           VERSION=$(python3 -c "import plistlib; print(plistlib.load(open('Payload/Fengyue.app/Info.plist','rb'))['CFBundleVersion'])")
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
-          echo "打包完成 v$VERSION: $(stat -c%s FengyueSpecial-v1.0.0.ipa) bytes"
-          echo "SHA256: $(sha256sum FengyueSpecial-v1.0.0.ipa | cut -d' ' -f1)"
+          echo "打包完成 v$VERSION: $(stat -c%s FengyueSpecial-v1.0.1.ipa) bytes"
+          echo "SHA256: $(sha256sum FengyueSpecial-v1.0.1.ipa | cut -d' ' -f1)"
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
@@ -102,8 +102,8 @@ jobs:
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: fengyue-special-v1.0.0
-          name: 洋柿子小说 v1.0.0
+          tag_name: fengyue-special-v1.0.1
+          name: 洋柿子小说 v1.0.1
           body: |
             洋柿子小说原生阅读器，支持 iOS 6.0 - 9.3.6。
           files: ios/out/*.ipa

@@ -1087,6 +1087,25 @@ header .sub{font-size:11px;text-align:center;color:#8A7E72;}
  border-bottom:1px solid #F3EFE9;}
 .pc-more-drop a:last-child{border-bottom:none;}
 .pc-more-drop a:hover{background:#F6F3EE;color:#FA6725;}
+
+/* 聚合搜索与书旗（PC 与手机端一致风格） */
+.agg-wrap{max-width:820px;margin:0 auto;}
+.agg-tabs{display:flex;gap:8px;overflow-x:auto;padding:12px 2px 6px;}
+.agg-tab{flex:0 0 auto;padding:7px 16px;border-radius:18px;font-size:14px;background:#fff;color:#75706A;text-decoration:none;border:1px solid #E8E4DE;cursor:pointer;}
+.agg-tab:hover{border-color:#EF5038;color:#EF5038;}
+.agg-tab.sel{background:#EF5038;color:#fff;border-color:#EF5038;}
+.agg-tag{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:4px;font-size:10px;background:#FFECE8;color:#EF5038;vertical-align:middle;}
+.sq-cover{width:96px;height:132px;border-radius:8px;background-size:cover;background-position:center;flex:0 0 auto;}
+.sq-meta{font-size:13px;color:#75706A;margin:8px 0;}
+.sq-chapters{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;padding:8px 0;}
+.sq-chapters a{display:block;padding:9px 8px;background:#fff;border:1px solid #E8E4DE;border-radius:8px;font-size:13px;color:#2B2A27;text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.sq-chapters a:hover{border-color:#EF5038;color:#EF5038;}
+.sq-chapters a.vip{color:#EF5038;}
+.sq-reader{max-width:820px;margin:0 auto;padding:20px 26px;font-size:18px;line-height:2;color:#2B2A27;background:#F4F3EF;white-space:pre-wrap;border-radius:12px;}
+.sq-reader-nav{max-width:820px;margin:0 auto;display:flex;justify-content:space-between;padding:14px 2px;}
+.sq-reader-nav a{background:#EF5038;color:#fff;padding:9px 18px;border-radius:10px;text-decoration:none;font-size:14px;}
+.loadmore a{display:inline-block;background:#EF5038;color:#fff;text-decoration:none;padding:10px 26px;border-radius:20px;font-size:14px;font-weight:bold;}
+.loadmore a:hover{opacity:.92;}
 form.search{max-width:560px;margin:16px auto 8px;display:flex;}
 form.search input[type=text]{flex:1;padding:12px 16px;border:1px solid #EDE9E2;border-radius:20px 0 0 20px;font-size:16px;outline:none;-webkit-appearance:none;background:#fff;}
 form.search input[type=submit]{width:110px;padding:12px 0;border:0;border-radius:0 20px 20px 0;background:#FA6725;color:#fff;font-size:16px;font-weight:bold;cursor:pointer;-webkit-appearance:none;}
@@ -2104,7 +2123,7 @@ def drama_detail(sid, user='', pc=False):
     return page(title, body, tab='drama', user=user, show_userbar=False)
 
 
-def _search_tab_items(q, tab_type, count=8):
+def _search_tab_items(q, tab_type, count=16):
     """按 tab_type 取番茄搜索结果中的 book_data 列表。"""
     try:
         d = api('/api/v1/search', query=q, offset=0, tab_type=tab_type, count=count) or {}
@@ -2129,7 +2148,7 @@ def _unwrap_data(d):
     return d
 
 
-def _shuqi_items(q, count=8):
+def _shuqi_items(q, count=16):
     """书旗书源搜索结果，统一成卡片结构。"""
     try:
         items = _unwrap_data(api('/api/v1/shuqi/search', key=q) or {})
@@ -2169,15 +2188,15 @@ def _agg_row(item, url, tag=''):
 
 def aggregate_search_data(q):
     """聚合搜索：番茄小说 + 漫画 + 短剧 + 书旗。"""
-    books = _search_tab_items(q, 3, 8)
-    comics = _search_tab_items(q, 8, 8)
-    shuqi = _shuqi_items(q, 8)
+    books = _search_tab_items(q, 3, 16)
+    comics = _search_tab_items(q, 8, 16)
+    shuqi = _shuqi_items(q, 16)
     try:
         dramas = (api('/api/drama/feed') or {}).get('items') or []
     except Exception:
         dramas = []
     ql = (q or '').lower()
-    dramas = [d for d in dramas if ql in str(d.get('title', '')).lower() or ql in str(d.get('desc', '')).lower()][:8]
+    dramas = [d for d in dramas if ql in str(d.get('title', '')).lower() or ql in str(d.get('desc', '')).lower()][:16]
     return {'books': books, 'comics': comics, 'dramas': dramas, 'shuqi': shuqi}
 
 
@@ -2293,15 +2312,15 @@ def do_search(q, offset=0, user='', pc=False, more=False, tab='all'):
 
     sec_books = _section('番茄小说',
         [_agg_row({'name': b.get('book_name'), 'author': b.get('author'), 'cover': b.get('thumb_url') or b.get('expand_thumb_url'), 'color': b.get('color_dominate')},
-                  '/book/' + str(b.get('book_id'))) for b in agg['books']],
+                  '/book/' + str(b.get('book_id')), '小说') for b in agg['books']],
         f'/search?q={qe}&tab=books')
     sec_comic = _section('漫画',
         [_agg_row({'name': b.get('book_name'), 'author': b.get('author'), 'cover': b.get('thumb_url') or b.get('expand_thumb_url'), 'color': b.get('color_dominate')},
-                  '/comic/read/' + str(b.get('book_id'))) for b in agg['comics']],
+                  '/comic/read/' + str(b.get('book_id')), '漫画') for b in agg['comics']],
         f'/comic?q={qe}')
     sec_drama = _section('短剧',
         [_agg_row({'name': d.get('title'), 'author': (str(d.get('episodes') or '') + '集'), 'cover': d.get('cover'), 'color': '#EF5038'},
-                  '/drama/' + str(d.get('id'))) for d in agg['dramas']],
+                  '/drama/' + str(d.get('id')), '短剧') for d in agg['dramas']],
         f'/search?q={qe}&tab=drama')
     sec_shuqi = _section('书旗',
         [_agg_row(x, x['url'], '书旗') for x in agg['shuqi']],
@@ -2313,7 +2332,7 @@ def do_search(q, offset=0, user='', pc=False, more=False, tab='all'):
     else:
         body = search + tabbar + (sec_books + sec_comic + sec_drama + sec_shuqi or '<div class="empty">没有找到相关内容，换个关键词试试</div>')
     if pc:
-        return pc_page('搜索 - 枫阅', f'<h2 class="pc-head">搜索「{html.escape(q)}」</h2>{body}', 'search', user)
+        return pc_page('搜索 - 枫阅', f'<div class="agg-wrap"><h2 class="pc-head">搜索「{html.escape(q)}」</h2>{body}</div>', 'search', user)
     return page('搜索 - 枫阅', body, tab='search', user=user)
 
 
@@ -2850,8 +2869,8 @@ function cmScrollCheck(){
   var r=m.getBoundingClientRect();
   if(r.top<(window.innerHeight||480)+200)loadComicMore();
 }
-if(window.addEventListener)window.addEventListener("scroll",cmScrollCheck,false);
-window.onscroll=cmScrollCheck;
+if(window.addEventListener){window.addEventListener("scroll",cmScrollCheck,false);document.addEventListener("scroll",cmScrollCheck,true);}
+window.onscroll=cmScrollCheck;setTimeout(cmScrollCheck,300);
 </script>"""
     card_js = (
         "'<a class=\\\"pc-card\\\" href=\\\"/comic/read/'+esc(b.id)+'\\\">' + "
@@ -3616,7 +3635,7 @@ class Handler(BaseHTTPRequestHandler):
                 # app: 'reader' (枫阅 v0.8.12) / 'ai' (枫灵Ai v0.1.5) / 'special' (特供版独立渠道)
                 LATEST_READER = '0.8.12'
                 LATEST_AI = '0.1.5'
-                LATEST_SPECIAL = '1.0.0'
+                LATEST_SPECIAL = '1.0.1'
                 app = qs.get('app', ['reader'])[0].strip()
                 cur = qs.get('current', [''])[0].strip()
                 if app == 'ai':
@@ -3629,8 +3648,8 @@ class Handler(BaseHTTPRequestHandler):
                     # 特供版独立更新渠道，不与主版本混用
                     LATEST = LATEST_SPECIAL
                     cur = cur or LATEST_SPECIAL
-                    ipa_name = 'FengyueSpecial-v1.0.0.ipa'
-                    release_tag = 'fengyue-special-v1.0.0'
+                    ipa_name = 'FengyueSpecial-v1.0.1.ipa'
+                    release_tag = 'fengyue-special-v1.0.1'
                     app_name = '洋柿子小说'
                 else:
                     LATEST = LATEST_READER
@@ -4115,11 +4134,11 @@ class Handler(BaseHTTPRequestHandler):
                     ipa_url = base + ipa_url
                 self.resp(manifest_plist(ipa_url), ctype='application/xml; charset=utf-8')
             elif path == '/manifest-special.plist':
-                ipa_url = qs.get('url', ['/ipa/FengyueSpecial-v1.0.0.ipa'])[0]
+                ipa_url = qs.get('url', ['/ipa/FengyueSpecial-v1.0.1.ipa'])[0]
                 if ipa_url.startswith('/'):
                     ipa_url = base + ipa_url
                 self.resp(manifest_plist(ipa_url, bundle_id='com.yl.com.fengyue.special',
-                                         bundle_version='1.0.0', title='洋柿子小说'),
+                                         bundle_version='1.0.1', title='洋柿子小说'),
                           ctype='application/xml; charset=utf-8')
             elif path == '/manifestchatbox.plist':
                 ipa_url = qs.get('url', ['/ipa/ChatBox-v0.1.5.ipa'])[0]
@@ -4240,11 +4259,11 @@ def install_page(user='', pc=False, base=''):
 
 def install_special_page(user='', pc=False, base=''):
     """特供版独立更新渠道安装页：无账号同步、无服务器转发、不留痕迹。"""
-    ipa_url = '/ipa/FengyueSpecial-v1.0.0.ipa'
+    ipa_url = '/ipa/FengyueSpecial-v1.0.1.ipa'
     plist_url = base + '/manifest-special.plist?url=' + urllib.parse.quote(base + ipa_url, safe='')
     install_link = f'itms-services://?action=download-manifest&url={urllib.parse.quote(plist_url, safe="")}'
     body = ('<div class="art">'
-            '<h2>洋柿子小说</h2>'
+            '<h2>洋柿子小说 v1.0.1</h2>'
             '<div class="meta">v1.0.0 · iPhone / iPad 通用 · armv7 · iOS 6.0 - 9.3.6</div>'
             '<div class="tip" style="margin-top:12px;">'
             'iPhone / iPad 原生版 · 本地阅读'
