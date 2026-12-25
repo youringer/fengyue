@@ -1,4 +1,5 @@
 #import "FYDialog.h"
+#import <QuartzCore/QuartzCore.h>
 #import "FYTheme.h"
 
 // fqapp 风格：白底圆角卡片、#EF5038 主色、细分割线、半透明遮罩
