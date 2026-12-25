@@ -1,4 +1,5 @@
 #import "FYComicVC.h"
+#import <QuartzCore/QuartzCore.h>
 #import "FYComicReaderVC.h"
 #import "FYNetwork.h"
 #import "FYBookCell.h"
