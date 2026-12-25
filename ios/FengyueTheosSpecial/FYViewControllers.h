@@ -1,4 +1,5 @@
 #import <UIKit/UIKit.h>
+#import "FYGridCell.h"
 
 @protocol FYGridCellDelegate;
 @interface FYBookStoreVC : UITableViewController <FYGridCellDelegate, UIActionSheetDelegate>

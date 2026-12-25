@@ -1,6 +1,7 @@
 #import "FYAudioPlayerVC.h"
 #import "FYDialog.h"
 #import <QuartzCore/QuartzCore.h>
+#import <AVFoundation/AVFoundation.h>
 #import "FYNetwork.h"
 #import "FYTheme.h"
 #import "FYOfflineStore.h"
@@ -10,7 +11,7 @@
     NSString *_bid;
     NSString *_iid;
     NSString *_tone;
-    MPMoviePlayerController *_player;
+    AVPlayer *_player;
     NSArray *_chapters;          // 目录（iid/title）
     NSInteger _idx;
     UILabel *_titleL, *_chapterL, *_rateL, *_sleepL;
@@ -40,14 +41,8 @@
     self.view.backgroundColor = [FYTheme canvas];
     CGFloat vw = self.view.bounds.size.width;
 
-    // 内嵌播放器（隐藏视频画面，只出声）
-    _player = [[MPMoviePlayerController alloc] initWithContentURL:nil];
-    _player.controlStyle = MPMovieControlStyleNone;
-    _player.movieSourceType = MPMovieSourceTypeStreaming;
-    _player.shouldAutoplay = YES;
-    _player.view.frame = CGRectMake(0, 0, 1, 1);   // 极小的隐藏视图
-    _player.view.alpha = 0.01;
-    [self.view addSubview:_player.view];
+    // 纯音频播放器（AVPlayer，支持 iOS6 倍速 rate）
+    _player = [[AVPlayer alloc] init];
 
     // 章节标题
     _titleL = [[UILabel alloc] initWithFrame:CGRectMake(14, 64, vw - 28, 22)];
@@ -169,10 +164,9 @@
         if (!url.length) return;
         NSURL *u = [NSURL URLWithString:url];
         if (!u) return;
-        [_player setContentURL:u];
-        [_player setCurrentPlaybackTime:0];
-        [_player play];
-        [_player setPlaybackRate:_rate];
+        AVPlayerItem *it = [AVPlayerItem playerItemWithURL:u];
+        [_player replaceCurrentItemWithPlayerItem:it];
+        _player.rate = _rate;
         [_playB setTitle:@"暂停" forState:UIControlStateNormal];
     } failure:^(NSError *e) {
         [_playB setTitle:@"重试" forState:UIControlStateNormal];
@@ -181,12 +175,13 @@
 
 - (void)togglePlay
 {
-    if ([_player playbackState] == MPMoviePlaybackStatePlaying) {
+    if (_player.rate > 0) {
         [_player pause];
         [_playB setTitle:@"播放" forState:UIControlStateNormal];
     } else {
+        if (!_player.currentItem) { [self playCurrent]; return; }
         [_player play];
-        [_player setPlaybackRate:_rate];
+        _player.rate = _rate;
         [_playB setTitle:@"暂停" forState:UIControlStateNormal];
     }
 }
@@ -222,7 +217,7 @@
                           [NSNumber numberWithFloat:1.25], [NSNumber numberWithFloat:1.5], [NSNumber numberWithFloat:2.0], nil];
         _rate = [[rates objectAtIndex:b] floatValue];
         _rateL.text = [NSString stringWithFormat:@"%.2fx", _rate];
-        [_player setPlaybackRate:_rate];
+        _player.rate = _rate;
     } else if (s.tag == 3 && b < 5) {
         NSArray *tids = [NSArray arrayWithObjects:@"1", @"4", @"5", @"2", @"3", nil];
         NSArray *names = [NSArray arrayWithObjects:@"甜美少女音", @"成熟大叔音", @"开朗青年音", @"温柔知性音", @"活力少年音", nil];
@@ -245,7 +240,7 @@
     _sleepSec--;
     if (_sleepSec <= 0) {
         [_sleepTimer invalidate]; _sleepTimer = nil;
-        [_player stop];
+        [_player pause];
         [_playB setTitle:@"播放" forState:UIControlStateNormal];
         _sleepL.text = @"已停止";
         FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"定时已到" message:@"听书已停止" delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
@@ -256,14 +251,17 @@
 }
 - (void)tick:(NSTimer *)t
 {
-    if ([_player playbackState] == MPMoviePlaybackStatePlaying && _player.duration > 0) {
-        [_progress setProgress:(_player.currentPlaybackTime / _player.duration) animated:NO];
+    AVPlayerItem *it = _player.currentItem;
+    if (it && _player.rate > 0) {
+        Float64 d = CMTimeGetSeconds(it.duration);
+        Float64 c = CMTimeGetSeconds(it.currentTime);
+        if (d > 0 && c >= 0) [_progress setProgress:(c / d) animated:NO];
     }
 }
 - (void)dealloc
 {
     [_timer invalidate]; [_sleepTimer invalidate];
-    [_player stop]; [_player release];
+    [_player pause]; [_player release];
     [_bid release]; [_iid release]; [_tone release]; [_chapters release];
     [_titleL release]; [_chapterL release]; [_rateL release]; [_sleepL release]; [_progress release];
     [super dealloc];

@@ -368,7 +368,6 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
             [[NSUserDefaults standardUserDefaults] setObject:[groups objectAtIndex:b] forKey:[@"fy_grp_" stringByAppendingString:bid]];
             [[NSUserDefaults standardUserDefaults] synchronize];
             NSString *u = [FYOfflineStore userName];
-            if (u.length) [FYNetwork uploadSync:u shelf:[FYOfflineStore favoritesForCloud] progress:[FYOfflineStore allProgressForSync] success:^{} failure:^(NSError *e) {}];
             FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"已加入书架" message:[NSString stringWithFormat:@"%@（%@）", name, [groups objectAtIndex:b]] delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
             [a show]; [a release];
         }
@@ -696,7 +695,6 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 
 // ===== 书架 =====
 @interface FYShelfVC ()
-- (void)syncShelfToCloud;
 @end
 @implementation FYShelfVC
 {
@@ -735,23 +733,10 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
             [self.tableView reloadData];
         } failure:^(NSError *e) {}];
     }
-    // 登录后从云端统一同步（书架 + 阅读进度），与桌面端/网页端共用 /api/sync
-    NSString *uname = [FYOfflineStore userName];
-    if (uname.length) {
-        [FYNetwork fetchSync:uname success:^(NSArray *items, NSDictionary *progress) {
-            [FYOfflineStore mergeCloudProgress:progress];
-            if ([FYOfflineStore mergeCloudShelf:items]) {
-                [_favs release]; _favs = [[FYOfflineStore favorites] retain];
-                [self applyGroupFilter];
-                [self.tableView reloadData];
-            }
-        } failure:^(NSError *e) { /* 离线时用本地书架，不打扰用户 */ }];
-    }
 }
 - (void)viewDidDisappear:(BOOL)a
 {
     [super viewDidDisappear:a];
-    [self syncShelfToCloud];  // 离开书架页时把本地收藏+阅读进度上传云端
     [_favs release]; _favs = nil;
     [_offline release]; _offline = nil;
     [_updates release]; _updates = nil;
@@ -835,7 +820,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         ? [NSString stringWithFormat:@"● 已更新 · %@", [meta objectForKey:@"last_title"] ?: @"有新章节"]
         : (off ? (last.length ? [NSString stringWithFormat:@"● 已缓存 · 读到 %@", last] : @"● 已离线缓存")
                : @"○ 在线阅读");
-    // 连载/完结状态（对齐网页版书架角标；云端同步已带 finish 字段）
+    // 连载/完结状态
     id finVal = [f objectForKey:@"finish"];
     if (![finVal isKindOfClass:[NSNumber class]] && ![finVal isKindOfClass:[NSString class]]) finVal = [f objectForKey:@"status"];
     BOOL finished = NO;
@@ -872,32 +857,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     }
 }
 - (NSString *)topRightTitle { return nil; }
-- (void)topRightAction
-{
-    [self syncShelfToCloud];
-    NSString *u = [FYOfflineStore userName];
-    if (!u.length) {
-        FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"云端同步" message:@"请先在「我的」开启账号与云同步并同意用户协议。"
-            delegate:nil cancelButtonTitle:@"知道了" otherButtonTitles:nil];
-        [a show]; [a release];
-        return;
-    }
-    [FYNetwork fetchSync:u success:^(NSArray *items, NSDictionary *progress) {
-        [FYOfflineStore mergeCloudProgress:progress];
-        if ([FYOfflineStore mergeCloudShelf:items]) {
-            [_favs release]; _favs = [[FYOfflineStore favorites] retain];
-            [self applyGroupFilter];
-            [self.tableView reloadData];
-        }
-        FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"同步完成" message:@"书架与阅读进度已与云端对齐"
-            delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
-        [a show]; [a release];
-    } failure:^(NSError *e) {
-        FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"同步失败" message:@"网络不可用，请稍后重试"
-            delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
-        [a show]; [a release];
-    }];
-}
+- (void)topRightAction {}
 - (void)openReaderForBook:(NSString *)bid name:(NSString *)name info:(NSDictionary *)info
 {
     // 秒开：先用缓存目录/空目录立即进阅读页，目录在后台拉取后回填并定位续读
@@ -938,7 +898,6 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         NSString *bid = [f objectForKey:@"bid"];
         [FYOfflineStore removeFavorite:bid];
         [FYOfflineStore removeBook:bid];
-        [self syncShelfToCloud];
         [_favs release]; _favs = [[FYOfflineStore favorites] retain];
         [_offline release]; _offline = [[FYOfflineStore offlineBookIds] retain];
         [tv deleteRowsAtIndexPaths:@[ip] withRowAnimation:UITableViewRowAnimationAutomatic];
@@ -946,14 +905,6 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     }
 }
 - (NSString *)tableView:(UITableView *)tv titleForDeleteConfirmationButtonForRowAtIndexPath:(NSIndexPath *)ip { return @"移除"; }
-- (void)syncShelfToCloud
-{
-    NSString *uname = [FYOfflineStore userName];
-    if (uname.length) {
-        [FYNetwork uploadSync:uname shelf:[FYOfflineStore favoritesForCloud]
-                     progress:[FYOfflineStore allProgressForSync] success:^{} failure:^(NSError *e) {}];
-    }
-}
 - (void)dealloc { [_favs release]; [_shown release]; [_offline release]; [_updates release]; [_groupFilter release]; [super dealloc]; }
 @end
 
@@ -1024,6 +975,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 }
 - (void)setIcon:(NSString *)icon tint:(UIColor *)col title:(NSString *)t sub:(NSString *)s
          toggle:(BOOL)showToggle on:(BOOL)on chevron:(BOOL)chev target:(id)tg action:(SEL)sel;
+- (FYToggle *)toggleView;
 @end
 @implementation FYProfileCell
 - (id)initWithStyle:(UITableViewCellStyle)style reuseIdentifier:(NSString *)rid
@@ -1086,13 +1038,14 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     _chev.hidden = showToggle || !chev;
     _chev.frame = CGRectMake(_card.frame.size.width - 26, 12, 20, 30);
 }
+- (FYToggle *)toggleView { return _toggle; }
 - (void)dealloc { [_icon release]; [_title release]; [_sub release]; [_toggle release]; [_chev release]; [_card release]; [super dealloc]; }
 @end
 
 @implementation FYProfileVC
 - (id)init
 {
-    self = [super initWithStyle:UITableViewStyleGrouped];
+    self = [super initWithStyle:UITableViewStylePlain];
     if (self) {
         self.title = @"我的";
         self.tabBarItem = [[[UITabBarItem alloc] initWithTabBarSystemItem:UITabBarSystemItemMore tag:3] autorelease];
@@ -1104,7 +1057,8 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     [super viewDidLoad];
     self.view.backgroundColor = [FYTheme canvas];
     self.tableView.backgroundColor = [FYTheme canvas];
-    self.tableView.rowHeight = [FYTheme rowH];
+    self.tableView.rowHeight = 60;
+    self.tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
     // 用户卡片 + 功能网格
     UIView *head = [[[UIView alloc] initWithFrame:CGRectMake(0, 64, self.view.bounds.size.width, 152)] autorelease];
     head.autoresizingMask = UIViewAutoresizingFlexibleWidth;
@@ -1211,60 +1165,45 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 }
 - (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip
 {
-    static NSString *idn = @"pcell";
-    UITableViewCell *c = [tv dequeueReusableCellWithIdentifier:idn];
-    if (!c) c = [[[UITableViewCell alloc] initWithStyle:UITableViewCellStyleValue1 reuseIdentifier:idn] autorelease];
-    c.accessoryType = UITableViewCellAccessoryNone;
-    c.selectionStyle = UITableViewCellSelectionStyleNone;
-    [[c.contentView viewWithTag:777] removeFromSuperview];
-    [[c.contentView viewWithTag:778] removeFromSuperview];
-    [[c.contentView viewWithTag:779] removeFromSuperview];
+    static NSString *idn = @"fyprofilecell";
+    FYProfileCell *c = [tv dequeueReusableCellWithIdentifier:idn];
+    if (!c) c = [[[FYProfileCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:idn] autorelease];
+    c.backgroundColor = [FYTheme canvas];
+    FYToggle *tg = [c toggleView];
+    [tg removeTarget:nil action:NULL forControlEvents:UIControlEventValueChanged];
+    tg.tag = 0;
     if (ip.section == 0) {
         if (ip.row == 0) {
-            c.textLabel.text = @"省电模式";
-            c.detailTextLabel.text = [FYTheme powerSaveEnabled] ? @"黑白界面·无动画·省电" : @"关闭";
-            FYToggle *sw = [[[FYToggle alloc] initWithFrame:CGRectMake(254, 10, 46, 26)] autorelease];
-            [sw setOn:[FYTheme powerSaveEnabled] animated:NO];
-            sw.tag = 777;
-            [sw addTarget:self action:@selector(togglePowerSave:) forControlEvents:UIControlEventValueChanged];
-            [c.contentView addSubview:sw];
+            [c setIcon:@"电" tint:[FYTheme accent] title:@"省电模式"
+                   sub:([FYTheme powerSaveEnabled] ? @"黑白界面·无动画·省电" : @"关闭")
+                toggle:YES on:[FYTheme powerSaveEnabled] chevron:NO target:nil action:NULL];
+            tg.tag = 777;
+            [tg addTarget:self action:@selector(togglePowerSave:) forControlEvents:UIControlEventValueChanged];
         } else {
-            c.textLabel.text = @"体验优化";
-            c.detailTextLabel.text = @"限频时提示";
-            FYToggle *sw = [[[FYToggle alloc] initWithFrame:CGRectMake(254, 10, 46, 26)] autorelease];
-            [sw setOn:NO animated:NO];
-            sw.tag = 779;
-            sw.enabled = NO;
-            [sw addTarget:self action:@selector(toggleOptimization:) forControlEvents:UIControlEventValueChanged];
-            [c.contentView addSubview:sw];
+            [c setIcon:@"优" tint:[FYTheme accent] title:@"体验优化"
+                   sub:@"限频时提示" toggle:YES on:NO chevron:NO target:nil action:NULL];
+            tg.tag = 779;
+            tg.enabled = NO;
+            [tg addTarget:self action:@selector(toggleOptimization:) forControlEvents:UIControlEventValueChanged];
         }
     } else if (ip.section == 1) {
         if (ip.row == 0) {
-            c.textLabel.text = @"听书音色";
-            c.detailTextLabel.text = FYToneName([FYOfflineStore toneId]);
-            c.selectionStyle = UITableViewCellSelectionStyleDefault;
-            c.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
+            [c setIcon:@"听" tint:[FYTheme accent] title:@"听书音色"
+                   sub:FYToneName([FYOfflineStore toneId]) toggle:NO on:NO chevron:YES target:nil action:NULL];
         } else if (ip.row == 1) {
-            c.textLabel.text = @"离线缓存";
-            c.detailTextLabel.text = [NSString stringWithFormat:@"%lu 本 · %ld 章",
-                                      (unsigned long)[FYOfflineStore offlineBookIds].count,
-                                      (long)[FYOfflineStore totalCachedChapters]];
-            c.selectionStyle = UITableViewCellSelectionStyleDefault;
-            c.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
+            [c setIcon:@"离" tint:[FYTheme accent] title:@"离线缓存"
+                   sub:[NSString stringWithFormat:@"%lu 本 · %ld 章",
+                        (unsigned long)[FYOfflineStore offlineBookIds].count,
+                        (long)[FYOfflineStore totalCachedChapters]]
+                toggle:NO on:NO chevron:YES target:nil action:NULL];
         } else {
-            c.textLabel.text = @"清除离线缓存";
-            c.detailTextLabel.text = @"";
-            c.selectionStyle = UITableViewCellSelectionStyleDefault;
+            [c setIcon:@"清" tint:[FYTheme accent] title:@"清除离线缓存"
+                   sub:@"" toggle:NO on:NO chevron:YES target:nil action:NULL];
         }
     } else {
-        c.textLabel.text = @"清除本地数据";
-        c.detailTextLabel.text = @"删除书架、阅读记录与离线缓存";
-        c.selectionStyle = UITableViewCellSelectionStyleDefault;
-        c.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
+        [c setIcon:@"删" tint:[FYTheme accent] title:@"清除本地数据"
+               sub:@"删除书架、阅读记录与离线缓存" toggle:NO on:NO chevron:YES target:nil action:NULL];
     }
-    c.textLabel.textColor = [FYTheme ink];
-    c.detailTextLabel.textColor = [FYTheme inkSub];
-    c.backgroundColor = [FYTheme surface];
     return c;
 }
 - (void)togglePowerSave:(FYToggle *)sw
@@ -1336,10 +1275,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 }
 - (void)alertView:(UIAlertView *)a clickedButtonAtIndex:(NSInteger)b
 {
-    if (a.tag == 1 && b == 1) {
-        NSString *u = [[a textFieldAtIndex:0] text];
-        if (u.length) { [FYNetwork setBaseURL:u]; [self.tableView reloadData]; }
-    } else if (a.tag == 306 && b == 1) {
+    if (a.tag == 306 && b == 1) {
         NSString *ck = [[a textFieldAtIndex:0] text];
         if (!ck.length) return;
         [FYNetwork importFQShelf:ck proxy:@""
@@ -1364,28 +1300,6 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
                 message:[e localizedDescription] ?: @"请检查 Cookie 与账号采集服务"
                 delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
             [err show]; [err release];
-        }];
-    } else if (a.tag == 400 && b == 1) {
-        [UIPasteboard generalPasteboard].string = a.message ?: @"";
-        FYAlertView *ok = [[FYAlertView alloc] initWithTitle:@"已复制" message:@"消息内容已复制到剪贴板"
-            delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
-        [ok show]; [ok release];
-    } else if (a.tag == 400 && b == 2) {
-        FYAlertView *in = [[FYAlertView alloc] initWithTitle:@"发送消息" message:@"反馈问题 / 联系编译 agent"
-            delegate:self cancelButtonTitle:@"取消" otherButtonTitles:@"发送", nil];
-        in.alertViewStyle = UIAlertViewStylePlainTextInput;
-        in.tag = 401;
-        [in show]; [in release];
-    } else if (a.tag == 401 && b == 1) {
-        NSString *text = [[a textFieldAtIndex:0] text];
-        if (!text.length) return;
-        NSString *uname = [FYOfflineStore userName];
-        [FYNetwork sendMessage:text user:uname.length ? uname : @"guest" success:^{
-            [self openMessages];
-        } failure:^(NSError *e) {
-            FYAlertView *x = [[FYAlertView alloc] initWithTitle:@"消息" message:@"发送失败，请检查网络"
-                delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
-            [x show]; [x release];
         }];
     } else if (a.tag == 3 && b == 1) {
         NSString *bid = [[a textFieldAtIndex:0] text];
@@ -1437,22 +1351,6 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
             a.tag = 410;
             [a show]; [a release];
         }
-    } else if (s.tag == 30 && b < 2) {
-        [FYOfflineStore setApiMode:(b == 0 ? 1 : 0)];
-        if (b == 0) {
-            [FYNetwork setBaseURL:@"https://api.fqnovel.com"];
-            FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"已切换：官方直连"
-                message:@"默认模式：直连官方服务，不经过第三方代理，不保存任何账号信息。"
-                delegate:nil cancelButtonTitle:@"知道了" otherButtonTitles:nil];
-            [a show]; [a release];
-        } else {
-            [FYNetwork setBaseURL:@"http://novel.148368.xyz"];
-            FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"已切换：自建代理"
-                message:@"仅适用于自己搭建的私有服务；账号与云同步功能默认不启用。"
-                delegate:nil cancelButtonTitle:@"知道了" otherButtonTitles:nil];
-            [a show]; [a release];
-        }
-        [self.tableView reloadData];
     }
 }
 - (void)dealloc { [super dealloc]; }

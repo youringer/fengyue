@@ -51,7 +51,7 @@
 + (NSString *)toneId;
 + (void)setToneId:(NSString *)tid;
 
-// API 写死官方直连；体验优化开关在官方限频时启用转发；账号与云同步默认禁用，开关开启需同意用户协议
+// 特供版：API 写死官方直连，纯本机存储，无账号与云同步
 + (NSInteger)apiMode;
 + (BOOL)optimizationEnabled;
 + (void)setOptimizationEnabled:(BOOL)on;

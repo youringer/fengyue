@@ -322,42 +322,17 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
         [_bookIntro release];
         _bookIntro = [[info objectForKey:@"abstract"] ?: [info objectForKey:@"description"] ?: @"" copy];
     } failure:^(NSError *e) { }];
-    // 自动同步：先拉云端进度并合并（按时间戳取较新），再跳转，最后才上传，避免旧本地进度覆盖云端
-    NSString *u = [FYOfflineStore userName];
-    if (u.length) {
-        FYReaderVC *me = self;
-        [FYNetwork fetchSync:u success:^(NSArray *shelf, NSDictionary *prog) {
-            [FYOfflineStore mergeCloudShelf:shelf];
-            [FYOfflineStore mergeCloudProgress:prog];
-            NSDictionary *cp = [prog objectForKey:_bid];
-            NSString *ciid = [cp objectForKey:@"iid"] ?: @"";
-            if (ciid.length && ![ciid isEqualToString:ct]) {
-                for (int i = 0; i < (int)_chapters.count; i++) {
-                    if ([[[_chapters objectAtIndex:i] objectForKey:@"iid"] isEqual:ciid]) {
-                        if (i != me->_idx) { me->_idx = i; me->_page = 0; [me loadChapterAtIndex:i]; }
-                        [me uploadCurrentProgress];
-                        return;
-                    }
-                }
-            }
-            [me uploadCurrentProgress];
-        } failure:^(NSError *e) { [me uploadCurrentProgress]; }];
-    }
+
 }
 
 - (void)uploadCurrentProgress
 {
-    NSString *u = [FYOfflineStore userName];
-    if (!u.length || _idx < 0 || _idx >= (NSInteger)_chapters.count) return;
+    if (_idx < 0 || _idx >= (NSInteger)_chapters.count) return;
     NSDictionary *c = [_chapters objectAtIndex:_idx];
     NSString *iid = [c objectForKey:@"iid"] ?: @"";
     NSString *title = [c objectForKey:@"title"] ?: @"正文";
     if (!iid.length) return;
     [FYOfflineStore setProgress:iid forBook:_bid chapterTitle:title];
-    [FYNetwork uploadSync:u shelf:[FYOfflineStore favoritesForCloud]
-                 progress:@[@{@"bid": _bid, @"iid": iid, @"para": @0, @"title": title,
-                              @"ts": @((long long)[[NSDate date] timeIntervalSince1970])}]
-                  success:^{} failure:^(NSError *e) {}];
 }
 
 - (void)updateChapters:(NSArray *)chapters index:(NSInteger)idx

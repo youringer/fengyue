@@ -6,7 +6,6 @@
 #import "FYOfflineStore.h"
 
 // 枫灵Ai 内置 AI 页：DeepSeek 风格专业对话，与 ChatBox 共用同一套 Kilo 网关、共用账号
-#define FYAI_SHARED_BASE @"http://novel.148368.xyz"
 
 #define FYAI_MODELS @[@"kilo-auto/free", @"kilo-auto/efficient", @"kilo-auto/balanced", @"kilo-auto/frontier", \
     @"openrouter/free", @"openrouter/auto", @"openrouter/auto-code", @"openrouter/auto-beta", \
@@ -24,6 +23,35 @@
     @"openrouter/auto", @"nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free", @"recursive/flint-v1.1:free"]
 
 static NSString *FYAIStr(id v, NSString *d) { return [v isKindOfClass:[NSString class]] ? v : (d ?: @""); }
+static NSData *FYAIBase64Decode(NSString *s)
+{
+    if (!s.length) return [NSData data];
+    const char *str = [s UTF8String];
+    static const signed char inv[256] = {
+        -1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,
+        -1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,
+        -1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,62,-1,-1,-1,63,
+        52,53,54,55,56,57,58,59,60,61,-1,-1,-1,-2,-1,-1,
+        -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9,10,11,12,13,14,
+        15,16,17,18,19,20,21,22,23,24,25,-1,-1,-1,-1,-1,
+        -1,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,
+        41,42,43,44,45,46,47,48,49,50,51,-1,-1,-1,-1,-1
+    };
+    NSMutableData *out = [NSMutableData dataWithCapacity:([s length] * 3) / 4];
+    unsigned int acc = 0; int bits = 0;
+    for (const unsigned char *p = (const unsigned char *)str; *p; p++) {
+        signed char v = inv[*p];
+        if (v < 0) continue;
+        acc = (acc << 6) | (unsigned int)v;
+        bits += 6;
+        if (bits >= 8) {
+            bits -= 8;
+            unsigned char byte = (unsigned char)((acc >> bits) & 0xFF);
+            [out appendBytes:&byte length:1];
+        }
+    }
+    return out;
+}
 static NSString *FYAIBase64(NSData *data)
 {
     static const char *tbl = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -150,7 +178,7 @@ static NSString *FYAIBase64(NSData *data)
         _reasonL.text = nil;
     }
     if (b64.length) {
-        NSData *d = [NSData dataFromBase64String:b64];
+        NSData *d = FYAIBase64Decode(b64);
         UIImage *im = [UIImage imageWithData:d];
         CGFloat ih = MIN(150, maxW * 0.75);
         CGFloat iw = MIN(maxW, ih * im.size.width / MAX(1, im.size.height));
@@ -560,7 +588,7 @@ static NSString *FYAIBase64(NSData *data)
     UIImagePickerController *p = [[[UIImagePickerController alloc] init] autorelease];
     p.sourceType = UIImagePickerControllerSourceTypePhotoLibrary;
     p.delegate = self;
-    [self presentModalViewController:p animated:YES];
+    [self presentViewController:p animated:YES completion:nil];
 }
 - (void)imagePickerController:(UIImagePickerController *)picker didFinishPickingMediaWithInfo:(NSDictionary *)info
 {
@@ -568,14 +596,14 @@ static NSString *FYAIBase64(NSData *data)
     NSData *jpg = UIImageJPEGRepresentation(im, 0.5);
     [_pendingImg release];
     _pendingImg = [FYAIBase64(jpg) copy];
-    [self dismissModalViewControllerAnimated:YES];
+    [self dismissViewControllerAnimated:YES completion:nil];
     FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"已选图片" message:@"点发送即可发给视觉模型（★）"
                                       delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
     [a show]; [a release];
 }
 - (void)imagePickerControllerDidCancel:(UIImagePickerController *)picker
 {
-    [self dismissModalViewControllerAnimated:YES];
+    [self dismissViewControllerAnimated:YES completion:nil];
 }
 
 - (void)send

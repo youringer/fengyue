@@ -318,7 +318,7 @@ static UIImage *FYDownsample(NSData *data, CGSize targetSize)
 }
 
 + (NSString *)baseURL { return gBaseURL; }
-+ (void)setBaseURL:(NSString *)url { if (url.length) gBaseURL = [url copy]; }
++ (void)setBaseURL:(NSString *)url { (void)url; }  // 特供版：写死官方直连，忽略任何切换请求
 
 + (NSString *)encode:(NSString *)s
 {
