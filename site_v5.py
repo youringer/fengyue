@@ -463,6 +463,18 @@ ul.list li a.bookrow .ttl,ul.list li a.bookrow .meta{display:block;}
  font-weight:bold;display:-webkit-box;-webkit-box-align:center;-webkit-box-pack:center;}
 .bmeta b{font-size:15px;} .bmeta small{display:block;font-size:12px;color:#a08e80;margin-top:4px;}
 /* 分区标题 */
+.agg-tabs{display:flex;gap:6px;overflow-x:auto;padding:8px 2px 4px;}
+.agg-tab{flex:0 0 auto;padding:6px 14px;border-radius:16px;font-size:13px;background:#fff;color:#75706A;text-decoration:none;border:1px solid #E8E4DE;}
+.agg-tab.sel{background:#EF5038;color:#fff;border-color:#EF5038;}
+.agg-tag{display:inline-block;margin-left:6px;padding:1px 5px;border-radius:4px;font-size:10px;background:#FFECE8;color:#EF5038;vertical-align:middle;}
+.sq-cover{width:76px;height:104px;border-radius:6px;background-size:cover;background-position:center;flex:0 0 auto;}
+.sq-meta{font-size:12px;color:#75706A;margin:6px 0;}
+.sq-chapters{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:8px 0;}
+.sq-chapters a{display:block;padding:8px 6px;background:#fff;border:1px solid #E8E4DE;border-radius:8px;font-size:12px;color:#2B2A27;text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.sq-chapters a.vip{color:#EF5038;}
+.sq-reader{padding:14px 16px;font-size:17px;line-height:1.9;color:#2B2A27;background:#F4F3EF;white-space:pre-wrap;}
+.sq-reader-nav{display:flex;justify-content:space-between;padding:12px 2px;}
+.sq-reader-nav a{background:#EF5038;color:#fff;padding:8px 16px;border-radius:8px;text-decoration:none;font-size:13px;}
 .section-title{font-size:13px;color:#8a7668;margin:14px 2px 8px;font-weight:bold;letter-spacing:.5px;}
 .subhead{font-size:18px;font-weight:bold;color:#262522;margin:4px 2px 12px;}
 /* 无限滚动 */
@@ -1875,12 +1887,15 @@ def drama_page(user='', pc=False, offset=0):
         'if(!vid)return;DY_CUR_VID=vid;DY_H264=false;'
         'var v=document.getElementById("dyVideo"),tip=document.getElementById("dyTip"),d=dyCur();'
         'if(tip)tip.style.display="none";'
-        'v.poster=d.cover||"";v.src="/src/"+vid+".mp4";v.load();try{v.play();}catch(e){}'
+        'var canHEVC=v.canPlayType&&v.canPlayType("video/mp4; codecs=\"hvc1.1.6.L93.B0\"");'
+        'v.poster=d.cover||"";'
+        'if(canHEVC){v.src="/src/"+vid+".mp4";v.load();try{v.play();}catch(e){}}'
         'dySyncBtn();'
         'var x=new XMLHttpRequest();x.open("GET","/api/drama/ready?vid="+vid,true);'
         'x.onreadystatechange=function(){if(x.readyState!=4||vid!=DY_CUR_VID)return;'
         'try{var j=JSON.parse(x.responseText);'
-        'if(j.h264&&!DY_H264){DY_H264=true;v.src=j.h264;v.load();try{v.play();}catch(e){}}}catch(e){}};'
+        'if(j.h264&&!DY_H264){DY_H264=true;v.src=j.h264;v.load();try{v.play();}catch(e){}}'
+        'else if(!canHEVC&&!j.h264){if(tip){tip.style.display="block";tip.textContent="首次播放需转码，请稍候…";}dyFallbackH264(vid);}}catch(e){}};'
         'x.send();'
         'setTimeout(function(){if(vid==DY_CUR_VID&&v.readyState<2)dyFallbackH264(vid);},1500);'
         '}'
@@ -2044,13 +2059,16 @@ def drama_detail(sid, user='', pc=False):
         'for(var i=0;i<bs.length;i++)bs[i].className="ep-btn"+(i==DD_IDX?" sel":"");}'
         'function playDrama(i,el){'
         'if(i<0||i>=DD_EPS.length)return;DD_IDX=i;DD_H264=false;DD_CUR=DD_EPS[i].vid;'
-        'var v=document.getElementById("dramaVideo"),tip=document.getElementById("ddTip");'
+        'var cur=DD_CUR,v=document.getElementById("dramaVideo"),tip=document.getElementById("ddTip");'
         'if(tip)tip.style.display="none";'
-        'v.src="/src/"+DD_CUR+".mp4";v.load();try{v.play();}catch(e){}ddMark();ddSync();'
-        'var x=new XMLHttpRequest();x.open("GET","/api/drama/ready?vid="+DD_CUR,true);'
-        'x.onreadystatechange=function(){if(x.readyState!=4||DD_CUR!=vid)return;'
+        'var canHEVC=v.canPlayType&&v.canPlayType("video/mp4; codecs=\"hvc1.1.6.L93.B0\"");'
+        'if(canHEVC){v.src="/src/"+cur+".mp4";v.load();try{v.play();}catch(e){}}'
+        'ddMark();ddSync();'
+        'var x=new XMLHttpRequest();x.open("GET","/api/drama/ready?vid="+cur,true);'
+        'x.onreadystatechange=function(){if(x.readyState!=4||DD_CUR!=cur)return;'
         'try{var j=JSON.parse(x.responseText);'
-        'if(j.h264&&!DD_H264){DD_H264=true;v.src=j.h264;v.load();try{v.play();}catch(e){}}}catch(e){}};'
+        'if(j.h264&&!DD_H264){DD_H264=true;if(tip)tip.style.display="none";v.src=j.h264;v.load();try{v.play();}catch(e){}}'
+        'else if(!canHEVC&&!j.h264&&tip){tip.style.display="block";tip.textContent="首次播放需转码，请稍候…";ddFallback(cur);}}catch(e){}};'
         'x.send();}'
         'function ddFallback(vid){'
         'if(DD_H264||vid!=DD_CUR)return;'
@@ -2086,55 +2104,216 @@ def drama_detail(sid, user='', pc=False):
     return page(title, body, tab='drama', user=user, show_userbar=False)
 
 
-def do_search(q, offset=0, user='', pc=False, more=False):
-    d = api('/api/v1/search', query=q, offset=offset, tab_type=3, count=10)
-    if isinstance(d, dict):
-        tabs = d.get('search_tabs') or (d.get('data') or {}).get('search_tabs', [])
-    else:
-        tabs = []
-    books = []
-    for tab in tabs if isinstance(tabs, list) else []:
-        if tab.get('title') == '书籍' or str(tab.get('tab_type')) == '3':
-            books = tab.get('data', [])
-            break
-    if not books and tabs:
-        books = tabs[0].get('data', [])
-    rows = []
-    for i, item in enumerate(books):
-        b = (item.get('book_data') or [{}])[0]
-        bid, name = b.get('book_id', ''), b.get('book_name', '未知')
-        author, words = b.get('author', ''), b.get('word_number', '')
-        cover = b.get('thumb_url') or b.get('expand_thumb_url') or ''
-        if pc:
-            covstyle = f'background-image:url({html.escape(cover)});background-size:cover;background-position:center' if cover else 'background:'+html.escape(b.get('color_dominate') or COVER_COLORS[0])
-            rows.append(f'<a class="pc-card" href="/book/{bid}"><div class="pc-cover" style="{covstyle}">{html.escape(str(name)[:1]) if not cover else ""}</div>'
-                        f'<div class="t">《{html.escape(str(name))}》</div>'
-                        f'<div class="m">{html.escape(str(author))} · {html.escape(str(words))}字</div></a>')
-        else:
-            c = b.get('color_dominate') or '#FA6725'
-            covstyle = f'background-image:url({html.escape(cover)});background-size:cover;background-position:center' if cover else f'background:{c}'
+def _search_tab_items(q, tab_type, count=8):
+    """按 tab_type 取番茄搜索结果中的 book_data 列表。"""
+    try:
+        d = api('/api/v1/search', query=q, offset=0, tab_type=tab_type, count=count) or {}
+    except Exception:
+        return []
+    tabs = d.get('search_tabs') or (d.get('data') or {}).get('search_tabs', [])
+    for t in tabs if isinstance(tabs, list) else []:
+        if str(t.get('tab_type')) == str(tab_type):
+            out = []
+            for it in (t.get('data') or []):
+                bd = (it.get('book_data') or [{}])[0]
+                if bd and bd.get('book_id'):
+                    out.append(bd)
+            return out
+    return []
+
+
+def _unwrap_data(d):
+    """api() 已自动解包 data，这里兼容再次嵌套的情况。"""
+    if isinstance(d, dict) and 'data' in d and isinstance(d['data'], (dict, list)):
+        return d['data']
+    return d
+
+
+def _shuqi_items(q, count=8):
+    """书旗书源搜索结果，统一成卡片结构。"""
+    try:
+        items = _unwrap_data(api('/api/v1/shuqi/search', key=q) or {})
+        items = items if isinstance(items, list) else []
+    except Exception:
+        items = []
+    out = []
+    for x in items[:count]:
+        bid = str(x.get('bookId') or '')
+        if not bid:
+            continue
+        out.append({
+            'id': bid,
+            'name': str(x.get('name') or ''),
+            'author': str(x.get('author') or ''),
+            'cover': str(x.get('coverUrl') or ''),
+            'intro': str(x.get('intro') or ''),
+            'url': '/sqbook/' + bid,
+        })
+    return out
+
+
+def _agg_row(item, url, tag=''):
+    """聚合搜索统一紧凑书卡。"""
+    name = html.escape(str(item.get('name') or '未知'))
+    author = html.escape(str(item.get('author') or ''))
+    cover = str(item.get('cover') or '')
+    cs = (f'background-image:url({html.escape(cover)});background-size:cover;background-position:center'
+          if cover else 'background:' + html.escape(item.get('color') or COVER_COLORS[0]))
+    badge = f'<span class="agg-tag">{html.escape(tag)}</span>' if tag else ''
+    first = '' if cover else html.escape(name[:1])
+    return (f'<li><a class="bookrow" href="{html.escape(url)}">'
+            f'<div class="cover" style="{cs}">{first}</div>'
+            f'<div class="binfo"><div class="ttl">《{name}》{badge}</div>'
+            f'<div class="meta">{author}</div></div></a></li>')
+
+
+def aggregate_search_data(q):
+    """聚合搜索：番茄小说 + 漫画 + 短剧 + 书旗。"""
+    books = _search_tab_items(q, 3, 8)
+    comics = _search_tab_items(q, 8, 8)
+    shuqi = _shuqi_items(q, 8)
+    try:
+        dramas = (api('/api/drama/feed') or {}).get('items') or []
+    except Exception:
+        dramas = []
+    ql = (q or '').lower()
+    dramas = [d for d in dramas if ql in str(d.get('title', '')).lower() or ql in str(d.get('desc', '')).lower()][:8]
+    return {'books': books, 'comics': comics, 'dramas': dramas, 'shuqi': shuqi}
+
+
+def shuqi_book_page(bid, user='', pc=False):
+    """书旗书源书籍详情 + 目录。"""
+    try:
+        info = _unwrap_data(api('/api/v1/shuqi/book', book_id=bid) or {})
+        info = info if isinstance(info, dict) else {}
+        toc_d = _unwrap_data(api('/api/v1/shuqi/toc', book_id=bid) or {})
+        chapters = (toc_d.get('chapters') or []) if isinstance(toc_d, dict) else (toc_d if isinstance(toc_d, list) else [])
+    except Exception:
+        info, chapters = {}, []
+    name = html.escape(str(info.get('name') or '书旗图书'))
+    author = html.escape(str(info.get('author') or ''))
+    intro = html.escape(str(info.get('intro') or ''))
+    cover = str(info.get('coverUrl') or '')
+    cs = (f'background-image:url({html.escape(cover)});background-size:cover;background-position:center'
+          if cover else 'background:#EF5038')
+    total = info.get('chapterTotalNum') or len(chapters)
+    shown = chapters[:120]
+    ch_html = ''.join(
+        f'<a class="{"vip" if c.get("isVip") else ""}" href="/sqch/{html.escape(str(bid))}/{html.escape(str(c.get("chapterId") or ""))}">'
+        f'{html.escape(str(c.get("title") or "正文"))}</a>' for c in shown)
+    first = shown[0].get('chapterId') if shown else ''
+    body = (f'<div class="section-title">书旗 · 图书详情</div>'
+            '<div style="display:flex;gap:14px;padding:6px 2px;">'
+            f'<div class="sq-cover" style="{cs}"></div>'
+            '<div>'
+            f'<div style="font-size:18px;font-weight:bold;">{name}</div>'
+            f'<div class="sq-meta">{author} · 共{total}章</div>'
+            f'<div style="font-size:12px;color:#75706A;">{intro[:140]}</div>'
+            + (f'<div class="loadmore"><a class="nav" href="/sqch/{html.escape(str(bid))}/{html.escape(str(first))}">开始阅读</a></div>' if first else '')
+            + '</div></div>'
+            f'<div class="section-title">目录（前{len(shown)}章）</div>'
+            f'<div class="sq-chapters">{ch_html or "<div class=empty>暂无目录</div>"}</div>')
+    if pc:
+        return pc_page(name, f'<h2 class="pc-head">{name}</h2><div class="pc-art">{body}</div>', 'search', user)
+    return page(name, body, tab='search', user=user)
+
+
+def shuqi_chapter_page(bid, cid, user='', pc=False):
+    """书旗书源章节阅读。"""
+    try:
+        data = _unwrap_data(api('/api/v1/shuqi/chapter', book_id=bid, chapter_id=cid) or {})
+        data = data if isinstance(data, dict) else {}
+        content = str(data.get('content') or '')
+        title = html.escape(str(data.get('title') or data.get('chapterName') or '正文'))
+        toc_d = _unwrap_data(api('/api/v1/shuqi/toc', book_id=bid) or {})
+        chapters = (toc_d.get('chapters') or []) if isinstance(toc_d, dict) else (toc_d if isinstance(toc_d, list) else [])
+    except Exception:
+        content, title, chapters = '', '正文', []
+    idx = next((i for i, c in enumerate(chapters) if str(c.get('chapterId')) == str(cid)), -1)
+    prev = chapters[idx - 1] if idx > 0 else None
+    nxt = chapters[idx + 1] if 0 <= idx < len(chapters) - 1 else None
+    eb, ec = html.escape(str(bid)), html.escape(str(cid))
+    nav = ('<div class="sq-reader-nav">'
+           + (f'<a href="/sqch/{eb}/{html.escape(str(prev.get("chapterId")))}">‹ 上一章</a>' if prev else '<span></span>')
+           + f'<a href="/sqbook/{eb}">目录</a>'
+           + (f'<a href="/sqch/{eb}/{html.escape(str(nxt.get("chapterId")))}">下一章 ›</a>' if nxt else '<span></span>')
+           + '</div>')
+    body = (f'<div class="subhead">{title}</div>'
+            f'<div class="sq-reader">{html.escape(content) or "<div class=empty>本章暂不可用</div>"}</div>'
+            f'{nav}')
+    if pc:
+        return pc_page(title, f'<div class="pc-art">{body}</div>', 'search', user)
+    return page(title, body, tab='search', user=user, immersive=True)
+
+
+def do_search(q, offset=0, user='', pc=False, more=False, tab='all'):
+    """聚合搜索页：默认「全部」分组展示小说/漫画/短剧/书旗，支持分类筛选。"""
+    qe = urllib.parse.quote(q)
+    # 兼容信息流「点击加载更多」：只返回小说列表片段
+    if more:
+        d = api('/api/v1/search', query=q, offset=offset, tab_type=3, count=10)
+        tabs = (d.get('search_tabs') or (d.get('data') or {}).get('search_tabs', [])) if isinstance(d, dict) else []
+        books = []
+        for t in tabs if isinstance(tabs, list) else []:
+            if str(t.get('tab_type')) == '3':
+                books = t.get('data', [])
+                break
+        rows = []
+        for item in books:
+            b = (item.get('book_data') or [{}])[0]
+            bid, name = b.get('book_id', ''), b.get('book_name', '未知')
+            cover = b.get('thumb_url') or b.get('expand_thumb_url') or ''
+            covstyle = (f'background-image:url({html.escape(cover)});background-size:cover;background-position:center'
+                        if cover else 'background:' + html.escape(b.get('color_dominate') or COVER_COLORS[0]))
             rows.append(f'<li><a class="bookrow" href="/book/{bid}">'
                         f'<div class="cover" style="{covstyle}">{html.escape(str(name)[:1]) if not cover else ""}</div>'
-                        f'<div class="binfo"><div class="ttl">《{html.escape(str(name))}》</div>'
-                        f'<div class="meta">{html.escape(str(author))} · {html.escape(str(words))}字</div></div></a></li>')
-    qe = urllib.parse.quote(q)
-    has_more = len(books) >= 10
-    # 加载更多：点击后 XHR 追加到当前页，不跳转；more=1 时只返回 <ul class="list"> 片段
-    more_btn = ('<div class="loadmore" id="searchMore">'
-                f'<a id="searchMoreBtn" href="javascript:;" onclick="loadMoreSearch(\'{q}\',{offset+10},\'searchList\')">'
-                '<span class="spin"></span>点击加载更多</a></div>') if has_more else ''
-    if pc:
-        rows_html = ''.join(rows) if rows else '<div class="empty">没有找到相关小说</div>'
-        if more:
-            return rows_html + more_btn
-        body = f'<h2 class="pc-head">搜索「{html.escape(q)}」</h2><div class="pc-grid" id="searchList">{rows_html}</div>{more_btn}'
-        return pc_page('搜索 - 枫阅', body, 'search', user)
-    rows_html = f'<ul id="searchList" class="list">{"".join(rows)}</ul>' if rows else '<div class="empty">没有找到相关小说</div>'
-    if more:
-        return rows_html + more_btn
+                        f'<div class="binfo"><div class="ttl">《{html.escape(str(name))}》</div></div></a></li>')
+        more_btn = ('<div class="loadmore" id="searchMore">'
+                    f'<a id="searchMoreBtn" href="javascript:;" onclick="loadMoreSearch(\'{q}\',{offset+10},\'searchList\')">'
+                    '<span class="spin"></span>点击加载更多</a></div>') if len(books) >= 10 else ''
+        return (''.join(rows) + more_btn)
+
+    agg = aggregate_search_data(q)
+    tabs = [('all', '全部'), ('books', '小说'), ('comic', '漫画'), ('drama', '短剧'), ('shuqi', '书旗')]
+    tabbar = ('<div class="agg-tabs">' + ''.join(
+        f'<a class="agg-tab{" sel" if tab == k else ""}" href="/search?q={qe}&tab={k}">{v}</a>'
+        for k, v in tabs) + '</div>')
     search = (f'<form class="search" action="/search" method="get">'
-              f'<input type="text" name="q" value="{html.escape(q)}"><input type="submit" value="搜索"></form>')
-    body = search + rows_html + more_btn
+              f'<input type="text" name="q" value="{html.escape(q)}" placeholder="搜索小说、漫画、短剧、书旗">'
+              f'<input type="hidden" name="tab" value="{html.escape(tab)}">'
+              f'<input type="submit" value="搜索"></form>')
+
+    def _section(title, rows, more_href=''):
+        if not rows:
+            return ''
+        h = f'<div class="section-title">{title}</div><ul class="list">{"".join(rows)}</ul>'
+        if more_href:
+            h += f'<div class="loadmore"><a href="{more_href}">查看更多 ›</a></div>'
+        return h
+
+    sec_books = _section('番茄小说',
+        [_agg_row({'name': b.get('book_name'), 'author': b.get('author'), 'cover': b.get('thumb_url') or b.get('expand_thumb_url'), 'color': b.get('color_dominate')},
+                  '/book/' + str(b.get('book_id'))) for b in agg['books']],
+        f'/search?q={qe}&tab=books')
+    sec_comic = _section('漫画',
+        [_agg_row({'name': b.get('book_name'), 'author': b.get('author'), 'cover': b.get('thumb_url') or b.get('expand_thumb_url'), 'color': b.get('color_dominate')},
+                  '/comic/read/' + str(b.get('book_id'))) for b in agg['comics']],
+        f'/comic?q={qe}')
+    sec_drama = _section('短剧',
+        [_agg_row({'name': d.get('title'), 'author': (str(d.get('episodes') or '') + '集'), 'cover': d.get('cover'), 'color': '#EF5038'},
+                  '/drama/' + str(d.get('id'))) for d in agg['dramas']],
+        f'/search?q={qe}&tab=drama')
+    sec_shuqi = _section('书旗',
+        [_agg_row(x, x['url'], '书旗') for x in agg['shuqi']],
+        f'/search?q={qe}&tab=shuqi')
+
+    sections = {'books': sec_books, 'comic': sec_comic, 'drama': sec_drama, 'shuqi': sec_shuqi}
+    if tab in sections:
+        body = search + tabbar + (sections[tab] or '<div class="empty">没有找到相关内容</div>')
+    else:
+        body = search + tabbar + (sec_books + sec_comic + sec_drama + sec_shuqi or '<div class="empty">没有找到相关内容，换个关键词试试</div>')
+    if pc:
+        return pc_page('搜索 - 枫阅', f'<h2 class="pc-head">搜索「{html.escape(q)}」</h2>{body}', 'search', user)
     return page('搜索 - 枫阅', body, tab='search', user=user)
 
 
@@ -3549,6 +3728,11 @@ class Handler(BaseHTTPRequestHandler):
                 fd = feed_data(channel, offset, query=query)
                 fd['code'] = 0
                 self.resp(json.dumps(fd, ensure_ascii=False), ctype='application/json; charset=utf-8')
+            elif path == '/api/search/all':
+                q = qs.get('q', [''])[0].strip()
+                res = aggregate_search_data(q) if q else {'books': [], 'comics': [], 'dramas': [], 'shuqi': []}
+                res['code'] = 0
+                self.resp(json.dumps(res, ensure_ascii=False), ctype='application/json; charset=utf-8')
             elif path == '/api/comic':
                 q = qs.get('q', ['漫'])[0] or '漫'
                 try:
@@ -3560,15 +3744,19 @@ class Handler(BaseHTTPRequestHandler):
                 self.resp(json.dumps(res, ensure_ascii=False), ctype='application/json; charset=utf-8')
             elif path == '/api/drama/ready':
                 vid = qs.get('vid', [''])[0]
-                q = drama_transcode.norm_q(qs.get('q', [''])[0] or (1080 if self.is_pc() else 720))
-                st = drama_transcode.status(vid, q)
-                if st.get('state') == 'idle':
-                    st = drama_transcode.ensure(vid, q)
-                # stream 为网关实时 CENC 解密流（秒开，HEVC）；h264 为对应清晰度兼容缓存
-                st['q'] = q
+                # 统一 720p：转码快、兼容 iPhone4s/桌面浏览器，且与 App 端共享缓存
+                q = drama_transcode.norm_q(qs.get('q', [''])[0] or 720)
+                ready_q = q if drama_transcode.is_ready(vid, q) else (1080 if drama_transcode.is_ready(vid, 1080) else (720 if drama_transcode.is_ready(vid, 720) else 0))
+                if ready_q:
+                    st = {'state': 'ready', 'q': ready_q}
+                else:
+                    st = drama_transcode.status(vid, q)
+                    if st.get('state') == 'idle':
+                        st = drama_transcode.ensure(vid, q)
+                # stream 为网关实时 CENC 解密流（秒开，HEVC）；h264 为兼容缓存
+                st['q'] = ready_q or q
                 st['stream'] = '/src/' + vid + '.mp4'
-                st['h264'] = ('/src/%s.h264.%d.mp4' % (vid, q)
-                              if drama_transcode.is_ready(vid, q) else '')
+                st['h264'] = ('/src/%s.h264.%d.mp4' % (vid, ready_q) if ready_q else '')
                 self.resp(json.dumps(st, ensure_ascii=False), ctype='application/json; charset=utf-8')
             elif path.startswith('/src/'):
                 name = path[5:]
@@ -3713,7 +3901,13 @@ class Handler(BaseHTTPRequestHandler):
                     except ValueError:
                         offset = 0
                     more = qs.get('more', ['0'])[0] == '1'
-                    self.resp(do_search(q, offset, user, pc, more=more))
+                    self.resp(do_search(q, offset, user, pc, more=more, tab=qs.get('tab', ['all'])[0]))
+            elif path.startswith('/sqbook/'):
+                self.resp(shuqi_book_page(path.split('/')[2], user, pc))
+            elif path.startswith('/sqch/'):
+                parts = path.split('/')
+                self.resp(shuqi_chapter_page(parts[2] if len(parts) > 2 else '',
+                                             parts[3] if len(parts) > 3 else '', user, pc))
             elif path.startswith('/book/'):
                 self.resp(show_book(path.split('/')[2], user, pc))
             elif path.startswith('/read/'):
