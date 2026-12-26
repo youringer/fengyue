@@ -1,8 +1,8 @@
-Package: com.yl.com.fengyue.reader
-Name: Fengyue
-Version: 0.8.11
+Package: com.yl.com.fengyue.special
+Name: 洋柿子小说
+Version: 1.0.2
 Architecture: iphoneos-arm
-Description: 洋柿子小说 - 原生小说阅读器，支持番茄音色听书、排行榜、搜索历史、离线缓存、进度记忆
+Description: 洋柿子小说 - 纯本地小说阅读器，无注册、无云同步、无官网入口，支持番茄音色听书、排行榜、搜索历史、离线缓存、进度记忆、段评
 Maintainer: youringer
 Author: youringer
 Section: Applications
