@@ -622,8 +622,8 @@ ul.list li a.bookrow .ttl,ul.list li a.bookrow .meta{display:block;}
 .pc-item b{color:#FA6725;}
 .pc-in{width:100%;padding:9px 10px;border:1px solid #EDE9E2;border-radius:8px;font-size:14px;
  -webkit-appearance:none;outline:none;background:#F7F5F0;box-sizing:border-box;}
-.pc-send{margin-top:8px;width:100%;padding:10px;border:0;border-radius:8px;background:#FA6725;
- color:#fff;font-size:14px;font-weight:bold;-webkit-appearance:none;}
+.pc-send{margin-top:8px;width:140px;padding:8px 16px;border:0;border-radius:8px;background:#FA6725;
+ color:#fff;font-size:14px;font-weight:bold;-webkit-appearance:none;display:block;margin:8px auto 0;}
 .pc-none{font-size:12px;color:#A09589;padding:10px 0;text-align:center;}
 /* 段评气泡（段落末尾，对齐 fqapp 段评气泡） */
 .pc-bubble{display:inline-block;margin:0 0 0 6px;padding:1px 6px;font-size:10px;line-height:1.4;
