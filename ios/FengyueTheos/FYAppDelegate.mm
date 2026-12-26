@@ -12,9 +12,9 @@
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)launchOptions
 {
     self.window = [[[UIWindow alloc] initWithFrame:[[UIScreen mainScreen] bounds]] autorelease];
-    // API 写死官方直连；仅在用户开启「体验优化」时启用转发
+    // 标准版：默认纯本地，不直连官方 API；仅在用户开启「体验优化」时启用转发
     if ([FYOfflineStore optimizationEnabled]) [FYNetwork setBaseURL:@"http://novel.148368.xyz"];
-    else [FYNetwork setBaseURL:@"https://api.fqnovel.com"];
+    else [FYNetwork setBaseURL:@"" ];
 
     // 手绘壳层：悬浮 dock + 手绘顶栏，完全不用原生 UITabBar / UINavigationBar
     FYBookStoreVC *store = [[[FYBookStoreVC alloc] init] autorelease];
@@ -36,24 +36,11 @@
     }
     self.window.rootViewController = self.shell;
     [self.window makeKeyAndVisible];
-    [self autoSyncCloud];
     return YES;
 }
 
 - (void)applicationDidBecomeActive:(UIApplication *)application
 {
-    [self autoSyncCloud];
-}
-
-- (void)autoSyncCloud
-{
-    if (![FYOfflineStore accountEnabled]) return;
-    NSString *u = [FYOfflineStore userName];
-    if (!u.length) return;
-    [FYNetwork fetchSync:u success:^(NSArray *shelf, NSDictionary *progress) {
-        [FYOfflineStore mergeCloudShelf:shelf];
-        [FYOfflineStore mergeCloudProgress:progress];
-    } failure:^(NSError *e) {}];
 }
 
 - (void)dealloc

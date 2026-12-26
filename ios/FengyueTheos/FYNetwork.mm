@@ -2,7 +2,7 @@
 #import <UIKit/UIKit.h>
 #import <ImageIO/ImageIO.h>
 
-static NSString *gBaseURL = @"https://api.fqnovel.com";
+static NSString *gBaseURL = @"";
 
 // API 307/302 重定向地址缓存：path -> 最终落地主机前缀(scheme://host:port)，避免每次打开书/章节都走一次重定向往返
 // 注意：变量名与函数名不能同名（否则 "redefinition as different kind of symbol" 编译失败）

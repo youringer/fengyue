@@ -83,9 +83,9 @@ jobs:
           cp "$SRC/Resources/Info.plist" Payload/Fengyue.app/Info.plist
           cp "$SRC/Resources"/Icon*.png Payload/Fengyue.app/ 2>/dev/null || true
           chmod +x Payload/Fengyue.app/Fengyue
-          zip -qr FengyueSpecial-v1.0.1.ipa Payload
+          zip -qr FengyueSpecial-v1.0.2.ipa Payload
           mkdir -p "$GITHUB_WORKSPACE/ios/out"
-          cp FengyueSpecial-v1.0.1.ipa "$GITHUB_WORKSPACE/ios/out/"
+          cp FengyueSpecial-v1.0.2.ipa "$GITHUB_WORKSPACE/ios/out/"
           VERSION=$(python3 -c "import plistlib; print(plistlib.load(open('Payload/Fengyue.app/Info.plist','rb'))['CFBundleVersion'])")
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           echo "打包完成 v$VERSION: $(stat -c%s FengyueSpecial-v1.0.1.ipa) bytes"

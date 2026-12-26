@@ -85,7 +85,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     brand.backgroundColor = [UIColor clearColor];
     [head addSubview:brand];
     UILabel *slogan = [[[UILabel alloc] initWithFrame:CGRectMake(136, 12, 160, 18)] autorelease];
-    slogan.text = @"FENGYUE · 阅读";
+    slogan.text = @"枫阅 · 阅读";
     slogan.font = [UIFont systemFontOfSize:10];
     slogan.textColor = [FYTheme powerSaveEnabled] ? [UIColor darkGrayColor] : [UIColor colorWithWhite:1 alpha:0.75];
     slogan.backgroundColor = [UIColor clearColor];
@@ -1369,14 +1369,14 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         [FYOfflineStore logout];
         [FYOfflineStore setAccountEnabled:NO];
         [FYOfflineStore setOptimizationEnabled:NO];
-        [FYNetwork setBaseURL:@"https://api.fqnovel.com"];
+        [FYNetwork setBaseURL:@"" ];
         [self.tableView reloadData];
     }
 }
 - (void)toggleOptimization:(FYToggle *)sw
 {
     [FYOfflineStore setOptimizationEnabled:[sw on]];
-    [FYNetwork setBaseURL:[sw on] ? @"http://novel.148368.xyz" : @"https://api.fqnovel.com"];
+    [FYNetwork setBaseURL:[sw on] ? @"http://novel.148368.xyz" : @"" ];
     if (![sw on] && [FYOfflineStore accountEnabled]) [FYOfflineStore setAccountEnabled:NO];
     [self.tableView reloadData];
 }
@@ -1428,7 +1428,15 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     } else if (ip.section == 4) {
         if (ip.row == 0) {
             // 跳转网站版（可下载小说 EPUB）
-            NSString *u = [NSString stringWithFormat:@"%@/", [FYNetwork baseURL]];
+            NSString *base = [FYNetwork baseURL];
+            if (!base || !base.length) {
+                FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"网站版不可用"
+                    message:@"当前为纯本地模式，未配置网站地址。如需使用，请在「我的 → 阅读偏好」开启「体验优化」。"
+                    delegate:nil cancelButtonTitle:@"知道了" otherButtonTitles:nil];
+                [a show]; [a release];
+                return;
+            }
+            NSString *u = [NSString stringWithFormat:@"%@/", base];
             NSURL *url = [NSURL URLWithString:u];
             if (url && [[UIApplication sharedApplication] canOpenURL:url]) {
                 [[UIApplication sharedApplication] openURL:url];
@@ -1497,8 +1505,16 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         NSString *u = [[a textFieldAtIndex:0] text];
         if (u.length) { [FYNetwork setBaseURL:u]; [self.tableView reloadData]; }
     } else if (a.tag == 200 && b == 1) {
-        // 有更新 -> 打开官网安装页（itms-services 一键安装）
-        NSString *u = [NSString stringWithFormat:@"%@/install", [FYNetwork baseURL]];
+        // 有更新 -> 打开安装页
+        NSString *base = [FYNetwork baseURL];
+        if (!base || !base.length) {
+            FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"无法更新"
+                message:@"当前为纯本地模式，未配置安装页地址。如需更新，请前往应用下载页获取最新版本。"
+                delegate:nil cancelButtonTitle:@"知道了" otherButtonTitles:nil];
+            [a show]; [a release];
+            return;
+        }
+        NSString *u = [NSString stringWithFormat:@"%@/install", base];
         NSURL *url = [NSURL URLWithString:u];
         if (url && [[UIApplication sharedApplication] canOpenURL:url]) {
             [[UIApplication sharedApplication] openURL:url];
@@ -1629,9 +1645,9 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     } else if (s.tag == 30 && b < 2) {
         [FYOfflineStore setApiMode:(b == 0 ? 1 : 0)];
         if (b == 0) {
-            [FYNetwork setBaseURL:@"https://api.fqnovel.com"];
-            FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"已切换：官方直连"
-                message:@"默认模式：直连官方服务，不经过第三方代理，不保存任何账号信息。"
+            [FYNetwork setBaseURL:@"" ];
+            FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"已切换：纯本地"
+                message:@"默认模式：纯本地使用，不直连官方服务，不保存任何账号信息。"
                 delegate:nil cancelButtonTitle:@"知道了" otherButtonTitles:nil];
             [a show]; [a release];
         } else {
@@ -1956,8 +1972,16 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
                 [a show]; [a release];
             } failure:^(NSError *e) { }];
         } else if (b == 2) {
-            // 下载 EPUB：打开官网下载页（网站版支持整本 EPUB 下载）
-            NSString *u = [NSString stringWithFormat:@"%@/download/%@", [FYNetwork baseURL], _bid ?: @""];
+            // 下载 EPUB：打开官网下载页
+            NSString *base = [FYNetwork baseURL];
+            if (!base || !base.length) {
+                FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"本地模式"
+                    message:@"纯本地模式下暂不支持整本 EPUB 下载。如需下载，请开启「体验优化」。"
+                    delegate:nil cancelButtonTitle:@"知道了" otherButtonTitles:nil];
+                [a show]; [a release];
+                return;
+            }
+            NSString *u = [NSString stringWithFormat:@"%@/download/%@", base, _bid ?: @""];
             NSURL *url = [NSURL URLWithString:u];
             if (url && [[UIApplication sharedApplication] canOpenURL:url]) {
                 [[UIApplication sharedApplication] openURL:url];
