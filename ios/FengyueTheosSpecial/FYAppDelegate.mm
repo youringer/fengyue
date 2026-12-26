@@ -12,8 +12,7 @@
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)launchOptions
 {
     self.window = [[[UIWindow alloc] initWithFrame:[[UIScreen mainScreen] bounds]] autorelease];
-    // 特供版：始终直连官方接口，不启用服务器转发，不做账号同步
-    [FYNetwork setBaseURL:@"https://api.fqnovel.com"];
+    // 特供版：纯本地存储，不走官方 API，不启用服务器转发，不做账号同步
     [FYOfflineStore setAccountEnabled:NO];
     [FYOfflineStore setOptimizationEnabled:NO];
 
