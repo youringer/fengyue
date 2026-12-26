@@ -6,6 +6,7 @@
 #import "FYOfflineStore.h"
 
 // 枫灵Ai 内置 AI 页：DeepSeek 风格专业对话，与 ChatBox 共用同一套 Kilo 网关、共用账号
+#define FYAI_SHARED_BASE @"http://novel.148368.xyz"
 
 #define FYAI_MODELS @[@"kilo-auto/free", @"kilo-auto/efficient", @"kilo-auto/balanced", @"kilo-auto/frontier", \
     @"openrouter/free", @"openrouter/auto", @"openrouter/auto-code", @"openrouter/auto-beta", \
