@@ -423,12 +423,16 @@ static NSString *FYParaKey(NSString *bid, NSString *iid, NSInteger para)
 {
     return 1;   // API 写死官方直连；体验优化开关只影响请求转发，不改变此处
 }
-// 特供版：纯本地存储，无账户体系，不连服务器、不云同步
-+ (BOOL)optimizationEnabled { return NO; }
-+ (void)setOptimizationEnabled:(BOOL)on {}
+// 特供版：书架与阅读记录仅存本机，无账户体系；体验优化开关控制请求通道，默认开启
++ (BOOL)optimizationEnabled { return [[NSUserDefaults standardUserDefaults] boolForKey:@"fy_opt_enabled"]; }
++ (void)setOptimizationEnabled:(BOOL)on {
+    [[NSUserDefaults standardUserDefaults] setBool:on forKey:@"fy_opt_enabled"];
+    [[NSUserDefaults standardUserDefaults] setBool:YES forKey:@"fy_opt_set"];
+    [[NSUserDefaults standardUserDefaults] synchronize];
+}
 + (BOOL)accountEnabled { return NO; }
 + (void)setAccountEnabled:(BOOL)on {}
-+ (void)setApiMode:(NSInteger)mode {}
++ (void)setApiMode:(NSInteger)mode { [self setOptimizationEnabled:(mode == 0)]; }
 
 #pragma mark - 无账户（数据直接本机存储）
 + (NSString *)userName { return @""; }

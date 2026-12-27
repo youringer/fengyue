@@ -29,14 +29,17 @@
     vc.navigationController.navigationBarHidden = YES;
     FYTopBarView *bar = (FYTopBarView *)[host viewWithTag:kFYTopBarTag];
     if (!bar) {
-        CGFloat top = 0;
         bar = [[[FYTopBarView alloc] initWithFrame:CGRectMake(0, 20, host.bounds.size.width, 44)] autorelease];
         bar.tag = kFYTopBarTag;
         bar.autoresizingMask = UIViewAutoresizingFlexibleWidth;
         bar.backgroundColor = [FYTheme surface];
-        [host insertSubview:bar atIndex:0];
+        UIView *ncv = vc.navigationController.view;
+        // 顶栏必须位于导航容器之上：否则会被不透明页面背景盖住，表现为「没置顶 / 与控件重合」
+        if (ncv && ncv.superview == host) [host insertSubview:bar aboveSubview:ncv];
+        else [host insertSubview:bar atIndex:0];
     }
     [bar configureFor:vc];
+    [host bringSubviewToFront:bar];
 }
 
 - (void)configureFor:(UIViewController *)vc
@@ -45,9 +48,21 @@
     NSString *cn = NSStringFromClass([vc class]);
     BOOL standalone = [cn isEqualToString:@"FYBookStoreVC"] || [cn isEqualToString:@"FYDramaVC"] ||
                       [cn isEqualToString:@"FYSearchVC"] || [cn isEqualToString:@"FYReaderVC"] ||
-                      [cn isEqualToString:@"FYComicReaderVC"];
+                      [cn isEqualToString:@"FYComicReaderVC"] || [cn isEqualToString:@"FYProfileVC"] ||
+                      [cn isEqualToString:@"FYAIVC"];
     self.hidden = standalone;
     for (UIView *v in [self.subviews copy]) [v removeFromSuperview];
+    // 统一预留顶部安全区：非独立页 64pt（状态栏20+顶栏44），独立页 20pt（仅状态栏）
+    // 必须在 return 之前设置，避免音色/历史/评论等页面内容滚到顶栏下面（穿模）
+    if ([vc respondsToSelector:@selector(tableView)]) {
+        UITableView *tv = [vc performSelector:@selector(tableView)];
+        UIEdgeInsets in = tv.contentInset;
+        CGFloat want = standalone ? 20 : 64;
+        if (in.top < want) {
+            in.top = want;
+            tv.contentInset = in;
+        }
+    }
     if (standalone) return;
 
     CGFloat vw = self.bounds.size.width;

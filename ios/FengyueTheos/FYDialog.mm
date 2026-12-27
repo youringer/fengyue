@@ -23,6 +23,10 @@ static void FYDialogButtonStyle(UIButton *b, BOOL primary, BOOL destructive)
         [b setTitleColor:[FYTheme ink] forState:UIControlStateNormal];
     }
     b.titleLabel.font = [FYTheme fontBody];
+    b.titleLabel.lineBreakMode = NSLineBreakByTruncatingTail;
+    b.titleLabel.adjustsFontSizeToFitWidth = YES;
+    b.titleLabel.minimumFontSize = 10;
+    b.titleEdgeInsets = UIEdgeInsetsMake(0, 6, 0, 6);
 }
 
 #pragma mark - FYActionSheet
@@ -101,14 +105,30 @@ static void FYDialogButtonStyle(UIButton *b, BOOL primary, BOOL destructive)
         tl.frame = CGRectMake(12, 10, pw - 24, 36);
         y = 50;
     }
-    for (int i = 0; i < (int)_titles.count; i++) {
-        UIButton *b = (UIButton *)[_panel viewWithTag:100 + i];
-        if (!b) continue;
-        b.frame = CGRectMake(12, y, pw - 24, 44);
-        y += 50;
+    // 按钮列表放进可滚动容器并限制面板高度，避免模型名过长/选项过多时溢出屏幕无法滚动
+    UIScrollView *scroll = (UIScrollView *)[_panel viewWithTag:888];
+    if (!scroll) {
+        scroll = [[[UIScrollView alloc] initWithFrame:CGRectZero] autorelease];
+        scroll.tag = 888;
+        [_panel addSubview:scroll];
+        for (int i = 0; i < (int)_titles.count; i++) {
+            UIButton *b = [_panel viewWithTag:100 + i];
+            if (b) [scroll addSubview:b];
+        }
     }
-    CGFloat ph = y + 4;
-    _panel.frame = CGRectMake(px, vh - ph - 12, pw, ph);
+    CGFloat listH = (CGFloat)_titles.count * 50 + 4;
+    CGFloat maxH = MAX(120, vh - 40);
+    CGFloat sh = MIN(listH, maxH - y - 4);
+    scroll.frame = CGRectMake(0, y, pw, sh);
+    scroll.contentSize = CGSizeMake(pw, listH);
+    scroll.showsVerticalScrollIndicator = YES;
+    scroll.bounces = YES;
+    for (int i = 0; i < (int)_titles.count; i++) {
+        UIButton *b = (UIButton *)[scroll viewWithTag:100 + i];
+        if (b) b.frame = CGRectMake(12, i * 50, pw - 24, 44);
+    }
+    CGFloat ph = y + sh + 4;
+    _panel.frame = CGRectMake(px, MAX(12, vh - ph - 12), pw, ph);
 }
 
 - (void)buttonTapped:(UIButton *)b
@@ -130,6 +150,9 @@ static void FYDialogButtonStyle(UIButton *b, BOOL primary, BOOL destructive)
     self.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     self.backgroundColor = [UIColor colorWithWhite:0 alpha:.45];
     [self addSubview:_panel];
+    UIScrollView *scroll = [[[UIScrollView alloc] initWithFrame:CGRectZero] autorelease];
+    scroll.tag = 888;
+    [_panel addSubview:scroll];
 
     for (int i = 0; i < (int)_titles.count; i++) {
         UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
@@ -139,7 +162,7 @@ static void FYDialogButtonStyle(UIButton *b, BOOL primary, BOOL destructive)
         BOOL destructive = (_destructiveIndex == i);
         FYDialogButtonStyle(b, primary, destructive);
         [b addTarget:self action:@selector(buttonTapped:) forControlEvents:UIControlEventTouchUpInside];
-        [_panel addSubview:b];
+        [scroll addSubview:b];
     }
     [self layoutPanel];
     [view addSubview:self];

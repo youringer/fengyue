@@ -8,20 +8,17 @@
 // 枫灵Ai 内置 AI 页：DeepSeek 风格专业对话，与 ChatBox 共用同一套 Kilo 网关、共用账号
 #define FYAI_SHARED_BASE @"http://novel.148368.xyz"
 
-#define FYAI_MODELS @[@"kilo-auto/free", @"kilo-auto/efficient", @"kilo-auto/balanced", @"kilo-auto/frontier", \
-    @"openrouter/free", @"openrouter/auto", @"openrouter/auto-code", @"openrouter/auto-beta", \
+// 仅列出明确免费（含 free）的模型，避免显示 no free / 付费模型
+#define FYAI_MODELS @[@"kilo-auto/free", @"openrouter/free", \
     @"nvidia/nemotron-3.5-super-vl:free", @"nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free", \
     @"particle-ai/particle-1:free", @"upstage/solar-mini-4-5-free", @"prime-intellect/intellect-4:free", \
-    @"liquid/lfm-3-1.7b:free", @"recursive/flint-v1.1:free", @"scaledown/toolcall:free", \
-    @"google/lyria-3-pro-preview", @"google/lyria-3-clip-preview"]
+    @"liquid/lfm-3-1.7b:free", @"recursive/flint-v1.1:free", @"scaledown/toolcall:free"]
 
-#define FYAI_VISION @[@"kilo-auto/free", @"kilo-auto/efficient", @"kilo-auto/balanced", @"kilo-auto/frontier", \
-    @"openrouter/free", @"openrouter/auto", @"openrouter/auto-code", @"openrouter/auto-beta", \
+#define FYAI_VISION @[@"kilo-auto/free", @"openrouter/free", \
     @"nvidia/nemotron-3.5-super-vl:free", @"particle-ai/particle-1:free", \
-    @"nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free", @"google/lyria-3-pro-preview", @"google/lyria-3-clip-preview"]
+    @"nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free"]
 
-#define FYAI_REASON @[@"kilo-auto/efficient", @"kilo-auto/balanced", @"kilo-auto/frontier", \
-    @"openrouter/auto", @"nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free", @"recursive/flint-v1.1:free"]
+#define FYAI_REASON @[@"nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free", @"recursive/flint-v1.1:free"]
 
 static NSString *FYAIStr(id v, NSString *d) { return [v isKindOfClass:[NSString class]] ? v : (d ?: @""); }
 static NSData *FYAIBase64Decode(NSString *s)

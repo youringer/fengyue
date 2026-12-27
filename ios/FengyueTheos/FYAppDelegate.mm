@@ -12,9 +12,11 @@
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)launchOptions
 {
     self.window = [[[UIWindow alloc] initWithFrame:[[UIScreen mainScreen] bounds]] autorelease];
-    // 标准版：默认纯本地，不直连官方 API；仅在用户开启「体验优化」时启用转发
-    if ([FYOfflineStore optimizationEnabled]) [FYNetwork setBaseURL:@"http://novel.148368.xyz"];
-    else [FYNetwork setBaseURL:@"" ];
+    // 默认启用体验优化：书城/搜索/听书/AI 首次打开即可正常加载；用户可在设置中关闭
+    if (![[NSUserDefaults standardUserDefaults] objectForKey:@"fy_opt_set"]) {
+        [FYOfflineStore setOptimizationEnabled:YES];
+    }
+    [FYNetwork setBaseURL:[FYOfflineStore optimizationEnabled] ? @"http://novel.148368.xyz" : @""];
 
     // 手绘壳层：悬浮 dock + 手绘顶栏，完全不用原生 UITabBar / UINavigationBar
     FYBookStoreVC *store = [[[FYBookStoreVC alloc] init] autorelease];

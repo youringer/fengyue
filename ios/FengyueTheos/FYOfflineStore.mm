@@ -410,6 +410,7 @@ static id FYPlistSafe(id v)
 + (void)setOptimizationEnabled:(BOOL)on
 {
     [[NSUserDefaults standardUserDefaults] setBool:on forKey:@"fy_opt_enabled"];
+    [[NSUserDefaults standardUserDefaults] setBool:YES forKey:@"fy_opt_set"];
     [[NSUserDefaults standardUserDefaults] synchronize];
 }
 + (BOOL)accountEnabled

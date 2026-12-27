@@ -1270,7 +1270,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         BOOL on = [FYOfflineStore accountEnabled];
         if (ip.row == 0) {
             [c setIcon:@"云" tint:[FYTheme accent] title:@"账号与云同步"
-                   sub:(on ? @"已开启 · 数据经我们的服务器同步" : @"默认关闭 · 纯本地使用")
+                   sub:(on ? @"已开启 · 体验可能改善" : @"默认关闭 · 纯本地使用")
                 toggle:YES on:on chevron:NO target:nil action:NULL];
             tg.tag = 778;
             [tg addTarget:self action:@selector(toggleAccount:) forControlEvents:UIControlEventValueChanged];
@@ -1289,7 +1289,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
             [tg addTarget:self action:@selector(togglePowerSave:) forControlEvents:UIControlEventValueChanged];
         } else {
             [c setIcon:@"优" tint:[FYTheme accent] title:@"体验优化"
-                   sub:([FYOfflineStore optimizationEnabled] ? @"已开启 · 数据可能经我们的服务器" : @"官方 API 限频时启用")
+                   sub:([FYOfflineStore optimizationEnabled] ? @"已开启 · 体验可能改善" : @"开启后 · 体验可能改善")
                 toggle:YES on:[FYOfflineStore optimizationEnabled] chevron:NO target:nil action:NULL];
             tg.tag = 779;
             [tg addTarget:self action:@selector(toggleOptimization:) forControlEvents:UIControlEventValueChanged];
@@ -1356,9 +1356,9 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     if ([sw on]) {
         [sw setOn:NO animated:NO];
         FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"用户协议与数据说明"
-            message:@"1. 账号与云同步默认关闭。开启后，你的书架、阅读进度、分组及反馈消息会上传至我们的服务器，用于多设备同步。\n\n"
+            message:@"1. 账号与云同步默认关闭。开启后，书架、阅读进度与分组可在多设备间同步，体验可能改善。\n\n"
                     "2. 我们仅将上述数据用于提供同步服务，不会向第三方出售或共享；请妥善保管账号密码。\n\n"
-                    "3.「体验优化」用于改善官方接口限频时的使用体验，开启后部分请求可能会经由我们的服务器转发。\n\n"
+                    "3.「体验优化」用于改善官方接口限频时的使用体验，开启后体验可能改善。\n\n"
                     "4. 可随时在「我的」中关闭上述开关，关闭后不再上传同步数据，本地书架与阅读记录仍可正常使用。\n\n"
                     "5. 本应用为第三方阅读客户端，不存储或分发小说正文，请通过正规渠道阅读，尊重著作权。\n\n"
                     "点「同意并开启」即表示已阅读并同意以上条款。"

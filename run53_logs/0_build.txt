@@ -1,0 +1,344 @@
+﻿2026-12-17T04:22:47.7265300Z Current runner version: '2.338.2'
+2026-12-17T04:22:47.7281170Z ##[group]Runner Image Provisioner
+2026-12-17T04:22:47.7281690Z Hosted Compute Agent
+2026-12-17T04:22:47.7282070Z Version: 20261111.635
+2026-12-17T04:22:47.7282490Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+2026-12-17T04:22:47.7283140Z Build Date: 2026-11-11T01:49:01Z
+2026-12-17T04:22:47.7283690Z Worker ID: {dcd1da26-00e3-41ae-8105-2a27319573da}
+2026-12-17T04:22:47.7284250Z Region: westus
+2026-12-17T04:22:47.7284620Z Cloud: MacCloud
+2026-12-17T04:22:47.7285010Z ##[endgroup]
+2026-12-17T04:22:47.7286120Z ##[group]Operating System
+2026-12-17T04:22:47.7286630Z macOS
+2026-12-17T04:22:47.7286990Z 26.7.3
+2026-12-17T04:22:47.7287320Z 25G342
+2026-12-17T04:22:47.7287650Z ##[endgroup]
+2026-12-17T04:22:47.7288000Z ##[group]Runner Image
+2026-12-17T04:22:47.7288390Z Image: macos-26-arm64
+2026-12-17T04:22:47.7288820Z Version: 20261207.0551.1
+2026-12-17T04:22:47.7289750Z Included Software: https://github.com/actions/runner-images/blob/macos-26-arm64/20261207.0551/images/macos/macos-26-arm64-Readme.md
+2026-12-17T04:22:47.7290820Z Image Release: https://github.com/actions/runner-images/releases/tag/macos-26-arm64%2F20261207.0551
+2026-12-17T04:22:47.7291500Z ##[endgroup]
+2026-12-17T04:22:47.7292390Z ##[group]GITHUB_TOKEN Permissions
+2026-12-17T04:22:47.7293720Z Contents: write
+2026-12-17T04:22:47.7294090Z Metadata: read
+2026-12-17T04:22:47.7294450Z ##[endgroup]
+2026-12-17T04:22:47.7295940Z Secret source: Actions
+2026-12-17T04:22:47.7298040Z Cache mode: write
+2026-12-17T04:22:47.7298660Z Prepare workflow directory
+2026-12-17T04:22:47.7554910Z Prepare all required actions
+2026-12-17T04:22:47.7641090Z Getting action download info
+2026-12-17T04:22:48.3204610Z Download action repository 'actions/checkout@v4' (SHA:11d5960a326750d5838078e36cf38b85af677262)
+2026-12-17T04:22:48.5618820Z Download action repository 'actions/upload-artifact@v4' (SHA:ea165f8d65b6e75b540449e92b4886f43607fa02)
+2026-12-17T04:22:48.7397870Z Download action repository 'softprops/action-gh-release@v2' (SHA:3bb12739c298aeb8a4eeaf626c5b8d85266b0e65)
+2026-12-17T04:22:49.1999280Z Complete job name: build
+2026-12-17T04:22:49.2564830Z ##[group]Run actions/checkout@v4
+2026-12-17T04:22:49.2565400Z with:
+2026-12-17T04:22:49.2565720Z   repository: youringer/fengyue
+2026-12-17T04:22:49.2568470Z   token: ***
+2026-12-17T04:22:49.2568850Z   ssh-strict: true
+2026-12-17T04:22:49.2569200Z   ssh-user: git
+2026-12-17T04:22:49.2569590Z   persist-credentials: true
+2026-12-17T04:22:49.2570010Z   clean: true
+2026-12-17T04:22:49.2570390Z   sparse-checkout-cone-mode: true
+2026-12-17T04:22:49.2570840Z   fetch-depth: 1
+2026-12-17T04:22:49.2571160Z   fetch-tags: false
+2026-12-17T04:22:49.2571490Z   show-progress: true
+2026-12-17T04:22:49.2571830Z   lfs: false
+2026-12-17T04:22:49.2572130Z   submodules: false
+2026-12-17T04:22:49.2572460Z   set-safe-directory: true
+2026-12-17T04:22:49.2572830Z   allow-unsafe-pr-checkout: false
+2026-12-17T04:22:49.2573500Z ##[endgroup]
+2026-12-17T04:22:49.6766870Z Syncing repository: youringer/fengyue
+2026-12-17T04:22:49.6768440Z ##[group]Getting Git version info
+2026-12-17T04:22:49.6769000Z Working directory is '/Users/runner/work/fengyue/fengyue'
+2026-12-17T04:22:49.6769750Z [command]/opt/homebrew/bin/git version
+2026-12-17T04:22:49.7116560Z git version 2.56.1
+2026-12-17T04:22:49.7128500Z ##[endgroup]
+2026-12-17T04:22:49.7137820Z Copying '/Users/runner/.gitconfig' to '/Users/runner/work/_temp/c612c22a-d3b0-402c-84af-5ccdfdc01993/.gitconfig'
+2026-12-17T04:22:49.7146300Z Temporarily overriding HOME='/Users/runner/work/_temp/c612c22a-d3b0-402c-84af-5ccdfdc01993' before making global git config changes
+2026-12-17T04:22:49.7149100Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-17T04:22:49.7150020Z [command]/opt/homebrew/bin/git config --global --add safe.directory /Users/runner/work/fengyue/fengyue
+2026-12-17T04:22:49.7268760Z Deleting the contents of '/Users/runner/work/fengyue/fengyue'
+2026-12-17T04:22:49.7272540Z ##[group]Initializing the repository
+2026-12-17T04:22:49.7278440Z [command]/opt/homebrew/bin/git init /Users/runner/work/fengyue/fengyue
+2026-12-17T04:22:49.7524890Z hint: Using 'master' as the name for the initial branch. This default branch name
+2026-12-17T04:22:49.7527140Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+2026-12-17T04:22:49.7529150Z hint: to use in all of your new repositories, which will suppress this warning,
+2026-12-17T04:22:49.7530650Z hint: call:
+2026-12-17T04:22:49.7531580Z hint:
+2026-12-17T04:22:49.7532670Z hint: 	git config --global init.defaultBranch <name>
+2026-12-17T04:22:49.7533950Z hint:
+2026-12-17T04:22:49.7536020Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+2026-12-17T04:22:49.7538360Z hint: 'development'. The just-created branch can be renamed via this command:
+2026-12-17T04:22:49.7539880Z hint:
+2026-12-17T04:22:49.7540750Z hint: 	git branch -m <name>
+2026-12-17T04:22:49.7542450Z hint:
+2026-12-17T04:22:49.7543890Z hint: Disable this message with "git config set advice.defaultBranchName false"
+2026-12-17T04:22:49.7546830Z Initialized empty Git repository in /Users/runner/work/fengyue/fengyue/.git/
+2026-12-17T04:22:49.7550480Z [command]/opt/homebrew/bin/git remote add origin https://github.com/youringer/fengyue
+2026-12-17T04:22:49.7653620Z ##[endgroup]
+2026-12-17T04:22:49.7656070Z ##[group]Disabling automatic garbage collection
+2026-12-17T04:22:49.7657560Z [command]/opt/homebrew/bin/git config --local gc.auto 0
+2026-12-17T04:22:49.7732840Z ##[endgroup]
+2026-12-17T04:22:49.7734520Z ##[group]Setting up auth
+2026-12-17T04:22:49.7736280Z [command]/opt/homebrew/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-17T04:22:49.7815640Z [command]/opt/homebrew/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-17T04:22:49.9069920Z [command]/opt/homebrew/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-17T04:22:49.9159070Z [command]/opt/homebrew/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-17T04:22:50.0282060Z [command]/opt/homebrew/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-17T04:22:50.0351570Z [command]/opt/homebrew/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-17T04:22:50.1288040Z [command]/opt/homebrew/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+2026-12-17T04:22:50.1415540Z ##[endgroup]
+2026-12-17T04:22:50.1417950Z ##[group]Fetching the repository
+2026-12-17T04:22:50.1429800Z [command]/opt/homebrew/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +b7ce368582ed41bc91af7ddc6578e60271edc4d3:refs/remotes/origin/main
+2026-12-17T04:22:50.5603730Z From https://github.com/youringer/fengyue
+2026-12-17T04:22:50.5604740Z  * [new ref]         b7ce368582ed41bc91af7ddc6578e60271edc4d3 -> origin/main
+2026-12-17T04:22:50.5609860Z ##[endgroup]
+2026-12-17T04:22:50.5610620Z ##[group]Determining the checkout info
+2026-12-17T04:22:50.5613260Z ##[endgroup]
+2026-12-17T04:22:50.5625020Z [command]/opt/homebrew/bin/git sparse-checkout disable
+2026-12-17T04:22:50.5743560Z [command]/opt/homebrew/bin/git config --local --unset-all extensions.worktreeConfig
+2026-12-17T04:22:50.5860420Z ##[group]Checking out the ref
+2026-12-17T04:22:50.5868810Z [command]/opt/homebrew/bin/git checkout --progress --force -B main refs/remotes/origin/main
+2026-12-17T04:22:50.6106540Z Switched to a new branch 'main'
+2026-12-17T04:22:50.6141210Z branch 'main' set up to track 'origin/main'.
+2026-12-17T04:22:50.6149150Z ##[endgroup]
+2026-12-17T04:22:50.6271050Z [command]/opt/homebrew/bin/git log -1 --format=%H
+2026-12-17T04:22:50.6351730Z b7ce368582ed41bc91af7ddc6578e60271edc4d3
+2026-12-17T04:22:50.6633110Z ##[group]Run export THEOS=$HOME/theos
+2026-12-17T04:22:50.6633910Z [36;1mexport THEOS=$HOME/theos[0m
+2026-12-17T04:22:50.6634650Z [36;1mecho "THEOS=$THEOS" >> $GITHUB_ENV[0m
+2026-12-17T04:22:50.6635410Z [36;1mrm -rf "$THEOS"[0m
+2026-12-17T04:22:50.6636490Z [36;1mgit clone --depth 1 https://gh-proxy.org/https://github.com/theos/theos.git "$THEOS"[0m
+2026-12-17T04:22:50.6638520Z [36;1mgit -C "$THEOS" submodule update --init --recursive --depth 1 vendor/include vendor/lib vendor/logos 2>/dev/null || true[0m
+2026-12-17T04:22:50.6640840Z [36;1mtest -f "$THEOS/makefiles/common.mk" && echo "theos cloned OK" || { echo "theos clone FAILED"; exit 1; }[0m
+2026-12-17T04:22:50.6643030Z [36;1mtest -d "$THEOS/vendor/include" && echo "vendor/include OK" || { echo "vendor/include missing"; exit 1; }[0m
+2026-12-17T04:22:50.6644920Z [36;1mtest -d "$THEOS/vendor/lib" && echo "vendor/lib OK" || { echo "vendor/lib missing"; exit 1; }[0m
+2026-12-17T04:22:50.6690000Z shell: /bin/bash -e {0}
+2026-12-17T04:22:50.6690550Z ##[endgroup]
+2026-12-17T04:22:50.7412860Z Cloning into '/Users/runner/theos'...
+2026-12-17T04:22:52.9816820Z Submodule path 'vendor/include': checked out '25ef5c99a31d600cf3a7b88922c1f7a4029c1417'
+2026-12-17T04:22:53.0813970Z Submodule path 'vendor/lib': checked out '6f2af307568e6b8c52181d26314b0cd69ffaf188'
+2026-12-17T04:22:53.1417080Z Submodule path 'vendor/logos': checked out '365a4e7028234e90bc2cbc724e5c87607130d3b3'
+2026-12-17T04:22:53.1518270Z theos cloned OK
+2026-12-17T04:22:53.1525880Z vendor/include OK
+2026-12-17T04:22:53.1528490Z vendor/lib OK
+2026-12-17T04:22:53.1595040Z ##[group]Run export THEOS=$HOME/theos
+2026-12-17T04:22:53.1595400Z [36;1mexport THEOS=$HOME/theos[0m
+2026-12-17T04:22:53.1595670Z [36;1mmkdir -p "$THEOS/sdks"[0m
+2026-12-17T04:22:53.1596180Z [36;1mgit clone --depth 1 https://gh-proxy.org/https://github.com/theos/sdks.git /tmp/sdks[0m
+2026-12-17T04:22:53.1596660Z [36;1mcp -r /tmp/sdks/iPhoneOS9.3.sdk "$THEOS/sdks/"[0m
+2026-12-17T04:22:53.1597210Z [36;1mtest -d "$THEOS/sdks/iPhoneOS9.3.sdk" && echo "SDK OK" || { echo "SDK missing"; exit 1; }[0m
+2026-12-17T04:22:53.1634510Z shell: /bin/bash -e {0}
+2026-12-17T04:22:53.1634790Z env:
+2026-12-17T04:22:53.1635000Z   THEOS: /Users/runner/theos
+2026-12-17T04:22:53.1635290Z ##[endgroup]
+2026-12-17T04:22:53.2129690Z Cloning into '/tmp/sdks'...
+2026-12-17T04:23:12.7520840Z Updating files:   8% (4949/56286)
+2026-12-17T04:23:12.9320720Z Updating files:   9% (5066/56286)
+2026-12-17T04:23:13.0407750Z Updating files:  10% (5629/56286)
+2026-12-17T04:23:13.2169620Z Updating files:  11% (6192/56286)
+2026-12-17T04:23:13.3836960Z Updating files:  12% (6755/56286)
+2026-12-17T04:23:13.4979350Z Updating files:  13% (7318/56286)
+2026-12-17T04:23:13.6361370Z Updating files:  14% (7881/56286)
+2026-12-17T04:23:13.6826680Z Updating files:  14% (8341/56286)
+2026-12-17T04:23:13.8152700Z Updating files:  15% (8443/56286)
+2026-12-17T04:23:13.9794640Z Updating files:  16% (9006/56286)
+2026-12-17T04:23:14.0808170Z Updating files:  17% (9569/56286)
+2026-12-17T04:23:14.1522430Z Updating files:  18% (10132/56286)
+2026-12-17T04:23:14.2364620Z Updating files:  19% (10695/56286)
+2026-12-17T04:23:14.3386550Z Updating files:  20% (11258/56286)
+2026-12-17T04:23:14.5446920Z Updating files:  21% (11821/56286)
+2026-12-17T04:23:14.6293700Z Updating files:  22% (12383/56286)
+2026-12-17T04:23:14.6366560Z Updating files:  23% (12946/56286)
+2026-12-17T04:23:14.6953760Z Updating files:  23% (12990/56286)
+2026-12-17T04:23:14.8682890Z Updating files:  24% (13509/56286)
+2026-12-17T04:23:14.9612840Z Updating files:  25% (14072/56286)
+2026-12-17T04:23:15.0459680Z Updating files:  26% (14635/56286)
+2026-12-17T04:23:15.1296900Z Updating files:  27% (15198/56286)
+2026-12-17T04:23:15.2106900Z Updating files:  28% (15761/56286)
+2026-12-17T04:23:15.3701300Z Updating files:  29% (16323/56286)
+2026-12-17T04:23:15.5495960Z Updating files:  30% (16886/56286)
+2026-12-17T04:23:15.6241320Z Updating files:  31% (17449/56286)
+2026-12-17T04:23:15.6363930Z Updating files:  32% (18012/56286)
+2026-12-17T04:23:15.7144420Z Updating files:  32% (18091/56286)
+2026-12-17T04:23:15.8329750Z Updating files:  33% (18575/56286)
+2026-12-17T04:23:15.9323710Z Updating files:  34% (19138/56286)
+2026-12-17T04:23:16.0176100Z Updating files:  35% (19701/56286)
+2026-12-17T04:23:16.1517090Z Updating files:  36% (20263/56286)
+2026-12-17T04:23:16.2288390Z Updating files:  37% (20826/56286)
+2026-12-17T04:23:16.3393430Z Updating files:  38% (21389/56286)
+2026-12-17T04:23:16.5101010Z Updating files:  39% (21952/56286)
+2026-12-17T04:23:16.6363750Z Updating files:  40% (22515/56286)
+2026-12-17T04:23:16.6726270Z Updating files:  40% (22960/56286)
+2026-12-17T04:23:16.7718740Z Updating files:  41% (23078/56286)
+2026-12-17T04:23:16.8876220Z Updating files:  42% (23641/56286)
+2026-12-17T04:23:17.0027620Z Updating files:  43% (24203/56286)
+2026-12-17T04:23:17.1043420Z Updating files:  44% (24766/56286)
+2026-12-17T04:23:17.1922220Z Updating files:  45% (25329/56286)
+2026-12-17T04:23:17.3001100Z Updating files:  46% (25892/56286)
+2026-12-17T04:23:17.4558200Z Updating files:  47% (26455/56286)
+2026-12-17T04:23:17.6277390Z Updating files:  48% (27018/56286)
+2026-12-17T04:23:17.6363700Z Updating files:  49% (27581/56286)
+2026-12-17T04:23:17.8022280Z Updating files:  49% (27590/56286)
+2026-12-17T04:23:17.8981050Z Updating files:  50% (28143/56286)
+2026-12-17T04:23:17.9898620Z Updating files:  51% (28706/56286)
+2026-12-17T04:23:18.0842220Z Updating files:  52% (29269/56286)
+2026-12-17T04:23:18.1614060Z Updating files:  53% (29832/56286)
+2026-12-17T04:23:18.2422080Z Updating files:  54% (30395/56286)
+2026-12-17T04:23:18.3256270Z Updating files:  55% (30958/56286)
+2026-12-17T04:23:18.4195240Z Updating files:  56% (31521/56286)
+2026-12-17T04:23:18.4954630Z Updating files:  57% (32084/56286)
+2026-12-17T04:23:18.6327110Z Updating files:  58% (32646/56286)
+2026-12-17T04:23:18.6392880Z Updating files:  59% (33209/56286)
+2026-12-17T04:23:18.8645590Z Updating files:  59% (33220/56286)
+2026-12-17T04:23:19.0525450Z Updating files:  60% (33772/56286)
+2026-12-17T04:23:19.1761400Z Updating files:  61% (34335/56286)
+2026-12-17T04:23:19.3218310Z Updating files:  62% (34898/56286)
+2026-12-17T04:23:19.5068850Z Updating files:  63% (35461/56286)
+2026-12-17T04:23:19.6369250Z Updating files:  64% (36024/56286)
+2026-12-17T04:23:19.6416970Z Updating files:  64% (36538/56286)
+2026-12-17T04:23:19.7445820Z Updating files:  65% (36586/56286)
+2026-12-17T04:23:19.8284460Z Updating files:  66% (37149/56286)
+2026-12-17T04:23:20.0060760Z Updating files:  67% (37712/56286)
+2026-12-17T04:23:20.1600710Z Updating files:  68% (38275/56286)
+2026-12-17T04:23:20.3247590Z Updating files:  69% (38838/56286)
+2026-12-17T04:23:20.5322180Z Updating files:  70% (39401/56286)
+2026-12-17T04:23:20.6374850Z Updating files:  71% (39964/56286)
+2026-12-17T04:23:20.8046900Z Updating files:  71% (40224/56286)
+2026-12-17T04:23:21.0684170Z Updating files:  72% (40526/56286)
+2026-12-17T04:23:21.4262150Z Updating files:  73% (41089/56286)
+2026-12-17T04:23:21.6403700Z Updating files:  74% (41652/56286)
+2026-12-17T04:23:21.7135960Z Updating files:  74% (42015/56286)
+2026-12-17T04:23:22.0487600Z Updating files:  75% (42215/56286)
+2026-12-17T04:23:22.3698010Z Updating files:  76% (42778/56286)
+2026-12-17T04:23:22.6364140Z Updating files:  77% (43341/56286)
+2026-12-17T04:23:22.6620570Z Updating files:  77% (43792/56286)
+2026-12-17T04:23:22.9028880Z Updating files:  78% (43904/56286)
+2026-12-17T04:23:23.0417300Z Updating files:  79% (44466/56286)
+2026-12-17T04:23:23.2050250Z Updating files:  80% (45029/56286)
+2026-12-17T04:23:23.3307810Z Updating files:  81% (45592/56286)
+2026-12-17T04:23:23.4848040Z Updating files:  82% (46155/56286)
+2026-12-17T04:23:23.5986920Z Updating files:  83% (46718/56286)
+2026-12-17T04:23:23.6363740Z Updating files:  84% (47281/56286)
+2026-12-17T04:23:23.6989570Z Updating files:  84% (47534/56286)
+2026-12-17T04:23:23.9019560Z Updating files:  85% (47844/56286)
+2026-12-17T04:23:24.0917000Z Updating files:  86% (48406/56286)
+2026-12-17T04:23:24.2816660Z Updating files:  87% (48969/56286)
+2026-12-17T04:23:24.4572360Z Updating files:  88% (49532/56286)
+2026-12-17T04:23:24.5946890Z Updating files:  89% (50095/56286)
+2026-12-17T04:23:24.6366410Z Updating files:  90% (50658/56286)
+2026-12-17T04:23:24.6787060Z Updating files:  90% (50945/56286)
+2026-12-17T04:23:24.7867160Z Updating files:  91% (51221/56286)
+2026-12-17T04:23:24.8949810Z Updating files:  92% (51784/56286)
+2026-12-17T04:23:25.0844820Z Updating files:  93% (52346/56286)
+2026-12-17T04:23:25.1801690Z Updating files:  94% (52909/56286)
+2026-12-17T04:23:25.3024890Z Updating files:  95% (53472/56286)
+2026-12-17T04:23:25.4468670Z Updating files:  96% (54035/56286)
+2026-12-17T04:23:25.6366080Z Updating files:  97% (54598/56286)
+2026-12-17T04:23:25.6386660Z Updating files:  97% (55144/56286)
+2026-12-17T04:23:25.7536680Z Updating files:  98% (55161/56286)
+2026-12-17T04:23:25.9014580Z Updating files:  99% (55724/56286)
+2026-12-17T04:23:25.9019490Z Updating files: 100% (56286/56286)
+2026-12-17T04:23:25.9021720Z Updating files: 100% (56286/56286), done.
+2026-12-17T04:23:27.6627290Z SDK OK
+2026-12-17T04:23:27.6822700Z ##[group]Run export THEOS=$HOME/theos
+2026-12-17T04:23:27.6823160Z [36;1mexport THEOS=$HOME/theos[0m
+2026-12-17T04:23:27.6823460Z [36;1mecho "THEOS=$THEOS"[0m
+2026-12-17T04:23:27.6824120Z [36;1mecho "=== ldid ==="[0m
+2026-12-17T04:23:27.6825010Z [36;1mldid -V 2>/dev/null && echo "ldid via PATH OK" || echo "ldid not in PATH"[0m
+2026-12-17T04:23:27.6826910Z [36;1mtest -x "$THEOS/bin/ldid" && "$THEOS/bin/ldid" -V && echo "theos ldid OK" || echo "no theos/bin/ldid"[0m
+2026-12-17T04:23:27.6828180Z [36;1mecho "=== clang++ ==="[0m
+2026-12-17T04:23:27.6829210Z [36;1mwhich clang++ && clang++ --version | head -3 || echo "clang++ missing"[0m
+2026-12-17T04:23:27.6830260Z [36;1mecho "=== Theos makefiles ==="[0m
+2026-12-17T04:23:27.6831080Z [36;1mls "$THEOS/makefiles/common.mk" && echo "common.mk OK"[0m
+2026-12-17T04:23:27.9778730Z shell: /bin/bash -e {0}
+2026-12-17T04:23:27.9779070Z env:
+2026-12-17T04:23:27.9779300Z   THEOS: /Users/runner/theos
+2026-12-17T04:23:27.9779790Z ##[endgroup]
+2026-12-17T04:23:28.0328410Z THEOS=/Users/runner/theos
+2026-12-17T04:23:28.0329590Z === ldid ===
+2026-12-17T04:23:28.0362480Z ldid not in PATH
+2026-12-17T04:23:28.0363260Z no theos/bin/ldid
+2026-12-17T04:23:28.0363790Z === clang++ ===
+2026-12-17T04:23:28.0393530Z /usr/bin/clang++
+2026-12-17T04:23:30.4405290Z Apple clang version 21.0.0 (clang-2100.1.1.101)
+2026-12-17T04:23:30.4406430Z Target: arm64-apple-darwin25.6.0
+2026-12-17T04:23:30.4407060Z Thread model: posix
+2026-12-17T04:23:30.4663270Z === Theos makefiles ===
+2026-12-17T04:23:30.4709390Z /Users/runner/theos/makefiles/common.mk
+2026-12-17T04:23:30.4710350Z common.mk OK
+2026-12-17T04:23:30.4763400Z ##[group]Run export THEOS=$HOME/theos
+2026-12-17T04:23:30.4763810Z [36;1mexport THEOS=$HOME/theos[0m
+2026-12-17T04:23:30.4764110Z [36;1mcd ios/FengyueTheos[0m
+2026-12-17T04:23:30.4764370Z [36;1mexport SDKVERSION=9.3[0m
+2026-12-17T04:23:30.4764690Z [36;1mecho "=== Makefile 内容 ==="[0m
+2026-12-17T04:23:30.4765050Z [36;1mcat Makefile[0m
+2026-12-17T04:23:30.4765380Z [36;1mecho "=== 开始构建 ==="[0m
+2026-12-17T04:23:30.4765730Z [36;1mmake V=1 THEOS_DEVICE_IP= 2>&1 || { echo "ERROR: make failed"; exit 1; }[0m
+2026-12-17T04:23:30.4766170Z [36;1mecho "=== 查找生成的 .app (全局搜索) ==="[0m
+2026-12-17T04:23:30.4766620Z [36;1mfind . -name 'Fengyue.app' -type d 2>/dev/null || true[0m
+2026-12-17T04:23:30.4767050Z [36;1mfind "$THEOS" -name 'Fengyue.app' -type d 2>/dev/null || true[0m
+2026-12-17T04:23:30.4767540Z [36;1mAPP_DIR=$(find . "$THEOS" -name 'Fengyue.app' -type d 2>/dev/null | head -1)[0m
+2026-12-17T04:23:30.4767950Z [36;1mecho "APP_DIR=$APP_DIR"[0m
+2026-12-17T04:23:30.4768390Z [36;1mif [ -z "$APP_DIR" ] || [ ! -d "$APP_DIR" ]; then[0m
+2026-12-17T04:23:30.4768700Z [36;1m  echo "ERROR: Fengyue.app not found"[0m
+2026-12-17T04:23:30.4769050Z [36;1m  ls -laR .theos/ 2>/dev/null || true[0m
+2026-12-17T04:23:30.4769310Z [36;1m  exit 1[0m
+2026-12-17T04:23:30.4769620Z [36;1mfi[0m
+2026-12-17T04:23:30.4770100Z [36;1mecho "APP_DIR=$APP_DIR" >> $GITHUB_ENV[0m
+2026-12-17T04:23:30.4809410Z shell: /bin/bash -e {0}
+2026-12-17T04:23:30.4809670Z env:
+2026-12-17T04:23:30.4809990Z   THEOS: /Users/runner/theos
+2026-12-17T04:23:30.4810310Z ##[endgroup]
+2026-12-17T04:23:30.5211170Z === Makefile 内容 ===
+2026-12-17T04:23:30.5243310Z TARGET := iphone:clang:9.3:6.0
+2026-12-17T04:23:30.5244080Z TYPE := APPLICATION
+2026-12-17T04:23:30.5244590Z ARCHS := armv7 arm64
+2026-12-17T04:23:30.5244960Z 
+2026-12-17T04:23:30.5246630Z include $(THEOS)/makefiles/common.mk
+2026-12-17T04:23:30.5247510Z 
+2026-12-17T04:23:30.5248650Z Fengyue_FILES := main.mm FYAppDelegate.mm FYNetwork.mm FYOfflineStore.mm FYViewControllers.mm FYReaderVC.mm FYTheme.mm FYBookCell.mm
+2026-12-17T04:23:30.5250470Z Fengyue_FRAMEWORKS := UIKit Foundation CoreGraphics
+2026-12-17T04:23:30.5251460Z 
+2026-12-17T04:23:30.5251970Z include $(THEOS_MAKE_PATH)/application.mk
+2026-12-17T04:23:30.5253610Z === 开始构建 ===
+2026-12-17T04:23:36.9355940Z [0;36m==> [1;36mNotice:[m Build may be slow as Theos isn’t using all available CPU cores on this computer. Consider upgrading GNU Make: https://theos.dev/docs/parallel-building
+2026-12-17T04:23:37.0624470Z === 查找生成的 .app (全局搜索) ===
+2026-12-17T04:23:37.2043020Z APP_DIR=
+2026-12-17T04:23:37.2043560Z ERROR: Fengyue.app not found
+2026-12-17T04:23:37.2108590Z total 0
+2026-12-17T04:23:37.2109440Z drwxr-xr-x   4 runner  staff  128 Dec 17 04:23 .
+2026-12-17T04:23:37.2110030Z drwxr-xr-x  21 runner  staff  672 Dec 17 04:23 ..
+2026-12-17T04:23:37.2110560Z -rw-r--r--   1 runner  staff    0 Dec 17 04:23 build_session
+2026-12-17T04:23:37.2110990Z drwxr-xr-x   3 runner  staff   96 Dec 17 04:23 swift
+2026-12-17T04:23:37.2114490Z 
+2026-12-17T04:23:37.2115570Z .theos//swift:
+2026-12-17T04:23:37.2116380Z total 0
+2026-12-17T04:23:37.2116910Z drwxr-xr-x  3 runner  staff   96 Dec 17 04:23 .
+2026-12-17T04:23:37.2117630Z drwxr-xr-x  4 runner  staff  128 Dec 17 04:23 ..
+2026-12-17T04:23:37.2118360Z drwxr-xr-x  2 runner  staff   64 Dec 17 04:23 markers
+2026-12-17T04:23:37.2118850Z 
+2026-12-17T04:23:37.2119020Z .theos//swift/markers:
+2026-12-17T04:23:37.2119450Z total 0
+2026-12-17T04:23:37.2119880Z drwxr-xr-x  2 runner  staff  64 Dec 17 04:23 .
+2026-12-17T04:23:37.2120520Z drwxr-xr-x  3 runner  staff  96 Dec 17 04:23 ..
+2026-12-17T04:23:37.2133930Z ##[error]Process completed with exit code 1.
+2026-12-17T04:23:37.2329640Z Post job cleanup.
+2026-12-17T04:23:37.6680220Z [command]/opt/homebrew/bin/git version
+2026-12-17T04:23:37.6898510Z git version 2.56.1
+2026-12-17T04:23:37.6920990Z Copying '/Users/runner/.gitconfig' to '/Users/runner/work/_temp/a805ea95-69dc-47eb-9873-b94aadf1fff1/.gitconfig'
+2026-12-17T04:23:37.6929890Z Temporarily overriding HOME='/Users/runner/work/_temp/a805ea95-69dc-47eb-9873-b94aadf1fff1' before making global git config changes
+2026-12-17T04:23:37.6931670Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-17T04:23:37.6934510Z [command]/opt/homebrew/bin/git config --global --add safe.directory /Users/runner/work/fengyue/fengyue
+2026-12-17T04:23:37.7096800Z [command]/opt/homebrew/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-17T04:23:37.7242580Z [command]/opt/homebrew/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-17T04:23:37.8576650Z [command]/opt/homebrew/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-17T04:23:37.8689970Z http.https://github.com/.extraheader
+2026-12-17T04:23:37.8707070Z [command]/opt/homebrew/bin/git config --local --unset-all http.https://github.com/.extraheader
+2026-12-17T04:23:37.8787150Z [command]/opt/homebrew/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-17T04:23:37.9797430Z [command]/opt/homebrew/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-17T04:23:37.9890350Z [command]/opt/homebrew/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-17T04:23:38.1044610Z Cleaning up orphan processes
+2026-12-17T04:23:38.3777350Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/

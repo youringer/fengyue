@@ -1,0 +1,640 @@
+﻿2026-12-17T04:28:45.2386920Z Current runner version: '2.338.2'
+2026-12-17T04:28:45.2452350Z ##[group]Runner Image Provisioner
+2026-12-17T04:28:45.2454200Z Hosted Compute Agent
+2026-12-17T04:28:45.2455000Z Version: 20261111.635
+2026-12-17T04:28:45.2455520Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+2026-12-17T04:28:45.2456080Z Build Date: 2026-11-11T01:49:01Z
+2026-12-17T04:28:45.2456580Z Worker ID: {eee289ba-f586-4d39-9ac2-49008fa3bfd3}
+2026-12-17T04:28:45.2457090Z Region: westus
+2026-12-17T04:28:45.2457510Z Cloud: MacCloud
+2026-12-17T04:28:45.2457900Z ##[endgroup]
+2026-12-17T04:28:45.2459530Z ##[group]Operating System
+2026-12-17T04:28:45.2459920Z macOS
+2026-12-17T04:28:45.2460250Z 26.7.3
+2026-12-17T04:28:45.2460570Z 25G342
+2026-12-17T04:28:45.2460910Z ##[endgroup]
+2026-12-17T04:28:45.2461250Z ##[group]Runner Image
+2026-12-17T04:28:45.2461610Z Image: macos-26-arm64
+2026-12-17T04:28:45.2462290Z Version: 20261207.0551.1
+2026-12-17T04:28:45.2463270Z Included Software: https://github.com/actions/runner-images/blob/macos-26-arm64/20261207.0551/images/macos/macos-26-arm64-Readme.md
+2026-12-17T04:28:45.2464420Z Image Release: https://github.com/actions/runner-images/releases/tag/macos-26-arm64%2F20261207.0551
+2026-12-17T04:28:45.2465080Z ##[endgroup]
+2026-12-17T04:28:45.2465930Z ##[group]GITHUB_TOKEN Permissions
+2026-12-17T04:28:45.2468010Z Contents: write
+2026-12-17T04:28:45.2469380Z Metadata: read
+2026-12-17T04:28:45.2469730Z ##[endgroup]
+2026-12-17T04:28:45.2471650Z Secret source: Actions
+2026-12-17T04:28:45.2472230Z Cache mode: write
+2026-12-17T04:28:45.2472710Z Prepare workflow directory
+2026-12-17T04:28:45.3115550Z Prepare all required actions
+2026-12-17T04:28:45.3313260Z Getting action download info
+2026-12-17T04:28:45.6319800Z Download action repository 'actions/checkout@v4' (SHA:11d5960a326750d5838078e36cf38b85af677262)
+2026-12-17T04:28:45.9012330Z Download action repository 'actions/upload-artifact@v4' (SHA:ea165f8d65b6e75b540449e92b4886f43607fa02)
+2026-12-17T04:28:46.0820830Z Download action repository 'softprops/action-gh-release@v2' (SHA:3bb12739c298aeb8a4eeaf626c5b8d85266b0e65)
+2026-12-17T04:28:46.8089710Z Complete job name: build
+2026-12-17T04:28:46.9030990Z ##[group]Run actions/checkout@v4
+2026-12-17T04:28:46.9033370Z with:
+2026-12-17T04:28:46.9033710Z   repository: youringer/fengyue
+2026-12-17T04:28:46.9036800Z   token: ***
+2026-12-17T04:28:46.9037110Z   ssh-strict: true
+2026-12-17T04:28:46.9037440Z   ssh-user: git
+2026-12-17T04:28:46.9037760Z   persist-credentials: true
+2026-12-17T04:28:46.9038110Z   clean: true
+2026-12-17T04:28:46.9038440Z   sparse-checkout-cone-mode: true
+2026-12-17T04:28:46.9038840Z   fetch-depth: 1
+2026-12-17T04:28:46.9039170Z   fetch-tags: false
+2026-12-17T04:28:46.9039530Z   show-progress: true
+2026-12-17T04:28:46.9039890Z   lfs: false
+2026-12-17T04:28:46.9040200Z   submodules: false
+2026-12-17T04:28:46.9040540Z   set-safe-directory: true
+2026-12-17T04:28:46.9040940Z   allow-unsafe-pr-checkout: false
+2026-12-17T04:28:46.9041680Z ##[endgroup]
+2026-12-17T04:28:47.4272060Z Syncing repository: youringer/fengyue
+2026-12-17T04:28:47.4274350Z ##[group]Getting Git version info
+2026-12-17T04:28:47.4275390Z Working directory is '/Users/runner/work/fengyue/fengyue'
+2026-12-17T04:28:47.4276970Z [command]/opt/homebrew/bin/git version
+2026-12-17T04:28:47.4921910Z git version 2.56.1
+2026-12-17T04:28:47.4940510Z ##[endgroup]
+2026-12-17T04:28:47.4953570Z Copying '/Users/runner/.gitconfig' to '/Users/runner/work/_temp/9f03a81e-cc32-4ff4-8ff1-c1dad6d5d7d3/.gitconfig'
+2026-12-17T04:28:47.4959810Z Temporarily overriding HOME='/Users/runner/work/_temp/9f03a81e-cc32-4ff4-8ff1-c1dad6d5d7d3' before making global git config changes
+2026-12-17T04:28:47.4965880Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-17T04:28:47.4970960Z [command]/opt/homebrew/bin/git config --global --add safe.directory /Users/runner/work/fengyue/fengyue
+2026-12-17T04:28:47.5120730Z Deleting the contents of '/Users/runner/work/fengyue/fengyue'
+2026-12-17T04:28:47.5126680Z ##[group]Initializing the repository
+2026-12-17T04:28:47.5131880Z [command]/opt/homebrew/bin/git init /Users/runner/work/fengyue/fengyue
+2026-12-17T04:28:47.5828490Z hint: Using 'master' as the name for the initial branch. This default branch name
+2026-12-17T04:28:47.5830750Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+2026-12-17T04:28:47.5832960Z hint: to use in all of your new repositories, which will suppress this warning,
+2026-12-17T04:28:47.5834380Z hint: call:
+2026-12-17T04:28:47.5835130Z hint:
+2026-12-17T04:28:47.5836020Z hint: 	git config --global init.defaultBranch <name>
+2026-12-17T04:28:47.5837190Z hint:
+2026-12-17T04:28:47.5838430Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+2026-12-17T04:28:47.5840160Z hint: 'development'. The just-created branch can be renamed via this command:
+2026-12-17T04:28:47.5841530Z hint:
+2026-12-17T04:28:47.5842350Z hint: 	git branch -m <name>
+2026-12-17T04:28:47.5843350Z hint:
+2026-12-17T04:28:47.5844700Z hint: Disable this message with "git config set advice.defaultBranchName false"
+2026-12-17T04:28:47.5851300Z Initialized empty Git repository in /Users/runner/work/fengyue/fengyue/.git/
+2026-12-17T04:28:47.5857050Z [command]/opt/homebrew/bin/git remote add origin https://github.com/youringer/fengyue
+2026-12-17T04:28:47.5964250Z ##[endgroup]
+2026-12-17T04:28:47.5965750Z ##[group]Disabling automatic garbage collection
+2026-12-17T04:28:47.5969890Z [command]/opt/homebrew/bin/git config --local gc.auto 0
+2026-12-17T04:28:47.6067080Z ##[endgroup]
+2026-12-17T04:28:47.6068340Z ##[group]Setting up auth
+2026-12-17T04:28:47.6076050Z [command]/opt/homebrew/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-17T04:28:47.6259590Z [command]/opt/homebrew/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-17T04:28:47.7656990Z [command]/opt/homebrew/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-17T04:28:47.7735460Z [command]/opt/homebrew/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-17T04:28:47.8697860Z [command]/opt/homebrew/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-17T04:28:47.8796080Z [command]/opt/homebrew/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-17T04:28:48.0111170Z [command]/opt/homebrew/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+2026-12-17T04:28:48.0201790Z ##[endgroup]
+2026-12-17T04:28:48.0203410Z ##[group]Fetching the repository
+2026-12-17T04:28:48.0208940Z [command]/opt/homebrew/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +a40d95167e90d4f7948b583428c82d87b5ecb561:refs/remotes/origin/main
+2026-12-17T04:28:48.6799010Z From https://github.com/youringer/fengyue
+2026-12-17T04:28:48.6801310Z  * [new ref]         a40d95167e90d4f7948b583428c82d87b5ecb561 -> origin/main
+2026-12-17T04:28:48.6804480Z ##[endgroup]
+2026-12-17T04:28:48.6805810Z ##[group]Determining the checkout info
+2026-12-17T04:28:48.6807070Z ##[endgroup]
+2026-12-17T04:28:48.6808710Z [command]/opt/homebrew/bin/git sparse-checkout disable
+2026-12-17T04:28:48.6921680Z [command]/opt/homebrew/bin/git config --local --unset-all extensions.worktreeConfig
+2026-12-17T04:28:48.7006000Z ##[group]Checking out the ref
+2026-12-17T04:28:48.7011980Z [command]/opt/homebrew/bin/git checkout --progress --force -B main refs/remotes/origin/main
+2026-12-17T04:28:48.7232730Z Switched to a new branch 'main'
+2026-12-17T04:28:48.7233400Z branch 'main' set up to track 'origin/main'.
+2026-12-17T04:28:48.7234900Z ##[endgroup]
+2026-12-17T04:28:48.7335700Z [command]/opt/homebrew/bin/git log -1 --format=%H
+2026-12-17T04:28:48.7399750Z a40d95167e90d4f7948b583428c82d87b5ecb561
+2026-12-17T04:28:48.7587500Z ##[group]Run export THEOS=$HOME/theos
+2026-12-17T04:28:48.7588000Z [36;1mexport THEOS=$HOME/theos[0m
+2026-12-17T04:28:48.7588400Z [36;1mecho "THEOS=$THEOS" >> $GITHUB_ENV[0m
+2026-12-17T04:28:48.7588760Z [36;1mrm -rf "$THEOS"[0m
+2026-12-17T04:28:48.7589310Z [36;1mgit clone --depth 1 https://gh-proxy.org/https://github.com/theos/theos.git "$THEOS"[0m
+2026-12-17T04:28:48.7590090Z [36;1mtest -f "$THEOS/makefiles/common.mk" && echo "theos cloned OK" || { echo "theos clone FAILED"; exit 1; }[0m
+2026-12-17T04:28:48.7630390Z shell: /bin/bash -e {0}
+2026-12-17T04:28:48.7630760Z ##[endgroup]
+2026-12-17T04:28:48.8098200Z Cloning into '/Users/runner/theos'...
+2026-12-17T04:28:49.1672250Z theos cloned OK
+2026-12-17T04:28:49.1735030Z ##[group]Run export THEOS=$HOME/theos
+2026-12-17T04:28:49.1735550Z [36;1mexport THEOS=$HOME/theos[0m
+2026-12-17T04:28:49.1735920Z [36;1mmkdir -p "$THEOS/sdks"[0m
+2026-12-17T04:28:49.1736550Z [36;1mgit clone --depth 1 https://gh-proxy.org/https://github.com/theos/sdks.git /tmp/sdks[0m
+2026-12-17T04:28:49.1737180Z [36;1mcp -r /tmp/sdks/iPhoneOS9.3.sdk "$THEOS/sdks/"[0m
+2026-12-17T04:28:49.1738030Z [36;1mtest -d "$THEOS/sdks/iPhoneOS9.3.sdk" && echo "SDK OK" || { echo "SDK missing"; exit 1; }[0m
+2026-12-17T04:28:49.1776130Z shell: /bin/bash -e {0}
+2026-12-17T04:28:49.1776490Z env:
+2026-12-17T04:28:49.1776790Z   THEOS: /Users/runner/theos
+2026-12-17T04:28:49.1777200Z ##[endgroup]
+2026-12-17T04:28:49.2248140Z Cloning into '/tmp/sdks'...
+2026-12-17T04:29:09.0076730Z Updating files:   6% (3832/56286)
+2026-12-17T04:29:09.1493680Z Updating files:   7% (3941/56286)
+2026-12-17T04:29:09.3226090Z Updating files:   8% (4503/56286)
+2026-12-17T04:29:09.5059720Z Updating files:   9% (5066/56286)
+2026-12-17T04:29:09.6296110Z Updating files:  10% (5629/56286)
+2026-12-17T04:29:09.7483020Z Updating files:  11% (6192/56286)
+2026-12-17T04:29:09.8346990Z Updating files:  12% (6755/56286)
+2026-12-17T04:29:09.9186340Z Updating files:  13% (7318/56286)
+2026-12-17T04:29:09.9356640Z Updating files:  13% (7748/56286)
+2026-12-17T04:29:10.1102100Z Updating files:  14% (7881/56286)
+2026-12-17T04:29:10.2430550Z Updating files:  15% (8443/56286)
+2026-12-17T04:29:10.3997400Z Updating files:  16% (9006/56286)
+2026-12-17T04:29:10.5111370Z Updating files:  17% (9569/56286)
+2026-12-17T04:29:10.6311420Z Updating files:  18% (10132/56286)
+2026-12-17T04:29:10.7505730Z Updating files:  19% (10695/56286)
+2026-12-17T04:29:10.8731070Z Updating files:  20% (11258/56286)
+2026-12-17T04:29:10.9198350Z Updating files:  21% (11821/56286)
+2026-12-17T04:29:11.0687370Z Updating files:  21% (11993/56286)
+2026-12-17T04:29:11.1786820Z Updating files:  22% (12383/56286)
+2026-12-17T04:29:11.3001600Z Updating files:  23% (12946/56286)
+2026-12-17T04:29:11.4961390Z Updating files:  24% (13509/56286)
+2026-12-17T04:29:11.6097570Z Updating files:  25% (14072/56286)
+2026-12-17T04:29:11.7784790Z Updating files:  26% (14635/56286)
+2026-12-17T04:29:11.8659710Z Updating files:  27% (15198/56286)
+2026-12-17T04:29:11.9192110Z Updating files:  28% (15761/56286)
+2026-12-17T04:29:11.9572840Z Updating files:  28% (16079/56286)
+2026-12-17T04:29:12.1551250Z Updating files:  29% (16323/56286)
+2026-12-17T04:29:12.3494580Z Updating files:  30% (16886/56286)
+2026-12-17T04:29:12.4281230Z Updating files:  31% (17449/56286)
+2026-12-17T04:29:12.5465370Z Updating files:  32% (18012/56286)
+2026-12-17T04:29:12.6616320Z Updating files:  33% (18575/56286)
+2026-12-17T04:29:12.7604180Z Updating files:  34% (19138/56286)
+2026-12-17T04:29:12.8289970Z Updating files:  35% (19701/56286)
+2026-12-17T04:29:12.9201080Z Updating files:  36% (20263/56286)
+2026-12-17T04:29:12.9447590Z Updating files:  36% (20631/56286)
+2026-12-17T04:29:13.0400500Z Updating files:  37% (20826/56286)
+2026-12-17T04:29:13.2023000Z Updating files:  38% (21389/56286)
+2026-12-17T04:29:13.3794730Z Updating files:  39% (21952/56286)
+2026-12-17T04:29:13.5272110Z Updating files:  40% (22515/56286)
+2026-12-17T04:29:13.6353180Z Updating files:  41% (23078/56286)
+2026-12-17T04:29:13.7523200Z Updating files:  42% (23641/56286)
+2026-12-17T04:29:13.8302200Z Updating files:  43% (24203/56286)
+2026-12-17T04:29:13.9114490Z Updating files:  44% (24766/56286)
+2026-12-17T04:29:13.9204300Z Updating files:  45% (25329/56286)
+2026-12-17T04:29:13.9920230Z Updating files:  45% (25408/56286)
+2026-12-17T04:29:14.0874220Z Updating files:  46% (25892/56286)
+2026-12-17T04:29:14.2074010Z Updating files:  47% (26455/56286)
+2026-12-17T04:29:14.3850160Z Updating files:  48% (27018/56286)
+2026-12-17T04:29:14.7877520Z Updating files:  49% (27581/56286)
+2026-12-17T04:29:14.9207570Z Updating files:  50% (28143/56286)
+2026-12-17T04:29:14.9602660Z Updating files:  50% (28525/56286)
+2026-12-17T04:29:15.0587710Z Updating files:  51% (28706/56286)
+2026-12-17T04:29:15.1960210Z Updating files:  52% (29269/56286)
+2026-12-17T04:29:15.2849600Z Updating files:  53% (29832/56286)
+2026-12-17T04:29:15.3618690Z Updating files:  54% (30395/56286)
+2026-12-17T04:29:15.4582370Z Updating files:  55% (30958/56286)
+2026-12-17T04:29:15.5773730Z Updating files:  56% (31521/56286)
+2026-12-17T04:29:15.6605030Z Updating files:  57% (32084/56286)
+2026-12-17T04:29:15.7955890Z Updating files:  58% (32646/56286)
+2026-12-17T04:29:15.9214480Z Updating files:  59% (33209/56286)
+2026-12-17T04:29:15.9672330Z Updating files:  59% (33638/56286)
+2026-12-17T04:29:16.0957720Z Updating files:  60% (33772/56286)
+2026-12-17T04:29:16.1987080Z Updating files:  61% (34335/56286)
+2026-12-17T04:29:16.3048970Z Updating files:  62% (34898/56286)
+2026-12-17T04:29:16.4824000Z Updating files:  63% (35461/56286)
+2026-12-17T04:29:16.6338890Z Updating files:  64% (36024/56286)
+2026-12-17T04:29:16.7991370Z Updating files:  65% (36586/56286)
+2026-12-17T04:29:16.9218400Z Updating files:  66% (37149/56286)
+2026-12-17T04:29:16.9826920Z Updating files:  66% (37582/56286)
+2026-12-17T04:29:17.1140990Z Updating files:  67% (37712/56286)
+2026-12-17T04:29:17.2672090Z Updating files:  68% (38275/56286)
+2026-12-17T04:29:17.3802300Z Updating files:  69% (38838/56286)
+2026-12-17T04:29:17.5140700Z Updating files:  70% (39401/56286)
+2026-12-17T04:29:17.7621080Z Updating files:  71% (39964/56286)
+2026-12-17T04:29:17.9223670Z Updating files:  72% (40526/56286)
+2026-12-17T04:29:18.0170320Z Updating files:  72% (40898/56286)
+2026-12-17T04:29:18.3536800Z Updating files:  73% (41089/56286)
+2026-12-17T04:29:18.5390130Z Updating files:  74% (41652/56286)
+2026-12-17T04:29:18.7082920Z Updating files:  75% (42215/56286)
+2026-12-17T04:29:18.9219240Z Updating files:  76% (42778/56286)
+2026-12-17T04:29:18.9416020Z Updating files:  76% (43292/56286)
+2026-12-17T04:29:19.1846510Z Updating files:  77% (43341/56286)
+2026-12-17T04:29:19.3609580Z Updating files:  78% (43904/56286)
+2026-12-17T04:29:19.5638470Z Updating files:  79% (44466/56286)
+2026-12-17T04:29:19.7871390Z Updating files:  80% (45029/56286)
+2026-12-17T04:29:19.9337820Z Updating files:  81% (45592/56286)
+2026-12-17T04:29:19.9584510Z Updating files:  81% (46059/56286)
+2026-12-17T04:29:20.0694210Z Updating files:  82% (46155/56286)
+2026-12-17T04:29:20.2351610Z Updating files:  83% (46718/56286)
+2026-12-17T04:29:20.3807340Z Updating files:  84% (47281/56286)
+2026-12-17T04:29:20.5828090Z Updating files:  85% (47844/56286)
+2026-12-17T04:29:20.7624050Z Updating files:  86% (48406/56286)
+2026-12-17T04:29:20.9240640Z Updating files:  87% (48969/56286)
+2026-12-17T04:29:21.0166090Z Updating files:  87% (49324/56286)
+2026-12-17T04:29:21.3074860Z Updating files:  88% (49532/56286)
+2026-12-17T04:29:21.4660150Z Updating files:  89% (50095/56286)
+2026-12-17T04:29:21.5529090Z Updating files:  90% (50658/56286)
+2026-12-17T04:29:21.6562340Z Updating files:  91% (51221/56286)
+2026-12-17T04:29:21.7790180Z Updating files:  92% (51784/56286)
+2026-12-17T04:29:21.9243730Z Updating files:  93% (52346/56286)
+2026-12-17T04:29:21.9868390Z Updating files:  93% (52762/56286)
+2026-12-17T04:29:22.0738770Z Updating files:  94% (52909/56286)
+2026-12-17T04:29:22.1642380Z Updating files:  95% (53472/56286)
+2026-12-17T04:29:22.2909380Z Updating files:  96% (54035/56286)
+2026-12-17T04:29:22.4548450Z Updating files:  97% (54598/56286)
+2026-12-17T04:29:22.5465910Z Updating files:  98% (55161/56286)
+2026-12-17T04:29:22.6489540Z Updating files:  99% (55724/56286)
+2026-12-17T04:29:22.6490460Z Updating files: 100% (56286/56286)
+2026-12-17T04:29:22.6490980Z Updating files: 100% (56286/56286), done.
+2026-12-17T04:29:24.1366690Z SDK OK
+2026-12-17T04:29:24.1471940Z ##[group]Run export THEOS=$HOME/theos
+2026-12-17T04:29:24.1472260Z [36;1mexport THEOS=$HOME/theos[0m
+2026-12-17T04:29:24.1472480Z [36;1mecho "THEOS=$THEOS"[0m
+2026-12-17T04:29:24.1472790Z [36;1mecho "=== ldid ==="[0m
+2026-12-17T04:29:24.1473160Z [36;1mtest -x "$THEOS/bin/ldid" && "$THEOS/bin/ldid" -V && echo "theos ldid OK" || echo "no theos/bin/ldid"[0m
+2026-12-17T04:29:24.1473610Z [36;1mecho "=== clang++ ==="[0m
+2026-12-17T04:29:24.1474050Z [36;1mwhich clang++ && clang++ --version | head -3 || { echo "clang++ missing"; exit 1; }[0m
+2026-12-17T04:29:24.1474470Z [36;1mecho "=== Theos makefiles ==="[0m
+2026-12-17T04:29:24.1474920Z [36;1mls "$THEOS/makefiles/common.mk" && echo "common.mk OK"[0m
+2026-12-17T04:29:24.3634990Z shell: /bin/bash -e {0}
+2026-12-17T04:29:24.3635420Z env:
+2026-12-17T04:29:24.3635660Z   THEOS: /Users/runner/theos
+2026-12-17T04:29:24.3636020Z ##[endgroup]
+2026-12-17T04:29:24.4362620Z THEOS=/Users/runner/theos
+2026-12-17T04:29:24.4363950Z === ldid ===
+2026-12-17T04:29:24.4364760Z no theos/bin/ldid
+2026-12-17T04:29:24.4365200Z === clang++ ===
+2026-12-17T04:29:24.4429720Z /usr/bin/clang++
+2026-12-17T04:29:27.0006920Z Apple clang version 21.0.0 (clang-2100.1.1.101)
+2026-12-17T04:29:27.0007880Z Target: arm64-apple-darwin25.6.0
+2026-12-17T04:29:27.0009460Z Thread model: posix
+2026-12-17T04:29:27.0374420Z === Theos makefiles ===
+2026-12-17T04:29:27.0429410Z /Users/runner/theos/makefiles/common.mk
+2026-12-17T04:29:27.0431050Z common.mk OK
+2026-12-17T04:29:27.0477170Z ##[group]Run export THEOS=$HOME/theos
+2026-12-17T04:29:27.0477610Z [36;1mexport THEOS=$HOME/theos[0m
+2026-12-17T04:29:27.0478060Z [36;1mSDK="$THEOS/sdks/iPhoneOS9.3.sdk"[0m
+2026-12-17T04:29:27.0478580Z [36;1mecho "SDK=$SDK"[0m
+2026-12-17T04:29:27.0479020Z [36;1mtest -d "$SDK" || { echo "SDK dir not found"; exit 1; }[0m
+2026-12-17T04:29:27.0479370Z [36;1m[0m
+2026-12-17T04:29:27.0479680Z [36;1mcd ios/FengyueTheos[0m
+2026-12-17T04:29:27.0479970Z [36;1mecho "=== Source files ==="[0m
+2026-12-17T04:29:27.0480380Z [36;1mls -la *.mm *.h 2>/dev/null[0m
+2026-12-17T04:29:27.0480720Z [36;1mls -la Resources/ 2>/dev/null[0m
+2026-12-17T04:29:27.0481150Z [36;1m[0m
+2026-12-17T04:29:27.0481760Z [36;1mFLAGS="-isysroot $SDK -miphoneos-version-min=6.0 -arch armv7 -target armv7-apple-ios9.3 -I. -O2 -fobjc-abi-version=2"[0m
+2026-12-17T04:29:27.0482280Z [36;1mecho "FLAGS=$FLAGS"[0m
+2026-12-17T04:29:27.0482550Z [36;1m[0m
+2026-12-17T04:29:27.0483160Z [36;1mfor f in main.mm FYAppDelegate.mm FYNetwork.mm FYOfflineStore.mm FYViewControllers.mm FYReaderVC.mm FYTheme.mm FYBookCell.mm; do[0m
+2026-12-17T04:29:27.0483770Z [36;1m  echo "=== CC $f ==="[0m
+2026-12-17T04:29:27.0484210Z [36;1m  test -f "$f" || { echo "ERROR: source file $f not found"; exit 1; }[0m
+2026-12-17T04:29:27.0484730Z [36;1m  clang++ $FLAGS -c "$f" -o "${f%.mm}.o" || { echo "ERROR: compile $f failed"; exit 1; }[0m
+2026-12-17T04:29:27.0485120Z [36;1m  ls -la "${f%.mm}.o"[0m
+2026-12-17T04:29:27.0485420Z [36;1mdone[0m
+2026-12-17T04:29:27.0485610Z [36;1m[0m
+2026-12-17T04:29:27.0485870Z [36;1mecho "=== Linking ==="[0m
+2026-12-17T04:29:27.0486350Z [36;1mclang++ -isysroot "$SDK" -miphoneos-version-min=6.0 -arch armv7 -target armv7-apple-ios9.3 \[0m
+2026-12-17T04:29:27.0486800Z [36;1m  -L"$SDK/usr/lib" \[0m
+2026-12-17T04:29:27.0487150Z [36;1m  -Wl,-undefined,dynamic_lookup \[0m
+2026-12-17T04:29:27.0487550Z [36;1m  -framework UIKit -framework Foundation -framework CoreGraphics \[0m
+2026-12-17T04:29:27.0488040Z [36;1m  *.o -o Fengyue -lc++ || { echo "ERROR: link failed"; exit 1; }[0m
+2026-12-17T04:29:27.0488670Z [36;1mls -la Fengyue[0m
+2026-12-17T04:29:27.0489400Z [36;1mfile Fengyue 2>/dev/null || true[0m
+2026-12-17T04:29:27.0540760Z shell: /bin/bash -e {0}
+2026-12-17T04:29:27.0541030Z env:
+2026-12-17T04:29:27.0541370Z   THEOS: /Users/runner/theos
+2026-12-17T04:29:27.0541630Z ##[endgroup]
+2026-12-17T04:29:27.1163710Z SDK=/Users/runner/theos/sdks/iPhoneOS9.3.sdk
+2026-12-17T04:29:27.1164840Z === Source files ===
+2026-12-17T04:29:27.1257450Z -rw-r--r--  1 runner  staff    227 Dec 17 04:28 FYAppDelegate.h
+2026-12-17T04:29:27.1277260Z -rw-r--r--  1 runner  staff   1507 Dec 17 04:28 FYAppDelegate.mm
+2026-12-17T04:29:27.1277830Z -rw-r--r--  1 runner  staff    264 Dec 17 04:28 FYBookCell.h
+2026-12-17T04:29:27.1279820Z -rw-r--r--  1 runner  staff   2990 Dec 17 04:28 FYBookCell.mm
+2026-12-17T04:29:27.1281120Z -rw-r--r--  1 runner  staff   3095 Dec 17 04:28 FYNetwork.h
+2026-12-17T04:29:27.1281590Z -rw-r--r--  1 runner  staff  15614 Dec 17 04:28 FYNetwork.mm
+2026-12-17T04:29:27.1282310Z -rw-r--r--  1 runner  staff   1681 Dec 17 04:28 FYOfflineStore.h
+2026-12-17T04:29:27.1282870Z -rw-r--r--  1 runner  staff   9626 Dec 17 04:28 FYOfflineStore.mm
+2026-12-17T04:29:27.1283520Z -rw-r--r--  1 runner  staff    234 Dec 17 04:28 FYReaderVC.h
+2026-12-17T04:29:27.1284540Z -rw-r--r--  1 runner  staff  12355 Dec 17 04:28 FYReaderVC.mm
+2026-12-17T04:29:27.1285920Z -rw-r--r--  1 runner  staff   1340 Dec 17 04:28 FYTheme.h
+2026-12-17T04:29:27.1287060Z -rw-r--r--  1 runner  staff   8828 Dec 17 04:28 FYTheme.mm
+2026-12-17T04:29:27.1288380Z -rw-r--r--  1 runner  staff   1143 Dec 17 04:28 FYViewControllers.h
+2026-12-17T04:29:27.1289750Z -rw-r--r--  1 runner  staff  49335 Dec 17 04:28 FYViewControllers.mm
+2026-12-17T04:29:27.1291130Z -rw-r--r--  1 runner  staff    210 Dec 17 04:28 main.mm
+2026-12-17T04:29:27.1322070Z total 8
+2026-12-17T04:29:27.1323240Z drwxr-xr-x   3 runner  staff   96 Dec 17 04:28 .
+2026-12-17T04:29:27.1324560Z drwxr-xr-x  20 runner  staff  640 Dec 17 04:28 ..
+2026-12-17T04:29:27.1325050Z -rw-r--r--   1 runner  staff  758 Dec 17 04:28 Info.plist
+2026-12-17T04:29:27.1325820Z FLAGS=-isysroot /Users/runner/theos/sdks/iPhoneOS9.3.sdk -miphoneos-version-min=6.0 -arch armv7 -target armv7-apple-ios9.3 -I. -O2 -fobjc-abi-version=2
+2026-12-17T04:29:27.1326540Z === CC main.mm ===
+2026-12-17T04:29:27.1633870Z clang++: warning: overriding '-miphoneos-version-min=6.0' option with '-target armv7-apple-ios9.3' [-Woverriding-option]
+2026-12-17T04:29:27.7950840Z -rw-r--r--  1 runner  staff  1064 Dec 17 04:29 main.o
+2026-12-17T04:29:27.7954270Z === CC FYAppDelegate.mm ===
+2026-12-17T04:29:27.8150630Z clang++: warning: overriding '-miphoneos-version-min=6.0' option with '-target armv7-apple-ios9.3' [-Woverriding-option]
+2026-12-17T04:29:28.0304620Z -rw-r--r--  1 runner  staff  17424 Dec 17 04:29 FYAppDelegate.o
+2026-12-17T04:29:28.0305090Z === CC FYNetwork.mm ===
+2026-12-17T04:29:28.0630020Z clang++: warning: overriding '-miphoneos-version-min=6.0' option with '-target armv7-apple-ios9.3' [-Woverriding-option]
+2026-12-17T04:29:28.1767200Z FYNetwork.mm:13:22: warning: 'stringByAddingPercentEscapesUsingEncoding:' is deprecated: first deprecated in iOS 9.0 - Use -stringByAddingPercentEncodingWithAllowedCharacters: instead, which always uses the recommended UTF-8 encoding, and which encodes for a specific URL component or subcomponent since each URL component or subcomponent has different rules for what characters are valid. [-Wdeprecated-declarations]
+2026-12-17T04:29:28.1768990Z    13 |     NSString *e = [s stringByAddingPercentEscapesUsingEncoding:NSUTF8StringEncoding];
+2026-12-17T04:29:28.1769420Z       |                      ^
+2026-12-17T04:29:28.1773530Z /Users/runner/theos/sdks/iPhoneOS9.3.sdk/System/Library/Frameworks/Foundation.framework/Headers/NSURL.h:528:1: note: 'stringByAddingPercentEscapesUsingEncoding:' has been explicitly marked deprecated here
+2026-12-17T04:29:28.1778670Z   528 | - (nullable NSString *)stringByAddingPercentEscapesUsingEncoding:(NSStringEncoding)enc NS_DEPRECATED(10_0, 10_11, 2_0, 9_0, "Use -stringByAddingPercentEncodingWithAllowedCharacters: instead, which always uses the recommended UTF-8 encoding, and which encodes for a specific URL component or subcomponent since each URL component or subcomponent has different rules for what characters are valid.");
+2026-12-17T04:29:28.1783290Z       | ^
+2026-12-17T04:29:28.1806310Z FYNetwork.mm:38:22: warning: 'sendAsynchronousRequest:queue:completionHandler:' is deprecated: first deprecated in iOS 9.0 - Use [NSURLSession dataTaskWithRequest:completionHandler:] (see NSURLSession.h [-Wdeprecated-declarations]
+2026-12-17T04:29:28.1809300Z    38 |     [NSURLConnection sendAsynchronousRequest:req queue:[NSOperationQueue mainQueue]
+2026-12-17T04:29:28.1809880Z       |                      ^
+2026-12-17T04:29:28.1810740Z /Users/runner/theos/sdks/iPhoneOS9.3.sdk/System/Library/Frameworks/Foundation.framework/Headers/NSURLConnection.h:456:1: note: 'sendAsynchronousRequest:queue:completionHandler:' has been explicitly marked deprecated here
+2026-12-17T04:29:28.1811600Z   456 | + (void)sendAsynchronousRequest:(NSURLRequest*) request
+2026-12-17T04:29:28.1812090Z       | ^
+2026-12-17T04:29:28.3138820Z 2 warnings generated.
+2026-12-17T04:29:28.3232690Z -rw-r--r--  1 runner  staff  46924 Dec 17 04:29 FYNetwork.o
+2026-12-17T04:29:28.3233550Z === CC FYOfflineStore.mm ===
+2026-12-17T04:29:28.3414560Z clang++: warning: overriding '-miphoneos-version-min=6.0' option with '-target armv7-apple-ios9.3' [-Woverriding-option]
+2026-12-17T04:29:28.4715950Z -rw-r--r--  1 runner  staff  30852 Dec 17 04:29 FYOfflineStore.o
+2026-12-17T04:29:28.4717210Z === CC FYViewControllers.mm ===
+2026-12-17T04:29:28.4881380Z clang++: warning: overriding '-miphoneos-version-min=6.0' option with '-target armv7-apple-ios9.3' [-Woverriding-option]
+2026-12-17T04:29:28.6271770Z FYViewControllers.mm:343:22: warning: 'UIActionSheet' is deprecated: first deprecated in iOS 8.3 - UIActionSheet is deprecated. Use UIAlertController with a preferredStyle of UIAlertControllerStyleActionSheet instead [-Wdeprecated-declarations]
+2026-12-17T04:29:28.6274570Z   343 | - (void)actionSheet:(UIActionSheet *)s clickedButtonAtIndex:(NSInteger)b
+2026-12-17T04:29:28.6275520Z       |                      ^
+2026-12-17T04:29:28.6277310Z /Users/runner/theos/sdks/iPhoneOS9.3.sdk/System/Library/Frameworks/UIKit.framework/Headers/UIActionSheet.h:26:12: note: 'UIActionSheet' has been explicitly marked deprecated here
+2026-12-17T04:29:28.6279230Z    26 | @interface UIActionSheet : UIView
+2026-12-17T04:29:28.6279790Z       |            ^
+2026-12-17T04:29:28.6282070Z FYViewControllers.mm:324:13: warning: 'UIActionSheet' is deprecated: first deprecated in iOS 8.3 - UIActionSheet is deprecated. Use UIAlertController with a preferredStyle of UIAlertControllerStyleActionSheet instead [-Wdeprecated-declarations]
+2026-12-17T04:29:28.6285630Z   324 |             UIActionSheet *s = [[[UIActionSheet alloc] initWithTitle:@"搜索历史" delegate:self
+2026-12-17T04:29:28.6286720Z       |             ^
+2026-12-17T04:29:28.6288380Z /Users/runner/theos/sdks/iPhoneOS9.3.sdk/System/Library/Frameworks/UIKit.framework/Headers/UIActionSheet.h:26:12: note: 'UIActionSheet' has been explicitly marked deprecated here
+2026-12-17T04:29:28.6290260Z    26 | @interface UIActionSheet : UIView
+2026-12-17T04:29:28.6290950Z       |            ^
+2026-12-17T04:29:28.6293180Z FYViewControllers.mm:324:35: warning: 'UIActionSheet' is deprecated: first deprecated in iOS 8.3 - UIActionSheet is deprecated. Use UIAlertController with a preferredStyle of UIAlertControllerStyleActionSheet instead [-Wdeprecated-declarations]
+2026-12-17T04:29:28.6296190Z   324 |             UIActionSheet *s = [[[UIActionSheet alloc] initWithTitle:@"搜索历史" delegate:self
+2026-12-17T04:29:28.6297210Z       |                                   ^
+2026-12-17T04:29:28.6298810Z /Users/runner/theos/sdks/iPhoneOS9.3.sdk/System/Library/Frameworks/UIKit.framework/Headers/UIActionSheet.h:26:12: note: 'UIActionSheet' has been explicitly marked deprecated here
+2026-12-17T04:29:28.6310260Z    26 | @interface UIActionSheet : UIView
+2026-12-17T04:29:28.6311100Z       |            ^
+2026-12-17T04:29:28.6314080Z FYViewControllers.mm:580:20: warning: 'UIAlertView' is deprecated: first deprecated in iOS 9.0 - UIAlertView is deprecated. Use UIAlertController with a preferredStyle of UIAlertControllerStyleAlert instead [-Wdeprecated-declarations]
+2026-12-17T04:29:28.6317980Z   580 | - (void)alertView:(UIAlertView *)a clickedButtonAtIndex:(NSInteger)b
+2026-12-17T04:29:28.6318900Z       |                    ^
+2026-12-17T04:29:28.6320560Z /Users/runner/theos/sdks/iPhoneOS9.3.sdk/System/Library/Frameworks/UIKit.framework/Headers/UIAlertView.h:26:12: note: 'UIAlertView' has been explicitly marked deprecated here
+2026-12-17T04:29:28.6322300Z    26 | @interface UIAlertView : UIView
+2026-12-17T04:29:28.6323130Z       |            ^
+2026-12-17T04:29:28.6325160Z FYViewControllers.mm:610:22: warning: 'UIActionSheet' is deprecated: first deprecated in iOS 8.3 - UIActionSheet is deprecated. Use UIAlertController with a preferredStyle of UIAlertControllerStyleActionSheet instead [-Wdeprecated-declarations]
+2026-12-17T04:29:28.6328840Z   610 | - (void)actionSheet:(UIActionSheet *)s clickedButtonAtIndex:(NSInteger)b
+2026-12-17T04:29:28.6329890Z       |                      ^
+2026-12-17T04:29:28.6331470Z /Users/runner/theos/sdks/iPhoneOS9.3.sdk/System/Library/Frameworks/UIKit.framework/Headers/UIActionSheet.h:26:12: note: 'UIActionSheet' has been explicitly marked deprecated here
+2026-12-17T04:29:28.6333270Z    26 | @interface UIActionSheet : UIView
+2026-12-17T04:29:28.6333920Z       |            ^
+2026-12-17T04:29:28.6336080Z FYViewControllers.mm:551:13: warning: 'UIAlertView' is deprecated: first deprecated in iOS 9.0 - UIAlertView is deprecated. Use UIAlertController with a preferredStyle of UIAlertControllerStyleAlert instead [-Wdeprecated-declarations]
+2026-12-17T04:29:28.6339530Z   551 |             UIAlertView *a = [[UIAlertView alloc] initWithTitle:(ip.row == 0 ? @"登录" : @"注册")
+2026-12-17T04:29:28.6341830Z       |             ^
+2026-12-17T04:29:28.6343340Z /Users/runner/theos/sdks/iPhoneOS9.3.sdk/System/Library/Frameworks/UIKit.framework/Headers/UIAlertView.h:26:12: note: 'UIAlertView' has been explicitly marked deprecated here
+2026-12-17T04:29:28.6345170Z    26 | @interface UIAlertView : UIView
+2026-12-17T04:29:28.6345710Z       |            ^
+2026-12-17T04:29:28.6347670Z FYViewControllers.mm:551:32: warning: 'UIAlertView' is deprecated: first deprecated in iOS 9.0 - UIAlertView is deprecated. Use UIAlertController with a preferredStyle of UIAlertControllerStyleAlert instead [-Wdeprecated-declarations]
+2026-12-17T04:29:28.6350320Z   551 |             UIAlertView *a = [[UIAlertView alloc] initWithTitle:(ip.row == 0 ? @"登录" : @"注册")
+2026-12-17T04:29:28.6351260Z       |                                ^
+2026-12-17T04:29:28.6352890Z /Users/runner/theos/sdks/iPhoneOS9.3.sdk/System/Library/Frameworks/UIKit.framework/Headers/UIAlertView.h:26:12: note: 'UIAlertView' has been explicitly marked deprecated here
+2026-12-17T04:29:28.6354760Z    26 | @interface UIAlertView : UIView
+2026-12-17T04:29:28.6355340Z       |            ^
+2026-12-17T04:29:28.6357280Z FYViewControllers.mm:560:9: warning: 'UIAlertView' is deprecated: first deprecated in iOS 9.0 - UIAlertView is deprecated. Use UIAlertController with a preferredStyle of UIAlertControllerStyleAlert instead [-Wdeprecated-declarations]
+2026-12-17T04:29:28.6361450Z   560 |         UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"服务器地址" message:@"输入枫阅服务器地址\n例如 http://192.168.1.5:8091" delegate:self cancelButtonTitle:@"取消" otherButtonTitles:@"保存", nil];
+2026-12-17T04:29:28.6363030Z       |         ^
+2026-12-17T04:29:28.6364560Z /Users/runner/theos/sdks/iPhoneOS9.3.sdk/System/Library/Frameworks/UIKit.framework/Headers/UIAlertView.h:26:12: note: 'UIAlertView' has been explicitly marked deprecated here
+2026-12-17T04:29:28.6366310Z    26 | @interface UIAlertView : UIView
+2026-12-17T04:29:28.6366860Z       |            ^
+2026-12-17T04:29:28.6368820Z FYViewControllers.mm:560:28: warning: 'UIAlertView' is deprecated: first deprecated in iOS 9.0 - UIAlertView is deprecated. Use UIAlertController with a preferredStyle of UIAlertControllerStyleAlert instead [-Wdeprecated-declarations]
+2026-12-17T04:29:28.6373300Z   560 |         UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"服务器地址" message:@"输入枫阅服务器地址\n例如 http://192.168.1.5:8091" delegate:self cancelButtonTitle:@"取消" otherButtonTitles:@"保存", nil];
+2026-12-17T04:29:28.6374880Z       |                            ^
+2026-12-17T04:29:28.6376450Z /Users/runner/theos/sdks/iPhoneOS9.3.sdk/System/Library/Frameworks/UIKit.framework/Headers/UIAlertView.h:26:12: note: 'UIAlertView' has been explicitly marked deprecated here
+2026-12-17T04:29:28.6377140Z    26 | @interface UIAlertView : UIView
+2026-12-17T04:29:28.6377500Z       |            ^
+2026-12-17T04:29:28.6378360Z FYViewControllers.mm:571:9: warning: 'UIAlertView' is deprecated: first deprecated in iOS 9.0 - UIAlertView is deprecated. Use UIAlertController with a preferredStyle of UIAlertControllerStyleAlert instead [-Wdeprecated-declarations]
+2026-12-17T04:29:28.6380240Z   571 |         UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"听书音色" message:@"输入任意小说ID查看番茄音色\n留空用通用音色" delegate:self cancelButtonTitle:@"取消" otherButtonTitles:@"查看", nil];
+2026-12-17T04:29:28.6380780Z       |         ^
+2026-12-17T04:29:28.6381360Z /Users/runner/theos/sdks/iPhoneOS9.3.sdk/System/Library/Frameworks/UIKit.framework/Headers/UIAlertView.h:26:12: note: 'UIAlertView' has been explicitly marked deprecated here
+2026-12-17T04:29:28.6381970Z    26 | @interface UIAlertView : UIView
+2026-12-17T04:29:28.6382180Z       |            ^
+2026-12-17T04:29:28.6382910Z FYViewControllers.mm:571:28: warning: 'UIAlertView' is deprecated: first deprecated in iOS 9.0 - UIAlertView is deprecated. Use UIAlertController with a preferredStyle of UIAlertControllerStyleAlert instead [-Wdeprecated-declarations]
+2026-12-17T04:29:28.6384790Z   571 |         UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"听书音色" message:@"输入任意小说ID查看番茄音色\n留空用通用音色" delegate:self cancelButtonTitle:@"取消" otherButtonTitles:@"查看", nil];
+2026-12-17T04:29:28.6385630Z       |                            ^
+2026-12-17T04:29:28.6386240Z /Users/runner/theos/sdks/iPhoneOS9.3.sdk/System/Library/Frameworks/UIKit.framework/Headers/UIAlertView.h:26:12: note: 'UIAlertView' has been explicitly marked deprecated here
+2026-12-17T04:29:28.6386900Z    26 | @interface UIAlertView : UIView
+2026-12-17T04:29:28.6387140Z       |            ^
+2026-12-17T04:29:28.6387960Z FYViewControllers.mm:576:9: warning: 'UIActionSheet' is deprecated: first deprecated in iOS 8.3 - UIActionSheet is deprecated. Use UIAlertController with a preferredStyle of UIAlertControllerStyleActionSheet instead [-Wdeprecated-declarations]
+2026-12-17T04:29:28.6389490Z   576 |         UIActionSheet *s = [[UIActionSheet alloc] initWithTitle:@"确定清除所有离线缓存？" delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:@"清除" otherButtonTitles:nil];
+2026-12-17T04:29:28.6390070Z       |         ^
+2026-12-17T04:29:28.6390670Z /Users/runner/theos/sdks/iPhoneOS9.3.sdk/System/Library/Frameworks/UIKit.framework/Headers/UIActionSheet.h:26:12: note: 'UIActionSheet' has been explicitly marked deprecated here
+2026-12-17T04:29:28.6391300Z    26 | @interface UIActionSheet : UIView
+2026-12-17T04:29:28.6391540Z       |            ^
+2026-12-17T04:29:28.6392300Z FYViewControllers.mm:576:30: warning: 'UIActionSheet' is deprecated: first deprecated in iOS 8.3 - UIActionSheet is deprecated. Use UIAlertController with a preferredStyle of UIAlertControllerStyleActionSheet instead [-Wdeprecated-declarations]
+2026-12-17T04:29:28.6393700Z   576 |         UIActionSheet *s = [[UIActionSheet alloc] initWithTitle:@"确定清除所有离线缓存？" delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:@"清除" otherButtonTitles:nil];
+2026-12-17T04:29:28.6394320Z       |                              ^
+2026-12-17T04:29:28.6395000Z /Users/runner/theos/sdks/iPhoneOS9.3.sdk/System/Library/Frameworks/UIKit.framework/Headers/UIActionSheet.h:26:12: note: 'UIActionSheet' has been explicitly marked deprecated here
+2026-12-17T04:29:28.6395640Z    26 | @interface UIActionSheet : UIView
+2026-12-17T04:29:28.6395840Z       |            ^
+2026-12-17T04:29:28.6397120Z FYViewControllers.mm:597:32: warning: 'UIAlertView' is deprecated: first deprecated in iOS 9.0 - UIAlertView is deprecated. Use UIAlertController with a preferredStyle of UIAlertControllerStyleAlert instead [-Wdeprecated-declarations]
+2026-12-17T04:29:28.6398330Z   597 |             UIAlertView *s = [[UIAlertView alloc] initWithTitle:@"成功" message:@"登录成功" delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
+2026-12-17T04:29:28.6398840Z       |                                ^
+2026-12-17T04:29:28.6399510Z /Users/runner/theos/sdks/iPhoneOS9.3.sdk/System/Library/Frameworks/UIKit.framework/Headers/UIAlertView.h:26:12: note: 'UIAlertView' has been explicitly marked deprecated here
+2026-12-17T04:29:28.6400110Z    26 | @interface UIAlertView : UIView
+2026-12-17T04:29:28.6400320Z       |            ^
+2026-12-17T04:29:28.6401120Z FYViewControllers.mm:597:13: warning: 'UIAlertView' is deprecated: first deprecated in iOS 9.0 - UIAlertView is deprecated. Use UIAlertController with a preferredStyle of UIAlertControllerStyleAlert instead [-Wdeprecated-declarations]
+2026-12-17T04:29:28.6402310Z   597 |             UIAlertView *s = [[UIAlertView alloc] initWithTitle:@"成功" message:@"登录成功" delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
+2026-12-17T04:29:28.6402830Z       |             ^
+2026-12-17T04:29:28.6403390Z /Users/runner/theos/sdks/iPhoneOS9.3.sdk/System/Library/Frameworks/UIKit.framework/Headers/UIAlertView.h:26:12: note: 'UIAlertView' has been explicitly marked deprecated here
+2026-12-17T04:29:28.6403990Z    26 | @interface UIAlertView : UIView
+2026-12-17T04:29:28.6404210Z       |            ^
+2026-12-17T04:29:28.6405830Z FYViewControllers.mm:601:32: warning: 'UIAlertView' is deprecated: first deprecated in iOS 9.0 - UIAlertView is deprecated. Use UIAlertController with a preferredStyle of UIAlertControllerStyleAlert instead [-Wdeprecated-declarations]
+2026-12-17T04:29:28.6407280Z   601 |             UIAlertView *s = [[UIAlertView alloc] initWithTitle:@"失败"
+2026-12-17T04:29:28.6407570Z       |                                ^
+2026-12-17T04:29:28.6408190Z /Users/runner/theos/sdks/iPhoneOS9.3.sdk/System/Library/Frameworks/UIKit.framework/Headers/UIAlertView.h:26:12: note: 'UIAlertView' has been explicitly marked deprecated here
+2026-12-17T04:29:28.6408870Z    26 | @interface UIAlertView : UIView
+2026-12-17T04:29:28.6409100Z       |            ^
+2026-12-17T04:29:28.6409830Z FYViewControllers.mm:601:13: warning: 'UIAlertView' is deprecated: first deprecated in iOS 9.0 - UIAlertView is deprecated. Use UIAlertController with a preferredStyle of UIAlertControllerStyleAlert instead [-Wdeprecated-declarations]
+2026-12-17T04:29:28.6411080Z   601 |             UIAlertView *s = [[UIAlertView alloc] initWithTitle:@"失败"
+2026-12-17T04:29:28.6411440Z       |             ^
+2026-12-17T04:29:28.6412180Z /Users/runner/theos/sdks/iPhoneOS9.3.sdk/System/Library/Frameworks/UIKit.framework/Headers/UIAlertView.h:26:12: note: 'UIAlertView' has been explicitly marked deprecated here
+2026-12-17T04:29:28.6412800Z    26 | @interface UIAlertView : UIView
+2026-12-17T04:29:28.6413110Z       |            ^
+2026-12-17T04:29:28.6414210Z FYViewControllers.mm:794:22: warning: 'UIActionSheet' is deprecated: first deprecated in iOS 8.3 - UIActionSheet is deprecated. Use UIAlertController with a preferredStyle of UIAlertControllerStyleActionSheet instead [-Wdeprecated-declarations]
+2026-12-17T04:29:28.6415360Z   794 | - (void)actionSheet:(UIActionSheet *)s clickedButtonAtIndex:(NSInteger)b
+2026-12-17T04:29:28.6415700Z       |                      ^
+2026-12-17T04:29:28.6416290Z /Users/runner/theos/sdks/iPhoneOS9.3.sdk/System/Library/Frameworks/UIKit.framework/Headers/UIActionSheet.h:26:12: note: 'UIActionSheet' has been explicitly marked deprecated here
+2026-12-17T04:29:28.6416890Z    26 | @interface UIActionSheet : UIView
+2026-12-17T04:29:28.6417140Z       |            ^
+2026-12-17T04:29:28.6435030Z FYViewControllers.mm:786:13: warning: 'UIActionSheet' is deprecated: first deprecated in iOS 8.3 - UIActionSheet is deprecated. Use UIAlertController with a preferredStyle of UIAlertControllerStyleActionSheet instead [-Wdeprecated-declarations]
+2026-12-17T04:29:28.6437210Z   786 |             UIActionSheet *s = [[UIActionSheet alloc] initWithTitle:@"听书 / 缓存" delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
+2026-12-17T04:29:28.6438030Z       |             ^
+2026-12-17T04:29:28.6438670Z /Users/runner/theos/sdks/iPhoneOS9.3.sdk/System/Library/Frameworks/UIKit.framework/Headers/UIActionSheet.h:26:12: note: 'UIActionSheet' has been explicitly marked deprecated here
+2026-12-17T04:29:28.6439570Z    26 | @interface UIActionSheet : UIView
+2026-12-17T04:29:28.6439860Z       |            ^
+2026-12-17T04:29:28.6440830Z FYViewControllers.mm:786:34: warning: 'UIActionSheet' is deprecated: first deprecated in iOS 8.3 - UIActionSheet is deprecated. Use UIAlertController with a preferredStyle of UIAlertControllerStyleActionSheet instead [-Wdeprecated-declarations]
+2026-12-17T04:29:28.6442130Z   786 |             UIActionSheet *s = [[UIActionSheet alloc] initWithTitle:@"听书 / 缓存" delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
+2026-12-17T04:29:28.6442880Z       |                                  ^
+2026-12-17T04:29:28.6443640Z /Users/runner/theos/sdks/iPhoneOS9.3.sdk/System/Library/Frameworks/UIKit.framework/Headers/UIActionSheet.h:26:12: note: 'UIActionSheet' has been explicitly marked deprecated here
+2026-12-17T04:29:28.6445050Z    26 | @interface UIActionSheet : UIView
+2026-12-17T04:29:28.6447330Z       |            ^
+2026-12-17T04:29:28.6449550Z FYViewControllers.mm:807:17: warning: 'UIAlertView' is deprecated: first deprecated in iOS 9.0 - UIAlertView is deprecated. Use UIAlertController with a preferredStyle of UIAlertControllerStyleAlert instead [-Wdeprecated-declarations]
+2026-12-17T04:29:28.6454740Z   807 |                 UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"缓存完成" message:[NSString stringWithFormat:@"《%@》共 %lu 章", title, (unsigned long)chs.count] delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
+2026-12-17T04:29:28.6456670Z       |                 ^
+2026-12-17T04:29:28.6458220Z /Users/runner/theos/sdks/iPhoneOS9.3.sdk/System/Library/Frameworks/UIKit.framework/Headers/UIAlertView.h:26:12: note: 'UIAlertView' has been explicitly marked deprecated here
+2026-12-17T04:29:28.6459820Z    26 | @interface UIAlertView : UIView
+2026-12-17T04:29:28.6460390Z       |            ^
+2026-12-17T04:29:28.6462320Z FYViewControllers.mm:807:36: warning: 'UIAlertView' is deprecated: first deprecated in iOS 9.0 - UIAlertView is deprecated. Use UIAlertController with a preferredStyle of UIAlertControllerStyleAlert instead [-Wdeprecated-declarations]
+2026-12-17T04:29:28.6465970Z   807 |                 UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"缓存完成" message:[NSString stringWithFormat:@"《%@》共 %lu 章", title, (unsigned long)chs.count] delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
+2026-12-17T04:29:28.6468020Z       |                                    ^
+2026-12-17T04:29:28.6469610Z /Users/runner/theos/sdks/iPhoneOS9.3.sdk/System/Library/Frameworks/UIKit.framework/Headers/UIAlertView.h:26:12: note: 'UIAlertView' has been explicitly marked deprecated here
+2026-12-17T04:29:28.6471360Z    26 | @interface UIAlertView : UIView
+2026-12-17T04:29:28.6471950Z       |            ^
+2026-12-17T04:29:28.6483920Z FYViewControllers.mm:1012:9: warning: 'UIAlertView' is deprecated: first deprecated in iOS 9.0 - UIAlertView is deprecated. Use UIAlertController with a preferredStyle of UIAlertControllerStyleAlert instead [-Wdeprecated-declarations]
+2026-12-17T04:29:28.6485660Z  1012 |         UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"定时已到" message:@"听书已自动停止，祝您好梦" delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
+2026-12-17T04:29:28.6486250Z       |         ^
+2026-12-17T04:29:28.6486930Z /Users/runner/theos/sdks/iPhoneOS9.3.sdk/System/Library/Frameworks/UIKit.framework/Headers/UIAlertView.h:26:12: note: 'UIAlertView' has been explicitly marked deprecated here
+2026-12-17T04:29:28.6487690Z    26 | @interface UIAlertView : UIView
+2026-12-17T04:29:28.6488710Z       |            ^
+2026-12-17T04:29:28.6489450Z FYViewControllers.mm:1012:28: warning: 'UIAlertView' is deprecated: first deprecated in iOS 9.0 - UIAlertView is deprecated. Use UIAlertController with a preferredStyle of UIAlertControllerStyleAlert instead [-Wdeprecated-declarations]
+2026-12-17T04:29:28.6490610Z  1012 |         UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"定时已到" message:@"听书已自动停止，祝您好梦" delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
+2026-12-17T04:29:28.6491130Z       |                            ^
+2026-12-17T04:29:28.6491710Z /Users/runner/theos/sdks/iPhoneOS9.3.sdk/System/Library/Frameworks/UIKit.framework/Headers/UIAlertView.h:26:12: note: 'UIAlertView' has been explicitly marked deprecated here
+2026-12-17T04:29:28.6492310Z    26 | @interface UIAlertView : UIView
+2026-12-17T04:29:28.6492510Z       |            ^
+2026-12-17T04:29:28.8121100Z 24 warnings generated.
+2026-12-17T04:29:28.8221960Z -rw-r--r--  1 runner  staff  139700 Dec 17 04:29 FYViewControllers.o
+2026-12-17T04:29:28.8225900Z === CC FYReaderVC.mm ===
+2026-12-17T04:29:28.8405000Z clang++: warning: overriding '-miphoneos-version-min=6.0' option with '-target armv7-apple-ios9.3' [-Woverriding-option]
+2026-12-17T04:29:28.9852940Z FYReaderVC.mm:25:5: warning: 'UIAlertView' is deprecated: first deprecated in iOS 9.0 - UIAlertView is deprecated. Use UIAlertController with a preferredStyle of UIAlertControllerStyleAlert instead [-Wdeprecated-declarations]
+2026-12-17T04:29:28.9855060Z    25 |     UIAlertView *_progressAlert;
+2026-12-17T04:29:28.9855630Z       |     ^
+2026-12-17T04:29:28.9857220Z /Users/runner/theos/sdks/iPhoneOS9.3.sdk/System/Library/Frameworks/UIKit.framework/Headers/UIAlertView.h:26:12: note: 'UIAlertView' has been explicitly marked deprecated here
+2026-12-17T04:29:28.9859950Z    26 | @interface UIAlertView : UIView
+2026-12-17T04:29:28.9860520Z       |            ^
+2026-12-17T04:29:28.9862580Z FYReaderVC.mm:213:22: warning: 'UIActionSheet' is deprecated: first deprecated in iOS 8.3 - UIActionSheet is deprecated. Use UIAlertController with a preferredStyle of UIAlertControllerStyleActionSheet instead [-Wdeprecated-declarations]
+2026-12-17T04:29:28.9865540Z   213 | - (void)actionSheet:(UIActionSheet *)s clickedButtonAtIndex:(NSInteger)b
+2026-12-17T04:29:28.9866910Z       |                      ^
+2026-12-17T04:29:28.9868890Z /Users/runner/theos/sdks/iPhoneOS9.3.sdk/System/Library/Frameworks/UIKit.framework/Headers/UIActionSheet.h:26:12: note: 'UIActionSheet' has been explicitly marked deprecated here
+2026-12-17T04:29:28.9870940Z    26 | @interface UIActionSheet : UIView
+2026-12-17T04:29:28.9872410Z       |            ^
+2026-12-17T04:29:28.9873840Z FYReaderVC.mm:157:65: warning: 'UITextAttributeFont' is deprecated: first deprecated in iOS 7.0 - Use NSFontAttributeName [-Wdeprecated-declarations]
+2026-12-17T04:29:28.9875830Z   157 |                            [UIFont systemFontOfSize:_fontSize], UITextAttributeFont,
+2026-12-17T04:29:28.9891520Z       |                                                                 ^
+2026-12-17T04:29:28.9893540Z /Users/runner/theos/sdks/iPhoneOS9.3.sdk/System/Library/Frameworks/UIKit.framework/Headers/UIStringDrawing.h:21:30: note: 'UITextAttributeFont' has been explicitly marked deprecated here
+2026-12-17T04:29:28.9895960Z    21 | UIKIT_EXTERN NSString *const UITextAttributeFont NS_DEPRECATED_IOS(5_0, 7_0, "Use NSFontAttributeName") __TVOS_PROHIBITED;
+2026-12-17T04:29:28.9897180Z       |                              ^
+2026-12-17T04:29:28.9898710Z FYReaderVC.mm:158:32: warning: 'UITextAttributeTextColor' is deprecated: first deprecated in iOS 7.0 - Use NSForegroundColorAttributeName [-Wdeprecated-declarations]
+2026-12-17T04:29:28.9900690Z   158 |                            fg, UITextAttributeTextColor, ps, NSParagraphStyleAttributeName, nil];
+2026-12-17T04:29:28.9901660Z       |                                ^
+2026-12-17T04:29:28.9903470Z /Users/runner/theos/sdks/iPhoneOS9.3.sdk/System/Library/Frameworks/UIKit.framework/Headers/UIStringDrawing.h:23:30: note: 'UITextAttributeTextColor' has been explicitly marked deprecated here
+2026-12-17T04:29:28.9907180Z    23 | UIKIT_EXTERN NSString *const UITextAttributeTextColor NS_DEPRECATED_IOS(5_0, 7_0, "Use NSForegroundColorAttributeName") __TVOS_PROHIBITED;
+2026-12-17T04:29:28.9908570Z       |                              ^
+2026-12-17T04:29:28.9910680Z FYReaderVC.mm:206:5: warning: 'UIActionSheet' is deprecated: first deprecated in iOS 8.3 - UIActionSheet is deprecated. Use UIAlertController with a preferredStyle of UIAlertControllerStyleActionSheet instead [-Wdeprecated-declarations]
+2026-12-17T04:29:28.9913400Z   206 |     UIActionSheet *s = [[[UIActionSheet alloc] initWithTitle:@"阅读设置"
+2026-12-17T04:29:28.9914180Z       |     ^
+2026-12-17T04:29:28.9915690Z /Users/runner/theos/sdks/iPhoneOS9.3.sdk/System/Library/Frameworks/UIKit.framework/Headers/UIActionSheet.h:26:12: note: 'UIActionSheet' has been explicitly marked deprecated here
+2026-12-17T04:29:28.9917350Z    26 | @interface UIActionSheet : UIView
+2026-12-17T04:29:28.9917910Z       |            ^
+2026-12-17T04:29:28.9919870Z FYReaderVC.mm:206:27: warning: 'UIActionSheet' is deprecated: first deprecated in iOS 8.3 - UIActionSheet is deprecated. Use UIAlertController with a preferredStyle of UIAlertControllerStyleActionSheet instead [-Wdeprecated-declarations]
+2026-12-17T04:29:28.9922600Z   206 |     UIActionSheet *s = [[[UIActionSheet alloc] initWithTitle:@"阅读设置"
+2026-12-17T04:29:28.9922950Z       |                           ^
+2026-12-17T04:29:28.9923690Z /Users/runner/theos/sdks/iPhoneOS9.3.sdk/System/Library/Frameworks/UIKit.framework/Headers/UIActionSheet.h:26:12: note: 'UIActionSheet' has been explicitly marked deprecated here
+2026-12-17T04:29:28.9924360Z    26 | @interface UIActionSheet : UIView
+2026-12-17T04:29:28.9924620Z       |            ^
+2026-12-17T04:29:28.9925910Z FYReaderVC.mm:233:28: warning: 'UIAlertView' is deprecated: first deprecated in iOS 9.0 - UIAlertView is deprecated. Use UIAlertController with a preferredStyle of UIAlertControllerStyleAlert instead [-Wdeprecated-declarations]
+2026-12-17T04:29:28.9927070Z   233 |         _progressAlert = [[UIAlertView alloc] initWithTitle:@"正在缓存" message:@"0/0 章" delegate:nil cancelButtonTitle:nil otherButtonTitles:nil];
+2026-12-17T04:29:28.9927570Z       |                            ^
+2026-12-17T04:29:28.9928140Z /Users/runner/theos/sdks/iPhoneOS9.3.sdk/System/Library/Frameworks/UIKit.framework/Headers/UIAlertView.h:26:12: note: 'UIAlertView' has been explicitly marked deprecated here
+2026-12-17T04:29:28.9928720Z    26 | @interface UIAlertView : UIView
+2026-12-17T04:29:28.9928910Z       |            ^
+2026-12-17T04:29:28.9929720Z FYReaderVC.mm:241:13: warning: 'UIAlertView' is deprecated: first deprecated in iOS 9.0 - UIAlertView is deprecated. Use UIAlertController with a preferredStyle of UIAlertControllerStyleAlert instead [-Wdeprecated-declarations]
+2026-12-17T04:29:28.9931280Z   241 |             UIAlertView *a = [[[UIAlertView alloc] initWithTitle:@"缓存完成" message:[NSString stringWithFormat:@"《%@》共 %lu 章，断网也可阅读", title, (unsigned long)chapters.count] delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil] autorelease];
+2026-12-17T04:29:28.9932000Z       |             ^
+2026-12-17T04:29:28.9932560Z /Users/runner/theos/sdks/iPhoneOS9.3.sdk/System/Library/Frameworks/UIKit.framework/Headers/UIAlertView.h:26:12: note: 'UIAlertView' has been explicitly marked deprecated here
+2026-12-17T04:29:28.9933140Z    26 | @interface UIAlertView : UIView
+2026-12-17T04:29:28.9933340Z       |            ^
+2026-12-17T04:29:28.9934020Z FYReaderVC.mm:241:33: warning: 'UIAlertView' is deprecated: first deprecated in iOS 9.0 - UIAlertView is deprecated. Use UIAlertController with a preferredStyle of UIAlertControllerStyleAlert instead [-Wdeprecated-declarations]
+2026-12-17T04:29:28.9935420Z   241 |             UIAlertView *a = [[[UIAlertView alloc] initWithTitle:@"缓存完成" message:[NSString stringWithFormat:@"《%@》共 %lu 章，断网也可阅读", title, (unsigned long)chapters.count] delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil] autorelease];
+2026-12-17T04:29:28.9936420Z       |                                 ^
+2026-12-17T04:29:28.9937010Z /Users/runner/theos/sdks/iPhoneOS9.3.sdk/System/Library/Frameworks/UIKit.framework/Headers/UIAlertView.h:26:12: note: 'UIAlertView' has been explicitly marked deprecated here
+2026-12-17T04:29:28.9937620Z    26 | @interface UIAlertView : UIView
+2026-12-17T04:29:28.9937820Z       |            ^
+2026-12-17T04:29:28.9938500Z FYReaderVC.mm:245:13: warning: 'UIAlertView' is deprecated: first deprecated in iOS 9.0 - UIAlertView is deprecated. Use UIAlertController with a preferredStyle of UIAlertControllerStyleAlert instead [-Wdeprecated-declarations]
+2026-12-17T04:29:28.9939710Z   245 |             UIAlertView *a = [[[UIAlertView alloc] initWithTitle:@"缓存失败" message:[e localizedDescription] delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil] autorelease];
+2026-12-17T04:29:28.9940290Z       |             ^
+2026-12-17T04:29:28.9940850Z /Users/runner/theos/sdks/iPhoneOS9.3.sdk/System/Library/Frameworks/UIKit.framework/Headers/UIAlertView.h:26:12: note: 'UIAlertView' has been explicitly marked deprecated here
+2026-12-17T04:29:28.9941440Z    26 | @interface UIAlertView : UIView
+2026-12-17T04:29:28.9941640Z       |            ^
+2026-12-17T04:29:28.9942310Z FYReaderVC.mm:245:33: warning: 'UIAlertView' is deprecated: first deprecated in iOS 9.0 - UIAlertView is deprecated. Use UIAlertController with a preferredStyle of UIAlertControllerStyleAlert instead [-Wdeprecated-declarations]
+2026-12-17T04:29:28.9943580Z   245 |             UIAlertView *a = [[[UIAlertView alloc] initWithTitle:@"缓存失败" message:[e localizedDescription] delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil] autorelease];
+2026-12-17T04:29:28.9944150Z       |                                 ^
+2026-12-17T04:29:28.9945030Z /Users/runner/theos/sdks/iPhoneOS9.3.sdk/System/Library/Frameworks/UIKit.framework/Headers/UIAlertView.h:26:12: note: 'UIAlertView' has been explicitly marked deprecated here
+2026-12-17T04:29:28.9945680Z    26 | @interface UIAlertView : UIView
+2026-12-17T04:29:28.9945900Z       |            ^
+2026-12-17T04:29:28.9946570Z FYReaderVC.mm:254:9: warning: 'UIAlertView' is deprecated: first deprecated in iOS 9.0 - UIAlertView is deprecated. Use UIAlertController with a preferredStyle of UIAlertControllerStyleAlert instead [-Wdeprecated-declarations]
+2026-12-17T04:29:28.9947700Z   254 |         UIAlertView *a = [[[UIAlertView alloc] initWithTitle:@"已缓存" message:@"这本书已在离线缓存中" delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil] autorelease];
+2026-12-17T04:29:28.9948390Z       |         ^
+2026-12-17T04:29:28.9949000Z /Users/runner/theos/sdks/iPhoneOS9.3.sdk/System/Library/Frameworks/UIKit.framework/Headers/UIAlertView.h:26:12: note: 'UIAlertView' has been explicitly marked deprecated here
+2026-12-17T04:29:28.9949630Z    26 | @interface UIAlertView : UIView
+2026-12-17T04:29:28.9950590Z       |            ^
+2026-12-17T04:29:28.9952860Z FYReaderVC.mm:254:29: warning: 'UIAlertView' is deprecated: first deprecated in iOS 9.0 - UIAlertView is deprecated. Use UIAlertController with a preferredStyle of UIAlertControllerStyleAlert instead [-Wdeprecated-declarations]
+2026-12-17T04:29:28.9957670Z   254 |         UIAlertView *a = [[[UIAlertView alloc] initWithTitle:@"已缓存" message:@"这本书已在离线缓存中" delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil] autorelease];
+2026-12-17T04:29:28.9959410Z       |                             ^
+2026-12-17T04:29:28.9960100Z /Users/runner/theos/sdks/iPhoneOS9.3.sdk/System/Library/Frameworks/UIKit.framework/Headers/UIAlertView.h:26:12: note: 'UIAlertView' has been explicitly marked deprecated here
+2026-12-17T04:29:28.9960800Z    26 | @interface UIAlertView : UIView
+2026-12-17T04:29:28.9961000Z       |            ^
+2026-12-17T04:29:28.9961830Z FYReaderVC.mm:258:5: warning: 'UIActionSheet' is deprecated: first deprecated in iOS 8.3 - UIActionSheet is deprecated. Use UIAlertController with a preferredStyle of UIAlertControllerStyleActionSheet instead [-Wdeprecated-declarations]
+2026-12-17T04:29:28.9963470Z   258 |     UIActionSheet *s = [[[UIActionSheet alloc] initWithTitle:@"缓存整本书到本地？\n缓存后断网也能阅读"
+2026-12-17T04:29:28.9963790Z       |     ^
+2026-12-17T04:29:28.9964330Z /Users/runner/theos/sdks/iPhoneOS9.3.sdk/System/Library/Frameworks/UIKit.framework/Headers/UIActionSheet.h:26:12: note: 'UIActionSheet' has been explicitly marked deprecated here
+2026-12-17T04:29:28.9964930Z    26 | @interface UIActionSheet : UIView
+2026-12-17T04:29:28.9965120Z       |            ^
+2026-12-17T04:29:28.9965830Z FYReaderVC.mm:258:27: warning: 'UIActionSheet' is deprecated: first deprecated in iOS 8.3 - UIActionSheet is deprecated. Use UIAlertController with a preferredStyle of UIAlertControllerStyleActionSheet instead [-Wdeprecated-declarations]
+2026-12-17T04:29:28.9966930Z   258 |     UIActionSheet *s = [[[UIActionSheet alloc] initWithTitle:@"缓存整本书到本地？\n缓存后断网也能阅读"
+2026-12-17T04:29:28.9967320Z       |                           ^
+2026-12-17T04:29:28.9967890Z /Users/runner/theos/sdks/iPhoneOS9.3.sdk/System/Library/Frameworks/UIKit.framework/Headers/UIActionSheet.h:26:12: note: 'UIActionSheet' has been explicitly marked deprecated here
+2026-12-17T04:29:28.9968510Z    26 | @interface UIActionSheet : UIView
+2026-12-17T04:29:28.9968710Z       |            ^
+2026-12-17T04:29:29.0349600Z 15 warnings generated.
+2026-12-17T04:29:29.0449560Z -rw-r--r--  1 runner  staff  42580 Dec 17 04:29 FYReaderVC.o
+2026-12-17T04:29:29.0452320Z === CC FYTheme.mm ===
+2026-12-17T04:29:29.0633570Z clang++: warning: overriding '-miphoneos-version-min=6.0' option with '-target armv7-apple-ios9.3' [-Woverriding-option]
+2026-12-17T04:29:29.1996370Z FYTheme.mm:147:12: warning: 'drawInRect:withFont:lineBreakMode:alignment:' is deprecated: first deprecated in iOS 7.0 - Use -drawInRect:withAttributes: [-Wdeprecated-declarations]
+2026-12-17T04:29:29.1997690Z   147 |     [first drawInRect:CGRectMake(0, size.height/2 - 24, size.width, 32)
+2026-12-17T04:29:29.1998000Z       |            ^
+2026-12-17T04:29:29.1998640Z /Users/runner/theos/sdks/iPhoneOS9.3.sdk/System/Library/Frameworks/UIKit.framework/Headers/UIStringDrawing.h:75:1: note: 'drawInRect:withFont:lineBreakMode:alignment:' has been explicitly marked deprecated here
+2026-12-17T04:29:29.1999940Z    75 | - (CGSize)drawInRect:(CGRect)rect withFont:(UIFont *)font lineBreakMode:(NSLineBreakMode)lineBreakMode alignment:(NSTextAlignment)alignment NS_DEPRECATED_IOS(2_0, 7_0, "Use -drawInRect:withAttributes:") __TVOS_PROHIBITED;
+2026-12-17T04:29:29.2000680Z       | ^
+2026-12-17T04:29:29.2234370Z 1 warning generated.
+2026-12-17T04:29:29.2328670Z -rw-r--r--  1 runner  staff  17248 Dec 17 04:29 FYTheme.o
+2026-12-17T04:29:29.2330530Z === CC FYBookCell.mm ===
+2026-12-17T04:29:29.2516730Z clang++: warning: overriding '-miphoneos-version-min=6.0' option with '-target armv7-apple-ios9.3' [-Woverriding-option]
+2026-12-17T04:29:29.4230780Z -rw-r--r--  1 runner  staff  11380 Dec 17 04:29 FYBookCell.o
+2026-12-17T04:29:29.4231520Z === Linking ===
+2026-12-17T04:29:29.4414720Z clang++: warning: overriding '-miphoneos-version-min=6.0' option with '-target armv7-apple-ios9.3' [-Woverriding-option]
+2026-12-17T04:29:29.6836240Z ld: warning: -undefined dynamic_lookup is deprecated on iOS
+2026-12-17T04:29:29.7128430Z ld: warning: -undefined dynamic_lookup is deprecated on iOS
+2026-12-17T04:29:29.7232820Z ld: warning: building for iOS, but linking in .tbd file (/Users/runner/theos/sdks/iPhoneOS9.3.sdk/System/Library/Frameworks//CoreGraphics.framework/CoreGraphics.tbd) built for iOS Simulator
+2026-12-17T04:29:29.7241730Z ld: warning: building for iOS, but linking in .tbd file (/Users/runner/theos/sdks/iPhoneOS9.3.sdk/System/Library/Frameworks//Foundation.framework/Foundation.tbd) built for iOS Simulator
+2026-12-17T04:29:29.7272580Z ld: warning: building for iOS, but linking in .tbd file (/Users/runner/theos/sdks/iPhoneOS9.3.sdk/usr/lib/libSystem.tbd) built for iOS Simulator
+2026-12-17T04:29:29.7299240Z ld: warning: building for iOS, but linking in .tbd file (/Users/runner/theos/sdks/iPhoneOS9.3.sdk/usr/lib/libc++.tbd) built for iOS Simulator
+2026-12-17T04:29:29.7408310Z ld: warning: building for iOS, but linking in .tbd file (/Users/runner/theos/sdks/iPhoneOS9.3.sdk/System/Library/Frameworks//UIKit.framework/UIKit.tbd) built for iOS Simulator
+2026-12-17T04:29:29.7519070Z ld: warning: building for iOS, but linking in .tbd file (/Users/runner/theos/sdks/iPhoneOS9.3.sdk/System/Library/Frameworks//CoreFoundation.framework/CoreFoundation.tbd) built for iOS Simulator
+2026-12-17T04:29:29.7531380Z ld: warning: building for iOS, but linking in .tbd file (/Users/runner/theos/sdks/iPhoneOS9.3.sdk/usr/lib/libextension.tbd) built for iOS Simulator
+2026-12-17T04:29:29.7546210Z ld: warning: building for iOS, but linking in .tbd file (/Users/runner/theos/sdks/iPhoneOS9.3.sdk/usr/lib/libobjc.A.tbd) built for iOS Simulator
+2026-12-17T04:29:29.7575620Z ld: warning: building for iOS, but linking in .tbd file (/Users/runner/theos/sdks/iPhoneOS9.3.sdk/System/Library/PrivateFrameworks/UIFoundation.framework/UIFoundation.tbd) built for iOS Simulator
+2026-12-17T04:29:29.7582180Z ld: warning: building for iOS, but linking in .tbd file (/Users/runner/theos/sdks/iPhoneOS9.3.sdk/usr/lib/system/libcache.tbd) built for iOS Simulator
+2026-12-17T04:29:29.7587680Z ld: warning: building for iOS, but linking in .tbd file (/Users/runner/theos/sdks/iPhoneOS9.3.sdk/usr/lib/system/libcommonCrypto.tbd) built for iOS Simulator
+2026-12-17T04:29:29.7592510Z ld: warning: building for iOS, but linking in .tbd file (/Users/runner/theos/sdks/iPhoneOS9.3.sdk/usr/lib/system/libcompiler_rt.tbd) built for iOS Simulator
+2026-12-17T04:29:29.7596530Z ld: warning: building for iOS, but linking in .tbd file (/Users/runner/theos/sdks/iPhoneOS9.3.sdk/usr/lib/system/libcopyfile.tbd) built for iOS Simulator
+2026-12-17T04:29:29.7605120Z ld: warning: building for iOS, but linking in .tbd file (/Users/runner/theos/sdks/iPhoneOS9.3.sdk/usr/lib/system/libcorecrypto.tbd) built for iOS Simulator
+2026-12-17T04:29:29.7610220Z ld: warning: building for iOS, but linking in .tbd file (/Users/runner/theos/sdks/iPhoneOS9.3.sdk/usr/lib/system/libdispatch.tbd) built for iOS Simulator
+2026-12-17T04:29:29.7612650Z ld: warning: building for iOS, but linking in .tbd file (/Users/runner/theos/sdks/iPhoneOS9.3.sdk/usr/lib/system/libdyld.tbd) built for iOS Simulator
+2026-12-17T04:29:29.7618130Z ld: warning: building for iOS, but linking in .tbd file (/Users/runner/theos/sdks/iPhoneOS9.3.sdk/usr/lib/system/libkeymgr.tbd) built for iOS Simulator
+2026-12-17T04:29:29.7621260Z ld: file not found: /usr/lib/system/liblaunch.dylib for architecture armv7
+2026-12-17T04:29:29.7627480Z clang++: error: linker command failed with exit code 1 (use -v to see invocation)
+2026-12-17T04:29:29.7634380Z ERROR: link failed
+2026-12-17T04:29:29.7646120Z ##[error]Process completed with exit code 1.
+2026-12-17T04:29:29.7928690Z Post job cleanup.
+2026-12-17T04:29:30.4169510Z [command]/opt/homebrew/bin/git version
+2026-12-17T04:29:30.4291590Z git version 2.56.1
+2026-12-17T04:29:30.4314850Z Copying '/Users/runner/.gitconfig' to '/Users/runner/work/_temp/4c65a768-aec5-4ecf-a9b8-aeee9befea4b/.gitconfig'
+2026-12-17T04:29:30.4324830Z Temporarily overriding HOME='/Users/runner/work/_temp/4c65a768-aec5-4ecf-a9b8-aeee9befea4b' before making global git config changes
+2026-12-17T04:29:30.4326550Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-17T04:29:30.4328200Z [command]/opt/homebrew/bin/git config --global --add safe.directory /Users/runner/work/fengyue/fengyue
+2026-12-17T04:29:30.4411460Z [command]/opt/homebrew/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-17T04:29:30.4482820Z [command]/opt/homebrew/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-17T04:29:30.5607190Z [command]/opt/homebrew/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-17T04:29:30.5671580Z http.https://github.com/.extraheader
+2026-12-17T04:29:30.5678810Z [command]/opt/homebrew/bin/git config --local --unset-all http.https://github.com/.extraheader
+2026-12-17T04:29:30.5771160Z [command]/opt/homebrew/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-17T04:29:30.6768650Z [command]/opt/homebrew/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-17T04:29:30.6842920Z [command]/opt/homebrew/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-17T04:29:30.8145350Z Cleaning up orphan processes
+2026-12-17T04:29:31.3749760Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/

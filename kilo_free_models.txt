@@ -1,0 +1,56 @@
+# Kilo Gateway 凭证与免费模型清单（已同步至枫阅应用内消息 · youring）
+
+BASE_URL = https://api.kilo.ai/api/gateway
+API_KEY = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJlbnYiOiJwcm9kdWN0aW9uIiwia2lsb1VzZXJJZCI6IjdjMjE4MmQ5LTZmZDQtNGQ4YS04ODBhLWM1MTc0NjNhZDE4OCIsImFwaVRva2VuUGVwcGVyIjoiNDU3MTBjM2ItNzc5Zi00MjI1LTgwOTQtY2Q2NzExYTU5Y2YwIiwidmVyc2lvbiI6MywiaWF0IjoxNzk4MDQ0NTI0LCJleHAiOjE4MDA2MzY1MjR9.Kv1uC1quX2VCt_ZFKs0amh21s2JN89bebE0hdxwMTcY
+
+## 免费模型（0/0，共 20 个；★ = 支持视觉图片输入）
+  kilo-auto/free
+  upstage/solar-mini-4-5-free
+  prime-intellect/intellect-4:free
+  google/lyria-4
+  ~recursive/flint-latest:free
+  recursive/flint-v1.1:free
+  scaledown/toolcall:free
+  liquid/lfm-3-1.7b:free
+★ particle-ai/particle-1:free
+★ nvidia/nemotron-3.5-super-vl:free
+  nvidia/nemotron-3.5-lightning:free
+  nvidia/nemotron-3-ultra-550b-a55b:free
+★ nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free
+★ google/lyria-3-pro-preview
+★ google/lyria-3-clip-preview
+★ openrouter/free
+  recursive/flint-v1.1
+  reflection/beam-contributor
+  scaledown/toolcall
+  stealth/glyph-cluster
+
+## 动态路由（-1/-1，共 10 个；★ = 支持视觉）
+★ kilo-auto/efficient
+★ openrouter/auto
+★ openrouter/auto-code
+★ typesafe/jev-router
+  nvidia/switchyard
+★ openrouter/auto-beta
+  openrouter/fusion
+  openrouter/pareto-code
+★ kilo-auto/frontier
+★ kilo-auto/balanced
+
+## 视觉支持说明
+免费/动态模型共 30 个中，13 个支持图片输入（architecture.input_modalities 含 image）：
+· particle-ai/particle-1:free（Particle AI: Particle-1 (free)）
+· nvidia/nemotron-3.5-super-vl:free（NVIDIA: Nemotron 3.5 Super VL (free)）
+· nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free（NVIDIA: Nemotron 3 Nano Omni (free)）
+· google/lyria-3-pro-preview（Google: Lyria 3 Pro Preview）
+· google/lyria-3-clip-preview（Google: Lyria 3 Clip Preview）
+· openrouter/free（OpenRouter Free Models Router）
+· kilo-auto/efficient（Auto Efficient）
+· openrouter/auto（OpenRouter Auto Router）
+· openrouter/auto-code（OpenRouter Auto Code）
+· typesafe/jev-router（TypeSafe: Jev Router）
+· openrouter/auto-beta（OpenRouter Auto Router (Beta)）
+· kilo-auto/frontier（Auto Frontier）
+· kilo-auto/balanced（Auto Balanced）
+
+其余 17 个仅支持文本输入。调用视觉时按 OpenAI 格式传 content 数组： [{"type":"text","text":"..."},{"type":"image_url","image_url":{"url":"data:image/jpeg;base64,..."}}]。

@@ -104,6 +104,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     searchBox.layer.borderWidth = 1;
     searchBox.layer.borderColor = [[FYTheme powerSaveEnabled] ? [UIColor lightGrayColor] : [UIColor colorWithWhite:1 alpha:0.4] CGColor];
     [searchBox addTarget:self action:@selector(gotoSearch) forControlEvents:UIControlEventTouchUpInside];
+    [head addSubview:searchBox];
     [self.view addSubview:head];
     self.tableView.contentInset = UIEdgeInsetsMake(top + 84, 0, 52, 0);
     [self loadData];
@@ -1177,9 +1178,10 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
             [tg addTarget:self action:@selector(togglePowerSave:) forControlEvents:UIControlEventValueChanged];
         } else {
             [c setIcon:@"优" tint:[FYTheme accent] title:@"体验优化"
-                   sub:@"限频时提示" toggle:YES on:NO chevron:NO target:nil action:NULL];
+                   sub:([FYOfflineStore optimizationEnabled] ? @"已开启 · 体验可能改善" : @"开启后 · 体验可能改善")
+                toggle:YES on:[FYOfflineStore optimizationEnabled] chevron:NO target:nil action:NULL];
             tg.tag = 779;
-            tg.enabled = NO;
+            tg.enabled = YES;
             [tg addTarget:self action:@selector(toggleOptimization:) forControlEvents:UIControlEventValueChanged];
         }
     } else if (ip.section == 1) {
@@ -1219,8 +1221,8 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 
 - (void)toggleOptimization:(FYToggle *)sw
 {
-    // 特供版：体验优化仅提示，不执行任何服务器转发切换
-    [sw setOn:NO animated:NO];
+    [FYOfflineStore setOptimizationEnabled:[sw on]];
+    [FYNetwork setBaseURL:([sw on] ? @"http://novel.148368.xyz" : @"")];
     [self.tableView reloadData];
 }
 - (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip
@@ -1231,7 +1233,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
             [self togglePowerSaveAction];
         } else {
             FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"体验优化"
-                message:@"暂不可用，请稍后再试。"
+                message:@"开启或关闭后，体验可能改善；书城、搜索、听书与 AI 通常可直接使用。"
                 delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
             [a show]; [a release];
         }
@@ -1628,7 +1630,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
             [tv reloadData];
         } else if (ip.row == 5) {
             FYActionSheet *s = [[FYActionSheet alloc] initWithTitle:@"听书 / 离线缓存" delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
-                                                  otherButtonTitles:@"番茄音色听书", @"缓存全书离线", nil];
+                                                  otherButtonTitles:@"洋柿子音色听书", @"缓存全书离线", nil];
             s.tag = 20; [s showInView:self.view]; [s release];
         }
         return;
@@ -1765,7 +1767,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 - (id)initWithBookId:(NSString *)bid chapter:(NSString *)iid
 {
     self = [super initWithStyle:UITableViewStyleGrouped];
-    if (self) { _bid = [bid copy]; _iid = [iid copy]; self.title = @"番茄音色听书"; }
+    if (self) { _bid = [bid copy]; _iid = [iid copy]; self.title = @"洋柿子音色听书"; }
     return self;
 }
 - (void)viewDidLoad
@@ -1790,7 +1792,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tv { return 3; }
 - (NSString *)tableView:(UITableView *)tv titleForHeaderInSection:(NSInteger)s
 {
-    if (s == 0) return @"选择番茄真人音色";
+    if (s == 0) return @"选择洋柿子真人音色";
     if (s == 1) return @"说明";
     if (s == 2) return @"定时关闭";
     return @"";
@@ -1807,7 +1809,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         static NSString *idn = @"note";
         UITableViewCell *c = [tv dequeueReusableCellWithIdentifier:idn];
         if (!c) c = [[[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:idn] autorelease];
-        c.textLabel.text = @"用番茄官方真人音色朗读，音质优于普通合成";
+        c.textLabel.text = @"用洋柿子真人音色朗读，音质优于普通合成";
         c.textLabel.font = [UIFont systemFontOfSize:12];
         c.textLabel.numberOfLines = 0;
         c.selectionStyle = UITableViewCellSelectionStyleNone;

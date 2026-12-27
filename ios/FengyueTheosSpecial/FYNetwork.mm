@@ -139,65 +139,190 @@ static UIImage *FYDownsample(NSData *data, CGSize targetSize)
 + (void)checkUpdate:(void (^)(NSString *, NSString *, NSString *))success
            failure:(void (^)(NSError *))failure
 {
-    // 特供版：独立纯净版，不做在线更新检查
+    NSString *cur = [[[NSBundle mainBundle] infoDictionary] objectForKey:@"CFBundleShortVersionString"] ?: @"0.0.0";
+    [self get:@"/api/update" params:@{@"current": cur} success:^(id j) {
+        NSDictionary *d = [j isKindOfClass:[NSDictionary class]] ? j : @{};
+        NSDictionary *wrapped = [d objectForKey:@"data"];
+        if ([wrapped isKindOfClass:[NSDictionary class]]) d = wrapped;
+        id nv = [d objectForKey:@"new_version"];
+        if (nv == [NSNull null]) nv = nil;
+        NSString *newV = [nv isKindOfClass:[NSString class]] ? nv : nil;
+        NSString *url = [d objectForKey:@"ipa_url"] ?: @"";
+        NSString *msg = [d objectForKey:@"msg"] ?: @"";
+        if (success) success(newV, url, msg);
+    } failure:failure];
 }
 
 + (void)fetchSync:(NSString *)user success:(void (^)(NSArray *, NSDictionary *))success failure:(void (^)(NSError *))failure
 {
-    // 特供版：纯本机存储，不做云端同步
+    [self get:@"/api/sync" params:@{@"user": user ?: @""} success:^(id j) {
+        NSDictionary *d = [j isKindOfClass:[NSDictionary class]] ? j : @{};
+        if ([[d objectForKey:@"code"] integerValue] != 0) { if (failure) failure(nil); return; }
+        NSArray *shelf = [d objectForKey:@"shelf"] ?: @[];
+        NSDictionary *prog = [d objectForKey:@"progress"] ?: @{};
+        if (success) success(shelf, prog);
+    } failure:failure];
 }
 
 + (void)uploadSync:(NSString *)user shelf:(NSArray *)shelf progress:(NSArray *)progress success:(void (^)(void))success failure:(void (^)(NSError *))failure
 {
-    // 特供版：纯本机存储，不做云端同步
+    NSData *sj = [NSJSONSerialization dataWithJSONObject:shelf ?: @[] options:0 error:nil];
+    NSData *pj = [NSJSONSerialization dataWithJSONObject:progress ?: @[] options:0 error:nil];
+    NSString *ss = sj ? [[NSString alloc] initWithData:sj encoding:NSUTF8StringEncoding] : @"[]";
+    NSString *ps = pj ? [[NSString alloc] initWithData:pj encoding:NSUTF8StringEncoding] : @"[]";
+    NSString *body = [NSString stringWithFormat:@"user=%@&shelf=%@&progress=%@",
+                      [self encode:user ?: @""], [self encode:ss], [self encode:ps]];
+    NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:[NSString stringWithFormat:@"%@/api/sync", gBaseURL]]
+                                                     cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:25];
+    [req setHTTPMethod:@"POST"];
+    [req setHTTPBody:[body dataUsingEncoding:NSUTF8StringEncoding]];
+    [req setValue:@"application/x-www-form-urlencoded" forHTTPHeaderField:@"Content-Type"];
+    [NSURLConnection sendAsynchronousRequest:req queue:[NSOperationQueue mainQueue]
+                           completionHandler:^(NSURLResponse *resp, NSData *data, NSError *err) {
+        if (err || !data) { if (failure) failure(err); return; }
+        if (success) success();
+    }];
 }
 
 + (void)fetchMessages:(NSString *)user success:(void (^)(NSArray *))success failure:(void (^)(NSError *))failure
 {
-    // 特供版：不连接消息中心
+    [self get:@"/api/messages" params:@{@"user": user ?: @"guest"} success:^(id j) {
+        NSDictionary *d = [j isKindOfClass:[NSDictionary class]] ? j : @{};
+        NSDictionary *wrapped = [d objectForKey:@"data"];
+        if ([wrapped isKindOfClass:[NSDictionary class]]) d = wrapped;
+        NSArray *ms = [d objectForKey:@"messages"] ?: @[];
+        if (success) success(ms);
+    } failure:failure];
 }
 
 + (void)sendMessage:(NSString *)text user:(NSString *)user success:(void (^)(void))success failure:(void (^)(NSError *))failure
 {
-    // 特供版：不连接消息中心
+    NSString *body = [NSString stringWithFormat:@"text=%@&user=%@", [self encode:text ?: @""], [self encode:user ?: @"guest"]];
+    NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:[NSString stringWithFormat:@"%@/api/message", gBaseURL]]
+                                                     cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:20];
+    [req setHTTPMethod:@"POST"];
+    [req setHTTPBody:[body dataUsingEncoding:NSUTF8StringEncoding]];
+    [req setValue:@"application/x-www-form-urlencoded" forHTTPHeaderField:@"Content-Type"];
+    [NSURLConnection sendAsynchronousRequest:req queue:[NSOperationQueue mainQueue]
+                           completionHandler:^(NSURLResponse *resp, NSData *data, NSError *err) {
+        if (err || !data) { if (failure) failure(err); return; }
+        if (success) success();
+    }];
 }
 
 + (void)directory:(NSString *)bid success:(void (^)(NSArray *))success failure:(void (^)(NSError *))failure
 {
-    // 特供版：纯本机存储，不走官方 API
-    if (success) success(@[]);
+    NSString *path = [NSString stringWithFormat:@"/api/v1/books/%@/directory", bid ?: @""];
+    [self get:path params:nil success:^(id j) {
+        if (success) success([self extractDirectoryItems:j]);
+    } failure:failure];
 }
 + (void)comicImages:(NSString *)iid bookId:(NSString *)bid success:(void (^)(NSArray *))success failure:(void (^)(NSError *))failure
 {
-    // 特供版：纯本机存储，不走官方 API
-    if (success) success(@[]);
+    if (!iid.length) { if (success) success(@[]); return; }
+    NSString *path = [NSString stringWithFormat:@"/api/v1/manga/%@", iid];
+    NSMutableDictionary *ps = [NSMutableDictionary dictionary];
+    if (bid.length) [ps setObject:bid forKey:@"book_id"];
+    [self get:path params:ps success:^(id j) {
+        NSMutableArray *urls = [NSMutableArray array];
+        NSDictionary *d = [j isKindOfClass:[NSDictionary class]] ? j : @{};
+        NSDictionary *wrapped = [d objectForKey:@"data"];
+        if ([wrapped isKindOfClass:[NSDictionary class]]) d = wrapped;
+        NSArray *imgs = [d objectForKey:@"images"];
+        if ([imgs isKindOfClass:[NSArray class]]) {
+            for (id u in imgs) {
+                NSString *s = [u isKindOfClass:[NSDictionary class]] ? ([u objectForKey:@"url"] ?: [u objectForKey:@"src"]) : u;
+                if ([s isKindOfClass:[NSString class]] && [s hasPrefix:@"http"]) [urls addObject:s];
+            }
+        }
+        if (!urls.count) {
+            // 兼容 HTML content 中的 <img src="...">
+            id cv = [d objectForKey:@"content"];
+            NSString *html = [cv isKindOfClass:[NSString class]] ? cv : @"";
+            NSScanner *sc = [NSScanner scannerWithString:html];
+            while (![sc isAtEnd]) {
+                [sc scanUpToString:@"<img" intoString:nil];
+                if ([sc isAtEnd]) break;
+                [sc scanString:@"<img" intoString:nil];
+                [sc scanUpToString:@"src=\"" intoString:nil];
+                if ([sc isAtEnd]) break;
+                [sc scanString:@"src=\"" intoString:nil];
+                NSString *u = nil;
+                [sc scanUpToString:@"\"" intoString:&u];
+                if (u.length) [urls addObject:u];
+            }
+        }
+        if (success) success(urls);
+    } failure:failure];
 }
 + (void)bookMeta:(NSArray *)bids success:(void (^)(NSDictionary *))success failure:(void (^)(NSError *))failure
 {
-    // 特供版：纯本机存储，不走官方 API
-    if (success) success(@{});
+    if (!bids.count) { if (success) success(@{}); return; }
+    NSArray *lim = [bids subarrayWithRange:NSMakeRange(0, MIN((NSUInteger)30, bids.count))];
+    NSString *joined = [lim componentsJoinedByString:@","];
+    [self get:@"/api/bookmeta" params:@{@"ids": joined} success:^(id j) {
+        NSDictionary *d = [j isKindOfClass:[NSDictionary class]] ? j : @{};
+        NSDictionary *wrapped = [d objectForKey:@"data"];
+        if ([wrapped isKindOfClass:[NSDictionary class]]) d = wrapped;
+        NSDictionary *meta = [d objectForKey:@"meta"] ?: @{};
+        if (success) success(meta);
+    } failure:failure];
 }
 
 + (void)paraComments:(NSString *)bid iid:(NSString *)iid para:(NSInteger)para
             success:(void (^)(NSArray *))success failure:(void (^)(NSError *))failure
 {
-    // 特供版：纯本机存储，段评在本地
-    if (success) success([FYOfflineStore paraCommentsFor:bid iid:iid para:para]);
+    [self get:@"/api/parac" params:@{@"bid": bid ?: @"", @"iid": iid ?: @"", @"para": [NSNumber numberWithInteger:para]}
+      success:^(id j) {
+        NSDictionary *d = [j isKindOfClass:[NSDictionary class]] ? j : @{};
+        NSDictionary *wrapped = [d objectForKey:@"data"];
+        if ([wrapped isKindOfClass:[NSDictionary class]]) d = wrapped;
+        NSArray *cs = [d objectForKey:@"comments"] ?: @[];
+        if (success) success(cs);
+      } failure:failure];
 }
 
 + (void)importFQShelf:(NSString *)cookie proxy:(NSString *)proxy
-          success:(void (^)(NSArray *))success failure:(void (^)(NSError *))failure
+              success:(void (^)(NSArray *))success failure:(void (^)(NSError *))failure
 {
-    // 特供版：纯本机存储，不走官方 API
-    if (success) success(@[]);
+    NSString *body = [NSString stringWithFormat:@"cookie=%@&resource=history&proxy=%@",
+                      [self encode:cookie ?: @""], [self encode:proxy ?: @""]];
+    NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:[NSString stringWithFormat:@"%@/api/fq/import", gBaseURL]]
+                                                     cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:40];
+    [req setHTTPMethod:@"POST"];
+    [req setHTTPBody:[body dataUsingEncoding:NSUTF8StringEncoding]];
+    [req setValue:@"application/x-www-form-urlencoded" forHTTPHeaderField:@"Content-Type"];
+    [NSURLConnection sendAsynchronousRequest:req queue:[NSOperationQueue mainQueue]
+                           completionHandler:^(NSURLResponse *resp, NSData *data, NSError *err) {
+        if (err || !data) { if (failure) failure(err); return; }
+        NSDictionary *j = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
+        if (![j isKindOfClass:[NSDictionary class]] || [[j objectForKey:@"code"] integerValue] != 0) {
+            NSError *e = [NSError errorWithDomain:@"FYImport" code:-1
+                                         userInfo:@{NSLocalizedDescriptionKey: [j objectForKey:@"msg"] ?: @"导入失败"}];
+            if (failure) failure(e);
+            return;
+        }
+        NSArray *bs = [j objectForKey:@"books"];
+        if (success) success([bs isKindOfClass:[NSArray class]] ? bs : @[]);
+    }];
 }
 
 + (void)sendParaComment:(NSString *)bid iid:(NSString *)iid para:(NSInteger)para text:(NSString *)text
                 success:(void (^)(void))success failure:(void (^)(NSError *))failure
 {
-    // 特供版：段评保存到本地
-    [FYOfflineStore addParaComment:text forBook:bid iid:iid para:para];
-    if (success) success();
+    NSString *body = [NSString stringWithFormat:@"bid=%@&iid=%@&para=%ld&text=%@",
+                      [self encode:bid ?: @""], [self encode:iid ?: @""],
+                      (long)para, [self encode:text ?: @""]];
+    NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:[NSString stringWithFormat:@"%@/api/parac", gBaseURL]]
+                                                     cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:20];
+    [req setHTTPMethod:@"POST"];
+    [req setHTTPBody:[body dataUsingEncoding:NSUTF8StringEncoding]];
+    [req setValue:@"application/x-www-form-urlencoded" forHTTPHeaderField:@"Content-Type"];
+    [NSURLConnection sendAsynchronousRequest:req queue:[NSOperationQueue mainQueue]
+                           completionHandler:^(NSURLResponse *resp, NSData *data, NSError *err) {
+        if (err || !data) { if (failure) failure(err); return; }
+        if (success) success();
+    }];
 }
 
 + (void)loadCover:(NSString *)url targetSize:(CGSize)size
@@ -242,7 +367,7 @@ static UIImage *FYDownsample(NSData *data, CGSize targetSize)
 }
 
 + (NSString *)baseURL { return gBaseURL; }
-+ (void)setBaseURL:(NSString *)url { (void)url; }  // 特供版：写死官方直连，忽略任何切换请求
++ (void)setBaseURL:(NSString *)url { if (url.length) gBaseURL = [url copy]; }
 
 + (NSString *)encode:(NSString *)s
 {
@@ -316,20 +441,66 @@ static UIImage *FYDownsample(NSData *data, CGSize targetSize)
 }
 + (void)search:(NSString *)keyword offset:(NSInteger)offset tabType:(NSString *)tabType success:(void (^)(NSArray *))success failure:(void (^)(NSError *))failure
 {
-    // 特供版：纯本机存储，不走官方 API
-    if (success) success(@[]);
+    [self get:@"/api/v1/search"
+       params:@{@"query": keyword, @"offset": [NSNumber numberWithInteger:offset], @"tab_type": tabType ?: @"3", @"count": @"20"}
+      success:^(id json) {
+        NSArray *tabs = [json objectForKey:@"search_tabs"] ?: [[json objectForKey:@"data"] objectForKey:@"search_tabs"] ?: @[];
+        NSArray *books = @[];
+        for (NSDictionary *t in tabs) {
+            if ([[t objectForKey:@"title"] isEqualToString:@"书籍"] ||
+                [[NSString stringWithFormat:@"%@", [t objectForKey:@"tab_type"]] isEqualToString:@"3"]) {
+                books = [t objectForKey:@"data"] ?: @[];
+                break;
+            }
+        }
+        if (!books.count && tabs.count) books = [[tabs objectAtIndex:0] objectForKey:@"data"] ?: @[];
+        NSMutableArray *out = [NSMutableArray array];
+        for (id item in books) {
+            NSDictionary *b = [self bookDataFromItem:item];
+            if (b) [out addObject:b];
+        }
+        if (success) success(out);
+      }
+      failure:failure];
 }
 
 + (void)searchSuggest:(NSString *)keyword success:(void (^)(NSArray *))success failure:(void (^)(NSError *))failure
 {
-    // 特供版：纯本机存储，不走官方 API
-    if (success) success(@[]);
+    [self getData:@"/api/v1/search/suggest" params:@{@"query": keyword} success:^(id data) {
+        NSMutableArray *out = [NSMutableArray array];
+        if ([data isKindOfClass:[NSArray class]]) {
+            for (id it in (NSArray *)data) {
+                NSString *w = [it isKindOfClass:[NSString class]] ? it : [it objectForKey:@"word"] ?: [it objectForKey:@"query"];
+                if (w.length) [out addObject:w];
+            }
+        } else if ([data isKindOfClass:[NSDictionary class]]) {
+            NSArray *ws = [data objectForKey:@"suggest_words"] ?: [data objectForKey:@"data"] ?: @[];
+            for (id it in ws) {
+                NSString *w = [it isKindOfClass:[NSString class]] ? it : [it objectForKey:@"word"];
+                if (w.length) [out addObject:w];
+            }
+        }
+        if (success) success(out);
+    } failure:failure];
 }
 
 + (void)hotSearch:(void (^)(NSArray *))success failure:(void (^)(NSError *))failure
 {
-    // 特供版：纯本机存储，不走官方 API
-    if (success) success(@[]);
+    [self getData:@"/api/v1/search/hot" params:nil success:^(id data) {
+        NSMutableArray *out = [NSMutableArray array];
+        NSArray *cells = [data isKindOfClass:[NSArray class]] ? data : @[];
+        for (NSDictionary *cell in cells) {
+            NSArray *tags = [cell objectForKey:@"search_tag_data"] ?: @[];
+            for (NSDictionary *t in tags) {
+                NSString *w = [t objectForKey:@"word"] ?: [t objectForKey:@"query"];
+                if (!w.length) w = [t objectForKey:@"query"] ?: [t objectForKey:@"search_word"];
+                if (w.length) {
+                    [out addObject:@{@"word": w, @"hot": [t objectForKey:@"tag_attached"] ?: @""}];
+                }
+            }
+        }
+        if (success) success(out);
+    } failure:failure];
 }
 
 + (NSArray *)booksFromCells:(id)data
@@ -358,77 +529,149 @@ static UIImage *FYDownsample(NSData *data, CGSize targetSize)
 
 + (void)homeRecommend:(void (^)(NSDictionary *))success failure:(void (^)(NSError *))failure
 {
-    // 特供版：纯本机存储，不走官方 API
-    if (success) success(@{@"rank": @[], @"recommend": @[]});
+    [self getData:@"/api/v1/recommend/homepage" params:nil success:^(id data) {
+        NSArray *tabItems = [data isKindOfClass:[NSDictionary class]] ? ([data objectForKey:@"tab_item"] ?: @[]) : @[];
+        NSMutableArray *rank = [NSMutableArray array], *rec = [NSMutableArray array];
+        NSArray *cells = tabItems.count ? [[tabItems objectAtIndex:0] objectForKey:@"cell_data"] ?: @[] : @[];
+        for (NSDictionary *cell in cells) {
+            NSString *name = [cell objectForKey:@"cell_name"] ?: @"";
+            NSArray *items = [cell objectForKey:@"cell_data"] ?: @[];
+            NSMutableArray *books = [NSMutableArray array];
+            for (id it in items) {
+                NSArray *inner = [it isKindOfClass:[NSDictionary class]] ? ([it objectForKey:@"cell_data"] ?: @[]) : @[];
+                if (inner.count) {
+                    for (id i2 in inner) { NSDictionary *b = [self bookDataFromItem:i2]; if (b) [books addObject:b]; }
+                } else {
+                    NSDictionary *b = [self bookDataFromItem:it]; if (b) [books addObject:b];
+                }
+            }
+            if ([name rangeOfString:@"排行"].location != NSNotFound) [rank addObjectsFromArray:books];
+            else if ([name rangeOfString:@"猜你喜欢"].location != NSNotFound ||
+                     [name rangeOfString:@":"].location != NSNotFound) [rec addObjectsFromArray:books];
+            else [rec addObjectsFromArray:books];
+        }
+        if (success) success(@{@"rank": rank, @"recommend": rec});
+    } failure:failure];
 }
 
 + (void)rankBooks:(void (^)(NSArray *))success failure:(void (^)(NSError *))failure
 {
-    // 特供版：纯本机存储，不走官方 API
-    if (success) success(@[]);
+    // 复用首页排行榜区块
+    [self homeRecommend:^(NSDictionary *s) {
+        if (success) success([s objectForKey:@"rank"] ?: @[]);
+    } failure:failure];
 }
 
 + (void)bookDetail:(NSString *)bid success:(void (^)(NSDictionary *))success failure:(void (^)(NSError *))failure
 {
-    // 特供版：纯本机存储，不走官方 API
-    if (success) success(@{});
+    [self getData:[NSString stringWithFormat:@"/api/v1/books/%@", bid] params:nil success:^(id data) {
+        if (success) success([data isKindOfClass:[NSDictionary class]] ? data : @{});
+    } failure:failure];
 }
 
 + (void)bookComments:(NSString *)bid success:(void (^)(NSArray *))success failure:(void (^)(NSError *))failure
 {
-    // 特供版：纯本机存储，不走官方 API
-    if (success) success(@[]);
+    [self getData:[NSString stringWithFormat:@"/api/v1/books/%@/comments", bid] params:nil success:^(id data) {
+        NSMutableArray *out = [NSMutableArray array];
+        NSArray *cs = [data isKindOfClass:[NSDictionary class]] ? ([data objectForKey:@"comment"] ?: @[]) : @[];
+        for (NSDictionary *c in cs) {
+            NSString *text = [c objectForKey:@"text"] ?: [c objectForKey:@"content"] ?: @"";
+            NSString *user = [c objectForKey:@"user_name"] ?: [c objectForKey:@"nickname"] ?: @"读者";
+            if (text.length) [out addObject:@{@"text": text, @"user": user}];
+        }
+        if (success) success(out);
+    } failure:failure];
 }
 
 + (void)relatedBooks:(NSString *)bid success:(void (^)(NSArray *))success failure:(void (^)(NSError *))failure
 {
-    // 特供版：纯本机存储，不走官方 API
-    if (success) success(@[]);
+    [self getData:[NSString stringWithFormat:@"/api/v1/books/%@/related", bid] params:nil success:^(id data) {
+        NSMutableArray *out = [NSMutableArray array];
+        NSArray *arr = [data isKindOfClass:[NSArray class]] ? data : ([data isKindOfClass:[NSDictionary class]] ? ([data objectForKey:@"books"] ?: @[]) : @[]);
+        for (id it in arr) { NSDictionary *b = [self bookDataFromItem:it]; if (b) [out addObject:b]; }
+        if (success) success(out);
+    } failure:failure];
 }
 
 + (void)authPath:(NSString *)path uname:(NSString *)uname password:(NSString *)pw
          success:(void (^)(NSDictionary *))success failure:(void (^)(NSError *))failure
 {
-    // 特供版：不连接官方鉴权
-    if (failure) failure([NSError errorWithDomain:@"FYNetwork" code:-1 userInfo:@{NSLocalizedDescriptionKey: @"特供版纯本地，不支持登录注册"}]);
+    [self get:path params:@{@"username": uname ?: @"", @"password": pw ?: @""} success:^(id json) {
+        if (![json isKindOfClass:[NSDictionary class]]) {
+            if (failure) failure([NSError errorWithDomain:@"FYNetwork" code:-1 userInfo:nil]);
+            return;
+        }
+        NSString *code = [NSString stringWithFormat:@"%@", [json objectForKey:@"code"] ?: @"-1"];
+        if ([code isEqualToString:@"0"] && success) success(json);
+        else if (failure) failure([NSError errorWithDomain:@"FYNetwork" code:[code intValue]
+                                                 userInfo:@{NSLocalizedDescriptionKey: [json objectForKey:@"msg"] ?: @"操作失败"}]);
+    } failure:failure];
 }
 + (void)registerUser:(NSString *)uname password:(NSString *)pw
              success:(void (^)(NSDictionary *))success failure:(void (^)(NSError *))failure
 {
-    // 特供版：不连接官方鉴权
-    if (failure) failure([NSError errorWithDomain:@"FYNetwork" code:-1 userInfo:@{NSLocalizedDescriptionKey: @"特供版纯本地，不支持登录注册"}]);
+    [self authPath:@"/api/auth/register" uname:uname password:pw success:success failure:failure];
 }
 + (void)loginUser:(NSString *)uname password:(NSString *)pw
-         success:(void (^)(NSDictionary *))success failure:(void (^)(NSError *))failure
+          success:(void (^)(NSDictionary *))success failure:(void (^)(NSError *))failure
 {
-    // 特供版：不连接官方鉴权
-    if (failure) failure([NSError errorWithDomain:@"FYNetwork" code:-1 userInfo:@{NSLocalizedDescriptionKey: @"特供版纯本地，不支持登录注册"}]);
+    [self authPath:@"/api/auth/login" uname:uname password:pw success:success failure:failure];
 }
 
 // 书架云端同步：GET /api/shelf?user= -> {code:0, items:[{id,name,cover,finish}...]}
 + (void)fetchShelf:(NSString *)user success:(void (^)(NSArray *))success failure:(void (^)(NSError *))failure
 {
-    // 特供版：纯本机存储，不走官方 API
-    if (success) success(@[]);
+    if (!user.length) { if (failure) failure([NSError errorWithDomain:@"FYNetwork" code:-1 userInfo:nil]); return; }
+    [self get:@"/api/shelf" params:@{@"user": user} success:^(id json) {
+        if (![json isKindOfClass:[NSDictionary class]]) { if (success) success(@[]); return; }
+        NSArray *items = [json objectForKey:@"items"];
+        if (success) success([items isKindOfClass:[NSArray class]] ? items : @[]);
+    } failure:failure];
 }
 
 // 上传书架：POST /api/shelf user=&items=JSON（网页端同名接口）
 + (void)syncShelf:(NSString *)user items:(NSArray *)items success:(void (^)(void))success failure:(void (^)(NSError *))failure
 {
-    // 特供版：纯本机存储，不做云端同步
+    if (!user.length || !items) { if (failure) failure([NSError errorWithDomain:@"FYNetwork" code:-1 userInfo:nil]); return; }
+    NSData *jsonData = [NSJSONSerialization dataWithJSONObject:items options:0 error:nil];
+    NSString *jsonStr = [[[NSString alloc] initWithData:jsonData encoding:NSUTF8StringEncoding] autorelease] ?: @"[]";
+    NSString *body = [NSString stringWithFormat:@"user=%@&items=%@", [self encode:user], [self encode:jsonStr]];
+    NSString *full = [NSString stringWithFormat:@"%@/api/shelf", gBaseURL];
+    NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:full]
+                                                      cachePolicy:NSURLRequestReloadIgnoringLocalCacheData
+                                                  timeoutInterval:25];
+    [req setHTTPMethod:@"POST"];
+    [req setHTTPBody:[body dataUsingEncoding:NSUTF8StringEncoding]];
+    [req setValue:@"application/x-www-form-urlencoded" forHTTPHeaderField:@"Content-Type"];
+    [NSURLConnection sendAsynchronousRequest:req queue:[NSOperationQueue mainQueue]
+                           completionHandler:^(NSURLResponse *resp, NSData *data, NSError *err) {
+        if (err) { if (failure) failure(err); return; }
+        if (success) success();
+    }];
 }
 
 + (void)tonesForBook:(NSString *)bid success:(void (^)(NSArray *))success failure:(void (^)(NSError *))failure
 {
-    // 特供版：纯本机存储，不走官方 API
-    if (success) success(@[]);
+    [self get:@"/api/tones" params:@{@"bid": bid} success:^(id json) {
+        NSArray *tones = [json isKindOfClass:[NSDictionary class]] ? [json objectForKey:@"tones"] : nil;
+        if (success) success(tones ?: @[]);
+    } failure:failure];
 }
 
 + (void)audioForBook:(NSString *)bid chapter:(NSString *)iid tone:(NSString *)toneId
              success:(void (^)(NSDictionary *))success failure:(void (^)(NSError *))failure
 {
-    // 特供版：纯本机存储，不走官方 API
-    if (failure) failure([NSError errorWithDomain:@"FYNetwork" code:-1 userInfo:@{NSLocalizedDescriptionKey: @"特供版纯本地，不支持听书"}]);
+    [self get:@"/api/tts" params:@{@"bid": bid, @"iid": iid, @"tone": toneId ?: @"4"} success:^(id json) {
+        if (![json isKindOfClass:[NSDictionary class]]) {
+            if (failure) failure([NSError errorWithDomain:@"FYNetwork" code:-2 userInfo:nil]);
+            return;
+        }
+        NSString *code = [NSString stringWithFormat:@"%@", [json objectForKey:@"code"] ?: @"-1"];
+        NSString *url = [json objectForKey:@"url"];
+        if ([code isEqualToString:@"0"] && url.length && success) success(json);
+        else if (failure) failure([NSError errorWithDomain:@"FYNetwork" code:[code intValue]
+                                                 userInfo:@{NSLocalizedDescriptionKey: [json objectForKey:@"msg"] ?: @"听书失败"}]);
+    } failure:failure];
 }
 
 + (void)fetchAllChapters:(NSString *)bid
@@ -436,9 +679,52 @@ static UIImage *FYDownsample(NSData *data, CGSize targetSize)
                  success:(void (^)(NSArray *, NSString *))success
                  failure:(void (^)(NSError *))failure
 {
-    // 特供版：纯本机存储，不走官方 API
-    if (progress) progress(0, 0);
-    if (success) success(@[], @"未知");
+    [self getData:[NSString stringWithFormat:@"/api/v1/books/%@", bid] params:nil
+      success:^(id infoJson) {
+        NSDictionary *info = [infoJson isKindOfClass:[NSDictionary class]] ? infoJson : @{};
+        NSString *title = [info objectForKey:@"title"] ?: [info objectForKey:@"book_name"] ?: @"未知";
+        [self getData:[NSString stringWithFormat:@"/api/v1/books/%@/directory", bid] params:nil
+          success:^(id dirJson) {
+            NSArray *items = [self extractDirectoryItems:dirJson];
+            NSMutableArray *ids = [NSMutableArray array];
+            for (NSDictionary *it in items) {
+                id iid = [it objectForKey:@"item_id"];
+                if (iid) [ids addObject:[NSString stringWithFormat:@"%@", iid]];
+            }
+            if (progress) progress(0, (NSInteger)ids.count);
+            NSMutableArray *all = [NSMutableArray array];
+            __block NSUInteger idx = 0;
+            __block void (^nextBatch)(void);
+            nextBatch = [^{
+                if (idx >= ids.count) { if (success) success(all, title); return; }
+                NSUInteger end = MIN(idx + 80, ids.count);
+                NSArray *batch = [ids subarrayWithRange:NSMakeRange(idx, end - idx)];
+                NSString *joined = [batch componentsJoinedByString:@","];
+                [self get:@"/api/v1/chapters/full" params:@{@"book_id": bid, @"item_ids": joined}
+                  success:^(id j) {
+                    NSDictionary *body = [j isKindOfClass:[NSDictionary class]] ? j : @{};
+                    NSDictionary *wrapped = [body objectForKey:@"data"];
+                    if ([wrapped isKindOfClass:[NSDictionary class]]) body = wrapped;
+                    NSDictionary *infos = [body objectForKey:@"item_infos"] ?: @{};
+                    for (NSString *cid in batch) {
+                        NSDictionary *c = [infos objectForKey:cid] ?: @{};
+                        NSString *ct = [c objectForKey:@"title"] ?: @"";
+                        NSString *cv = [c objectForKey:@"content"] ?: @"";
+                        [all addObject:@{@"iid": cid,
+                                         @"title": ct.length ? ct : @"正文",
+                                         @"content": cv.length ? cv : @"（本章暂时没有内容）"}];
+                    }
+                    idx = end;
+                    if (progress) progress((NSInteger)idx, (NSInteger)ids.count);
+                    nextBatch();
+                  }
+                  failure:^(NSError *e) { if (failure) failure(e); }];
+            } copy];
+            nextBatch();
+          }
+          failure:failure];
+      }
+      failure:failure];
 }
 
 + (void)streamChat:(NSArray *)apiMessages
@@ -743,5 +1029,20 @@ static void FYConnDone(FYStreamConn *c)
     [_conn release]; [_buf release]; [_partial release]; [_full release]; [_sources release];
     [_delta release]; [_reason release]; [_complete release];
     [super dealloc];
+}
+@end
+
+// 特供版：段评保存在本机，不上传服务器
+@implementation FYNetwork (LocalParaComments)
++ (void)paraComments:(NSString *)bid iid:(NSString *)iid para:(NSInteger)para
+            success:(void (^)(NSArray *))success failure:(void (^)(NSError *))failure
+{
+    if (success) success([FYOfflineStore paraCommentsFor:bid iid:iid para:para]);
+}
++ (void)sendParaComment:(NSString *)bid iid:(NSString *)iid para:(NSInteger)para text:(NSString *)text
+                success:(void (^)(void))success failure:(void (^)(NSError *))failure
+{
+    [FYOfflineStore addParaComment:text forBook:bid iid:iid para:para];
+    if (success) success();
 }
 @end
