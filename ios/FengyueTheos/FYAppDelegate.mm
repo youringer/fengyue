@@ -12,11 +12,12 @@
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)launchOptions
 {
     self.window = [[[UIWindow alloc] initWithFrame:[[UIScreen mainScreen] bounds]] autorelease];
-    // 默认启用体验优化：书城/搜索/听书/AI 首次打开即可正常加载；用户可在设置中关闭
+    // 默认直连官方 API：书城/搜索/听书/AI 首次打开即可正常加载
+    // 体验优化仅控制本地体验改善，不影响内容源，关闭开关不会导致空白
     if (![[NSUserDefaults standardUserDefaults] objectForKey:@"fy_opt_set"]) {
         [FYOfflineStore setOptimizationEnabled:YES];
     }
-    [FYNetwork setBaseURL:[FYOfflineStore optimizationEnabled] ? @"http://novel.148368.xyz" : @""];
+    [FYNetwork setBaseURL:@"https://lyfl.148368.xyz:9394"];
 
     // 手绘壳层：悬浮 dock + 手绘顶栏，完全不用原生 UITabBar / UINavigationBar
     FYBookStoreVC *store = [[[FYBookStoreVC alloc] init] autorelease];

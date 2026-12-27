@@ -2,22 +2,21 @@
 #import "FYTheme.h"
 
 #define kFYTopBarTag 8899
+#define kFYStatusBgTag 8897
 #define kFYShellHostTag 8898
 
 @implementation FYTopBarView
 {
     UIViewController *_owner;
-    UIScrollView *_observed;
 }
 
 + (UIView *)shellHostFor:(UIViewController *)vc
 {
-    // 优先返回 UINavigationController 的根容器（tag=8898），避免把头部
-    // 添加到 navigationController.view 导致页面跳转时残留/重叠/空白。
+    // 壳层根容器（tag=8898）：顶栏与状态栏底色都装在壳层上，
+    // 作为悬浮层盖在所有页面与菜单之上，滚动内容不会穿过顶栏。
     UIView *h = vc.view;
     while (h && h.tag != kFYShellHostTag) h = h.superview;
     if (h) return h;
-    // 兜底：当前 vc 的 view 本身作为容器，确保头部随页面一起进入/离开
     return vc.view;
 }
 
@@ -27,18 +26,33 @@
     UIView *host = [self shellHostFor:vc];
     if (!host) host = vc.view;
     vc.navigationController.navigationBarHidden = YES;
+    UIView *ncv = vc.navigationController.view;
+    BOOL aboveNav = (ncv && ncv.superview == host);
+
+    // 状态栏底色（0..20）：避免页面滚动时内容从状态栏区域透出
+    UIView *sbg = (UIView *)[host viewWithTag:kFYStatusBgTag];
+    if (!sbg) {
+        sbg = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, host.bounds.size.width, 20)] autorelease];
+        sbg.tag = kFYStatusBgTag;
+        sbg.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+        sbg.backgroundColor = [FYTheme surface];
+        if (aboveNav) [host insertSubview:sbg aboveSubview:ncv];
+        else [host insertSubview:sbg atIndex:0];
+    }
+
     FYTopBarView *bar = (FYTopBarView *)[host viewWithTag:kFYTopBarTag];
     if (!bar) {
         bar = [[[FYTopBarView alloc] initWithFrame:CGRectMake(0, 20, host.bounds.size.width, 44)] autorelease];
         bar.tag = kFYTopBarTag;
         bar.autoresizingMask = UIViewAutoresizingFlexibleWidth;
         bar.backgroundColor = [FYTheme surface];
-        UIView *ncv = vc.navigationController.view;
-        // 顶栏必须位于导航容器之上：否则会被不透明页面背景盖住，表现为「没置顶 / 与控件重合」
-        if (ncv && ncv.superview == host) [host insertSubview:bar aboveSubview:ncv];
+        bar.opaque = YES;
+        if (aboveNav) [host insertSubview:bar aboveSubview:ncv];
         else [host insertSubview:bar atIndex:0];
     }
     [bar configureFor:vc];
+    // 顶栏永远位于壳层最上层（含 dock），保证悬浮不穿透
+    [host bringSubviewToFront:sbg];
     [host bringSubviewToFront:bar];
 }
 
@@ -46,14 +60,17 @@
 {
     _owner = vc;
     NSString *cn = NSStringFromClass([vc class]);
-    BOOL standalone = [cn isEqualToString:@"FYBookStoreVC"] || [cn isEqualToString:@"FYDramaVC"] ||
-                      [cn isEqualToString:@"FYSearchVC"] || [cn isEqualToString:@"FYReaderVC"] ||
-                      [cn isEqualToString:@"FYComicReaderVC"] || [cn isEqualToString:@"FYProfileVC"] ||
+    // 仅全屏沉浸页与自带独立导航的 AI 页隐藏通用顶栏；
+    // 书城/书架/我的/搜索/设置/历史/音色等全部使用同一悬浮顶栏。
+    BOOL standalone = [cn isEqualToString:@"FYReaderVC"] ||
+                      [cn isEqualToString:@"FYComicReaderVC"] ||
+                      [cn isEqualToString:@"FYDramaVC"] ||
                       [cn isEqualToString:@"FYAIVC"];
     self.hidden = standalone;
     for (UIView *v in [self.subviews copy]) [v removeFromSuperview];
-    // 统一预留顶部安全区：非独立页 64pt（状态栏20+顶栏44），独立页 20pt（仅状态栏）
-    // 必须在 return 之前设置，避免音色/历史/评论等页面内容滚到顶栏下面（穿模）
+
+    // 统一顶部安全区 64pt（状态栏 20 + 顶栏 44）；仅增大不缩小，
+    // 保留页面自带头部所需的额外偏移，滚动内容不会穿进顶栏下方。
     if ([vc respondsToSelector:@selector(tableView)]) {
         UITableView *tv = [vc performSelector:@selector(tableView)];
         UIEdgeInsets in = tv.contentInset;
@@ -113,15 +130,6 @@
         t.lineBreakMode = NSLineBreakByTruncatingTail;
         t.backgroundColor = [UIColor clearColor];
         [self addSubview:t];
-    }
-    CGFloat top = 20;
-    if ([vc respondsToSelector:@selector(tableView)]) {
-        UITableView *tv = [vc performSelector:@selector(tableView)];
-        UIEdgeInsets in = tv.contentInset;
-        if (in.top < top + 44) {
-            in.top = top + 44;
-            tv.contentInset = in;
-        }
     }
 }
 

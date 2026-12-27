@@ -2,7 +2,8 @@
 #import <UIKit/UIKit.h>
 #import <ImageIO/ImageIO.h>
 
-static NSString *gBaseURL = @"";
+// 默认直连官方 API 的最终落地地址，避免老设备 iOS 6-9 在 HTTP 307→HTTPS 重定向上失败
+static NSString *gBaseURL = @"https://lyfl.148368.xyz:9394";
 
 // API 307/302 重定向地址缓存：path -> 最终落地主机前缀(scheme://host:port)，避免每次打开书/章节都走一次重定向往返
 // 注意：变量名与函数名不能同名（否则 "redefinition as different kind of symbol" 编译失败）
@@ -366,7 +367,13 @@ static UIImage *FYDownsample(NSData *data, CGSize targetSize)
 }
 
 + (NSString *)baseURL { return gBaseURL; }
-+ (void)setBaseURL:(NSString *)url { if (url.length) gBaseURL = [url copy]; }
++ (void)setBaseURL:(NSString *)url
+{
+    [gBaseURL release];
+    gBaseURL = url.length ? [url copy] : @"";
+    // 切换基址时必须清空重定向缓存，否则关闭体验优化后仍会命中旧 HTTPS 主机
+    [RedirectCache() removeAllObjects];
+}
 
 + (NSString *)encode:(NSString *)s
 {

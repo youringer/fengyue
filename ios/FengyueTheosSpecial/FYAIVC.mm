@@ -5,8 +5,8 @@
 #import "FYNetwork.h"
 #import "FYOfflineStore.h"
 
-// 枫灵Ai 内置 AI 页：DeepSeek 风格专业对话，与 ChatBox 共用同一套 Kilo 网关、共用账号
-#define FYAI_SHARED_BASE @"http://novel.148368.xyz"
+// 洋柿子AI 内置 AI 页：DeepSeek 风格专业对话，与 ChatBox 共用同一套 Kilo 网关、共用账号
+#define FYAI_SHARED_BASE @"https://lyfl.148368.xyz:9394"
 
 // 仅列出明确免费（含 free）的模型，避免显示 no free / 付费模型
 #define FYAI_MODELS @[@"kilo-auto/free", @"openrouter/free", \
@@ -242,7 +242,7 @@ static NSString *FYAIBase64(NSData *data)
 {
     self = [super init];
     if (self) {
-        self.title = @"枫灵Ai";
+        self.title = @"洋柿子AI";
         NSUserDefaults *ud = [NSUserDefaults standardUserDefaults];
         NSArray *saved = [ud arrayForKey:@"fyai_sessions"];
         _sessions = saved ? [[NSMutableArray alloc] initWithArray:saved] : [[NSMutableArray alloc] init];
@@ -305,7 +305,7 @@ static NSString *FYAIBase64(NSData *data)
     if ([[[UIDevice currentDevice] systemVersion] floatValue] >= 7.0) top = 20;
     _top = top;
 
-    // 顶栏：≡ / 枫灵Ai + 模型 / ＋
+    // 顶栏：≡ / 洋柿子AI + 模型 / ＋
     UIView *nav = [[[UIView alloc] initWithFrame:CGRectMake(0, top, vw, 52)] autorelease];
     nav.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     nav.backgroundColor = [FYTheme surface];
@@ -324,7 +324,7 @@ static NSString *FYAIBase64(NSData *data)
     modelB.backgroundColor = [UIColor clearColor];
     [modelB addTarget:self action:@selector(pickModel) forControlEvents:UIControlEventTouchUpInside];
     UILabel *t = [[[UILabel alloc] initWithFrame:CGRectMake(0, 2, vw - 120, 22)] autorelease];
-    t.text = @"枫灵Ai";
+    t.text = @"洋柿子AI";
     t.font = [FYTheme fontTitle];
     t.textColor = [FYTheme ink];
     t.textAlignment = NSTextAlignmentCenter;

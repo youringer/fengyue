@@ -72,26 +72,14 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     CGFloat vw = self.view.bounds.size.width, vh = self.view.bounds.size.height;
     CGFloat top = 20;
     // 顶栏头部（书城品牌 + 搜索框），作为 tableView 上方的独立子视图，避免 tableHeaderView 导致顶部空白/错位
-    UIView *head = [[[UIView alloc] initWithFrame:CGRectMake(0, top, vw, 84)] autorelease];
+    UIView *head = [[[UIView alloc] initWithFrame:CGRectMake(0, 64, vw, 48)] autorelease];
     head.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     UIImageView *headBg = [[[UIImageView alloc] initWithFrame:head.bounds] autorelease];
     headBg.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     headBg.image = [FYTheme mastheadImage];
     [head addSubview:headBg];
-    UILabel *brand = [[[UILabel alloc] initWithFrame:CGRectMake(14, 6, 200, 28)] autorelease];
-    brand.text = @"洋柿子小说";
-    brand.font = [UIFont boldSystemFontOfSize:21];
-    brand.textColor = [FYTheme powerSaveEnabled] ? [UIColor blackColor] : [UIColor whiteColor];
-    brand.backgroundColor = [UIColor clearColor];
-    [head addSubview:brand];
-    UILabel *slogan = [[[UILabel alloc] initWithFrame:CGRectMake(136, 12, 160, 18)] autorelease];
-    slogan.text = @"洋柿子小说 · 阅读";
-    slogan.font = [UIFont systemFontOfSize:10];
-    slogan.textColor = [FYTheme powerSaveEnabled] ? [UIColor darkGrayColor] : [UIColor colorWithWhite:1 alpha:0.75];
-    slogan.backgroundColor = [UIColor clearColor];
-    [head addSubview:slogan];
     UIButton *searchBox = [UIButton buttonWithType:UIButtonTypeCustom];
-    searchBox.frame = CGRectMake(12, 42, vw - 24, 36);
+    searchBox.frame = CGRectMake(12, 6, vw - 24, 36);
     searchBox.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     [searchBox setTitle:@" 搜索小说、作者" forState:UIControlStateNormal];
     searchBox.titleLabel.font = [UIFont systemFontOfSize:14];
@@ -106,7 +94,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     [searchBox addTarget:self action:@selector(gotoSearch) forControlEvents:UIControlEventTouchUpInside];
     [head addSubview:searchBox];
     [self.view addSubview:head];
-    self.tableView.contentInset = UIEdgeInsetsMake(top + 84, 0, 52, 0);
+    self.tableView.contentInset = UIEdgeInsetsMake(64 + 48, 0, 52, 0);
     [self loadData];
 }
 - (void)gotoSearch
@@ -475,32 +463,9 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     self.tableView.rowHeight = 98;
     CGFloat vw = self.view.bounds.size.width;
     CGFloat top = 20;
-    UIView *host = self.navigationController.view ?: self.view;
-    UIView *bar = [[[UIView alloc] initWithFrame:CGRectMake(0, top, vw, 44)] autorelease];
-    bar.autoresizingMask = UIViewAutoresizingFlexibleWidth;
-    bar.backgroundColor = [FYTheme surface];
-    UIView *bl = [[[UIView alloc] initWithFrame:CGRectMake(0, 43, vw, 1)] autorelease];
-    bl.backgroundColor = [FYTheme line];
-    [bar addSubview:bl];
-    UIButton *back = [UIButton buttonWithType:UIButtonTypeCustom];
-    back.frame = CGRectMake(0, 0, 80, 44);
-    back.backgroundColor = [UIColor clearColor];
-    [back setTitle:@"‹ 返回" forState:UIControlStateNormal];
-    back.titleLabel.font = [FYTheme fontBody];
-    [back setTitleColor:[FYTheme accent] forState:UIControlStateNormal];
-    [back addTarget:self action:@selector(goSearchBack) forControlEvents:UIControlEventTouchUpInside];
-    [bar addSubview:back];
-    UILabel *tl = [[[UILabel alloc] initWithFrame:CGRectMake(80, 8, vw - 160, 28)] autorelease];
-    tl.text = @"搜索";
-    tl.font = [FYTheme fontTitle];
-    tl.textColor = [FYTheme ink];
-    tl.textAlignment = NSTextAlignmentCenter;
-    tl.backgroundColor = [UIColor clearColor];
-    [bar addSubview:tl];
-    [self.view addSubview:bar];
 
     // 全自绘搜索框（fqapp 风格：白底圆角输入 + 橙色搜索按钮）
-    UIView *sbar = [[[UIView alloc] initWithFrame:CGRectMake(0, top + 44, vw, 52)] autorelease];
+    UIView *sbar = [[[UIView alloc] initWithFrame:CGRectMake(0, 64, vw, 52)] autorelease];
     sbar.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     sbar.backgroundColor = [FYTheme canvas];
     UIView *box = [[[UIView alloc] initWithFrame:CGRectMake(12, 8, vw - 82, 36)] autorelease];
@@ -538,8 +503,8 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     cancel.titleLabel.font = [FYTheme fontBody];
     [cancel addTarget:self action:@selector(goSearchBack) forControlEvents:UIControlEventTouchUpInside];
     [sbar addSubview:cancel];
-    [host addSubview:sbar];
-    self.tableView.contentInset = UIEdgeInsetsMake(top + 96, 0, 52, 0);
+    [self.view addSubview:sbar];
+    self.tableView.contentInset = UIEdgeInsetsMake(64 + 52, 0, 52, 0);
     // 热搜
     [FYNetwork hotSearch:^(NSArray *items) {
         [_hotWords release]; _hotWords = [items copy];
@@ -1109,7 +1074,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     }
     // 头部作为表格头部视图，随内容一起滚动
     self.tableView.tableHeaderView = head;
-    self.tableView.contentInset = UIEdgeInsetsMake(0, 0, 52, 0);
+    self.tableView.contentInset = UIEdgeInsetsMake(64, 0, 52, 0);
 }
 - (void)goHistory
 {
@@ -1221,8 +1186,8 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 
 - (void)toggleOptimization:(FYToggle *)sw
 {
+    // 体验优化仅影响体验改善，不切换内容源，避免关闭后书城/搜索一片空白
     [FYOfflineStore setOptimizationEnabled:[sw on]];
-    [FYNetwork setBaseURL:([sw on] ? @"http://novel.148368.xyz" : @"")];
     [self.tableView reloadData];
 }
 - (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip
@@ -1779,7 +1744,8 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
                           @{@"id": @74, @"title": @"成熟大叔音升级版"},
                           @{@"id": @4, @"title": @"成熟大叔音"},
                           @{@"id": @1, @"title": @"甜美少女音"},
-                          @{@"id": @5, @"title": @"开朗青年音"}];
+                          @{@"id": @5, @"title": @"开朗青年音"},
+                          @{@"id": @7, @"title": @"温柔淑女音"}];
     [FYNetwork tonesForBook:_bid success:^(NSArray *tones) {
         [_tones release];
         _tones = [tones.count ? tones : fallback copy];
