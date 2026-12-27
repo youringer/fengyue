@@ -13,6 +13,7 @@ import hashlib
 import secrets
 import zipfile
 import threading
+import socket
 import urllib.request
 import urllib.parse
 import urllib.error
@@ -4131,11 +4132,30 @@ class Handler(BaseHTTPRequestHandler):
                 self.resp(install_qq_page(user, pc, base))
             elif path == '/browsers':
                 self.resp(browsers_page(user, pc, base))
+            elif path == '/cert/ISRG-Root-YR.crt':
+                fp = os.path.join(DL_DIR, 'ISRG-Root-YR.crt')
+                if os.path.isfile(fp):
+                    self.send_response(200)
+                    self.send_header('Content-Type', 'application/x-x509-ca-cert')
+                    self.send_header('Content-Length', str(os.path.getsize(fp)))
+                    self.send_header('Content-Disposition', 'attachment; filename="ISRG-Root-YR.crt"')
+                    self.end_headers()
+                    with open(fp, 'rb') as f:
+                        self.wfile.write(f.read())
+                else:
+                    self.send_error(404)
             elif path == '/manifest.plist':
                 ipa_url = qs.get('url', ['/ipa/Fengyue-v0.8.14.ipa'])[0]
                 if ipa_url.startswith('/'):
                     ipa_url = base + ipa_url
-                self.resp(manifest_plist(ipa_url), ctype='application/xml; charset=utf-8')
+                fname = urllib.parse.unquote(ipa_url.split('?')[0].rsplit('/', 1)[-1])
+                mv = re.search(r'v?(\d+\.\d+\.\d+(?:\.\d+)?)', fname)
+                bver = qs.get('version', [mv.group(1) if mv else '0.8.14'])[0]
+                bid = qs.get('bid', ['com.yl.com.fengyue.special' if 'Special' in fname
+                                     else 'com.yl.com.fengyue.reader'])[0]
+                ttl = qs.get('title', ['洋柿子小说' if 'Special' in fname else '枫阅'])[0]
+                self.resp(manifest_plist(ipa_url, bundle_id=bid, bundle_version=bver, title=ttl),
+                          ctype='application/xml; charset=utf-8')
             elif path == '/manifest-special.plist':
                 ipa_url = qs.get('url', ['/ipa/FengyueSpecial-v1.0.2.ipa'])[0]
                 if ipa_url.startswith('/'):
@@ -4211,6 +4231,32 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
+def lan_urls():
+    """获取本机全部局域网 HTTP 前缀，供 iOS 6/7 老设备绕过外网 TLS/证书限制安装。"""
+    ips = []
+    try:
+        for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
+            ip = info[4][0]
+            if not ip.startswith('127.') and ip not in ips:
+                ips.append(ip)
+    except Exception:
+        pass
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect(('8.8.8.8', 80))
+        ip = s.getsockname()[0]
+        s.close()
+        if not ip.startswith('127.') and ip not in ips:
+            ips.insert(0, ip)
+    except Exception:
+        pass
+    return [f'http://{ip}:{PORT}' for ip in ips]
+
+
+def lan_links(path):
+    return '、'.join(f'<a href="{u}{path}" style="color:#EF5038;">{u}{path}</a>' for u in lan_urls())
+
+
 def install_page(user='', pc=False, base=''):
     """IPA 安装页：类 88ipa 一键安装，iOS 通过 itms-services 协议下载安装。"""
     ipa_url = '/ipa/Fengyue-v0.8.14.ipa'
@@ -4242,12 +4288,23 @@ def install_page(user='', pc=False, base=''):
         + (f'<a class="nav pc-btn red" href="/install-special" style="display:block;width:220px;margin:10px auto 0;text-align:center;">前往安装 洋柿子小说</a>'
            if not pc else f'<a class="nav pc-btn red" href="/install-special?pc=1" style="display:block;width:220px;margin:10px auto 0;text-align:center;">前往安装 洋柿子小说</a>')
         + '</div>')
+    compat_block = (
+        '<div style="margin-top:16px;padding:14px;background:#FFF9EE;border-radius:8px;">'
+        '<h3 style="font-size:15px;margin-bottom:8px;">提示「此时无法安装」？</h3>'
+        '<div class="meta">iOS 6–9 老设备可能不信任外网 HTTPS 新根证书，按下面任一方式处理：</div>'
+        '<div style="font-size:13px;line-height:1.8;margin:8px 0;">'
+        '1. 点「安装 HTTPS 根证书」并在「设置 → 通用 → 描述文件与设备管理」中信任，再回来一键安装；<br>'
+        f'2. 或让 iPhone 与电脑连同一 Wi-Fi，用局域网 HTTP 打开安装（老设备免证书）：{lan_links("/install")}'
+        '</div>'
+        '<a class="nav pc-btn gray" href="/cert/ISRG-Root-YR.crt" style="display:block;width:220px;margin:8px auto 0;text-align:center;">安装 HTTPS 根证书</a>'
+        '</div>')
     body = ('<div class="art">'
             '<h2>枫阅 iOS 安装</h2>'
             '<div class="meta">枫阅 · v0.8.14 · iPhone / iPad 通用 · armv7 · iOS 6.0+ · 竖屏</div>'
             '<div class="meta">兼容：iPhone 4s/5/5s/SE、iPad 2/3/4/mini/Air（32 位 ARMv7，iPad 为兼容布局）</div>'
             f'<a class="nav pc-btn red" href="{install_link}" style="display:block;width:220px;margin:16px auto;text-align:center;">一键安装 IPA（iPhone/iPad）</a>'
             f'<a class="nav pc-btn gray" href="{direct_link}" style="display:block;width:220px;margin:0 auto;text-align:center;">直接下载 IPA 文件</a>'
+            + compat_block +
             '<div class="tip" style="margin-top:14px;">'
             '<b>安装步骤：</b>'
             '<ol style="text-align:left;display:inline-block;">'
@@ -4281,6 +4338,10 @@ def install_special_page(user='', pc=False, base=''):
             '</div>'
             f'<a class="nav pc-btn red" href="{install_link}" style="display:block;width:220px;margin:16px auto;text-align:center;">一键安装 洋柿子小说</a>'
             f'<a class="nav pc-btn gray" href="{ipa_url}" style="display:block;width:220px;margin:0 auto;text-align:center;">直接下载 IPA 文件</a>'
+            '<div class="tip" style="margin-top:14px;">'
+            '若提示「此时无法安装」：先安装 <a href="/cert/ISRG-Root-YR.crt" style="color:#EF5038;">HTTPS 根证书</a> 并信任；'
+            f'或与电脑连同一 Wi-Fi 后改用 {lan_links("/install-special")} 安装。'
+            '</div>'
             '<div style="margin-top:12px;">'
             f'<a class="nav pc-btn gray" href="/" style="display:block;width:220px;margin:0 auto;text-align:center;">返回首页</a>'
             '</div></div>')
