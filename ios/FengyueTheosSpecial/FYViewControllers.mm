@@ -363,7 +363,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     }
     if (s.tag == 12) {
         // 三级菜单：分享渠道
-        NSString *url = [NSString stringWithFormat:@"%@/book/%@", [FYNetwork baseURL], bid];
+        NSString *url = [NSString stringWithFormat:@"%@/book/%@", [FYNetwork siteURL], bid];
         if (b == 0) {
             [[UIPasteboard generalPasteboard] setString:url];
             FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"已复制链接" message:url delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];

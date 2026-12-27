@@ -837,15 +837,22 @@ function loadShelfMeta(a){var meta=getMeta();var ids=[];for(var i=0;i<a.length;i
       for(var k in mm){if(mm.hasOwnProperty(k))m[k]=mm[k];}
       saveMeta(m);renderShelf(getFavs());}catch(e){}};x.send();}
 // ===== 书架云端同步 =====
-function syncShelf(){var u=document.getElementById('__fy_user');if(!u||!u.value)return;var a=getFavs(),p={};try{p=JSON.parse(localStorage.getItem('fy_prog')||'{}');}catch(e){}
+function syncShelf(){if(window.__fyFetching)return;var u=document.getElementById('__fy_user');if(!u||!u.value)return;var a=getFavs(),p={};try{p=JSON.parse(localStorage.getItem('fy_prog')||'{}');}catch(e){}
 var arr=[];for(var k in p){if(!p.hasOwnProperty(k))continue;var v=p[k];if(v&&v.iid)arr.push({bid:k,iid:v.iid,para:v.para||0,title:v.t||'',ts:Math.floor((v.at||Date.now())/1000)});}
 var xhr=new XMLHttpRequest();xhr.open('POST','/api/sync',true);xhr.setRequestHeader('Content-Type','application/x-www-form-urlencoded');
 xhr.send('user='+encodeURIComponent(u.value)+'&shelf='+encodeURIComponent(JSON.stringify(a))+'&progress='+encodeURIComponent(JSON.stringify(arr)));}
-function fetchShelf(){var u=document.getElementById('__fy_user');if(!u||!u.value)return;var xhr=new XMLHttpRequest();xhr.onreadystatechange=function(){if(xhr.readyState!==4)return;if(xhr.status===200){try{var j=JSON.parse(xhr.responseText);var items=j.shelf||j.items||[];var local=getFavs();var ids={};for(var i=0;i<local.length;i++)ids[local[i].id]=true;var merged=false;for(var i=0;i<items.length;i++){if(!ids[items[i].id]){local.push(items[i]);ids[items[i].id]=true;merged=true;}}if(merged){saveFavsSilent(local);}
+function fetchShelf(){var u=document.getElementById('__fy_user');if(!u||!u.value)return;window.__fyFetching=true;var xhr=new XMLHttpRequest();xhr.onreadystatechange=function(){if(xhr.readyState!==4)return;window.__fyFetching=false;if(xhr.status===200){try{var j=JSON.parse(xhr.responseText);var items=j.shelf||j.items||[];var local=getFavs();var ids={};for(var i=0;i<local.length;i++)ids[local[i].id]=true;var merged=false;for(var i=0;i<items.length;i++){if(!ids[items[i].id]){local.push(items[i]);ids[items[i].id]=true;merged=true;}}if(merged){saveFavsSilent(local);}
 var remote=j.progress||{},cur={};try{cur=JSON.parse(localStorage.getItem('fy_prog')||'{}');}catch(e){}
 var pm=false;for(var bid in remote){if(!remote.hasOwnProperty(bid))continue;var r=remote[bid],c=cur[bid];if(!c||(r.ts||0)>(c.at||0)/1000){cur[bid]={iid:r.iid,t:r.title||'',para:r.para||0,at:(r.ts||0)*1000};pm=true;}}
 if(pm)localStorage.setItem('fy_prog',JSON.stringify(cur));
-var box=document.getElementById('shelf');if(box)loadShelf();}catch(e){}}};xhr.open('GET','/api/sync?user='+encodeURIComponent(u.value),true);xhr.send();}
+window.__fyLastProg=(function(){try{return localStorage.getItem('fy_prog')||'';}catch(e){return '';}})();
+var box=document.getElementById('shelf');if(box)loadShelf();}catch(e){window.__fyFetching=false;}}};xhr.open('GET','/api/sync?user='+encodeURIComponent(u.value),true);xhr.send();}
+// 阅读进度自动云同步：fy_prog 任意写入后节流上传，换端口/换设备也能恢复进度
+window.__fyLastProg=(function(){try{return localStorage.getItem('fy_prog')||'';}catch(e){return '';}})();
+window.__fySyncTimer=0;
+function scheduleSync(){if(window.__fySyncTimer)return;window.__fySyncTimer=setTimeout(function(){window.__fySyncTimer=0;syncShelf();},600);}
+setInterval(function(){if(window.__fyFetching)return;try{var v=localStorage.getItem('fy_prog')||'';if(v!==window.__fyLastProg){window.__fyLastProg=v;scheduleSync();}}catch(e){}},1000);
+window.addEventListener('beforeunload',function(){syncShelf();},false);
 // 静态保存：只写 localStorage，不再调用 syncShelf（避免与 fetchShelf 互相触发造成重复上传）
 function saveFavsSilent(a){try{localStorage.setItem('fy_favs',JSON.stringify(a));}catch(e){}}
 // 带同步的保存：写 localStorage 并上传云端
@@ -1296,6 +1303,8 @@ def page(title, body, tab='', user='', pc=False, show_userbar=False, immersive=F
             '<a href="/dl/FinkReader-1.0.4-x64.Setup.exe">桌面端下载</a>'
             + menu_acct +
             '</div></div>')
+    sync_input = f'<input type="hidden" id="__fy_user" value="{html.escape(user)}">' if user else ''
+    sync_script = '<script>fetchShelf();</script>' if user else ''
     return f'''<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1308,7 +1317,8 @@ def page(title, body, tab='', user='', pc=False, show_userbar=False, immersive=F
 <a href="/" class="logo"><div class="logo-mark"><i class="lmi"></i></div><div class="logo-name">枫阅</div></a>
 <div class="hdr-spacer"></div>{menu}
 </header>
-<div class="wrap">{userbar}{body}</div>
+<div class="wrap">{userbar}{sync_input}{body}</div>
+{sync_script}
 <div class="bkmenu-mask" id="bkMask" onclick="closeBookMenu()"></div>
 <div class="bkmenu" id="bkMenu"><h3 id="bkMenuTitle">书籍操作</h3><div id="bkMenuBody"></div></div>
 <script>
@@ -1396,6 +1406,8 @@ def pc_page(title, body, tab, user):
         f'<div class="pc-more" id="pcMore" onclick="togglePcMore(event)">更多 ▾'
         f'<div class="pc-more-drop" id="pcMoreDrop">{more_links}</div></div>'
         f'</header>')
+    sync_input = f'<input type="hidden" id="__fy_user" value="{html.escape(user)}">' if user else ''
+    sync_script = '<script>fetchShelf();</script>' if user else ''
     return f'''<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="/favicon.ico" type="image/x-icon">
@@ -1404,7 +1416,7 @@ def pc_page(title, body, tab, user):
 <title>{html.escape(title)} - 枫阅</title>
 <style>{PC_CSS}</style><script>{JS}</script></head>
 <body data-tab="{tab}">{nav_html}
-<div class="wrap">{body}</div></body></html>'''
+<div class="wrap">{sync_input}{body}</div>{sync_script}</body></html>'''
 
 
 def make_epub(title, chapters, path, cover_path=None):
@@ -2702,8 +2714,6 @@ def read_chapter(bid, iid, user='', pc=False):
 
 def shelf_page(user='', pc=False):
     """书架：服务端直接渲染云端收藏（iOS6 无 JS 也能看到书），本地 JS 再补充。"""
-    user_input = f'<input type="hidden" id="__fy_user" value="{html.escape(user)}">' if user else ''
-    fetch_script = '<script>fetchShelf();</script>' if user else ''
     # 服务端渲染云端书架（登录用户），保证 iOS6 首屏就有内容
     server_cards = ''
     if user:
@@ -2730,15 +2740,15 @@ def shelf_page(user='', pc=False):
             server_cards = '<div class="empty">书架还是空的<br>搜索小说后点「加入书架」即可收藏</div>'
     # 服务端内容放在 #shelf 里，JS 的 loadShelf 会覆盖它（用本地+云端合并结果）
     if pc:
-        body = (f'<h2 class="pc-head">我的书架</h2>{user_input}'
-                f'<div id="shelf">{server_cards}</div>{fetch_script}')
+        body = (f'<h2 class="pc-head">我的书架</h2>'
+                f'<div id="shelf">{server_cards}</div>')
         return pc_page('书架 - 枫阅', body, 'shelf', user)
     refresh_btn = (f'<div style="margin:8px 0 4px 0;display:flex;-webkit-box-align:center;gap:6px;">'
                    f'<a class="nav" id="shelfRefresh" href="javascript:;" style="background:#FA6725;font-size:12px;padding:4px 10px;">刷新书架</a>'
                    f'<span style="font-size:12px;color:#8A7E72;">点击重新加载云端书架与本地书架</span>'
-                   f'<script>document.getElementById("shelfRefresh")&&(document.getElementById("shelfRefresh").onclick=function(){{this.textContent="刷新中…";var x=new XMLHttpRequest();x.open("GET","/api/shelf?user='+urllib.parse.quote(user)+'&t="+new Date().getTime(),true);x.onreadystatechange=function(){{if(x.readyState===4){{this.textContent="刷新书架";loadShelf();}}}};x.send();}});</script>'
+                   f'<script>document.getElementById("shelfRefresh")&&(document.getElementById("shelfRefresh").onclick=function(){{this.textContent="刷新中…";var x=new XMLHttpRequest();x.open("GET","/api/shelf?user='+urllib.parse.quote(user)+'&t="+new Date().getTime(),true);x.onreadystatechange=function(){{if(x.readyState===4){{this.textContent="刷新书架";if(typeof fetchShelf==="function")fetchShelf();else loadShelf();}}}};x.send();}});</script>'
                    f'</div>')
-    body = f'{user_input}{refresh_btn}<div id="shelf">{server_cards}</div>{fetch_script}'
+    body = f'{refresh_btn}<div id="shelf">{server_cards}</div>'
     return page('书架 - 枫阅', body, tab='shelf', user=user)
 
 
@@ -3037,7 +3047,7 @@ def settings_page(user='', pc=False):
              '</div></div>'
              '<div class="set-group"><div class="set-title">关于</div>'
              '<div class="readset"><div class="row"><span>版本</span><div class="btns">'
-             '<a class="sel">枫阅 v0.8.17</a></div></div></div></div>'
+             '<a class="sel">枫阅 v0.8.18</a></div></div></div></div>'
              '<script>'
              'function togglePowerSave(){var b=document.getElementById("psbtn");'
              'var on=b.textContent==="开启";b.textContent=on?"关闭":"开启";'
@@ -3637,10 +3647,10 @@ class Handler(BaseHTTPRequestHandler):
                         self.resp(json.dumps({'code': -2, 'msg': '语音生成失败'}), ctype='application/json; charset=utf-8')
             elif path == '/api/update':
                 # 原生 App / 网页 追更更新检测：客户端传 ?current=&app= 版本号，低于最新则提示升级
-                # app: 'reader' (枫阅 v0.8.17) / 'ai' (枫灵Ai v0.1.5) / 'special' (特供版独立渠道)
-                LATEST_READER = '0.8.17'
+                # app: 'reader' (枫阅 v0.8.18) / 'ai' (枫灵Ai v0.1.5) / 'special' (特供版独立渠道)
+                LATEST_READER = '0.8.18'
                 LATEST_AI = '0.1.5'
-                LATEST_SPECIAL = '1.0.5'
+                LATEST_SPECIAL = '1.0.6'
                 app = qs.get('app', ['reader'])[0].strip()
                 cur = qs.get('current', [''])[0].strip()
                 if app == 'ai':
@@ -3653,14 +3663,14 @@ class Handler(BaseHTTPRequestHandler):
                     # 特供版独立更新渠道，不与主版本混用
                     LATEST = LATEST_SPECIAL
                     cur = cur or LATEST_SPECIAL
-                    ipa_name = 'FengyueSpecial-v1.0.5.ipa'
-                    release_tag = 'fengyue-special-v1.0.5'
+                    ipa_name = 'FengyueSpecial-v1.0.6.ipa'
+                    release_tag = 'fengyue-special-v1.0.6'
                     app_name = '洋柿子小说'
                 else:
                     LATEST = LATEST_READER
                     cur = cur or LATEST_READER
-                    ipa_name = 'Fengyue-v0.8.17.ipa'
-                    release_tag = 'v0.8.17'
+                    ipa_name = 'Fengyue-v0.8.18.ipa'
+                    release_tag = 'v0.8.18'
                     app_name = '枫阅'
                 def _vt(s):
                     try:
@@ -4146,23 +4156,23 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     self.send_error(404)
             elif path == '/manifest.plist':
-                ipa_url = qs.get('url', ['/ipa/Fengyue-v0.8.17.ipa'])[0]
+                ipa_url = qs.get('url', ['/ipa/Fengyue-v0.8.18.ipa'])[0]
                 if ipa_url.startswith('/'):
                     ipa_url = base + ipa_url
                 fname = urllib.parse.unquote(ipa_url.split('?')[0].rsplit('/', 1)[-1])
                 mv = re.search(r'v?(\d+\.\d+\.\d+(?:\.\d+)?)', fname)
-                bver = qs.get('version', [mv.group(1) if mv else '0.8.17'])[0]
+                bver = qs.get('version', [mv.group(1) if mv else '0.8.18'])[0]
                 bid = qs.get('bid', ['com.yl.com.fengyue.special' if 'Special' in fname
                                      else 'com.yl.com.fengyue.reader'])[0]
                 ttl = qs.get('title', ['洋柿子小说' if 'Special' in fname else '枫阅'])[0]
                 self.resp(manifest_plist(ipa_url, bundle_id=bid, bundle_version=bver, title=ttl),
                           ctype='application/xml; charset=utf-8')
             elif path == '/manifest-special.plist':
-                ipa_url = qs.get('url', ['/ipa/FengyueSpecial-v1.0.5.ipa'])[0]
+                ipa_url = qs.get('url', ['/ipa/FengyueSpecial-v1.0.6.ipa'])[0]
                 if ipa_url.startswith('/'):
                     ipa_url = base + ipa_url
                 self.resp(manifest_plist(ipa_url, bundle_id='com.yl.com.fengyue.special',
-                                         bundle_version='1.0.5', title='洋柿子小说'),
+                                         bundle_version='1.0.6', title='洋柿子小说'),
                           ctype='application/xml; charset=utf-8')
             elif path == '/manifestchatbox.plist':
                 ipa_url = qs.get('url', ['/ipa/ChatBox-v0.1.5.ipa'])[0]
@@ -4260,11 +4270,11 @@ def lan_links(path):
 
 def install_page(user='', pc=False, base=''):
     """IPA 安装页：类 88ipa 一键安装，iOS 通过 itms-services 协议下载安装。"""
-    ipa_url = '/ipa/Fengyue-v0.8.17.ipa'
+    ipa_url = '/ipa/Fengyue-v0.8.18.ipa'
     # iOS itms-services 要求 plist 与 IPA 均为绝对 URL
-    plist_url = base + '/manifest.plist?v=0.8.17&url=' + urllib.parse.quote(base + ipa_url, safe='')
+    plist_url = base + '/manifest.plist?v=0.8.18&url=' + urllib.parse.quote(base + ipa_url, safe='')
     install_link = f'itms-services://?action=download-manifest&url={urllib.parse.quote(plist_url, safe="")}'
-    direct_link = '/ipa/Fengyue-v0.8.17.ipa'
+    direct_link = '/ipa/Fengyue-v0.8.18.ipa'
     desktop_link = '/dl/FinkReader-1.0.4-x64.Setup.exe'
     desktop_block = (
         '<div style="margin-top:16px;padding:14px;background:#f4f1ee;border-radius:8px;">'
@@ -4301,7 +4311,7 @@ def install_page(user='', pc=False, base=''):
         '</div>')
     body = ('<div class="art">'
             '<h2>枫阅 iOS 安装</h2>'
-            '<div class="meta">枫阅 · v0.8.17 · iPhone / iPad 通用 · armv7 · iOS 6.0+ · 竖屏</div>'
+            '<div class="meta">枫阅 · v0.8.18 · iPhone / iPad 通用 · armv7 · iOS 6.0+ · 竖屏</div>'
             '<div class="meta">兼容：iPhone 4s/5/5s/SE、iPad 2/3/4/mini/Air（32 位 ARMv7，iPad 为兼容布局）</div>'
             f'<a class="nav pc-btn red" href="{install_link}" style="display:block;width:220px;margin:16px auto;text-align:center;">一键安装 IPA（iPhone/iPad）</a>'
             f'<a class="nav pc-btn gray" href="{direct_link}" style="display:block;width:220px;margin:0 auto;text-align:center;">直接下载 IPA 文件</a>'
@@ -4328,12 +4338,12 @@ def install_page(user='', pc=False, base=''):
 
 def install_special_page(user='', pc=False, base=''):
     """特供版独立更新渠道安装页：无账号同步、无服务器转发、不留痕迹。"""
-    ipa_url = '/ipa/FengyueSpecial-v1.0.5.ipa'
+    ipa_url = '/ipa/FengyueSpecial-v1.0.6.ipa'
     plist_url = base + '/manifest-special.plist?url=' + urllib.parse.quote(base + ipa_url, safe='')
     install_link = f'itms-services://?action=download-manifest&url={urllib.parse.quote(plist_url, safe="")}'
     body = ('<div class="art">'
-            '<h2>洋柿子小说 v1.0.5</h2>'
-            '<div class="meta">v1.0.5 · iPhone / iPad 通用 · armv7 · iOS 6.0 - 9.3.6</div>'
+            '<h2>洋柿子小说 v1.0.6</h2>'
+            '<div class="meta">v1.0.6 · iPhone / iPad 通用 · armv7 · iOS 6.0 - 9.3.6</div>'
             '<div class="tip" style="margin-top:12px;">'
             'iPhone / iPad 原生版 · 本地阅读'
             '</div>'
@@ -4381,7 +4391,7 @@ def install_qq_page(user='', pc=False, base=''):
     return page('安装 QQ 客户端 - 枫阅', body, tab='app', user=user, pc=pc)
 
 
-def manifest_plist(ipa_url, bundle_id='com.yl.com.fengyue.reader', bundle_version='0.8.17', title='枫阅'):
+def manifest_plist(ipa_url, bundle_id='com.yl.com.fengyue.reader', bundle_version='0.8.18', title='枫阅'):
     """itms-services manifest.plist，供 iOS 一键安装读取。"""
     return f'''<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -4418,7 +4428,7 @@ def install_remote_page(user='', pc=False, base=''):
             '<div class="readset" style="padding:14px;">'
             '<div class="row"><span>IPA 安装地址</span></div>'
             '<div class="row" style="-webkit-box-orient:vertical;-webkit-box-align:start;">'
-            '<input type="text" id="remoteUrl" placeholder="例如 https://你的域名/ipa/Fengyue-v0.8.17.ipa" '
+            '<input type="text" id="remoteUrl" placeholder="例如 https://你的域名/ipa/Fengyue-v0.8.18.ipa" '
             'style="width:92%;padding:10px;border:1px solid #d8cabc;border-radius:8px;font-size:15px;margin-bottom:10px;">'
             '<a class="nav pc-btn red" href="javascript:installRemote()" style="width:100%;margin-top:6px;">生成一键安装链接</a>'
             '</div></div>'
@@ -4429,7 +4439,7 @@ def install_remote_page(user='', pc=False, base=''):
             '2. 点「生成一键安装链接」，将出现 itms-services 安装地址。<br>'
             '3. 在 iPhone/iPad Safari 点击该地址，即可一键下载安装该 IPA。<br>'
             '<b>内置 IPA 地址：</b><br>'
-            f'<a class="nav pc-btn gray" href="https://v4.gh-proxy.org/https://github.com/youringer/fengyue/releases/download/v0.8.17/Fengyue.ipa" style="display:inline-block;margin:6px 6px 0 0;">枫阅 v0.8.17 IPA 直链</a>'
+            f'<a class="nav pc-btn gray" href="https://v4.gh-proxy.org/https://github.com/youringer/fengyue/releases/download/v0.8.18/Fengyue.ipa" style="display:inline-block;margin:6px 6px 0 0;">枫阅 v0.8.18 IPA 直链</a>'
             '</div>'
             '<script>'
             'function installRemote(){'

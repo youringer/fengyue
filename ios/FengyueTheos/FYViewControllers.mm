@@ -364,7 +364,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     }
     if (s.tag == 12) {
         // 三级菜单：分享渠道
-        NSString *url = [NSString stringWithFormat:@"%@/book/%@", [FYNetwork baseURL], bid];
+        NSString *url = [NSString stringWithFormat:@"%@/book/%@", [FYNetwork siteURL], bid];
         if (b == 0) {
             [[UIPasteboard generalPasteboard] setString:url];
             FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"已复制链接" message:url delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
@@ -1393,7 +1393,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     } else if (ip.section == 4) {
         if (ip.row == 0) {
             // 跳转网站版（可下载小说 EPUB）
-            NSString *base = [FYNetwork baseURL];
+            NSString *base = [FYNetwork siteURL];
             if (!base || !base.length) {
                 FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"网站版不可用"
                     message:@"当前为纯本地模式，未配置网站地址。如需使用，请在「我的 → 阅读偏好」开启「体验优化」。"
@@ -1471,7 +1471,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         if (u.length) { [FYNetwork setBaseURL:u]; [self.tableView reloadData]; }
     } else if (a.tag == 200 && b == 1) {
         // 有更新 -> 打开安装页
-        NSString *base = [FYNetwork baseURL];
+        NSString *base = [FYNetwork siteURL];
         if (!base || !base.length) {
             FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"无法更新"
                 message:@"当前为纯本地模式，未配置安装页地址。如需更新，请前往应用下载页获取最新版本。"
@@ -1938,7 +1938,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
             } failure:^(NSError *e) { }];
         } else if (b == 2) {
             // 下载 EPUB：打开官网下载页
-            NSString *base = [FYNetwork baseURL];
+            NSString *base = [FYNetwork siteURL];
             if (!base || !base.length) {
                 FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"本地模式"
                     message:@"纯本地模式下暂不支持整本 EPUB 下载。如需下载，请开启「体验优化」。"

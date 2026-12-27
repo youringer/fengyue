@@ -999,7 +999,7 @@ static UILabel *FYSettingLabel(CGRect r, NSString *t)
             FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"搜索" message:[NSString stringWithFormat:@"第%ld段内容已复制，可到书城搜索", (long)(_paraNo + 1)] delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
             [a show]; [a release];
         } else if (b == 5) {
-            FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"分享" message:[NSString stringWithFormat:@"%@/book/%@", [FYNetwork baseURL], _bid] delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
+            FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"分享" message:[NSString stringWithFormat:@"%@/book/%@", [FYNetwork siteURL], _bid] delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
             [a show]; [a release];
         }
         return;

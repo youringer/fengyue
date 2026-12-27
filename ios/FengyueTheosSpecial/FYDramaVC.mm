@@ -270,7 +270,7 @@
             [_readyTimer invalidate]; _readyTimer = nil;
             _loadL.hidden = YES;
             NSString *u = [h264 hasPrefix:@"http"] ? h264
-                          : [NSString stringWithFormat:@"%@%@", [FYNetwork baseURL], h264];
+                          : [NSString stringWithFormat:@"%@%@", [FYNetwork siteURL], h264];
             [self playURL:u];
         } else if ([st isEqualToString:@"error"]) {
             [_readyTimer invalidate]; _readyTimer = nil;
@@ -366,7 +366,7 @@
         [ud setBool:!on forKey:[key stringByAppendingString:@"f"]];
         [b setTitleColor:!on ? [UIColor colorWithRed:1 green:.8 blue:.3 alpha:1] : [UIColor whiteColor] forState:UIControlStateNormal];
     } else if (k == 2) {
-        NSString *u = [NSString stringWithFormat:@"%@/drama/%@", [FYNetwork baseURL], _sid];
+        NSString *u = [NSString stringWithFormat:@"%@/drama/%@", [FYNetwork siteURL], _sid];
         FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"分享短剧" message:u
                                         delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
         [a show]; [a release];

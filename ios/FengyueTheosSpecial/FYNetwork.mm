@@ -172,7 +172,7 @@ static UIImage *FYDownsample(NSData *data, CGSize targetSize)
     NSString *ps = pj ? [[NSString alloc] initWithData:pj encoding:NSUTF8StringEncoding] : @"[]";
     NSString *body = [NSString stringWithFormat:@"user=%@&shelf=%@&progress=%@",
                       [self encode:user ?: @""], [self encode:ss], [self encode:ps]];
-    NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:[NSString stringWithFormat:@"%@/api/sync", gBaseURL]]
+    NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:[NSString stringWithFormat:@"%@/api/sync", [self siteURL]]]
                                                      cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:25];
     [req setHTTPMethod:@"POST"];
     [req setHTTPBody:[body dataUsingEncoding:NSUTF8StringEncoding]];
@@ -198,7 +198,7 @@ static UIImage *FYDownsample(NSData *data, CGSize targetSize)
 + (void)sendMessage:(NSString *)text user:(NSString *)user success:(void (^)(void))success failure:(void (^)(NSError *))failure
 {
     NSString *body = [NSString stringWithFormat:@"text=%@&user=%@", [self encode:text ?: @""], [self encode:user ?: @"guest"]];
-    NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:[NSString stringWithFormat:@"%@/api/message", gBaseURL]]
+    NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:[NSString stringWithFormat:@"%@/api/message", [self siteURL]]]
                                                      cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:20];
     [req setHTTPMethod:@"POST"];
     [req setHTTPBody:[body dataUsingEncoding:NSUTF8StringEncoding]];
@@ -287,7 +287,7 @@ static UIImage *FYDownsample(NSData *data, CGSize targetSize)
 {
     NSString *body = [NSString stringWithFormat:@"cookie=%@&resource=history&proxy=%@",
                       [self encode:cookie ?: @""], [self encode:proxy ?: @""]];
-    NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:[NSString stringWithFormat:@"%@/api/fq/import", gBaseURL]]
+    NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:[NSString stringWithFormat:@"%@/api/fq/import", [self siteURL]]]
                                                      cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:40];
     [req setHTTPMethod:@"POST"];
     [req setHTTPBody:[body dataUsingEncoding:NSUTF8StringEncoding]];
@@ -313,7 +313,7 @@ static UIImage *FYDownsample(NSData *data, CGSize targetSize)
     NSString *body = [NSString stringWithFormat:@"bid=%@&iid=%@&para=%ld&text=%@",
                       [self encode:bid ?: @""], [self encode:iid ?: @""],
                       (long)para, [self encode:text ?: @""]];
-    NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:[NSString stringWithFormat:@"%@/api/parac", gBaseURL]]
+    NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:[NSString stringWithFormat:@"%@/api/parac", [self siteURL]]]
                                                      cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:20];
     [req setHTTPMethod:@"POST"];
     [req setHTTPBody:[body dataUsingEncoding:NSUTF8StringEncoding]];
@@ -367,6 +367,7 @@ static UIImage *FYDownsample(NSData *data, CGSize targetSize)
 }
 
 + (NSString *)baseURL { return gBaseURL; }
++ (NSString *)siteURL { return @"http://novel.148368.xyz"; }
 + (void)setBaseURL:(NSString *)url
 {
     [gBaseURL release];
@@ -399,10 +400,10 @@ static UIImage *FYDownsample(NSData *data, CGSize targetSize)
 + (void)get:(NSString *)path params:(NSDictionary *)params
     success:(void (^)(id json))success failure:(void (^)(NSError *error))failure
 {
-    // 优先用缓存的重定向后主机前缀，避免每次打开书/章节都走一次 307 重定向往返
-    // 注意：缓存的是主机前缀(scheme://host:port)，不是完整URL，再拼 path 才正确
-    NSString *cached = [RedirectCache() objectForKey:path];
-    NSString *base = cached ?: gBaseURL;
+    // 只有番茄内容接口 /api/v1/* 跟随体验优化切换；枫阅自有接口固定走 siteURL
+    BOOL isContentAPI = [path hasPrefix:@"/api/v1/"];
+    NSString *cached = isContentAPI ? [RedirectCache() objectForKey:path] : nil;
+    NSString *base = isContentAPI ? (cached ?: gBaseURL) : [self siteURL];
     NSString *full = [NSString stringWithFormat:@"%@%@%@", base, path, [self queryString:params]];
     NSURLRequest *req = [NSURLRequest requestWithURL:[NSURL URLWithString:full]
                                     cachePolicy:NSURLRequestReloadIgnoringLocalCacheData
@@ -642,7 +643,7 @@ static UIImage *FYDownsample(NSData *data, CGSize targetSize)
     NSData *jsonData = [NSJSONSerialization dataWithJSONObject:items options:0 error:nil];
     NSString *jsonStr = [[[NSString alloc] initWithData:jsonData encoding:NSUTF8StringEncoding] autorelease] ?: @"[]";
     NSString *body = [NSString stringWithFormat:@"user=%@&items=%@", [self encode:user], [self encode:jsonStr]];
-    NSString *full = [NSString stringWithFormat:@"%@/api/shelf", gBaseURL];
+    NSString *full = [NSString stringWithFormat:@"%@/api/shelf", [self siteURL]];
     NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:full]
                                                       cachePolicy:NSURLRequestReloadIgnoringLocalCacheData
                                                   timeoutInterval:25];
