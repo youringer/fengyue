@@ -1334,14 +1334,14 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         [FYOfflineStore logout];
         [FYOfflineStore setAccountEnabled:NO];
         [FYOfflineStore setOptimizationEnabled:NO];
-        [FYNetwork setBaseURL:@"" ];
+        [FYNetwork setBaseURL:@"https://api.fqnovel.com"];
         [self.tableView reloadData];
     }
 }
 - (void)toggleOptimization:(FYToggle *)sw
 {
-    // 体验优化仅影响体验改善，不切断官方内容源，避免关闭后书城/搜索一片空白
     [FYOfflineStore setOptimizationEnabled:[sw on]];
+    [FYNetwork setBaseURL:[sw on] ? @"http://novel.148368.xyz" : @"https://api.fqnovel.com"];
     if (![sw on] && [FYOfflineStore accountEnabled]) [FYOfflineStore setAccountEnabled:NO];
     [self.tableView reloadData];
 }
@@ -1464,7 +1464,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     if (a.tag == 500 && b == 1) {
         [FYOfflineStore setAccountEnabled:YES];
         [FYOfflineStore setOptimizationEnabled:YES];
-        [FYNetwork setBaseURL:@"https://lyfl.148368.xyz:9394"];
+        [FYNetwork setBaseURL:@"http://novel.148368.xyz"];
         [self.tableView reloadData];
     } else if (a.tag == 1 && b == 1) {
         NSString *u = [[a textFieldAtIndex:0] text];
@@ -1610,13 +1610,13 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     } else if (s.tag == 30 && b < 2) {
         [FYOfflineStore setApiMode:(b == 0 ? 1 : 0)];
         if (b == 0) {
-            [FYNetwork setBaseURL:@"" ];
-            FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"已切换：纯本地"
-                message:@"默认模式：纯本地使用，不直连官方服务，不保存任何账号信息。"
+            [FYNetwork setBaseURL:@"https://api.fqnovel.com"];
+            FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"已切换：官方直连"
+                message:@"默认模式：直连番茄免费小说官方服务，不保存任何账号信息。"
                 delegate:nil cancelButtonTitle:@"知道了" otherButtonTitles:nil];
             [a show]; [a release];
         } else {
-            [FYNetwork setBaseURL:@"https://lyfl.148368.xyz:9394"];
+            [FYNetwork setBaseURL:@"http://novel.148368.xyz"];
             FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"已切换：自建代理"
                 message:@"仅适用于自己搭建的私有服务；账号与云同步功能默认不启用。"
                 delegate:nil cancelButtonTitle:@"知道了" otherButtonTitles:nil];

@@ -1186,8 +1186,8 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 
 - (void)toggleOptimization:(FYToggle *)sw
 {
-    // 体验优化仅影响体验改善，不切换内容源，避免关闭后书城/搜索一片空白
     [FYOfflineStore setOptimizationEnabled:[sw on]];
+    [FYNetwork setBaseURL:[sw on] ? @"http://novel.148368.xyz" : @"https://api.fqnovel.com"];
     [self.tableView reloadData];
 }
 - (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip

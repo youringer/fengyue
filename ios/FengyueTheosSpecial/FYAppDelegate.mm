@@ -12,13 +12,10 @@
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)launchOptions
 {
     self.window = [[[UIWindow alloc] initWithFrame:[[UIScreen mainScreen] bounds]] autorelease];
-    // 特供版：书架与阅读记录仅存本机；默认直连官方 API 保证书城/搜索/听书正常加载
-    // 体验优化仅控制体验改善，不切断内容源，关闭开关不会导致空白
+    // 特供版：书架与阅读记录仅存本机；默认直连番茄免费小说官方 API
+    // 开启体验优化后切换到代理 API（307 落地域名动态跟随，不写死）
     [FYOfflineStore setAccountEnabled:NO];
-    if (![[NSUserDefaults standardUserDefaults] objectForKey:@"fy_opt_set"]) {
-        [FYOfflineStore setOptimizationEnabled:YES];
-    }
-    [FYNetwork setBaseURL:@"https://lyfl.148368.xyz:9394"];
+    [FYNetwork setBaseURL:[FYOfflineStore optimizationEnabled] ? @"http://novel.148368.xyz" : @"https://api.fqnovel.com"];
 
     // 手绘壳层：悬浮 dock + 手绘顶栏，完全不用原生 UITabBar / UINavigationBar
     FYBookStoreVC *store = [[[FYBookStoreVC alloc] init] autorelease];
