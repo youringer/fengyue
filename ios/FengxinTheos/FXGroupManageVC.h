@@ -1,4 +1,4 @@
 #import <UIKit/UIKit.h>
 
-@interface FXGroupManageVC : UITableViewController
+@interface FXGroupManageVC : UITableViewController <UITextFieldDelegate>
 @end
