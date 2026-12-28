@@ -211,13 +211,13 @@
     static NSString *cid = @"fxbubble";
     FXBubbleCell *c = [tv dequeueReusableCellWithIdentifier:cid];
     if (!c) c = [[[FXBubbleCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:cid] autorelease];
-    NSDictionary *m = [[FXCache shared] messagesWith:_peerQQ].objectAtIndex:ip.row;
+    NSDictionary *m = [[[FXCache shared] messagesWith:_peerQQ] objectAtIndex:ip.row];
     [c setMessage:m me:[FXStore qq] width:tv.bounds.size.width];
     return c;
 }
 - (CGFloat)tableView:(UITableView *)tv heightForRowAtIndexPath:(NSIndexPath *)ip
 {
-    NSDictionary *m = [[FXCache shared] messagesWith:_peerQQ].objectAtIndex:ip.row;
+    NSDictionary *m = [[[FXCache shared] messagesWith:_peerQQ] objectAtIndex:ip.row];
     return [FXBubbleCell heightForMessage:m me:[FXStore qq] width:tv.bounds.size.width];
 }
 - (void)sendTap
