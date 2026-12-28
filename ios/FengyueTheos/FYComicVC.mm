@@ -36,6 +36,7 @@
     self.tableView.rowHeight = 98;
     CGFloat vw = self.view.bounds.size.width;
     UIView *sbar = [[[UIView alloc] initWithFrame:CGRectMake(0, 20, vw, 52)] autorelease];
+    sbar.tag = 8894;
     sbar.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     sbar.backgroundColor = [FYTheme canvas];
     UIView *box = [[[UIView alloc] initWithFrame:CGRectMake(12, 8, vw - 82, 36)] autorelease];
@@ -72,6 +73,19 @@
     [host addSubview:sbar];
     self.tableView.contentInset = UIEdgeInsetsMake(72, 0, 52, 0);
     [self loadMore];
+}
+// 推入漫画阅读页时隐藏搜索头，避免穿模叠在读者页上
+- (void)viewWillAppear:(BOOL)animated
+{
+    [super viewWillAppear:animated];
+    UIView *h = [self.navigationController.view viewWithTag:8894];
+    if (h) h.hidden = NO;
+}
+- (void)viewWillDisappear:(BOOL)animated
+{
+    [super viewWillDisappear:animated];
+    UIView *h = [self.navigationController.view viewWithTag:8894];
+    if (h) h.hidden = YES;
 }
 - (void)loadMore
 {

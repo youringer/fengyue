@@ -80,6 +80,7 @@
                       [cn isEqualToString:@"FYAIVC"] ||
                       [cn isEqualToString:@"FYBookStoreVC"] ||
                       [cn isEqualToString:@"FYSearchVC"] ||
+                      [cn isEqualToString:@"FYComicVC"] ||
                       [cn isEqualToString:@"FYProfileVC"];
     self.hidden = standalone;
     for (UIView *v in [self.subviews copy]) [v removeFromSuperview];
@@ -91,7 +92,8 @@
             if (standalone) {
                 // 独立固定头的页面各自精确设置 inset，只保证不小于固定头高度，绝不覆盖为 20
                 CGFloat minTop = [cn isEqualToString:@"FYBookStoreVC"] ? 104 :
-                                 ([cn isEqualToString:@"FYSearchVC"] ? 64 : 20);
+                                 ([cn isEqualToString:@"FYComicVC"] ? 72 :
+                                  ([cn isEqualToString:@"FYSearchVC"] ? 64 : 20));
                 if (in.top < minTop) {
                     in.top = minTop;
                     tv.contentInset = in;

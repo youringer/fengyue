@@ -33,29 +33,12 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
 {
     [super viewDidLoad];
     self.view.backgroundColor = [FYTheme canvas];
-    CGFloat top = 0;
-    // 顶栏返回（iOS6 无导航栏时自绘）
-    UIButton *backB = [UIButton buttonWithType:UIButtonTypeCustom];
-    backB.frame = CGRectMake(8, top + 6, 56, 32);
-    backB.backgroundColor = [UIColor clearColor];
-    [backB setTitle:@"‹ 返回" forState:UIControlStateNormal];
-    backB.titleLabel.font = [FYTheme fontBody];
-    [backB setTitleColor:[FYTheme accent] forState:UIControlStateNormal];
-    [backB addTarget:self action:@selector(backTap) forControlEvents:UIControlEventTouchUpInside];
-    [self.view addSubview:backB];
-    UILabel *tlbl = [[[UILabel alloc] initWithFrame:CGRectMake(70, top + 6, self.view.bounds.size.width - 80, 32)] autorelease];
-    tlbl.backgroundColor = [UIColor clearColor];
-    tlbl.text = @"目录";
-    tlbl.font = [FYTheme fontBody];
-    tlbl.textColor = [FYTheme ink];
-    [self.view addSubview:tlbl];
-    UIView *line = [[[UIView alloc] initWithFrame:CGRectMake(0, top + 38, self.view.bounds.size.width, 1)] autorelease];
-    line.backgroundColor = [FYTheme line];
-    [self.view addSubview:line];
-    UITableView *tv = [[[UITableView alloc] initWithFrame:CGRectMake(0, top + 40, self.view.bounds.size.width,
-                                                                    self.view.bounds.size.height - top - 40)
-                                                     style:UITableViewStylePlain] autorelease];
+    // 统一使用 FYTopBarView 通用顶栏（20..64），不再自绘重复顶栏
+    CGFloat vw = self.view.bounds.size.width, vh = self.view.bounds.size.height;
+    UITableView *tv = [[[UITableView alloc] initWithFrame:CGRectMake(0, 0, vw, vh)
+                                                    style:UITableViewStylePlain] autorelease];
     tv.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    tv.contentInset = UIEdgeInsetsMake(64, 0, 0, 0);
     tv.dataSource = self; tv.delegate = self;
     tv.backgroundColor = [FYTheme surface];
     [self.view addSubview:tv];
