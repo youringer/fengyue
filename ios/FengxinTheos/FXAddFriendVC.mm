@@ -1,4 +1,5 @@
 #import "FXAddFriendVC.h"
+#import <QuartzCore/QuartzCore.h>
 #import "FXNetwork.h"
 #import "FXStore.h"
 #import "FXCache.h"

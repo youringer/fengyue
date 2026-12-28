@@ -115,13 +115,13 @@ def register(qq, nick='', bot_qq='', group_qq=''):
     now = int(time.time())
     u = get_user(qq)
     token = u['token'] if (u and u['token']) else secrets.token_hex(12)
+    bot = str(bot_qq or config_get('bot_qq')).strip()
+    grp = str(group_qq or config_get('group_qq')).strip()
     with _WLOCK:
         c.execute('''INSERT OR REPLACE INTO fengxin_users
             (qq, nick, token, bot_qq, group_qq, registered_at, last_seen)
             VALUES (?,?,?,?,?,?,?)''',
-            (qq, str(nick or '').strip()[:40], token,
-             str(bot_qq or config_get('bot_qq')).strip(),
-             str(group_qq or config_get('group_qq')).strip(),
+            (qq, str(nick or '').strip()[:40], token, bot, grp,
              u['registered_at'] if u else now, now))
         c.commit()
     return get_user(qq)
@@ -148,6 +148,7 @@ def friend_req(owner_qq, peer_qq, peer_nick=''):
     peer = get_user(peer_qq)
     native = bool(peer)
     st = 'added' if native else 'pending'
+    owner_nick = ((get_user(owner_qq) or {}).get('nick') or owner_qq)
     with _WLOCK:
         c.execute('''INSERT OR REPLACE INTO fengxin_contacts
             (owner_qq, peer_qq, peer_nick, source, status, created_at)
@@ -160,7 +161,7 @@ def friend_req(owner_qq, peer_qq, peer_nick=''):
                 (owner_qq, peer_qq, peer_nick, source, status, created_at)
                 VALUES (?,?,?,?,?,?)''',
                 (peer_qq, owner_qq,
-                 (get_user(owner_qq) or {}).get('nick') or owner_qq,
+                 owner_nick,
                  'bot', 'added', now))
         c.execute('INSERT INTO fengxin_commands (qq, cmd, payload, status, created_at) VALUES (?,?,?,?,?)',
                   (owner_qq, 'add_friend',

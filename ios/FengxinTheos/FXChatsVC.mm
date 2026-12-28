@@ -1,4 +1,5 @@
 #import "FXChatsVC.h"
+#import <QuartzCore/QuartzCore.h>
 #import "FXChatVC.h"
 #import "FXAddFriendVC.h"
 #import "FXNetwork.h"

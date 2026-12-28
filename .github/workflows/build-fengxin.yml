@@ -58,12 +58,12 @@ jobs:
                    FXOnboardVC FXChatsVC FXContactsVC FXAddFriendVC FXChatVC FXSettingsVC \
                    FYTheme FYDialog FYIconView; do
             echo "CC $f.mm"
-            clang++-18 -target armv7-apple-ios6.0 -miphoneos-version-min=6.1.3 -arch armv7 \
+            clang++-18 -target armv7-apple-ios6.1 -miphoneos-version-min=6.1.3 -arch armv7 \
               -isysroot "$SDK" -I. -O2 -fobjc-abi-version=2 \
               -c "$f.mm" -o "$OUT/$f.o"
           done
           cd "$OUT"
-          clang++-18 -target armv7-apple-ios6.0 -miphoneos-version-min=6.1.3 -arch armv7 \
+          clang++-18 -target armv7-apple-ios6.1 -miphoneos-version-min=6.1.3 -arch armv7 \
             -isysroot "$SDK" -F"$SDK/System/Library/Frameworks" -fuse-ld="$LD" \
             -framework UIKit -framework Foundation -framework CoreGraphics \
             -framework QuartzCore -framework CoreFoundation \
