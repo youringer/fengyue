@@ -668,7 +668,12 @@ ul.list li a.bookrow .ttl,ul.list li a.bookrow .meta{display:block;}
 /* 聊天式反馈消息（iOS6 兼容：不用 flex gap / CSS变量） */
 .msg-list{padding:8px 4px 70px;}
 .msg-row{margin:10px 0;overflow:hidden;}
-.msg-bub{max-width:78%;padding:9px 12px;border-radius:14px;font-size:14px;line-height:1.55;word-break:break-word;}
+.msg-bub{max-width:78%;padding:9px 12px;border-radius:14px;font-size:14px;line-height:1.55;word-break:break-word;white-space:pre-wrap;}
+.msg-doc{padding:8px 10px;max-width:92%;}
+.msg-doc-h{font-weight:bold;font-size:13px;margin-bottom:6px;overflow:hidden;}
+.msg-doc-btn{float:right;font-size:11px;padding:2px 8px;border:1px solid #DDD5CB;background:#fff;color:#FA6725;border-radius:6px;}
+.msg-doc-body{white-space:pre-wrap;word-break:break-word;font-size:12px;line-height:1.6;margin:0;max-height:220px;overflow:hidden;font-family:Menlo,Consolas,monospace;}
+.msg-doc.open .msg-doc-body{max-height:none;overflow:visible;}
 .msg-user{float:right;background:#FA6725;color:#fff;border-bottom-right-radius:3px;}
 .msg-me{float:left;background:#FFFFFF;color:#262522;border:1px solid #EFEBE4;border-bottom-left-radius:3px;}
 .msg-build{float:left;background:#FA6725;color:#fff;border-bottom-left-radius:3px;}
@@ -3299,6 +3304,18 @@ def feedback_page(user='', pc=False):
     return page('用户反馈 - 枫阅', form, tab='app', user=user)
 
 
+def msg_bubble_html(text, cls, who):
+    t = text or ''
+    if t.startswith('[DOC]'):
+        parts = t.split('\n', 1)
+        title = parts[0][5:].strip() or '文档'
+        body = parts[1] if len(parts) > 1 else ''
+        return (f'<div class="msg-bub {cls} msg-doc"><div class="msg-doc-h">{who}：{html.escape(title)}'
+                f'<input type="button" class="msg-doc-btn" value="展开" onclick="msgDocToggle(this)"></div>'
+                f'<pre class="msg-doc-body">{html.escape(body)}</pre></div>')
+    return f'<div class="msg-bub {cls}">{who}：{html.escape(t)}</div>'
+
+
 def messages_page(user='', pc=False):
     """聊天式反馈消息页：用户发文本，枫阅/编译 agent 可回复，自动轮询新消息。"""
     # 历史消息服务端首屏渲染（iOS6 无 JS 也能看到历史）
@@ -3312,7 +3329,7 @@ def messages_page(user='', pc=False):
         t = time.strftime('%H:%M', time.localtime(m['time']))
         is_read = m.get('read', 0)
         flag = (' ✓已读' if is_read else ' ·未读') if role == 'user' else ''
-        rows.append(f'<div class="msg-row"><div class="msg-bub {cls}">{who}：{html.escape(m["text"])}</div>'
+        rows.append(f'<div class="msg-row">{msg_bubble_html(m["text"], cls, who)}'
                     f'<span class="msg-time" data-msg-read="{is_read}">{t}{flag}</span></div>')
     if not rows:
         rows.append('<div class="msg-empty">留言给枫阅<br>可以反馈问题、提建议，或直接让编译 agent 构建新版本<br>发送后无需刷新，会自动收到回复</div>')
@@ -3323,13 +3340,24 @@ def messages_page(user='', pc=False):
             '<input type="button" id="msgSend" value="发送"></div>'
             '<script>'
             'var _msgLast=' + str(max([m['id'] for m in history], default=0)) + ';'
-            'function msgAppend(role,text,t,read){var l=document.getElementById("msgList");if(!l)return;'
+            'function msgDocToggle(btn){var p=btn.parentNode.parentNode;'
+            'if(p.className.indexOf(" open")>=0){p.className=p.className.replace(" open","");btn.value="展开";}'
+            'else{p.className=p.className+" open";btn.value="收起";}}'
+            'function msgAppend(role,text,t,read){var l=document.getElementById("msgList");if(!l)return;' 
             'var e=l.firstChild;if(e&&e.className=="msg-empty")l.removeChild(e);'
             'var cls=role=="user"?"msg-user":(role=="build"?"msg-build":"msg-me");'
             'var who=role=="user"?"我":(role=="build"?"编译":"枫阅");'
             'var d=document.createElement("div");d.className="msg-row";'
-            'var b=document.createElement("div");b.className="msg-bub "+cls;'
-            'b.appendChild(document.createTextNode(who+"："+text));d.appendChild(b);'
+            'var b=document.createElement("div");if(text&&text.indexOf("[DOC]")===0){'
+            'var lines=text.split("\\n"),title=lines[0].substring(5)||"文档",body=lines.length>1?lines.slice(1).join("\\n"):"";'
+            'b.className="msg-bub "+cls+" msg-doc";'
+            'var h=document.createElement("div");h.className="msg-doc-h";'
+            'h.appendChild(document.createTextNode(who+"："+title));'
+            'var btn=document.createElement("input");btn.type="button";btn.className="msg-doc-btn";btn.value="展开";'
+            'btn.onclick=function(){msgDocToggle(btn);};h.appendChild(btn);b.appendChild(h);'
+            'var pre=document.createElement("pre");pre.className="msg-doc-body";pre.appendChild(document.createTextNode(body));'
+            'b.appendChild(pre);}else{b.className="msg-bub "+cls;'
+            'b.appendChild(document.createTextNode(who+"："+text));}d.appendChild(b);'
             'var s=document.createElement("span");s.className="msg-time";'
             'var flag=role==="user"?(read?" ✓已读":" ·未读"):"";'
             's.appendChild(document.createTextNode(t+flag));'
