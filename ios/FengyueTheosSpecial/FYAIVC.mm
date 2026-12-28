@@ -501,9 +501,10 @@ static NSString *FYAIBase64(NSData *data)
 
 - (void)actionSheet:(UIActionSheet *)s clickedButtonAtIndex:(NSInteger)b
 {
-    if (s.tag == 1 && b > 0 && b <= (NSInteger)[FYAI_MODELS count]) {
+    // FYActionSheet: otherButton 从 0 开始，cancel 在最后；原先 b-1 导致首模型选不到、取消误选末模型
+    if (s.tag == 1 && b >= 0 && b < (NSInteger)[FYAI_MODELS count]) {
         [_model release];
-        _model = [[FYAI_MODELS objectAtIndex:b - 1] copy];
+        _model = [[FYAI_MODELS objectAtIndex:b] copy];
         _modelL.text = [NSString stringWithFormat:@"%@ ›", _model];
         if (_cur >= 0 && _cur < (NSInteger)_sessions.count) {
             NSMutableDictionary *d = [NSMutableDictionary dictionaryWithDictionary:[_sessions objectAtIndex:_cur]];

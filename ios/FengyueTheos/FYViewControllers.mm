@@ -47,6 +47,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     NSDictionary *_menuBook;   // 二级菜单当前书
     NSInteger _catOffset;      // 分类列表无限滚动偏移
     BOOL _catLoadingMore;
+    UIView *_topHead;          // 一体化固定顶栏（含搜索框与仅横向滑动的分类条）
 }
 - (id)init
 {
@@ -54,7 +55,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     if (self) {
         self.title = @"书城";
         self.tabBarItem = [[[UITabBarItem alloc] initWithTabBarSystemItem:UITabBarSystemItemFeatured tag:0] autorelease];
-        // fqapp 顶栏七分类：推荐/小说/短剧/漫剧/漫画/听书/短篇
+        // fqapp 顶栏七分类：推荐/小说/短剧/排行/漫画/听书/短篇
         _cats = [[NSArray alloc] initWithObjects:@"推荐", @"小说", @"短剧", @"排行", @"漫画", @"听书", @"短篇", nil];
         _selCat = 0;
         _books = [[NSArray alloc] init];
@@ -69,33 +70,98 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     self.tableView.backgroundColor = FYPaper();
     self.tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
     self.tableView.rowHeight = 98;
-    CGFloat vw = self.view.bounds.size.width, vh = self.view.bounds.size.height;
-    CGFloat top = 20;
-    // 顶栏头部（书城品牌 + 搜索框），作为 tableView 上方的独立子视图，避免 tableHeaderView 导致顶部空白/错位
-    UIView *head = [[[UIView alloc] initWithFrame:CGRectMake(0, 64, vw, 48)] autorelease];
+    CGFloat vw = self.view.bounds.size.width;
+    // 一体化固定顶栏：0..20 状态栏底色，20..64 品牌+内嵌搜索框，64..104 固定分类横条
+    UIView *head = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, vw, 104)] autorelease];
     head.autoresizingMask = UIViewAutoresizingFlexibleWidth;
-    UIImageView *headBg = [[[UIImageView alloc] initWithFrame:head.bounds] autorelease];
-    headBg.autoresizingMask = UIViewAutoresizingFlexibleWidth;
-    headBg.image = [FYTheme mastheadImage];
-    [head addSubview:headBg];
+    head.backgroundColor = [FYTheme surface];
+    head.opaque = YES;
+    _topHead = [head retain];
+
+    UIView *line = [[[UIView alloc] initWithFrame:CGRectMake(0, 63, vw, 1)] autorelease];
+    line.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    line.backgroundColor = [FYTheme line];
+    [head addSubview:line];
+
+    UILabel *logo = [[[UILabel alloc] initWithFrame:CGRectMake(12, 26, 80, 28)] autorelease];
+    logo.text = @"枫阅";
+    logo.font = [UIFont boldSystemFontOfSize:15];
+    logo.textColor = [FYTheme accent];
+    logo.backgroundColor = [UIColor clearColor];
+    [head addSubview:logo];
+
     UIButton *searchBox = [UIButton buttonWithType:UIButtonTypeCustom];
-    searchBox.frame = CGRectMake(12, 6, vw - 24, 36);
+    searchBox.frame = CGRectMake(92, 26, vw - 104, 32);
     searchBox.autoresizingMask = UIViewAutoresizingFlexibleWidth;
-    [searchBox setTitle:@" 搜索小说、作者" forState:UIControlStateNormal];
-    searchBox.titleLabel.font = [UIFont systemFontOfSize:14];
-    [searchBox setTitleColor:[FYTheme powerSaveEnabled] ? [UIColor blackColor] : [UIColor whiteColor] forState:UIControlStateNormal];
+    [searchBox setTitle:@"  搜索小说、作者" forState:UIControlStateNormal];
+    searchBox.titleLabel.font = [FYTheme fontSub];
+    [searchBox setTitleColor:[FYTheme inkSub] forState:UIControlStateNormal];
     searchBox.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeft;
-    searchBox.titleEdgeInsets = UIEdgeInsetsMake(0, 12, 0, 0);
-    searchBox.backgroundColor = [FYTheme powerSaveEnabled] ? [UIColor whiteColor] : [UIColor colorWithWhite:1 alpha:0.22];
+    searchBox.titleEdgeInsets = UIEdgeInsetsMake(0, 8, 0, 0);
+    searchBox.backgroundColor = [FYTheme canvas];
     searchBox.layer.masksToBounds = YES;
-    searchBox.layer.cornerRadius = 18;
+    searchBox.layer.cornerRadius = 16;
     searchBox.layer.borderWidth = 1;
-    searchBox.layer.borderColor = [[FYTheme powerSaveEnabled] ? [UIColor lightGrayColor] : [UIColor colorWithWhite:1 alpha:0.4] CGColor];
+    searchBox.layer.borderColor = [[FYTheme line] CGColor];
     [searchBox addTarget:self action:@selector(gotoSearch) forControlEvents:UIControlEventTouchUpInside];
     [head addSubview:searchBox];
+
+    UIView *catLine = [[[UIView alloc] initWithFrame:CGRectMake(0, 103, vw, 1)] autorelease];
+    catLine.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    catLine.backgroundColor = [FYTheme line];
+    [head addSubview:catLine];
     [self.view addSubview:head];
-    self.tableView.contentInset = UIEdgeInsetsMake(64 + 48, 0, 52, 0);
+    [self rebuildCatBar];
+    self.tableView.contentInset = UIEdgeInsetsMake(104, 0, 52, 0);
     [self loadData];
+}
+// 分类条固定在顶栏下方，只横向滚动，不随列表上下滑，按钮整块矩形热区
+- (void)rebuildCatBar
+{
+    UIScrollView *bar = (UIScrollView *)[_topHead viewWithTag:100];
+    if (!bar) {
+        bar = [[[UIScrollView alloc] initWithFrame:CGRectMake(0, 64, _topHead.bounds.size.width, 40)] autorelease];
+        bar.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+        bar.tag = 100;
+        bar.showsHorizontalScrollIndicator = NO;
+        bar.showsVerticalScrollIndicator = NO;
+        bar.backgroundColor = [FYTheme surface];
+        [_topHead addSubview:bar];
+    }
+    for (UIView *v in [bar subviews]) [v removeFromSuperview];
+    CGFloat x = 8;
+    for (int i = 0; i < (int)_cats.count; i++) {
+        NSString *t = [_cats objectAtIndex:i];
+        CGFloat w = [t sizeWithFont:[UIFont systemFontOfSize:13]].width + 24;
+        UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
+        b.frame = CGRectMake(x, 4, w, 32);
+        [b setTitle:t forState:UIControlStateNormal];
+        b.titleLabel.font = [UIFont systemFontOfSize:13];
+        b.tag = i;
+        [b addTarget:self action:@selector(pickCat:) forControlEvents:UIControlEventTouchUpInside];
+        b.backgroundColor = (i == _selCat) ? [FYTheme accent] : [FYTheme canvas];
+        [b setTitleColor:(i == _selCat ? [UIColor whiteColor] : [FYTheme inkSub]) forState:UIControlStateNormal];
+        b.layer.borderWidth = 1;
+        b.layer.borderColor = [[FYTheme line] CGColor];
+        b.layer.cornerRadius = 16;
+        b.layer.masksToBounds = YES;
+        [bar addSubview:b];
+        x += w + 8;
+    }
+    UIButton *all = [UIButton buttonWithType:UIButtonTypeCustom];
+    all.frame = CGRectMake(x, 4, 82, 32);
+    [all setTitle:@"全部分类 ›" forState:UIControlStateNormal];
+    all.titleLabel.font = [UIFont boldSystemFontOfSize:13];
+    [all setTitleColor:[FYTheme accent] forState:UIControlStateNormal];
+    all.backgroundColor = [FYTheme canvas];
+    all.layer.borderWidth = 1;
+    all.layer.borderColor = [[FYTheme accent] CGColor];
+    all.layer.cornerRadius = 16;
+    all.layer.masksToBounds = YES;
+    [all addTarget:self action:@selector(openCategory) forControlEvents:UIControlEventTouchUpInside];
+    [bar addSubview:all];
+    x += 90;
+    bar.contentSize = CGSizeMake(x, 40);
 }
 - (void)gotoSearch
 {
@@ -106,6 +172,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 - (void)viewWillAppear:(BOOL)animated
 {
     [super viewWillAppear:animated];
+    if (_topHead) [self.view bringSubviewToFront:_topHead];
     [self.tableView reloadData];
 }
 - (void)loadData
@@ -199,6 +266,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         return;
     }
     _selCat = idx;
+    [self rebuildCatBar];
     [_rank release]; _rank = [[NSArray alloc] init];
     [self loadData];
 }
@@ -208,60 +276,22 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     if (_selCat != 0) return nil;
     return s == 0 ? @"排行榜" : @"为你推荐";
 }
+
+- (CGFloat)tableView:(UITableView *)tv heightForHeaderInSection:(NSInteger)s
+{
+    NSString *ht = [self tableView:tv titleForHeaderInSection:s];
+    return ht.length ? 34 : 0;
+}
+- (UIView *)tableView:(UITableView *)tv viewForHeaderInSection:(NSInteger)s
+{
+    NSString *ht = [self tableView:tv titleForHeaderInSection:s];
+    return ht.length ? FYHeaderView(ht, tv.bounds.size.width) : nil;
+}
 - (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s
 {
     if (_selCat == 0 && s == 0) return (NSInteger)_rank.count;
-    // 推荐/分类区用两列网格：第一行分类，其后每 2 本一行
-    NSInteger gridRows = ((NSInteger)_books.count + 1) / 2;
-    return gridRows + 1;
-}
-- (UITableViewCell *)categoryCellForTableView:(UITableView *)tv
-{
-    static NSString *idn = @"catcell";
-    UITableViewCell *c = [tv dequeueReusableCellWithIdentifier:idn];
-    if (!c) {
-        c = [[[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:idn] autorelease];
-        c.selectionStyle = UITableViewCellSelectionStyleNone;
-        UIScrollView *bar = [[[UIScrollView alloc] initWithFrame:CGRectMake(0, 0, tv.bounds.size.width, 40)] autorelease];
-        bar.autoresizingMask = UIViewAutoresizingFlexibleWidth;
-        bar.tag = 100;
-        bar.showsHorizontalScrollIndicator = NO;
-        [c.contentView addSubview:bar];
-    }
-    UIScrollView *bar = (UIScrollView *)[c.contentView viewWithTag:100];
-    for (UIView *v in [bar subviews]) [v removeFromSuperview];
-    CGFloat x = 8;
-    for (int i = 0; i < (int)_cats.count; i++) {
-        UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
-        b.frame = CGRectMake(x, 5, 52, 34);
-        [b setTitle:[_cats objectAtIndex:i] forState:UIControlStateNormal];
-        b.titleLabel.font = [UIFont systemFontOfSize:13];
-        b.tag = i;
-        [b addTarget:self action:@selector(pickCat:) forControlEvents:UIControlEventTouchUpInside];
-        b.backgroundColor = (i == _selCat) ? [FYTheme accent] : [FYTheme surface];
-        [b setTitleColor:(i == _selCat ? [FYTheme surface] : [FYTheme inkSub]) forState:UIControlStateNormal];
-        b.layer.borderWidth = 1;
-        b.layer.borderColor = [[FYTheme line] CGColor];
-        b.layer.cornerRadius = 17;
-        b.layer.masksToBounds = YES;
-        [bar addSubview:b];
-        x += 58;
-    }
-    UIButton *all = [UIButton buttonWithType:UIButtonTypeCustom];
-    all.frame = CGRectMake(x, 5, 76, 34);
-    [all setTitle:@"全部分类 ›" forState:UIControlStateNormal];
-    all.titleLabel.font = [UIFont boldSystemFontOfSize:13];
-    [all setTitleColor:[FYTheme accent] forState:UIControlStateNormal];
-    all.backgroundColor = [FYTheme surface];
-    all.layer.borderWidth = 1;
-    all.layer.borderColor = [[FYTheme accent] CGColor];
-    all.layer.cornerRadius = 17;
-    all.layer.masksToBounds = YES;
-    [all addTarget:self action:@selector(openCategory) forControlEvents:UIControlEventTouchUpInside];
-    [bar addSubview:all];
-    x += 84;
-    bar.contentSize = CGSizeMake(x, 44);
-    return c;
+    // 推荐/分类区用两列网格，每 2 本一行（分类条已固定在顶栏）
+    return ((NSInteger)_books.count + 1) / 2;
 }
 - (UIImage *)solidImage:(UIColor *)color
 {
@@ -295,14 +325,12 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         [self fillCell:c book:[_rank objectAtIndex:ip.row] index:ip.row];
         return c;
     }
-    // 第 0 行：分类横滑条
-    if (ip.row == 0) return [self categoryCellForTableView:tv];
-    // 其余行：fqapp 风格两列网格
+    // fqapp 风格两列网格（分类条已固定在顶栏，不再占用表格行）
     static NSString *gid = @"fygridcell";
     FYGridCell *g = (FYGridCell *)[tv dequeueReusableCellWithIdentifier:gid];
     if (!g) g = [[[FYGridCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:gid] autorelease];
     g.delegate = self;
-    NSInteger gi = (ip.row - 1) * 2;
+    NSInteger gi = ip.row * 2;
     NSDictionary *left = gi < (NSInteger)_books.count ? [_books objectAtIndex:gi] : nil;
     NSDictionary *right = gi + 1 < (NSInteger)_books.count ? [_books objectAtIndex:gi + 1] : nil;
     [g setLeft:left right:right];
@@ -313,7 +341,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 {
     NSIndexPath *ip = [self.tableView indexPathForCell:cell];
     if (!ip) return;
-    NSInteger gi = (ip.row - 1) * 2 + slotIndex;
+    NSInteger gi = ip.row * 2 + slotIndex;
     if (gi >= 0 && gi < (NSInteger)_books.count) [self openBook:[_books objectAtIndex:gi]];
 }
 // 书籍二级菜单（长按封面）：加入书架 / 缓存 / 听书 / 分享 / 查看详情
@@ -321,7 +349,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 {
     NSIndexPath *ip = [self.tableView indexPathForCell:cell];
     if (!ip) return;
-    NSInteger gi = (ip.row - 1) * 2 + slotIndex;
+    NSInteger gi = ip.row * 2 + slotIndex;
     if (gi < 0 || gi >= (NSInteger)_books.count) return;
     NSDictionary *b = [_books objectAtIndex:gi];
     _menuBook = [b retain];
@@ -420,14 +448,14 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 - (CGFloat)tableView:(UITableView *)tv heightForRowAtIndexPath:(NSIndexPath *)ip
 {
     if (_selCat == 0 && ip.section == 0) return 98;   // 排行榜列表行
-    if (ip.row == 0) return 40;                        // 分类条
+                        // 分类条
     // 网格行高：与 FYGridCell 动态布局一致
     CGFloat vw = tv.bounds.size.width;
     CGFloat w = (vw - 8 * 2 - 8) / 2.0;
     CGFloat ch = (w - 16) * 4.0 / 3.0;
     return 6 + ch + 12 + 18 + 4 + 15 + 8 + 2;
 }
-- (void)dealloc { [_books release]; [_rank release]; [_cats release]; [_menuBook release]; [super dealloc]; }
+- (void)dealloc { [_books release]; [_rank release]; [_cats release]; [_menuBook release]; [_topHead release]; [super dealloc]; }
 @end
 
 // ===== 搜索 =====
@@ -466,46 +494,58 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     CGFloat top = 20;
 
     // 全自绘搜索框（fqapp 风格：白底圆角输入 + 橙色搜索按钮）
-    UIView *sbar = [[[UIView alloc] initWithFrame:CGRectMake(0, 64, vw, 52)] autorelease];
+    UIView *sbar = [[[UIView alloc] initWithFrame:CGRectMake(0, 20, vw, 44)] autorelease];
     sbar.autoresizingMask = UIViewAutoresizingFlexibleWidth;
-    sbar.backgroundColor = [FYTheme canvas];
-    UIView *box = [[[UIView alloc] initWithFrame:CGRectMake(12, 8, vw - 82, 36)] autorelease];
+    sbar.backgroundColor = [FYTheme surface];
+    sbar.opaque = YES;
+    UIView *sl = [[[UIView alloc] initWithFrame:CGRectMake(0, 43, vw, 1)] autorelease];
+    sl.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    sl.backgroundColor = [FYTheme line];
+    [sbar addSubview:sl];
+    UIButton *back = [UIButton buttonWithType:UIButtonTypeCustom];
+    back.frame = CGRectMake(0, 0, 52, 44);
+    [back setTitle:@"‹" forState:UIControlStateNormal];
+    back.titleLabel.font = [UIFont boldSystemFontOfSize:26];
+    [back setTitleColor:[FYTheme accent] forState:UIControlStateNormal];
+    [back addTarget:self action:@selector(goSearchBack) forControlEvents:UIControlEventTouchUpInside];
+    [sbar addSubview:back];
+    UIView *box = [[[UIView alloc] initWithFrame:CGRectMake(56, 6, vw - 116, 32)] autorelease];
     box.autoresizingMask = UIViewAutoresizingFlexibleWidth;
-    box.backgroundColor = [FYTheme surface];
-    box.layer.cornerRadius = 18;
+    box.backgroundColor = [FYTheme canvas];
+    box.layer.cornerRadius = 16;
     box.layer.borderWidth = 1;
     box.layer.borderColor = [[FYTheme line] CGColor];
     [sbar addSubview:box];
-    _sb = [[UITextField alloc] initWithFrame:CGRectMake(12, 0, box.bounds.size.width - 56, 36)];
+    _sb = [[UITextField alloc] initWithFrame:CGRectMake(10, 0, box.bounds.size.width - 52, 32)];
     _sb.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     _sb.delegate = self;
     _sb.placeholder = @"搜索小说、作者";
-    _sb.font = [FYTheme fontBody];
+    _sb.font = [FYTheme fontSub];
     _sb.textColor = [FYTheme ink];
     _sb.backgroundColor = [UIColor clearColor];
     _sb.returnKeyType = UIReturnKeySearch;
     _sb.enablesReturnKeyAutomatically = YES;
     [box addSubview:_sb];
     UIButton *go = [UIButton buttonWithType:UIButtonTypeCustom];
-    go.frame = CGRectMake(box.bounds.size.width - 48, 2, 46, 32);
+    go.frame = CGRectMake(box.bounds.size.width - 46, 2, 42, 28);
     go.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin;
     go.backgroundColor = [FYTheme accent];
-    go.layer.cornerRadius = 16;
+    go.layer.cornerRadius = 14;
     [go setTitle:@"搜索" forState:UIControlStateNormal];
     [go setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
-    go.titleLabel.font = [FYTheme fontSub];
+    go.titleLabel.font = [FYTheme fontCaption];
     [go addTarget:self action:@selector(doSearchSubmit) forControlEvents:UIControlEventTouchUpInside];
     [box addSubview:go];
     UIButton *cancel = [UIButton buttonWithType:UIButtonTypeCustom];
-    cancel.frame = CGRectMake(vw - 64, 8, 56, 36);
+    cancel.frame = CGRectMake(vw - 56, 6, 52, 32);
     cancel.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin;
     [cancel setTitle:@"取消" forState:UIControlStateNormal];
     [cancel setTitleColor:[FYTheme accent] forState:UIControlStateNormal];
-    cancel.titleLabel.font = [FYTheme fontBody];
+    cancel.titleLabel.font = [FYTheme fontSub];
     [cancel addTarget:self action:@selector(goSearchBack) forControlEvents:UIControlEventTouchUpInside];
     [sbar addSubview:cancel];
     [self.view addSubview:sbar];
-    self.tableView.contentInset = UIEdgeInsetsMake(64 + 52, 0, 52, 0);
+    self.tableView.contentInset = UIEdgeInsetsMake(64, 0, 52, 0);
     // 热搜
     [FYNetwork hotSearch:^(NSArray *items) {
         [_hotWords release]; _hotWords = [items copy];
@@ -535,11 +575,15 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     _searchOffset = 0;
     [_lastKeyword release]; _lastKeyword = [sb.text copy];
     [FYOfflineStore addSearchHistory:sb.text];
+    [[FYLoadingView showInView:self.view text:@"正在搜索…"] setProgress:0.15];
     [FYNetwork search:sb.text success:^(NSArray *books) {
+        [FYLoadingView hideInView:self.view];
         [_results release]; _results = [books copy];
         _searchOffset = books.count;
         [self.tableView reloadData];
-    } failure:^(NSError *e) { }];
+    } failure:^(NSError *e) {
+        [FYLoadingView hideInView:self.view];
+    }];
 }
 // 无限滚动：滚到底部阈值内自动加载下一页（fqapp 风格）
 - (void)scrollViewDidScroll:(UIScrollView *)sv
@@ -679,12 +723,15 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         self.tabBarItem = [[[UITabBarItem alloc] initWithTabBarSystemItem:UITabBarSystemItemBookmarks tag:2] autorelease];
         self.tableView.rowHeight = 98;
         self.tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
+        self.tableView.contentInset = UIEdgeInsetsMake(64, 0, 52, 0);
     }
     return self;
 }
 - (void)viewWillAppear:(BOOL)animated
 {
     [super viewWillAppear:animated];
+    UIEdgeInsets in = self.tableView.contentInset;
+    if (in.top < 64) { in.top = 64; self.tableView.contentInset = in; }
     [_favs release]; _favs = [[FYOfflineStore favorites] retain];
     [_offline release]; _offline = [[FYOfflineStore offlineBookIds] retain];
     [self applyGroupFilter];
@@ -820,6 +867,15 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     if (ip.section == 0) return;
     NSDictionary *f = [_shown objectAtIndex:ip.row];
     NSString *bid = [f objectForKey:@"bid"];
+    if ([[f objectForKey:@"type"] isEqualToString:@"drama"]) {
+        // 书架里的短剧条目直达沉浸短剧播放，不按小说目录打开
+        [[NSUserDefaults standardUserDefaults] setObject:bid forKey:@"fy_drama_last_sid"];
+        [[NSUserDefaults standardUserDefaults] synchronize];
+        FYDramaVC *d = [[FYDramaVC alloc] init];
+        [self.navigationController pushViewController:d animated:YES];
+        [d release];
+        return;
+    }
     if ([FYOfflineStore hasOfflineBook:bid]) {
         // 只传章节索引（不含正文），阅读器翻章时按需单章读取，避免整本书正文常驻内存
         NSArray *chs = [FYOfflineStore chapterIndexOfBook:bid];
@@ -979,7 +1035,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 // ===== 全手写圆角卡片行（图标 + 标题 + 副标题 + 自绘开关/箭头）=====
 @interface FYProfileCell : UITableViewCell
 {
-    UILabel *_icon;
+    FYProfileIconView *_icon;
     UILabel *_title;
     UILabel *_sub;
     FYToggle *_toggle;
@@ -1003,11 +1059,8 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         _card.layer.borderWidth = 1;
         _card.layer.borderColor = [[FYTheme line] CGColor];
         [self.contentView addSubview:_card];
-        _icon = [[[UILabel alloc] initWithFrame:CGRectZero] autorelease];
-        _icon.textAlignment = NSTextAlignmentCenter;
-        _icon.font = [UIFont boldSystemFontOfSize:15];
-        _icon.layer.cornerRadius = 9;
-        _icon.layer.masksToBounds = YES;
+        _icon = [[FYProfileIconView alloc] initWithKind:6 tint:[FYTheme accent]];
+        _icon.frame = CGRectMake(12, 12, 30, 30);
         [_card addSubview:_icon];
         _title = [[[UILabel alloc] initWithFrame:CGRectZero] autorelease];
         _title.font = [FYTheme fontBody];
@@ -1035,10 +1088,11 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 {
     CGFloat w = self.contentView.bounds.size.width;
     _card.frame = CGRectMake(12, 3, w - 24, 54);
+    [_icon removeFromSuperview];
+    [_icon release];
+    _icon = [[FYProfileIconView alloc] initWithKind:FYProfileIconKind(icon, t) tint:col];
     _icon.frame = CGRectMake(12, 12, 30, 30);
-    _icon.text = icon;
-    _icon.textColor = col;
-    _icon.backgroundColor = [col colorWithAlphaComponent:0.14];
+    [_card addSubview:_icon];
     _title.frame = CGRectMake(52, 8, w - 24 - 64 - (showToggle ? 52 : 20), 21);
     _title.text = t;
     _sub.frame = CGRectMake(52, 29, _title.frame.size.width, 18);
@@ -1124,7 +1178,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     }
     // 头部作为表格头部视图，随内容一起滚动
     self.tableView.tableHeaderView = head;
-    self.tableView.contentInset = UIEdgeInsetsMake(64, 0, 52, 0);
+    self.tableView.contentInset = UIEdgeInsetsMake(20, 0, 52, 0);
     // 仅用户卡片区域（上半 84px）承载登录点击，不干扰下方功能网格
     UIView *tapArea = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, self.view.bounds.size.width, 84)] autorelease];
     tapArea.backgroundColor = [UIColor clearColor];
@@ -1220,6 +1274,17 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     if (s == 2) return @"阅读";
     if (s == 3) return @"听书与离线";
     return @"关于枫阅";
+}
+
+- (CGFloat)tableView:(UITableView *)tv heightForHeaderInSection:(NSInteger)s
+{
+    NSString *ht = [self tableView:tv titleForHeaderInSection:s];
+    return ht.length ? 34 : 0;
+}
+- (UIView *)tableView:(UITableView *)tv viewForHeaderInSection:(NSInteger)s
+{
+    NSString *ht = [self tableView:tv titleForHeaderInSection:s];
+    return ht.length ? FYHeaderView(ht, tv.bounds.size.width) : nil;
 }
 - (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip
 {
@@ -1649,13 +1714,16 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     _dirLoading = YES; _dirFailed = NO; _dirProgress = 0;
     [_dirTimer invalidate];
     _dirTimer = [NSTimer scheduledTimerWithTimeInterval:0.25 target:self selector:@selector(dirTick) userInfo:nil repeats:YES];
+    [[FYLoadingView showInView:self.view text:@"正在加载书籍目录…"] setProgress:0.06];
     [self.tableView reloadData];
     [FYNetwork getData:[NSString stringWithFormat:@"/api/v1/books/%@/directory", _bid] params:nil
                success:^(id d) {
+        [FYLoadingView hideInView:self.view];
         [_dirTimer invalidate]; _dirTimer = nil; _dirLoading = NO; _dirProgress = 100;
         [_items release]; _items = [[FYNetwork extractDirectoryItems:d] retain];
         [self.tableView reloadData];
     } failure:^(NSError *e) {
+        [FYLoadingView hideInView:self.view];
         [_dirTimer invalidate]; _dirTimer = nil; _dirLoading = NO; _dirFailed = YES;
         [self.tableView reloadData];
     }];
@@ -1663,8 +1731,8 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 - (void)dirTick
 {
     _dirProgress = MIN(95, _dirProgress + 7);
-    NSIndexPath *ip = [NSIndexPath indexPathForRow:0 inSection:1];
-    [self.tableView reloadRowsAtIndexPaths:[NSArray arrayWithObject:ip] withRowAnimation:UITableViewRowAnimationNone];
+    FYLoadingView *lv = (FYLoadingView *)[self.view viewWithTag:8891];
+    if ([lv isKindOfClass:[FYLoadingView class]]) [lv setProgress:(CGFloat)_dirProgress / 100.0];
 }
 - (id)initWithBookId:(NSString *)bid name:(NSString *)name
 {
@@ -1723,6 +1791,17 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     if (s == 0) return @"简介";
     if (s == 1) return [NSString stringWithFormat:@"目录（%lu章）", (unsigned long)_items.count];
     return @"书友热评";
+}
+
+- (CGFloat)tableView:(UITableView *)tv heightForHeaderInSection:(NSInteger)s
+{
+    NSString *ht = [self tableView:tv titleForHeaderInSection:s];
+    return ht.length ? 34 : 0;
+}
+- (UIView *)tableView:(UITableView *)tv viewForHeaderInSection:(NSInteger)s
+{
+    NSString *ht = [self tableView:tv titleForHeaderInSection:s];
+    return ht.length ? FYHeaderView(ht, tv.bounds.size.width) : nil;
 }
 - (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s
 {
@@ -2086,6 +2165,17 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     if (s == 1) return @"说明";
     if (s == 2) return @"定时关闭";
     return @"";
+}
+
+- (CGFloat)tableView:(UITableView *)tv heightForHeaderInSection:(NSInteger)s
+{
+    NSString *ht = [self tableView:tv titleForHeaderInSection:s];
+    return ht.length ? 34 : 0;
+}
+- (UIView *)tableView:(UITableView *)tv viewForHeaderInSection:(NSInteger)s
+{
+    NSString *ht = [self tableView:tv titleForHeaderInSection:s];
+    return ht.length ? FYHeaderView(ht, tv.bounds.size.width) : nil;
 }
 - (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s
 {

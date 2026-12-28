@@ -40,3 +40,19 @@
 - (void)show;
 - (void)dismiss;
 @end
+
+// fqapp 风格全自绘加载进度条（书籍/短剧/搜索/各加载页统一使用）
+@interface FYLoadingView : UIView
+{
+    UILabel *_label;
+    UIView *_track;
+    UIView *_fill;
+    NSTimer *_timer;
+    CGFloat _progress;   // <0 不确定进度，0..1 确定进度
+    CGFloat _phase;
+}
+- (void)setText:(NSString *)text;
+- (void)setProgress:(CGFloat)p;
++ (FYLoadingView *)showInView:(UIView *)view text:(NSString *)text;
++ (void)hideInView:(UIView *)view;
+@end

@@ -76,6 +76,23 @@
 {
     return s == 0 ? @"阅读概览" : @"常读 TOP 5";
 }
+- (CGFloat)tableView:(UITableView *)tv heightForHeaderInSection:(NSInteger)s { return 34; }
+- (UIView *)tableView:(UITableView *)tv viewForHeaderInSection:(NSInteger)s
+{
+    UIView *v = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, tv.bounds.size.width, 34)] autorelease];
+    v.backgroundColor = [FYTheme canvas];
+    UIView *bar = [[[UIView alloc] initWithFrame:CGRectMake(12, 10, 3, 14)] autorelease];
+    bar.backgroundColor = [FYTheme accent];
+    bar.layer.cornerRadius = 1.5;
+    [v addSubview:bar];
+    UILabel *l = [[[UILabel alloc] initWithFrame:CGRectMake(22, 6, tv.bounds.size.width - 34, 22)] autorelease];
+    l.text = [self tableView:tv titleForHeaderInSection:s];
+    l.font = [UIFont boldSystemFontOfSize:13];
+    l.textColor = [FYTheme inkSub];
+    l.backgroundColor = [UIColor clearColor];
+    [v addSubview:l];
+    return v;
+}
 - (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s
 {
     return s == 0 ? _rows.count : _topBooks.count;

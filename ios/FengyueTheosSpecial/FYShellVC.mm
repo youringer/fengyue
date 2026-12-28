@@ -179,6 +179,17 @@
             _dock.hidden = [self immersiveFor:[v topViewController]];
             [v.view setNeedsLayout];
             [FYTopBarView installOn:[v topViewController]];
+            // Tab 切换淡入过渡（对齐 fqapp，省电模式关闭动画）
+            if ([FYTheme animationsEnabled]) {
+                v.view.alpha = 0.25;
+                [UIView beginAnimations:nil context:nil];
+                [UIView setAnimationDuration:[FYTheme transitionDuration]];
+                [UIView setAnimationCurve:UIViewAnimationCurveEaseOut];
+                v.view.alpha = 1.0;
+                [UIView commitAnimations];
+            } else {
+                v.view.alpha = 1.0;
+            }
         } else if (v.view.superview == self.view) {
             v.view.hidden = YES;
         }

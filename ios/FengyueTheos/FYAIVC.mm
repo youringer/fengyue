@@ -605,9 +605,9 @@ static NSString *FYAIBase64(NSData *data)
         [[NSUserDefaults standardUserDefaults] removeObjectForKey:@"fyai_user"];
         [[NSUserDefaults standardUserDefaults] synchronize];
         [self refreshAccountButton];
-    } else if (s.tag == 1 && b > 0 && b <= (NSInteger)[FYAI_MODELS count]) {
+    } else if (s.tag == 1 && b >= 0 && b < (NSInteger)[FYAI_MODELS count]) {
         [_model release];
-        _model = [[FYAI_MODELS objectAtIndex:b - 1] copy];
+        _model = [[FYAI_MODELS objectAtIndex:b] copy];
         _modelL.text = [NSString stringWithFormat:@"%@ ›", _model];
         if (_cur >= 0 && _cur < (NSInteger)_sessions.count) {
             NSMutableDictionary *d = [NSMutableDictionary dictionaryWithDictionary:[_sessions objectAtIndex:_cur]];

@@ -1,5 +1,6 @@
 #import "FYDialog.h"
 #import <QuartzCore/QuartzCore.h>
+#include <math.h>
 #import "FYTheme.h"
 
 // fqapp 风格：白底圆角卡片、#EF5038 主色、细分割线、半透明遮罩
@@ -227,8 +228,15 @@ static void FYDialogButtonStyle(UIButton *b, BOOL primary, BOOL destructive)
             y += 30;
         }
         if (message.length) {
+            UIScrollView *msgScroll = [[[UIScrollView alloc] initWithFrame:CGRectMake(0, y, pw, 0)] autorelease];
+            msgScroll.showsVerticalScrollIndicator = YES;
+            msgScroll.showsHorizontalScrollIndicator = NO;
+            msgScroll.bounces = YES;
+            msgScroll.scrollEnabled = YES;
+            msgScroll.tag = 998;
+            [_panel addSubview:msgScroll];
             CGFloat mh = [message sizeWithFont:[FYTheme fontBody]
-                             constrainedToSize:CGSizeMake(pw - 32, 220)
+                             constrainedToSize:CGSizeMake(pw - 32, 10000)
                                  lineBreakMode:NSLineBreakByWordWrapping].height + 8;
             UILabel *ml = [[[UILabel alloc] initWithFrame:CGRectMake(16, y, pw - 32, mh)] autorelease];
             ml.text = message;
@@ -238,8 +246,12 @@ static void FYDialogButtonStyle(UIButton *b, BOOL primary, BOOL destructive)
             ml.numberOfLines = 0;
             ml.backgroundColor = [UIColor clearColor];
             ml.tag = 999;
-            [_panel addSubview:ml];
-            y += mh + 10;
+            [msgScroll addSubview:ml];
+            msgScroll.contentSize = CGSizeMake(pw, mh + 16);
+            y += MIN(mh + 26, 240); // 内容过长时限制弹窗高度，超出部分滚动
+            if (mh + 16 > 240) {
+                msgScroll.frame = CGRectMake(0, y - 240 + 14, pw, 226);
+            }
         }
         _panel.tag = 500 + (NSInteger)y; // 记录内容高度，show 时布局按钮/输入框
     }
@@ -259,6 +271,8 @@ static void FYDialogButtonStyle(UIButton *b, BOOL primary, BOOL destructive)
         CGRect f = ml.frame;
         f.size.height = mh;
         ml.frame = f;
+        UIScrollView *ms = (UIScrollView *)[_panel viewWithTag:998];
+        if (ms) ms.contentSize = CGSizeMake(ms.bounds.size.width, mh + 16);
     }
 }
 
@@ -359,6 +373,102 @@ static void FYDialogButtonStyle(UIButton *b, BOOL primary, BOOL destructive)
     [_titles release];
     [_textFields release];
     [_panel release];
+    [super dealloc];
+}
+@end
+
+#pragma mark - FYLoadingView
+
+@implementation FYLoadingView
+
+- (id)initWithFrame:(CGRect)r
+{
+    self = [super initWithFrame:r];
+    if (self) {
+        self.backgroundColor = [UIColor colorWithWhite:0 alpha:.28];
+        self.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+        CGFloat pw = MIN(220, r.size.width - 48);
+        UIView *card = [[[UIView alloc] initWithFrame:CGRectMake((r.size.width - pw) / 2, (r.size.height - 86) / 2, pw, 86)] autorelease];
+        card.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleRightMargin |
+                                UIViewAutoresizingFlexibleTopMargin | UIViewAutoresizingFlexibleBottomMargin;
+        card.backgroundColor = [FYTheme surface];
+        card.layer.cornerRadius = 12;
+        card.layer.masksToBounds = YES;
+        [self addSubview:card];
+
+        _label = [[UILabel alloc] initWithFrame:CGRectMake(12, 16, pw - 24, 22)];
+        _label.text = @"加载中…";
+        _label.font = [FYTheme fontBody];
+        _label.textColor = [FYTheme ink];
+        _label.textAlignment = NSTextAlignmentCenter;
+        _label.backgroundColor = [UIColor clearColor];
+        [card addSubview:_label];
+
+        _track = [[UIView alloc] initWithFrame:CGRectMake(18, 54, pw - 36, 6)];
+        _track.backgroundColor = [FYTheme line];
+        _track.layer.cornerRadius = 3;
+        _track.layer.masksToBounds = YES;
+        [card addSubview:_track];
+
+        _fill = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 40, 6)];
+        _fill.backgroundColor = [FYTheme accent];
+        _fill.layer.cornerRadius = 3;
+        [_track addSubview:_fill];
+
+        _progress = -1;
+        _phase = 0;
+        if ([FYTheme animationsEnabled]) {
+            _timer = [[NSTimer scheduledTimerWithTimeInterval:0.05 target:self selector:@selector(tick)
+                                                     userInfo:nil repeats:YES] retain];
+        }
+        [self tick];
+    }
+    return self;
+}
+
+- (void)tick
+{
+    CGFloat tw = _track.bounds.size.width;
+    if (tw <= 0) return;
+    if (_progress >= 0) {
+        _fill.frame = CGRectMake(0, 0, tw * MAX(0.02, MIN(1.0, _progress)), 6);
+    } else if (_timer) {
+        _phase += 0.035;
+        CGFloat fw = tw * 0.38;
+        CGFloat x = (tw - fw) * (0.5 - 0.5 * cos(_phase * 3.0));
+        _fill.frame = CGRectMake(x, 0, fw, 6);
+    } else {
+        _fill.frame = CGRectMake(0, 0, tw * 0.4, 6);
+    }
+}
+
+- (void)setText:(NSString *)text { _label.text = text; }
+- (void)setProgress:(CGFloat)p { _progress = p; [self tick]; }
+
++ (FYLoadingView *)showInView:(UIView *)view text:(NSString *)text
+{
+    if (!view) return nil;
+    FYLoadingView *v = (FYLoadingView *)[view viewWithTag:8891];
+    if (!v) {
+        v = [[[FYLoadingView alloc] initWithFrame:view.bounds] autorelease];
+        v.tag = 8891;
+        [view addSubview:v];
+    }
+    [v setText:text];
+    [view bringSubviewToFront:v];
+    return v;
+}
+
++ (void)hideInView:(UIView *)view
+{
+    UIView *v = [view viewWithTag:8891];
+    if ([v isKindOfClass:[FYLoadingView class]]) [v removeFromSuperview];
+}
+
+- (void)dealloc
+{
+    [_timer invalidate]; [_timer release];
+    [_label release]; [_track release]; [_fill release];
     [super dealloc];
 }
 @end

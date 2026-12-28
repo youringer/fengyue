@@ -12,12 +12,15 @@
 
 + (UIView *)shellHostFor:(UIViewController *)vc
 {
-    // 壳层根容器（tag=8898）：顶栏与状态栏底色都装在壳层上，
-    // 作为悬浮层盖在所有页面与菜单之上，滚动内容不会穿过顶栏。
     UIView *h = vc.view;
     while (h && h.tag != kFYShellHostTag) h = h.superview;
     if (h) return h;
     return vc.view;
+}
+
++ (UIView *)topBarInHost:(UIView *)host
+{
+    return [host viewWithTag:kFYTopBarTag];
 }
 
 + (void)installOn:(UIViewController *)vc
@@ -28,18 +31,22 @@
     vc.navigationController.navigationBarHidden = YES;
     UIView *ncv = vc.navigationController.view;
     BOOL aboveNav = (ncv && ncv.superview == host);
+    NSString *cn = NSStringFromClass([vc class]);
+    BOOL profile = [cn isEqualToString:@"FYProfileVC"];
 
-    // 状态栏底色（0..20）：避免页面滚动时内容从状态栏区域透出
+    // 状态栏底色 0..20：与顶栏同色，避免视觉断层；「我的」页与头部卡片同色
     UIView *sbg = (UIView *)[host viewWithTag:kFYStatusBgTag];
     if (!sbg) {
         sbg = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, host.bounds.size.width, 20)] autorelease];
         sbg.tag = kFYStatusBgTag;
         sbg.autoresizingMask = UIViewAutoresizingFlexibleWidth;
-        sbg.backgroundColor = [FYTheme surface];
         if (aboveNav) [host insertSubview:sbg aboveSubview:ncv];
         else [host insertSubview:sbg atIndex:0];
     }
+    sbg.backgroundColor = profile ? [FYTheme accent] : [FYTheme surface];
 
+    // 通用顶栏 20..64，只服务需要「返回 + 标题」的二级页面
+    // 主 Tab 页（书城/我的/短剧）与自带独立导航的页各自精确绘制顶部，不套通用顶栏
     FYTopBarView *bar = (FYTopBarView *)[host viewWithTag:kFYTopBarTag];
     if (!bar) {
         bar = [[[FYTopBarView alloc] initWithFrame:CGRectMake(0, 20, host.bounds.size.width, 44)] autorelease];
@@ -51,7 +58,6 @@
         else [host insertSubview:bar atIndex:0];
     }
     [bar configureFor:vc];
-    // 顶栏永远位于壳层最上层（含 dock），保证悬浮不穿透
     [host bringSubviewToFront:sbg];
     [host bringSubviewToFront:bar];
 }
@@ -60,23 +66,24 @@
 {
     _owner = vc;
     NSString *cn = NSStringFromClass([vc class]);
-    // 仅全屏沉浸页与自带独立导航的 AI 页隐藏通用顶栏；
-    // 书城/书架/我的/搜索/设置/历史/音色等全部使用同一悬浮顶栏。
+    // 主 Tab 页与沉浸页不使用通用顶栏：
+    // 书城/搜索自绘一体化顶栏与固定分类栏；我的页直达状态栏；阅读/漫画/短剧/AI 独立导航
     BOOL standalone = [cn isEqualToString:@"FYReaderVC"] ||
                       [cn isEqualToString:@"FYComicReaderVC"] ||
                       [cn isEqualToString:@"FYDramaVC"] ||
-                      [cn isEqualToString:@"FYAIVC"];
+                      [cn isEqualToString:@"FYAIVC"] ||
+                      [cn isEqualToString:@"FYBookStoreVC"] ||
+                      [cn isEqualToString:@"FYSearchVC"] ||
+                      [cn isEqualToString:@"FYProfileVC"];
     self.hidden = standalone;
     for (UIView *v in [self.subviews copy]) [v removeFromSuperview];
 
-    // 统一顶部安全区 64pt（状态栏 20 + 顶栏 44）；仅增大不缩小，
-    // 保留页面自带头部所需的额外偏移，滚动内容不会穿进顶栏下方。
+    CGFloat wantTop = [cn isEqualToString:@"FYProfileVC"] ? 20 : (standalone ? 20 : 64);
     if ([vc respondsToSelector:@selector(tableView)]) {
         UITableView *tv = [vc performSelector:@selector(tableView)];
-        UIEdgeInsets in = tv.contentInset;
-        CGFloat want = standalone ? 20 : 64;
-        if (in.top < want) {
-            in.top = want;
+        if (tv) {
+            UIEdgeInsets in = tv.contentInset;
+            in.top = wantTop;
             tv.contentInset = in;
         }
     }
@@ -91,7 +98,7 @@
     BOOL canBack = vc.navigationController.viewControllers.count > 1;
     if (canBack) {
         UIButton *back = [UIButton buttonWithType:UIButtonTypeCustom];
-        back.frame = CGRectMake(0, 0, 80, 44);
+        back.frame = CGRectMake(0, 0, 72, 44);
         back.backgroundColor = [UIColor clearColor];
         [back setTitle:@"‹ 返回" forState:UIControlStateNormal];
         back.titleLabel.font = [FYTheme fontBody];
@@ -120,7 +127,7 @@
         [self addSubview:rb];
     }
     if (vc.title.length) {
-        CGFloat lx = canBack ? 80 : 152;
+        CGFloat lx = canBack ? 72 : 152;
         CGFloat rx = (hasRight && rt.length) ? 76 : 12;
         UILabel *t = [[[UILabel alloc] initWithFrame:CGRectMake(lx, 8, vw - lx - rx, 28)] autorelease];
         t.text = vc.title;

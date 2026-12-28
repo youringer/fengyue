@@ -199,9 +199,11 @@
 {
     if (_loading) return;
     _loading = YES;
+    if (!_items.count) [FYLoadingView showInView:self.view text:@"正在加载短剧…"];
     [FYNetwork get:@"/api/drama/feed" params:@{@"offset": [NSNumber numberWithInteger:offset]}
            success:^(id j) {
         _loading = NO;
+        [FYLoadingView hideInView:self.view];
         NSDictionary *d = [j isKindOfClass:[NSDictionary class]] ? j : @{};
         NSArray *arr = [d objectForKey:@"items"] ?: @[];
         if (!_items.count) {
@@ -224,7 +226,12 @@
                 if (!has) [_items addObject:b];
             }
         }
-    } failure:^(NSError *e) { _loading = NO; }];
+    } failure:^(NSError *e) {
+        _loading = NO;
+        [FYLoadingView hideInView:self.view];
+        _loadL.hidden = NO;
+        _loadL.text = @"短剧加载失败，下拉重试";
+    }];
 }
 
 - (void)showItem:(NSInteger)i
@@ -259,8 +266,9 @@
     [_pendingVid release]; _pendingVid = [vid copy];
     [_lastVid release]; _lastVid = [vid copy];
     [[NSUserDefaults standardUserDefaults] setObject:vid forKey:@"fy_drama_last_vid"];
-    _loadL.hidden = NO;
-    _loadL.text = @"正在加载视频…";
+    _loadL.hidden = YES;
+    FYLoadingView *lv = [FYLoadingView showInView:self.view text:@"正在加载视频…"];
+    [lv setProgress:0.12];
     [FYNetwork get:@"/api/drama/ready" params:@{@"vid": vid, @"q": @"720"} success:^(id j) {
         if (![vid isEqualToString:_pendingVid]) return;
         NSDictionary *d = [j isKindOfClass:[NSDictionary class]] ? j : @{};
@@ -268,24 +276,26 @@
         NSString *st = [d objectForKey:@"state"] ?: @"";
         if (h264.length) {
             [_readyTimer invalidate]; _readyTimer = nil;
+            [FYLoadingView hideInView:self.view];
             _loadL.hidden = YES;
             NSString *u = [h264 hasPrefix:@"http"] ? h264
                           : [NSString stringWithFormat:@"%@%@", [FYNetwork siteURL], h264];
             [self playURL:u];
         } else if ([st isEqualToString:@"error"]) {
             [_readyTimer invalidate]; _readyTimer = nil;
+            [FYLoadingView hideInView:self.view];
             _loadL.hidden = NO;
             _loadL.text = @"片源加载失败，上滑切换下一段";
         } else {
-            _loadL.hidden = NO;
-            _loadL.text = [NSString stringWithFormat:@"转码中 %@，请稍候…", [d objectForKey:@"msg"] ?: @"…"];
+            [lv setText:[NSString stringWithFormat:@"转码中 %@，请稍候…", [d objectForKey:@"msg"] ?: @"…"]];
+            [lv setProgress:0.55];
             if (!_readyTimer) _readyTimer = [NSTimer scheduledTimerWithTimeInterval:1.5 target:self
                                                     selector:@selector(retryReady) userInfo:nil repeats:NO];
         }
     } failure:^(NSError *e) {
         if (![vid isEqualToString:_pendingVid]) return;
-        _loadL.hidden = NO;
-        _loadL.text = @"网络异常，重试中…";
+        [lv setText:@"网络异常，重试中…"];
+        [lv setProgress:0.3];
         if (!_readyTimer) _readyTimer = [NSTimer scheduledTimerWithTimeInterval:2.0 target:self
                                                 selector:@selector(retryReady) userInfo:nil repeats:NO];
     }];
@@ -377,12 +387,13 @@
         NSDictionary *d = _idx >= 0 && _idx < (NSInteger)_items.count ? [_items objectAtIndex:_idx] : nil;
         if (d) {
             [FYOfflineStore addFavorite:[d objectForKey:@"id"] ?: @""
-                               info:@{@"book_name": [d objectForKey:@"title"] ?: @"短剧",
+                               info:@{@"name": [d objectForKey:@"title"] ?: @"短剧",
                                       @"cover": [d objectForKey:@"cover"] ?: @"",
                                       @"author": @"",
-                                      @"finish": @"1"}];
+                                      @"finish": @"1",
+                                      @"type": @"drama"}];
             FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"已加入书架"
-                message:@"可在「我的 → 离线缓存」中查看" delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
+                message:@"可在「书架」中查看" delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
             [a show]; [a release];
         }
     }
@@ -414,8 +425,9 @@
 }
 - (void)actionSheet:(UIActionSheet *)s clickedButtonAtIndex:(NSInteger)b
 {
-    if (s.tag == 1 && b > 0 && b <= (NSInteger)_eps.count) {
-        _epIdx = b - 1;
+    // FYActionSheet: otherButton 从 0 开始，cancel 在最后
+    if (s.tag == 1 && b >= 0 && b < (NSInteger)_eps.count) {
+        _epIdx = b;
         NSString *vid = [[_eps objectAtIndex:_epIdx] objectForKey:@"vid"] ?: @"";
         [self playVid:vid];
     }

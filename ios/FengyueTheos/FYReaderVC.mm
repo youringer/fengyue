@@ -134,7 +134,8 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
 - (void)loadTick
 {
     _loadPct = MIN(95, _loadPct + 6);
-    _text.text = [self loadBarText];
+    FYLoadingView *lv = (FYLoadingView *)[self.view viewWithTag:8891];
+    if ([lv isKindOfClass:[FYLoadingView class]]) [lv setProgress:(CGFloat)_loadPct / 100.0];
 }
 - (NSString *)loadBarText
 {
@@ -743,11 +744,13 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
         _loadPct = 0;
         [_loadTimer invalidate];
         _loadTimer = [NSTimer scheduledTimerWithTimeInterval:0.2 target:self selector:@selector(loadTick) userInfo:nil repeats:YES];
+        [[FYLoadingView showInView:self.view text:@"正在加载本章…"] setProgress:0.08];
         NSString *iid = [c objectForKey:@"iid"] ?: @"";
         __block FYReaderVC *me = self;
         [FYNetwork getData:@"/api/v1/chapters/full" params:@{@"book_id": _bid, @"item_ids": iid}
                    success:^(id d) {
             [me->_loadTimer invalidate]; me->_loadTimer = nil;
+            [FYLoadingView hideInView:me.view];
             NSDictionary *body = [d isKindOfClass:[NSDictionary class]] ? d : @{};
             NSDictionary *wrapped = [body objectForKey:@"data"];
             if ([wrapped isKindOfClass:[NSDictionary class]]) body = wrapped;
@@ -762,6 +765,7 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
             }
         } failure:^(NSError *e) {
             [me->_loadTimer invalidate]; me->_loadTimer = nil;
+            [FYLoadingView hideInView:me.view];
             if (me && i == me->_idx) {
                 NSMutableDictionary *m = [NSMutableDictionary dictionaryWithDictionary:[me->_chapters objectAtIndex:i]];
                 [m setObject:@"本章加载失败，请点「下一章」后返回重试" forKey:@"content"];
@@ -769,9 +773,10 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
                 [me loadChapterAtIndex:i];
             }
         }];
-        content = [self loadBarText];
+        content = @"";
     } else {
         [_loadTimer invalidate]; _loadTimer = nil;
+        [FYLoadingView hideInView:self.view];
     }
     NSMutableArray *ps = [NSMutableArray array];
     for (NSString *line in [content componentsSeparatedByString:@"\n"]) {
