@@ -1,0 +1,110 @@
+name: Build Fengxin IPA (iOS 6.1.3 / Ubuntu)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    # Ubuntu + clang-18 + 自建 cctools-port ld64 + iOS6.1 SDK，显式框架，无 dynamic_lookup
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-18 libtinfo6 libssl3 zlib1g-dev
+          clang++-18 --version
+
+      - name: Fetch iOS 6.1 SDK (armv7 / iPhone 4s)
+        run: |
+          set -e
+          git clone --depth 1 --filter=blob:none --sparse \
+            https://github.com/itsMaz1n/ios-sdk.git "$RUNNER_TEMP/ios-sdk"
+          cd "$RUNNER_TEMP/ios-sdk"
+          git sparse-checkout set iPhoneOS6.1.sdk
+          SDK="$RUNNER_TEMP/ios-sdk/iPhoneOS6.1.sdk"
+          test -d "$SDK/System/Library/Frameworks/UIKit.framework" || { echo "SDK 不完整: UIKit 缺失"; exit 1; }
+          test -f "$SDK/usr/lib/libobjc.dylib" || { echo "SDK 不完整: libobjc 缺失"; exit 1; }
+          echo "SDK=$SDK" >> "$GITHUB_ENV"
+          echo "SDK 就绪: $(du -sh "$SDK" | cut -f1)"
+
+      - name: Prepare iOS6 toolchain (ld64 + ldid)
+        run: |
+          set -e
+          TC="$RUNNER_TEMP/ios6-toolchain"
+          mkdir -p "$TC"
+          tar xzf ios/toolchain/ios6-toolchain.tar.gz -C "$TC"
+          echo "TOOLCHAIN=$TC" >> "$GITHUB_ENV"
+          echo "LD_LIBRARY_PATH=$TC/lib" >> "$GITHUB_ENV"
+          export LD_LIBRARY_PATH="$TC/lib"
+          echo -n "ld64: "; "$TC/bin/arm-apple-darwin11-ld" -v 2>&1 | head -1
+          echo -n "ldid: "; "$TC/bin/ldid" -V 2>&1 | head -1
+
+      - name: Compile & link (clang18 + 自建ld64, 显式框架, 无dynamic_lookup)
+        run: |
+          set -e
+          SDK="$SDK"; TC="$TOOLCHAIN"; LD="$TC/bin/arm-apple-darwin11-ld"
+          OUT="$RUNNER_TEMP/fxbuild"; rm -rf "$OUT"; mkdir -p "$OUT"
+          cd ios/FengxinTheos
+          for f in main FXAppDelegate FXStore FXNetwork FXCache FXTopBarView FXShellVC \
+                   FXOnboardVC FXChatsVC FXContactsVC FXAddFriendVC FXChatVC FXSettingsVC \
+                   FYTheme FYDialog FYIconView; do
+            echo "CC $f.mm"
+            clang++-18 -target armv7-apple-ios6.0 -miphoneos-version-min=6.1.3 -arch armv7 \
+              -isysroot "$SDK" -I. -O2 -fobjc-abi-version=2 \
+              -c "$f.mm" -o "$OUT/$f.o"
+          done
+          cd "$OUT"
+          clang++-18 -target armv7-apple-ios6.0 -miphoneos-version-min=6.1.3 -arch armv7 \
+            -isysroot "$SDK" -F"$SDK/System/Library/Frameworks" -fuse-ld="$LD" \
+            -framework UIKit -framework Foundation -framework CoreGraphics \
+            -framework QuartzCore -framework CoreFoundation \
+            -lobjc -lc++ *.o -o Fengxin
+          file Fengxin
+          echo "FX_BUILD=$OUT" >> "$GITHUB_ENV"
+
+      - name: Sign & package IPA
+        run: |
+          set -e
+          OUT="$FX_BUILD"; TC="$TOOLCHAIN"; SRC="$GITHUB_WORKSPACE/ios/FengxinTheos"
+          "$TC/bin/ldid" -S "$OUT/Fengxin"
+          cd "$OUT"
+          rm -rf Payload; mkdir -p Payload/Fengxin.app
+          cp Fengxin Payload/Fengxin.app/Fengxin
+          cp "$SRC/Resources/Info.plist" Payload/Fengxin.app/Info.plist
+          cp "$SRC/Resources"/Icon*.png Payload/Fengxin.app/ 2>/dev/null || true
+          chmod +x Payload/Fengxin.app/Fengxin
+          VERSION=$(python3 -c "import plistlib; print(plistlib.load(open('Payload/Fengxin.app/Info.plist','rb'))['CFBundleVersion'])")
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          zip -qr Fengxin-v${VERSION}.ipa Payload
+          mkdir -p "$GITHUB_WORKSPACE/ios/out"
+          cp Fengxin-v${VERSION}.ipa "$GITHUB_WORKSPACE/ios/out/"
+          echo "打包完成 v$VERSION: $(stat -c%s Fengxin-v${VERSION}.ipa) bytes"
+          echo "SHA256: $(sha256sum Fengxin-v${VERSION}.ipa | cut -d' ' -f1)"
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Fengxin-IPA
+          path: ios/out/*.ipa
+          if-no-files-found: error
+
+      - name: Create Release
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: fengxin-v${{ env.VERSION }}
+          name: 枫信 v${{ env.VERSION }}
+          body: |
+            枫信：加 QQ/群向机器人注册，机器人代为加好友与转达消息；好友也注册枫信时可直接原生聊天。最低支持 iOS 6.1.3。
+          files: ios/out/*.ipa
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -21,6 +21,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from concurrent.futures import ThreadPoolExecutor
 import fydb  # SQLite 数据层（users/sessions/shelf/feedback/messages/progress）
 import drama_transcode  # 短剧 HEVC -> H.264 按需转码
+import fengxin_db  # 枫信 SQLite 数据层（注册/联系人/消息/机器人队列）
 import cleanup  # 服务器缓存定期清理
 
 PORT = 8091
@@ -3195,6 +3196,7 @@ def app_page(user=''):
     g_install = ''.join([
         _mrow('/install', '装', '安装枫阅 IPA', 'iPhone / iPad 原生版'),
         _mrow('/install-special', '柿', '安装洋柿子小说', 'iPhone / iPad 原生版'),
+        _mrow('/fengxin', '信', '枫信 · QQ 机器人聊天', '机器人转达 / 好友原生聊天'),
         _mrow('/installqq', '息', '安装 QQ 第三方客户端', 'OneBot / neronet 登录 QQ'),
         _mrow('/installremote', '链', '远程安装 IPA', '粘贴直链一键装'),
         _mrow('/browsers', '网', 'iOS6 浏览器', 'PP 浏览器 / Mercury'),
@@ -3436,6 +3438,39 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     self.resp(login_page(pc=pc, err='用户名或密码错误'))
             else:
+                if path.startswith('/api/fengxin/'):
+                    sub = path[len('/api/fengxin/'):]
+                    ctype = 'application/json; charset=utf-8'
+                    g = lambda k, d='': data.get(k, [d])[0]
+                    if sub == 'register':
+                        u = fengxin_db.register(g('qq'), g('nick'), g('bot_qq'), g('group_qq'))
+                        self.resp(json.dumps({'code': 0 if u else -1, 'user': u,
+                                              'msg': '注册成功' if u else '请填写 QQ 号'}, ensure_ascii=False), ctype)
+                    elif sub == 'friend_req':
+                        r = fengxin_db.friend_req(g('qq'), g('peer_qq'), g('peer_nick'))
+                        self.resp(json.dumps({'code': 0 if r else -1, 'result': r,
+                                              'msg': '已提交给机器人' if (r and r['mode'] == 'relay') else '可直接原生聊天'},
+                                             ensure_ascii=False), ctype)
+                    elif sub == 'send':
+                        m = fengxin_db.send(g('from_qq'), g('to_qq'), g('text'))
+                        self.resp(json.dumps({'code': 0 if m else -1, 'message': m}, ensure_ascii=False), ctype)
+                    elif sub == 'inbound':
+                        m = fengxin_db.inbound(g('bot_qq'), g('from_qq'), g('to_qq'), g('text'))
+                        self.resp(json.dumps({'code': 0 if m else -1, 'message': m}, ensure_ascii=False), ctype)
+                    elif sub == 'bot_ack':
+                        fengxin_db.bot_ack(g('id'), g('status', 'done'))
+                        self.resp(json.dumps({'code': 0}, ensure_ascii=False), ctype)
+                    elif sub == 'config':
+                        for k in ('bot_qq', 'group_qq', 'welcome'):
+                            if k in data:
+                                fengxin_db.config_set(k, g(k))
+                        self.resp(json.dumps({'code': 0,
+                                              'bot_qq': fengxin_db.config_get('bot_qq'),
+                                              'group_qq': fengxin_db.config_get('group_qq'),
+                                              'welcome': fengxin_db.config_get('welcome')}, ensure_ascii=False), ctype)
+                    else:
+                        self.resp(json.dumps({'code': -1, 'msg': '未知接口'}, ensure_ascii=False), ctype)
+                    return
                 if path == '/api/shelf':
                     # 保存云端书架：POST user=&items=JSON
                     uname = data.get('user', [''])[0].strip()
@@ -3657,6 +3692,31 @@ class Handler(BaseHTTPRequestHandler):
                 token = qs.get('token', [''])[0]
                 uname = SESSIONS.get(token, '')
                 self.resp(json.dumps({'code': 0 if uname else -1, 'username': uname}), ctype='application/json; charset=utf-8')
+            elif path.startswith('/api/fengxin/'):
+                sub = path[len('/api/fengxin/'):]
+                ctype = 'application/json; charset=utf-8'
+                if sub == 'status':
+                    self.resp(json.dumps({'code': 0, **fengxin_db.status(qs.get('qq', [''])[0])}, ensure_ascii=False), ctype)
+                elif sub == 'contacts':
+                    qq = qs.get('qq', [''])[0]
+                    self.resp(json.dumps({'code': 0, 'contacts': fengxin_db.contacts(qq)}, ensure_ascii=False), ctype)
+                elif sub == 'pull':
+                    qq = qs.get('qq', [''])[0]
+                    msgs = fengxin_db.pull(qq, qs.get('since', ['0'])[0])
+                    self.resp(json.dumps({'code': 0, 'messages': msgs,
+                                          'server_time': int(time.time())}, ensure_ascii=False), ctype)
+                elif sub == 'bot_queue':
+                    cmds = fengxin_db.bot_queue(qs.get('bot_qq', [''])[0], qs.get('limit', ['50'])[0])
+                    self.resp(json.dumps({'code': 0, 'commands': cmds,
+                                          'bot_qq': fengxin_db.config_get('bot_qq'),
+                                          'group_qq': fengxin_db.config_get('group_qq')}, ensure_ascii=False), ctype)
+                elif sub == 'config':
+                    self.resp(json.dumps({'code': 0,
+                                          'bot_qq': fengxin_db.config_get('bot_qq'),
+                                          'group_qq': fengxin_db.config_get('group_qq'),
+                                          'welcome': fengxin_db.config_get('welcome')}, ensure_ascii=False), ctype)
+                else:
+                    self.resp(json.dumps({'code': -1, 'msg': '未知接口'}, ensure_ascii=False), ctype)
             elif path == '/api/tones':
                 # 原生 App 音色列表：番茄真人音色
                 bid = qs.get('bid', [''])[0]
@@ -3736,6 +3796,7 @@ class Handler(BaseHTTPRequestHandler):
                 LATEST_READER = '0.8.22'
                 LATEST_AI = '0.1.5'
                 LATEST_SPECIAL = '1.0.10'
+                LATEST_FENGXIN = '0.1.0'
                 app = qs.get('app', ['reader'])[0].strip()
                 cur = qs.get('current', [''])[0].strip()
                 if app == 'ai':
@@ -3751,6 +3812,12 @@ class Handler(BaseHTTPRequestHandler):
                     ipa_name = 'FengyueSpecial-v1.0.10.ipa'
                     release_tag = 'fengyue-special-v1.0.10'
                     app_name = '洋柿子小说'
+                elif app == 'fengxin':
+                    LATEST = LATEST_FENGXIN
+                    cur = cur or LATEST_FENGXIN
+                    ipa_name = 'Fengxin-v0.1.0.ipa'
+                    release_tag = 'fengxin-v0.1.0'
+                    app_name = '枫信'
                 else:
                     LATEST = LATEST_READER
                     cur = cur or LATEST_READER
@@ -4222,6 +4289,10 @@ class Handler(BaseHTTPRequestHandler):
                 self.resp(install_page(user, pc, base))
             elif path == '/install-special':
                 self.resp(install_special_page(user, pc, base))
+            elif path == '/install-fengxin':
+                self.resp(install_fengxin_page(user, pc, base))
+            elif path == '/fengxin':
+                self.resp(fengxin_intro_page(user, pc, base))
             elif path == '/installremote':
                 self.resp(install_remote_page(user, pc, base))
             elif path == '/installqq':
@@ -4251,6 +4322,13 @@ class Handler(BaseHTTPRequestHandler):
                                      else 'com.yl.com.fengyue.reader'])[0]
                 ttl = qs.get('title', ['洋柿子小说' if 'Special' in fname else '枫阅'])[0]
                 self.resp(manifest_plist(ipa_url, bundle_id=bid, bundle_version=bver, title=ttl),
+                          ctype='application/xml; charset=utf-8')
+            elif path == '/manifest-fengxin.plist':
+                ipa_url = qs.get('url', ['/ipa/Fengxin-v0.1.0.ipa'])[0]
+                if ipa_url.startswith('/'):
+                    ipa_url = base + ipa_url
+                self.resp(manifest_plist(ipa_url, bundle_id='com.yl.com.fengxin.messenger',
+                                         bundle_version='0.1.0', title='枫信'),
                           ctype='application/xml; charset=utf-8')
             elif path == '/manifest-special.plist':
                 ipa_url = qs.get('url', ['/ipa/FengyueSpecial-v1.0.10.ipa'])[0]
@@ -4352,6 +4430,65 @@ def lan_urls():
 def lan_links(path):
     return '、'.join(f'<a href="{u}{path}" style="color:#EF5038;">{u}{path}</a>' for u in lan_urls())
 
+
+
+def install_fengxin_page(user='', pc=False, base=''):
+    """枫信安装页：QQ 机器人转达 + 原生聊天双模式。"""
+    ipa_url = '/ipa/Fengxin-v0.1.0.ipa'
+    plist_url = base + '/manifest-fengxin.plist?url=' + urllib.parse.quote(base + ipa_url, safe='')
+    install_link = f'itms-services://?action=download-manifest&url={urllib.parse.quote(plist_url, safe="")}'
+    body = ('<div class="art">'
+            '<h2>枫信 v0.1.0</h2>'
+            '<div class="meta">v0.1.0 · iPhone / iPad 通用 · armv7 · iOS 6.1.3 - 9.3.6</div>'
+            '<div class="tip" style="margin-top:12px;">'
+            '加 QQ / 群后向机器人注册 · 机器人代为加好友与转达消息 · 好友也用枫信即可原生聊天'
+            '</div>'
+            f'<a class="nav pc-btn red" href="{install_link}" style="display:block;width:220px;margin:16px auto;text-align:center;">一键安装 枫信</a>'
+            f'<a class="nav pc-btn gray" href="{ipa_url}" style="display:block;width:220px;margin:0 auto;text-align:center;">直接下载 IPA 文件</a>'
+            '<div class="tip" style="margin-top:14px;">'
+            '若提示「此时无法安装」：先安装 <a href="/cert/ISRG-Root-YR.crt" style="color:#EF5038;">HTTPS 根证书</a> 并信任；'
+            f'或与电脑连同一 Wi-Fi 后改用 {lan_links("/install-fengxin")} 安装。'
+            '</div>'
+            '<div style="margin-top:12px;">'
+            '<a class="nav pc-btn gray" href="/fengxin" style="display:block;width:220px;margin:0 auto;text-align:center;">使用说明与机器人对接</a>'
+            '<a class="nav pc-btn gray" href="/" style="display:block;width:220px;margin:10px auto 0;text-align:center;">返回首页</a>'
+            '</div></div>')
+    if pc:
+        return pc_page('安装 枫信', f'<div class="pc-art">{body}</div>', 'app', user)
+    return page('安装 枫信', body, tab='app', user=user, pc=pc)
+
+
+def fengxin_intro_page(user='', pc=False, base=''):
+    """枫信使用说明 + QQ 机器人对接协议。"""
+    bot = fengxin_db.config_get('bot_qq') or '待配置'
+    grp = fengxin_db.config_get('group_qq') or '待配置'
+    body = ('<div class="art">'
+            '<h2>枫信 · 使用说明</h2>'
+            '<div class="meta">iOS 6.1.3 - 9.3.6 · 最低标准 iOS 6.1.3</div>'
+            '<div class="tip" style="margin-top:12px;">'
+            f'当前机器人 QQ：<b>{html.escape(bot)}</b>　群号：<b>{html.escape(grp)}</b>'
+            '</div>'
+            '<h3 style="margin:16px 0 6px;">三步开始</h3>'
+            '<div class="tip">1. 先加机器人 QQ 或加入群。<br>'
+            '2. 在 App 里填 QQ 与昵称，复制「注册」指令发给机器人。<br>'
+            '3. 向机器人说明要加的人（如「加好友 123456 备注」），机器人会去加他。<br>'
+            '4. 在 App 内发消息：对方未注册则由机器人转达，注册过枫信则直接原生聊天。</div>'
+            '<h3 style="margin:16px 0 6px;">QQ 机器人对接接口</h3>'
+            '<div class="tip" style="font-size:12px;line-height:1.7;">'
+            '· 取待办：<code>GET /api/fengxin/bot_queue</code>（返回 register / add_friend / relay 指令）<br>'
+            '· 回报完成：<code>POST /api/fengxin/bot_ack</code> 参数 id, status=done<br>'
+            '· 回传 QQ 回复：<code>POST /api/fengxin/inbound</code> 参数 bot_qq, from_qq, to_qq, text<br>'
+            '· 配置机器人：<code>POST /api/fengxin/config</code> 参数 bot_qq, group_qq, welcome<br>'
+            '· App 端注册/拉取：<code>/api/fengxin/register</code>、<code>/api/fengxin/contacts</code>、'
+            '<code>/api/fengxin/friend_req</code>、<code>/api/fengxin/send</code>、'
+            '<code>/api/fengxin/pull?qq=&amp;since=</code>'
+            '</div>'
+            f'<a class="nav pc-btn red" href="/install-fengxin" style="display:block;width:220px;margin:16px auto;text-align:center;">安装 枫信</a>'
+            '<a class="nav pc-btn gray" href="/" style="display:block;width:220px;margin:0 auto;text-align:center;">返回首页</a>'
+            '</div>')
+    if pc:
+        return pc_page('枫信 · 说明', f'<div class="pc-art">{body}</div>', 'app', user)
+    return page('枫信 · 说明', body, tab='app', user=user, pc=pc)
 
 def install_page(user='', pc=False, base=''):
     """IPA 安装页：类 88ipa 一键安装，iOS 通过 itms-services 协议下载安装。"""

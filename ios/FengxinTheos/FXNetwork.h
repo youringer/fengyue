@@ -1,0 +1,19 @@
+#import <Foundation/Foundation.h>
+
+@interface FXNetwork : NSObject
++ (NSString *)baseURL;
++ (void)request:(NSString *)path
+         method:(NSString *)method
+         params:(NSDictionary *)params
+     completion:(void (^)(NSDictionary *json, NSError *err))completion;
++ (void)registerQQ:(NSString *)qq nick:(NSString *)nick botQQ:(NSString *)botQQ groupQQ:(NSString *)groupQQ
+        completion:(void (^)(NSDictionary *json, NSError *err))completion;
++ (void)status:(NSString *)qq completion:(void (^)(NSDictionary *json, NSError *err))completion;
++ (void)contacts:(NSString *)qq completion:(void (^)(NSArray *items, NSError *err))completion;
++ (void)friendReq:(NSString *)qq peerQQ:(NSString *)peerQQ peerNick:(NSString *)peerNick
+       completion:(void (^)(NSDictionary *json, NSError *err))completion;
++ (void)sendFrom:(NSString *)fromQQ to:(NSString *)toQQ text:(NSString *)text
+      completion:(void (^)(NSDictionary *json, NSError *err))completion;
++ (void)pull:(NSString *)qq since:(NSInteger)since completion:(void (^)(NSArray *items, NSError *err))completion;
++ (void)configWithCompletion:(void (^)(NSDictionary *json, NSError *err))completion;
+@end
