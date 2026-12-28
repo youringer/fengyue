@@ -24,6 +24,24 @@ import drama_transcode  # 短剧 HEVC -> H.264 按需转码
 import cleanup  # 服务器缓存定期清理
 
 PORT = 8091
+
+# 与 iOS 端 FYIconView 同源的 Lucide 风格自绘矢量图标（网页端不使用字符/emoji 冒充图标）
+ICO_PATHS = {
+    'menu': '<line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/>',
+    'close': '<line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/>',
+    'heart': '<path d="M12 20.5C4 15.5 2.5 10.5 5.2 7.2 7.2 4.8 10.4 5.2 12 7.8c1.6-2.6 4.8-3 6.8-.6 2.7 3.3 1.2 8.3-6.8 13.3z"/>',
+    'star': '<path d="M12 2l3 6.6 7.2 1-5.2 5 1.2 7.1L12 18.4 5.8 21.7 7 14.6 1.8 9.6l7.2-1z"/>',
+    'book': '<path d="M12 6C9.5 4 5.5 3.8 3 5v14c2.5-1.2 6.5-1 9 1 2.5-2 6.5-2.2 9-1V5c-2.5-1.2-6.5-1-9 1z"/><line x1="12" y1="6" x2="12" y2="20"/>',
+    'share': '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.6" y1="10.7" x2="15.4" y2="6.3"/><line x1="8.6" y1="13.3" x2="15.4" y2="17.7"/>',
+    'list': '<line x1="8" y1="6" x2="20" y2="6"/><line x1="8" y1="12" x2="20" y2="12"/><line x1="8" y1="18" x2="20" y2="18"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>',
+    'music': '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+}
+
+def ico(name, size=20):
+    return ('<svg viewBox="0 0 24 24" width="%d" height="%d" fill="none" '
+            'stroke="currentColor" stroke-width="1.8" stroke-linecap="round" '
+            'stroke-linejoin="round" aria-hidden="true">%s</svg>' % (size, size, ICO_PATHS.get(name, '')))
+
 API = 'http://127.0.0.1:18921'
 BASE = os.path.dirname(os.path.abspath(__file__))
 DL_DIR = os.path.join(BASE, 'downloads')
@@ -503,7 +521,7 @@ ul.list li a.bookrow .ttl,ul.list li a.bookrow .meta{display:block;}
 .dy-actions{position:absolute;right:10px;bottom:110px;z-index:4;}
 .dy-act{display:block;width:48px;margin-bottom:16px;padding:0;border:0;background:none;color:#fff;
  text-align:center;font-size:13px;}
-.dy-act .ico{display:block;width:38px;height:38px;line-height:38px;margin:0 auto;border:1px solid rgba(255,255,255,.75);
+.dy-act .ico{display:flex;align-items:center;justify-content:center;width:38px;height:38px;margin:0 auto;border:1px solid rgba(255,255,255,.75);
  border-radius:50%;font-size:16px;font-weight:bold;text-shadow:0 1px 3px rgba(0,0,0,.6);background:rgba(0,0,0,.22);}
 .dy-act small{display:block;font-size:11px;margin-top:2px;}
 .dy-act.on .ico{color:#FA6725;}
@@ -1176,7 +1194,7 @@ ul.list li a .meta{font-size:12px;color:#A08E80;margin-top:4px;}
 .dy-ep{display:inline-block;margin-top:10px;padding:6px 16px;border:1px solid rgba(255,255,255,.7);border-radius:18px;color:#fff;text-decoration:none;font-size:13px;}
 .dy-actions{position:absolute;right:28px;bottom:70px;z-index:4;}
 .dy-act{display:block;width:56px;margin-bottom:18px;padding:0;border:0;background:none;color:#fff;text-align:center;font-size:13px;cursor:pointer;}
-.dy-act .ico{display:block;width:38px;height:38px;line-height:38px;margin:0 auto;border:1px solid rgba(255,255,255,.75);border-radius:50%;font-size:16px;font-weight:bold;background:rgba(0,0,0,.22);}
+.dy-act .ico{display:flex;align-items:center;justify-content:center;width:38px;height:38px;margin:0 auto;border:1px solid rgba(255,255,255,.75);border-radius:50%;font-size:16px;font-weight:bold;background:rgba(0,0,0,.22);}
 .dy-act small{display:block;font-size:11px;margin-top:2px;}
 .dy-act.on .ico{color:#FA6725;}
 .dy-bar{position:absolute;left:0;right:0;bottom:0;height:6px;background:rgba(255,255,255,.25);z-index:5;}
@@ -1288,7 +1306,7 @@ def page(title, body, tab='', user='', pc=False, show_userbar=False, immersive=F
     # 账号信息只在「我的」页显示，菜单里不再重复显示用户名
     menu_acct = ''
     menu = ('<div class="hdr-menu">'
-            '<a href="javascript:void(0)" onclick="toggleMobileMenu(event);return false;" class="hdr-menu-btn">☰ 菜单</a>'
+            '<a href="javascript:void(0)" onclick="toggleMobileMenu(event);return false;" class="hdr-menu-btn">' + ico('menu', 16) + ' 菜单</a>'
             '<div class="hdr-menu-pop" id="hdrMenuPop">'
             '<a href="/">书城</a>'
             '<a href="/drama">短剧</a>'
@@ -1891,7 +1909,7 @@ def drama_page(user='', pc=False, offset=0):
     body = (
         '<div class="dy-wrap" id="dyWrap">'
         '<div class="dy-top">'
-        '<a href="/" class="dy-back">✕ 返回</a>'
+        '<a href="/" class="dy-back">' + ico('close', 16) + ' 返回</a>'
         '<div class="dy-tabs"><span class="on">推荐</span><a href="/drama?tab=fav" onclick="return false">收藏</a></div>'
         '<a href="/drama?view=list" class="dy-listbtn">列表</a>'
         '</div>'
@@ -1906,11 +1924,11 @@ def drama_page(user='', pc=False, offset=0):
         '<a class="dy-ep" id="dyEp" href="javascript:;" onclick="openDramaEps()">选集 ›</a>'
         '</div>'
         '<div class="dy-actions">'
-        '<button class="dy-act" id="dyDigg" onclick="dyDigg()"><span class="ico">♥</span><small>赞</small></button>'
-        '<button class="dy-act" id="dyFav" onclick="dyFav()"><span class="ico">☆</span><small>收</small></button>'
-        '<button class="dy-act" id="dyShelf" onclick="dyAddShelf()"><span class="ico">📚</span><small>架</small></button>'
-        '<button class="dy-act" onclick="dyShare()"><span class="ico">↗</span><small>分</small></button>'
-        '<button class="dy-act" onclick="openDramaEps()"><span class="ico">≡</span><small>集</small></button>'
+        '<button class="dy-act" id="dyDigg" onclick="dyDigg()"><span class="ico">' + ico('heart', 20) + '</span><small>赞</small></button>'
+        '<button class="dy-act" id="dyFav" onclick="dyFav()"><span class="ico">' + ico('star', 20) + '</span><small>收</small></button>'
+        '<button class="dy-act" id="dyShelf" onclick="dyAddShelf()"><span class="ico">' + ico('book', 20) + '</span><small>架</small></button>'
+        '<button class="dy-act" onclick="dyShare()"><span class="ico">' + ico('share', 20) + '</span><small>分</small></button>'
+        '<button class="dy-act" onclick="openDramaEps()"><span class="ico">' + ico('list', 20) + '</span><small>集</small></button>'
         '</div>'
         '<div class="dy-player-ctrl">'
         '<button class="dy-pc" id="dyPrev" onclick="dyStep(-1)">‹ 上一条</button>'
@@ -4597,7 +4615,7 @@ def listen_page(bid, iid, tone='4', user='', pc=False):
         hint = f'<div class="tip" style="color:#FA6725;">{html.escape(source)}</div>'
         play_url = audio_url  # 本地合成音频直接播放
     if pc:
-        body = (f'<h2 class="pc-head">♪ {html.escape(str(title))}</h2>'
+        body = (f'<h2 class="pc-head">' + ico('music', 18) + ' {html.escape(str(title))}</h2>'
                 f'<div class="pc-art">{hint}<audio controls autoplay style="width:100%" src="{html.escape(play_url)}"></audio></div>'
                 f'{voices}<a class="pc-btn gray" href="/read/{bid}/{iid}">返回阅读</a>')
         return pc_page('听书 - 枫阅', body, '', user)
