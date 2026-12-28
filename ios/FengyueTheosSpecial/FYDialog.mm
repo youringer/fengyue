@@ -352,23 +352,47 @@ static void FYDialogButtonStyle(UIButton *b, BOOL primary, BOOL destructive)
             b.tag = 100 + i;
             b.frame = CGRectMake(12, y, pw - 24, bh);
             [b setTitle:[_titles objectAtIndex:i] forState:UIControlStateNormal];
-            FYDialogButtonStyle(b, i == 0, NO);
+            FYDialogButtonStyle(b, i == n - 1, NO);
             [b addTarget:self action:@selector(buttonTapped:) forControlEvents:UIControlEventTouchUpInside];
             [_panel addSubview:b];
             y += bh + 8;
         }
         y += 4;
     }
-    _panel.frame = CGRectMake(px, (vh - y) / 2, pw, y);
+    _panelY = (vh - y) / 2;
+    _panel.frame = CGRectMake(px, _panelY, pw, y);
+    if (_textFields.count) {
+        [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(keyboardChanged:)
+                                                     name:UIKeyboardWillShowNotification object:nil];
+        [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(keyboardChanged:)
+                                                     name:UIKeyboardWillHideNotification object:nil];
+    }
+}
+- (void)keyboardChanged:(NSNotification *)n
+{
+    CGFloat kbH = 0;
+    if ([n.name isEqualToString:UIKeyboardWillShowNotification]) {
+        NSValue *v = [[n userInfo] objectForKey:UIKeyboardFrameEndUserInfoKey];
+        if (v) kbH = [v CGRectValue].size.height;
+    }
+    CGRect f = _panel.frame;
+    CGFloat maxY = self.bounds.size.height - kbH - f.size.height - 8;
+    f.origin.y = MAX(8, MIN(_panelY, maxY));
+    [UIView beginAnimations:nil context:nil];
+    [UIView setAnimationDuration:0.2];
+    _panel.frame = f;
+    [UIView commitAnimations];
 }
 
 - (void)dismiss
 {
+    [[NSNotificationCenter defaultCenter] removeObserver:self];
     [self removeFromSuperview];
 }
 
 - (void)dealloc
 {
+    [[NSNotificationCenter defaultCenter] removeObserver:self];
     [_message release];
     [_titles release];
     [_textFields release];

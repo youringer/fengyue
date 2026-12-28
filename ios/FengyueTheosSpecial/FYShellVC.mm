@@ -217,14 +217,22 @@
            [cn isEqualToString:@"FYDramaVC"];
 }
 
-// push/pop 后自动给页面装手绘顶栏，阅读/漫画/短剧页隐藏底栏并全屏
-- (void)navigationController:(UINavigationController *)nc didShowViewController:(UIViewController *)vc animated:(BOOL)animated
+// push/pop 过渡开始前就同步顶栏与底栏，避免动画期间出现空白或短暂重合
+- (void)syncShellFor:(UINavigationController *)nc viewController:(UIViewController *)vc
 {
     [FYTopBarView installOn:vc];
     BOOL full = [self immersiveFor:vc];
     _dock.hidden = full;
     nc.view.frame = CGRectMake(0, 0, self.view.bounds.size.width,
                                self.view.bounds.size.height - (full ? 0 : 52));
+}
+- (void)navigationController:(UINavigationController *)nc willShowViewController:(UIViewController *)vc animated:(BOOL)animated
+{
+    [self syncShellFor:nc viewController:vc];
+}
+- (void)navigationController:(UINavigationController *)nc didShowViewController:(UIViewController *)vc animated:(BOOL)animated
+{
+    [self syncShellFor:nc viewController:vc];
 }
 
 - (void)goHomeTab { [self selectTab:0]; }

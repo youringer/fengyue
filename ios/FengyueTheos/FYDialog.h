@@ -27,7 +27,9 @@
     NSMutableArray *_titles;
     NSMutableArray *_textFields;
     UIView *_panel;
+    CGFloat _panelY;
 }
+- (void)keyboardChanged:(NSNotification *)n;
 @property (nonatomic, copy) NSString *message;
 @property (nonatomic, assign) NSInteger alertViewStyle;
 - (id)initWithTitle:(NSString *)title
