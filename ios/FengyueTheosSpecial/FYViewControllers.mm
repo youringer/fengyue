@@ -16,6 +16,8 @@
 #import "FYBookCell.h"
 #import "FYGridCell.h"
 
+static UIView *FYHeaderView(NSString *title, CGFloat width);
+
 static UIColor *FYAccent(void) { return [FYTheme accent]; }
 static NSString *FYAppVersion(void) {
     return [[[NSBundle mainBundle] infoDictionary] objectForKey:@"CFBundleShortVersionString"] ?: @"0.0.0";
