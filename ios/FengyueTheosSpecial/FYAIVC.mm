@@ -1,5 +1,6 @@
 #import "FYAIVC.h"
 #import "FYDialog.h"
+#import "FYIconView.h"
 #import <QuartzCore/QuartzCore.h>
 #import "FYTheme.h"
 #import "FYNetwork.h"
@@ -91,9 +92,7 @@ static NSString *FYAIBase64(NSData *data)
         self.selectionStyle = UITableViewCellSelectionStyleNone;
         self.backgroundColor = [FYTheme canvas];
         _avatar = [[UILabel alloc] initWithFrame:CGRectMake(10, 10, 28, 28)];
-        _avatar.text = @"✦";
-        _avatar.font = [UIFont boldSystemFontOfSize:16];
-        _avatar.textColor = [UIColor whiteColor];
+        [_avatar addSubview:[FYIconView icon:FYIconSparkles tint:[UIColor whiteColor] frame:CGRectMake(4, 4, 20, 20)]];
         _avatar.backgroundColor = [FYTheme accent];
         _avatar.textAlignment = NSTextAlignmentCenter;
         _avatar.layer.cornerRadius = 14;
@@ -314,9 +313,7 @@ static NSString *FYAIBase64(NSData *data)
     [nav addSubview:nl];
     UIButton *menuB = [UIButton buttonWithType:UIButtonTypeCustom];
     menuB.frame = CGRectMake(0, 0, 52, 52);
-    [menuB setTitle:@"≡" forState:UIControlStateNormal];
-    [menuB.titleLabel setFont:[UIFont boldSystemFontOfSize:24]];
-    [menuB setTitleColor:[FYTheme accent] forState:UIControlStateNormal];
+    [menuB addSubview:[FYIconView icon:FYIconMenu tint:[FYTheme accent] frame:CGRectMake(15, 15, 22, 22)]];
     [menuB addTarget:self action:@selector(toggleDrawer) forControlEvents:UIControlEventTouchUpInside];
     [nav addSubview:menuB];
     UIButton *modelB = [UIButton buttonWithType:UIButtonTypeCustom];
@@ -340,9 +337,7 @@ static NSString *FYAIBase64(NSData *data)
     [nav addSubview:modelB];
     UIButton *plusB = [UIButton buttonWithType:UIButtonTypeCustom];
     plusB.frame = CGRectMake(vw - 52, 0, 52, 52);
-    [plusB setTitle:@"＋" forState:UIControlStateNormal];
-    [plusB.titleLabel setFont:[UIFont boldSystemFontOfSize:24]];
-    [plusB setTitleColor:[FYTheme accent] forState:UIControlStateNormal];
+    [plusB addSubview:[FYIconView icon:FYIconPlus tint:[FYTheme accent] frame:CGRectMake(15, 15, 22, 22)]];
     [plusB addTarget:self action:@selector(newChat) forControlEvents:UIControlEventTouchUpInside];
     [nav addSubview:plusB];
     [self.view addSubview:nav];
@@ -363,23 +358,33 @@ static NSString *FYAIBase64(NSData *data)
     [bar addSubview:bl];
     _deepB = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
     _deepB.frame = CGRectMake(10, 6, 96, 26);
-    [_deepB setTitle:@"◉ 深度思考" forState:UIControlStateNormal];
+    [_deepB setTitle:@"深度思考" forState:UIControlStateNormal];
     _deepB.titleLabel.font = [UIFont systemFontOfSize:12];
+    _deepB.titleEdgeInsets = UIEdgeInsetsMake(0, 18, 0, 0);
+    FYIconView *di = [FYIconView icon:FYIconBrain tint:[FYTheme accent] frame:CGRectMake(8, 5, 16, 16)];
+    di.tag = 951;
+    [_deepB addSubview:di];
     [_deepB addTarget:self action:@selector(toggleDeep) forControlEvents:UIControlEventTouchUpInside];
     [bar addSubview:_deepB];
     _searchB = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
     _searchB.frame = CGRectMake(114, 6, 96, 26);
-    [_searchB setTitle:@"⌕ 智能搜索" forState:UIControlStateNormal];
+    [_searchB setTitle:@"智能搜索" forState:UIControlStateNormal];
     _searchB.titleLabel.font = [UIFont systemFontOfSize:12];
+    _searchB.titleEdgeInsets = UIEdgeInsetsMake(0, 18, 0, 0);
+    FYIconView *si = [FYIconView icon:FYIconGlobe tint:[FYTheme accent] frame:CGRectMake(8, 5, 16, 16)];
+    si.tag = 952;
+    [_searchB addSubview:si];
     [_searchB addTarget:self action:@selector(toggleSearch) forControlEvents:UIControlEventTouchUpInside];
     [bar addSubview:_searchB];
     UIButton *picTag = [UIButton buttonWithType:UIButtonTypeCustom];
     picTag.frame = CGRectMake(vw - 88, 6, 78, 26);
     picTag.backgroundColor = [FYTheme canvas];
     picTag.layer.cornerRadius = 13;
-    [picTag setTitle:@"＋ 图片" forState:UIControlStateNormal];
+    [picTag setTitle:@"图片" forState:UIControlStateNormal];
     [picTag setTitleColor:[FYTheme accent] forState:UIControlStateNormal];
     picTag.titleLabel.font = [UIFont systemFontOfSize:12];
+    picTag.titleEdgeInsets = UIEdgeInsetsMake(0, 16, 0, 0);
+    [picTag addSubview:[FYIconView icon:FYIconImage tint:[FYTheme accent] frame:CGRectMake(8, 5, 16, 16)]];
     [picTag addTarget:self action:@selector(pickImage) forControlEvents:UIControlEventTouchUpInside];
     [bar addSubview:picTag];
     [self refreshToolButtons];
@@ -388,9 +393,7 @@ static NSString *FYAIBase64(NSData *data)
     pic.frame = CGRectMake(8, 48, 40, 40);
     pic.backgroundColor = [FYTheme canvas];
     pic.layer.cornerRadius = 20;
-    [pic setTitle:@"＋" forState:UIControlStateNormal];
-    [pic.titleLabel setFont:[UIFont boldSystemFontOfSize:22]];
-    [pic setTitleColor:[FYTheme accent] forState:UIControlStateNormal];
+    [pic addSubview:[FYIconView icon:FYIconPlus tint:[FYTheme accent] frame:CGRectMake(10, 10, 20, 20)]];
     [pic addTarget:self action:@selector(pickImage) forControlEvents:UIControlEventTouchUpInside];
     [bar addSubview:pic];
     _input = [[UITextView alloc] initWithFrame:CGRectMake(56, 46, vw - 122, 44)];
@@ -409,7 +412,9 @@ static NSString *FYAIBase64(NSData *data)
     send.layer.cornerRadius = 12;
     [send setTitle:@"发送" forState:UIControlStateNormal];
     [send setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
-    send.titleLabel.font = [FYTheme fontBody];
+    send.titleLabel.font = [UIFont systemFontOfSize:12];
+    send.titleEdgeInsets = UIEdgeInsetsMake(0, 16, 0, 0);
+    [send addSubview:[FYIconView icon:FYIconSend tint:[UIColor whiteColor] frame:CGRectMake(7, 10, 18, 18)]];
     [send addTarget:self action:@selector(send) forControlEvents:UIControlEventTouchUpInside];
     [bar addSubview:send];
     [self.view addSubview:bar];
@@ -469,11 +474,15 @@ static NSString *FYAIBase64(NSData *data)
     _deepB.layer.cornerRadius = 13;
     _deepB.layer.borderWidth = _deep ? 0 : 1;
     _deepB.layer.borderColor = [[FYTheme line] CGColor];
+    FYIconView *di = (FYIconView *)[_deepB viewWithTag:951];
+    if ([di isKindOfClass:[FYIconView class]]) [di setTint:_deep ? [UIColor whiteColor] : [FYTheme accent]];
     _searchB.backgroundColor = _search ? [FYTheme accent] : [FYTheme canvas];
     [_searchB setTitleColor:_search ? [UIColor whiteColor] : [FYTheme accent] forState:UIControlStateNormal];
     _searchB.layer.cornerRadius = 13;
     _searchB.layer.borderWidth = _search ? 0 : 1;
     _searchB.layer.borderColor = [[FYTheme line] CGColor];
+    FYIconView *si = (FYIconView *)[_searchB viewWithTag:952];
+    if ([si isKindOfClass:[FYIconView class]]) [si setTint:_search ? [UIColor whiteColor] : [FYTheme accent]];
 }
 - (void)toggleDeep { _deep = !_deep; [self refreshToolButtons]; }
 - (void)toggleSearch { _search = !_search; [self refreshToolButtons]; }
@@ -546,12 +555,12 @@ static NSString *FYAIBase64(NSData *data)
 }
 - (void)pickModel
 {
-    FYActionSheet *s = [[FYActionSheet alloc] initWithTitle:@"选择模型（★视觉 · ◉推理）" delegate:self
+    FYActionSheet *s = [[FYActionSheet alloc] initWithTitle:@"选择模型（标注支持视觉 / 推理）" delegate:self
                                     cancelButtonTitle:@"取消" destructiveButtonTitle:nil otherButtonTitles:nil];
     for (NSString *m in FYAI_MODELS) {
         BOOL vis = [FYAI_VISION containsObject:m];
         BOOL rsn = [FYAI_REASON containsObject:m];
-        NSString *tag = (vis && rsn) ? @"★◉ " : (vis ? @"★ " : (rsn ? @"◉ " : @""));
+        NSString *tag = (vis && rsn) ? @"[视觉·推理] " : (vis ? @"[视觉] " : (rsn ? @"[推理] " : @""));
         [s addButtonWithTitle:[NSString stringWithFormat:@"%@%@", tag, m]];
     }
     s.tag = 1;
@@ -584,7 +593,7 @@ static NSString *FYAIBase64(NSData *data)
     [_pendingImg release];
     _pendingImg = [FYAIBase64(jpg) copy];
     [self dismissViewControllerAnimated:YES completion:nil];
-    FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"已选图片" message:@"点发送即可发给视觉模型（★）"
+    FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"已选图片" message:@"点发送即可发给支持视觉的模型"
                                       delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
     [a show]; [a release];
 }

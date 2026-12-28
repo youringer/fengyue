@@ -4,6 +4,7 @@
 #import "FYDialog.h"
 #import "FYNetwork.h"
 #import "FYTheme.h"
+#import "FYIconView.h"
 #import "FYOfflineStore.h"
 
 @interface FYDramaVC ()
@@ -74,9 +75,7 @@
     _loadL.hidden = YES;
     [self.view addSubview:_loadL];
     _pauseL = [[UILabel alloc] initWithFrame:CGRectMake(vw/2 - 40, vh/2 - 40, 80, 80)];
-    _pauseL.text = @"▶";
-    _pauseL.font = [UIFont boldSystemFontOfSize:40];
-    _pauseL.textColor = [UIColor colorWithWhite:1 alpha:.8];
+    [_pauseL addSubview:[FYIconView icon:FYIconPlay tint:[UIColor colorWithWhite:1 alpha:.9] frame:CGRectMake(26, 26, 28, 28)]];
     _pauseL.textAlignment = NSTextAlignmentCenter;
     _pauseL.backgroundColor = [UIColor colorWithWhite:0 alpha:.35];
     _pauseL.layer.cornerRadius = 40;
@@ -106,8 +105,11 @@
     UIButton *back = [UIButton buttonWithType:UIButtonTypeCustom];
     back.frame = CGRectMake(4, 18, 88, 40);
     back.backgroundColor = [UIColor clearColor];
-    [back setTitle:@"‹ 返回" forState:UIControlStateNormal];
+    [back setTitle:@"返回" forState:UIControlStateNormal];
     back.titleLabel.font = [UIFont systemFontOfSize:15];
+    back.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeft;
+    back.titleEdgeInsets = UIEdgeInsetsMake(0, 28, 0, 0);
+    [back addSubview:[FYIconView icon:FYIconBack tint:[UIColor whiteColor] frame:CGRectMake(6, 10, 20, 20)]];
     [back addTarget:self action:@selector(goBack) forControlEvents:UIControlEventTouchUpInside];
     [self.view addSubview:back];
     [self.view bringSubviewToFront:back];
@@ -138,17 +140,20 @@
     [self.view addSubview:_metaL];
 
     // 右侧操作栏：图标替代文字，fqapp 风格
-    NSArray *iconTitles = [NSArray arrayWithObjects:@"♥ 赞", @"☆ 收", @"↗ 分", @"≡ 集", @"📚 架", nil];
-    SEL iconSels[] = {@selector(action:), @selector(action:), @selector(action:), @selector(action:), @selector(action:)};
+    NSArray *iconTitles = [NSArray arrayWithObjects:@"赞", @"收藏", @"分享", @"选集", @"书架", nil];
+    FYIconKind dKinds[] = {FYIconHeart, FYIconBookmark, FYIconShare, FYIconList, FYIconBookshelf};
     // 4s（480高）空间紧张：按钮压到右上下方，避开左下文案区
-    CGFloat btnTop = vh - 235;
+    CGFloat btnTop = vh - 232;
     for (int i = 0; i < 5; i++) {
         UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
-        b.frame = CGRectMake(vw - 46, btnTop + i * 42, 42, 36);
-        [[b titleLabel] setNumberOfLines:2];
-        b.titleLabel.font = [UIFont systemFontOfSize:11];
+        b.frame = CGRectMake(vw - 48, btnTop + i * 43, 44, 40);
+        b.titleLabel.font = [UIFont systemFontOfSize:10];
         [b setTitle:[iconTitles objectAtIndex:i] forState:UIControlStateNormal];
         [b setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+        [b setTitleEdgeInsets:UIEdgeInsetsMake(22, 0, 0, 0)];
+        FYIconView *iv = [FYIconView icon:dKinds[i] tint:[UIColor whiteColor] frame:CGRectMake(12, 3, 20, 20)];
+        iv.tag = 960 + i;
+        [b addSubview:iv];
         b.backgroundColor = [UIColor colorWithWhite:0 alpha:0.35];
         b.layer.cornerRadius = 6;
         b.layer.masksToBounds = YES;
@@ -254,8 +259,17 @@
     _metaL.text = [meta componentsJoinedByString:@" · "];
     NSString *key = [NSString stringWithFormat:@"dy_%@_", _sid];
     NSUserDefaults *ud = [NSUserDefaults standardUserDefaults];
-    [_diggB setTitleColor:[ud boolForKey:[key stringByAppendingString:@"d"]] ? [UIColor colorWithRed:1 green:.35 blue:.3 alpha:1] : [UIColor whiteColor] forState:UIControlStateNormal];
-    [_favB setTitleColor:[ud boolForKey:[key stringByAppendingString:@"f"]] ? [UIColor colorWithRed:1 green:.8 blue:.3 alpha:1] : [UIColor whiteColor] forState:UIControlStateNormal];
+    UIColor *dc = [ud boolForKey:[key stringByAppendingString:@"d"]] ? [UIColor colorWithRed:1 green:.35 blue:.3 alpha:1] : [UIColor whiteColor];
+    UIColor *fc = [ud boolForKey:[key stringByAppendingString:@"f"]] ? [UIColor colorWithRed:1 green:.8 blue:.3 alpha:1] : [UIColor whiteColor];
+    [_diggB setTitleColor:dc forState:UIControlStateNormal];
+    [_favB setTitleColor:fc forState:UIControlStateNormal];
+    FYIconView *di = (FYIconView *)[_diggB viewWithTag:960];
+    if ([di isKindOfClass:[FYIconView class]]) {
+        [di setKind:[ud boolForKey:[key stringByAppendingString:@"d"]] ? FYIconHeartFill : FYIconHeart];
+        [di setTint:dc];
+    }
+    FYIconView *fi = (FYIconView *)[_favB viewWithTag:961];
+    if ([fi isKindOfClass:[FYIconView class]]) [fi setTint:fc];
     // 预加载下一批
     if (_idx >= (NSInteger)_items.count - 3) [self loadFeed:_items.count];
     [self playVid:[d objectForKey:@"vid"] ?: @""];

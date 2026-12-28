@@ -5,6 +5,7 @@
 #import "FYOfflineStore.h"
 #import "FYNetwork.h"
 #import "FYTheme.h"
+#import "FYIconView.h"
 
 static NSString *kPageModeKey = @"fy_page_mode_v1";
 
@@ -226,9 +227,12 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
     UIButton *rback = [UIButton buttonWithType:UIButtonTypeCustom];
     rback.frame = CGRectMake(0, 0, 78, 44);
     rback.backgroundColor = [UIColor clearColor];
-    [rback setTitle:@"‹ 返回" forState:UIControlStateNormal];
+    [rback setTitle:@"返回" forState:UIControlStateNormal];
     [rback.titleLabel setFont:[FYTheme fontBody]];
+    rback.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeft;
+    rback.titleEdgeInsets = UIEdgeInsetsMake(0, 28, 0, 0);
     [rback setTitleColor:[FYTheme accent] forState:UIControlStateNormal];
+    [rback addSubview:[FYIconView icon:FYIconBack tint:[FYTheme accent] frame:CGRectMake(6, 13, 18, 18)]];
     [rback addTarget:self action:@selector(back) forControlEvents:UIControlEventTouchUpInside];
     [_topChrome addSubview:rback];
     UIButton *rtoc = [UIButton buttonWithType:UIButtonTypeCustom];
@@ -236,7 +240,10 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
     rtoc.backgroundColor = [UIColor clearColor];
     [rtoc setTitle:@"目录" forState:UIControlStateNormal];
     [rtoc.titleLabel setFont:[FYTheme fontBody]];
+    rtoc.contentHorizontalAlignment = UIControlContentHorizontalAlignmentRight;
+    rtoc.titleEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 24);
     [rtoc setTitleColor:[FYTheme accent] forState:UIControlStateNormal];
+    [rtoc addSubview:[FYIconView icon:FYIconList tint:[FYTheme accent] frame:CGRectMake(46, 13, 18, 18)]];
     [rtoc addTarget:self action:@selector(openTOC) forControlEvents:UIControlEventTouchUpInside];
     [_topChrome addSubview:rtoc];
     UILabel *titleL = [[[UILabel alloc] initWithFrame:CGRectMake(78, 8, vw - 146, 28)] autorelease];
@@ -291,6 +298,7 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
     topLine.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     [_bottomChrome addSubview:topLine];
     NSArray *titles = [NSArray arrayWithObjects:@"返回", @"目录", @"上一章", @"下一章", @"设置", nil];
+    FYIconKind bKinds[] = {FYIconBack, FYIconList, FYIconSkipBack, FYIconSkipForward, FYIconSettings};
     SEL sels[] = {@selector(back), @selector(openTOC), @selector(prevChapter), @selector(nextChapter), @selector(showSettings)};
     CGFloat bw = _bottomChrome.bounds.size.width / 5;
     for (int i = 0; i < 5; i++) {
@@ -298,9 +306,12 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
         b.frame = CGRectMake(i * bw, 1, bw, barH - 1);
         b.backgroundColor = [UIColor clearColor];
         b.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+        UIColor *bc = (i == 4 || i == 0) ? [FYTheme accent] : [FYTheme ink];
         [b setTitle:[titles objectAtIndex:i] forState:UIControlStateNormal];
-        b.titleLabel.font = [FYTheme fontBody];
-        [b setTitleColor:(i == 4 || i == 0 ? [FYTheme accent] : [FYTheme ink]) forState:UIControlStateNormal];
+        b.titleLabel.font = [UIFont systemFontOfSize:10];
+        [b setTitleColor:bc forState:UIControlStateNormal];
+        [b setTitleEdgeInsets:UIEdgeInsetsMake(24, 0, 0, 0)];
+        [b addSubview:[FYIconView icon:bKinds[i] tint:bc frame:CGRectMake(bw / 2 - 9, 5, 18, 18)]];
         [b addTarget:self action:sels[i] forControlEvents:UIControlEventTouchUpInside];
         if (i == 0) b.tag = 777;
         [_bottomChrome addSubview:b];
@@ -890,7 +901,8 @@ static UILabel *FYSettingLabel(CGRect r, NSString *t)
     [mask addSubview:p];
 
     [p addSubview:FYSettingLabel(CGRectMake(14, 10, 120, 24), @"阅读设置")];
-    UIButton *close = FYSettingBtn(CGRectMake(vw - 46, 8, 32, 28), @"✕", 900, NO);
+    UIButton *close = FYSettingBtn(CGRectMake(vw - 46, 8, 32, 28), @"", 900, NO);
+    [close addSubview:[FYIconView icon:FYIconClose tint:[FYTheme inkSub] frame:CGRectMake(6, 2, 20, 20)]];
     [p addSubview:close];
     UIView *hl = [[[UIView alloc] initWithFrame:CGRectMake(0, 40, vw, 1)] autorelease];
     hl.backgroundColor = [FYTheme line];

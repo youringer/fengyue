@@ -15,6 +15,7 @@
 #import "FYTheme.h"
 #import "FYBookCell.h"
 #import "FYGridCell.h"
+#import "FYIconView.h"
 
 static UIView *FYHeaderView(NSString *title, CGFloat width);
 
@@ -120,11 +121,12 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     UIButton *searchBox = [UIButton buttonWithType:UIButtonTypeCustom];
     searchBox.frame = CGRectMake(92, 26, vw - 104, 32);
     searchBox.autoresizingMask = UIViewAutoresizingFlexibleWidth;
-    [searchBox setTitle:@"  搜索小说、作者" forState:UIControlStateNormal];
+    [searchBox setTitle:@"搜索小说、作者" forState:UIControlStateNormal];
     searchBox.titleLabel.font = [FYTheme fontSub];
     [searchBox setTitleColor:[FYTheme inkSub] forState:UIControlStateNormal];
     searchBox.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeft;
-    searchBox.titleEdgeInsets = UIEdgeInsetsMake(0, 8, 0, 0);
+    searchBox.titleEdgeInsets = UIEdgeInsetsMake(0, 36, 0, 0);
+    [searchBox addSubview:[FYIconView icon:FYIconSearch tint:[FYTheme inkSub] frame:CGRectMake(12, 8, 16, 16)]];
     searchBox.backgroundColor = [FYTheme canvas];
     searchBox.layer.masksToBounds = YES;
     searchBox.layer.cornerRadius = 16;
@@ -140,6 +142,13 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     FYPinFixedHead(head, self, kFYStoreHeadTag);
     [self rebuildCatBar];
     self.tableView.contentInset = UIEdgeInsetsMake(104, 0, 52, 0);
+    // fqapp TabSwipeArea：内容区左右滑动切换分类（不干扰列表上下滚动）
+    UISwipeGestureRecognizer *swL = [[[UISwipeGestureRecognizer alloc] initWithTarget:self action:@selector(swipeCat:)] autorelease];
+    swL.direction = UISwipeGestureRecognizerDirectionLeft;
+    [self.tableView addGestureRecognizer:swL];
+    UISwipeGestureRecognizer *swR = [[[UISwipeGestureRecognizer alloc] initWithTarget:self action:@selector(swipeCat:)] autorelease];
+    swR.direction = UISwipeGestureRecognizerDirectionRight;
+    [self.tableView addGestureRecognizer:swR];
     [self loadData];
 }
 // 分类条固定在顶栏下方，只横向滚动，不随列表上下滑，按钮整块矩形热区
@@ -177,9 +186,12 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     }
     UIButton *all = [UIButton buttonWithType:UIButtonTypeCustom];
     all.frame = CGRectMake(x, 4, 82, 32);
-    [all setTitle:@"全部分类 ›" forState:UIControlStateNormal];
-    all.titleLabel.font = [UIFont boldSystemFontOfSize:13];
+    [all setTitle:@"全部分类" forState:UIControlStateNormal];
+    all.titleLabel.font = [UIFont boldSystemFontOfSize:12];
+    all.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeft;
+    all.titleEdgeInsets = UIEdgeInsetsMake(0, 24, 0, 0);
     [all setTitleColor:[FYTheme accent] forState:UIControlStateNormal];
+    [all addSubview:[FYIconView icon:FYIconGrid tint:[FYTheme accent] frame:CGRectMake(8, 9, 14, 14)]];
     all.backgroundColor = [FYTheme canvas];
     all.layer.borderWidth = 1;
     all.layer.borderColor = [[FYTheme accent] CGColor];
@@ -269,6 +281,14 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         [self.tableView reloadData];
     } failure:^(NSError *e) { _catLoadingMore = NO; }];
 }
+- (void)swipeCat:(UISwipeGestureRecognizer *)g
+{
+    NSInteger next = _selCat + (g.direction == UISwipeGestureRecognizerDirectionLeft ? 1 : -1);
+    if (next < 0 || next >= (NSInteger)_cats.count) return;
+    UIButton *dummy = [UIButton buttonWithType:UIButtonTypeCustom];
+    dummy.tag = next;
+    [self pickCat:dummy];
+}
 - (void)openCategory
 {
     FYCategoryVC *c = [[FYCategoryVC alloc] init];
@@ -303,6 +323,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     }
     _selCat = idx;
     [self rebuildCatBar];
+    [self.tableView setContentOffset:CGPointMake(0, -104) animated:NO];
     [_rank release]; _rank = [[NSArray alloc] init];
     [self loadData];
 }
@@ -540,9 +561,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     [sbar addSubview:sl];
     UIButton *back = [UIButton buttonWithType:UIButtonTypeCustom];
     back.frame = CGRectMake(0, 0, 52, 44);
-    [back setTitle:@"‹" forState:UIControlStateNormal];
-    back.titleLabel.font = [UIFont boldSystemFontOfSize:26];
-    [back setTitleColor:[FYTheme accent] forState:UIControlStateNormal];
+    [back addSubview:[FYIconView icon:FYIconBack tint:[FYTheme accent] frame:CGRectMake(14, 12, 22, 22)]];
     [back addTarget:self action:@selector(goSearchBack) forControlEvents:UIControlEventTouchUpInside];
     [sbar addSubview:back];
     UIView *box = [[[UIView alloc] initWithFrame:CGRectMake(56, 6, vw - 116, 32)] autorelease];
@@ -567,9 +586,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     go.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin;
     go.backgroundColor = [FYTheme accent];
     go.layer.cornerRadius = 14;
-    [go setTitle:@"搜索" forState:UIControlStateNormal];
-    [go setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
-    go.titleLabel.font = [FYTheme fontCaption];
+    [go addSubview:[FYIconView icon:FYIconSearch tint:[UIColor whiteColor] frame:CGRectMake(11, 4, 20, 20)]];
     [go addTarget:self action:@selector(doSearchSubmit) forControlEvents:UIControlEventTouchUpInside];
     [box addSubview:go];
     UIButton *cancel = [UIButton buttonWithType:UIButtonTypeCustom];
@@ -885,9 +902,9 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     // 连载书 + 有进度 + 最新章 ≠ 读到的章 → 已更新（对齐网页版）
     BOOL hasUpdate = lastIid.length && newIid.length && ![newIid isEqualToString:lastIid];
     NSString *prog = hasUpdate
-        ? [NSString stringWithFormat:@"● 已更新 · %@", [meta objectForKey:@"last_title"] ?: @"有新章节"]
-        : (off ? (last.length ? [NSString stringWithFormat:@"● 已缓存 · 读到 %@", last] : @"● 已离线缓存")
-               : @"○ 在线阅读");
+        ? [NSString stringWithFormat:@"已更新 · %@", [meta objectForKey:@"last_title"] ?: @"有新章节"]
+        : (off ? (last.length ? [NSString stringWithFormat:@"已缓存 · 读到 %@", last] : @"已离线缓存")
+               : @"在线阅读");
     // 连载/完结状态（对齐网页版书架角标；云端同步已带 finish 字段）
     id finVal = [f objectForKey:@"finish"];
     if (![finVal isKindOfClass:[NSNumber class]] && ![finVal isKindOfClass:[NSString class]]) finVal = [f objectForKey:@"status"];
@@ -1278,13 +1295,7 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
     avatar.backgroundColor = [FYTheme powerSaveEnabled] ? [UIColor blackColor] : [UIColor colorWithWhite:1 alpha:0.9];
     avatar.layer.borderWidth = 2;
     avatar.layer.borderColor = [[FYTheme powerSaveEnabled] ? [UIColor blackColor] : [UIColor whiteColor] CGColor];
-    UILabel *av = [[[UILabel alloc] initWithFrame:avatar.bounds] autorelease];
-    av.text = uname.length ? [uname substringToIndex:1] : @"阅";
-    av.textAlignment = NSTextAlignmentCenter;
-    av.font = [UIFont boldSystemFontOfSize:24];
-    av.textColor = [FYTheme powerSaveEnabled] ? [UIColor whiteColor] : [FYTheme accent];
-    av.backgroundColor = [UIColor clearColor];
-    [avatar addSubview:av];
+    [avatar addSubview:[FYIconView icon:FYIconUser tint:[FYTheme accent] frame:CGRectMake(10, 10, 28, 28)]];
     [head addSubview:avatar];
     UILabel *nm = [[[UILabel alloc] initWithFrame:CGRectMake(76, 24, 210, 22)] autorelease];
     nm.text = uname.length ? uname : @"点击登录，同步你的书架";
@@ -1311,10 +1322,14 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
         b.layer.borderWidth = 1;
         b.layer.borderColor = [[FYTheme cardBorder] CGColor];
         b.layer.masksToBounds = YES;
+        FYIconKind gKinds[] = {FYIconClock, FYIconBarChart, FYIconHeadphones, FYIconSparkles};
+        UIColor *gc = (i == 2 || i == 3) ? [FYTheme accent] : [FYTheme ink];
         [b setTitle:[gLabels objectAtIndex:i] forState:UIControlStateNormal];
-        [b setTitleColor:(i == 2 || i == 3 ? [FYTheme accent] : [FYTheme ink]) forState:UIControlStateNormal];
-        b.titleLabel.font = [FYTheme fontSub];
+        [b setTitleColor:gc forState:UIControlStateNormal];
+        b.titleLabel.font = [UIFont systemFontOfSize:11];
         b.titleLabel.lineBreakMode = NSLineBreakByClipping;
+        [b setTitleEdgeInsets:UIEdgeInsetsMake(20, 0, 0, 0)];
+        [b addSubview:[FYIconView icon:gKinds[i] tint:gc frame:CGRectMake(gw / 2 - 10, 5, 20, 20)]];
         [b addTarget:self action:gSels[i] forControlEvents:UIControlEventTouchUpInside];
         [head addSubview:b];
     }

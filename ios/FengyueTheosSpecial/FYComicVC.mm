@@ -4,6 +4,7 @@
 #import "FYNetwork.h"
 #import "FYBookCell.h"
 #import "FYTheme.h"
+#import "FYIconView.h"
 #import "FYDialog.h"
 
 @implementation FYComicVC
@@ -55,16 +56,16 @@
     go.frame = CGRectMake(box.bounds.size.width - 48, 2, 46, 32);
     go.backgroundColor = [FYTheme accent];
     go.layer.cornerRadius = 16;
-    [go setTitle:@"搜索" forState:UIControlStateNormal];
-    [go setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
-    go.titleLabel.font = [FYTheme fontSub];
+    [go addSubview:[FYIconView icon:FYIconSearch tint:[UIColor whiteColor] frame:CGRectMake(14, 7, 18, 18)]];
     [go addTarget:self action:@selector(doSearchSubmit) forControlEvents:UIControlEventTouchUpInside];
     [box addSubview:go];
     UIButton *back = [UIButton buttonWithType:UIButtonTypeCustom];
     back.frame = CGRectMake(vw - 64, 8, 56, 36);
     [back setTitle:@"返回" forState:UIControlStateNormal];
     [back setTitleColor:[FYTheme accent] forState:UIControlStateNormal];
-    back.titleLabel.font = [FYTheme fontBody];
+    back.titleLabel.font = [UIFont systemFontOfSize:12];
+    back.titleEdgeInsets = UIEdgeInsetsMake(0, 18, 0, 0);
+    [back addSubview:[FYIconView icon:FYIconBack tint:[FYTheme accent] frame:CGRectMake(7, 10, 18, 18)]];
     [back addTarget:self action:@selector(goComicBack) forControlEvents:UIControlEventTouchUpInside];
     [sbar addSubview:back];
     UIView *host = self.navigationController.view ?: self.view;

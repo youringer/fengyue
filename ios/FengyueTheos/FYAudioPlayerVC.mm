@@ -5,6 +5,7 @@
 #import "FYNetwork.h"
 #import "FYTheme.h"
 #import "FYOfflineStore.h"
+#import "FYIconView.h"
 
 @implementation FYAudioPlayerVC
 {
@@ -16,7 +17,8 @@
     NSInteger _idx;
     UILabel *_titleL, *_chapterL, *_rateL, *_sleepL;
     UIButton *_playB;
-    UIProgressView *_progress;
+    UIView *_progTrack, *_progFill;
+    FYIconView *_playIcon;
     NSTimer *_timer, *_sleepTimer;
     NSInteger _sleepSec;
     float _rate;
@@ -65,7 +67,10 @@
     _playB.layer.cornerRadius = [FYTheme radius];
     [_playB setTitle:@"播放" forState:UIControlStateNormal];
     [_playB setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
-    [_playB.titleLabel setFont:[FYTheme fontTitle]];
+    [_playB.titleLabel setFont:[FYTheme fontBody]];
+    _playB.titleEdgeInsets = UIEdgeInsetsMake(0, 22, 0, 0);
+    _playIcon = [[FYIconView icon:FYIconPlay tint:[UIColor whiteColor] frame:CGRectMake(30, 13, 20, 20)] retain];
+    [_playB addSubview:_playIcon];
     [_playB addTarget:self action:@selector(togglePlay) forControlEvents:UIControlEventTouchUpInside];
     [self.view addSubview:_playB];
 
@@ -78,6 +83,9 @@
     prev.layer.borderColor = [[FYTheme cardBorder] CGColor];
     [prev setTitle:@"上一章" forState:UIControlStateNormal];
     [prev setTitleColor:[FYTheme ink] forState:UIControlStateNormal];
+    [prev.titleLabel setFont:[UIFont systemFontOfSize:12]];
+    [prev setTitleEdgeInsets:UIEdgeInsetsMake(0, 16, 0, 0)];
+    [prev addSubview:[FYIconView icon:FYIconSkipBack tint:[FYTheme ink] frame:CGRectMake(7, 14, 18, 18)]];
     [prev.titleLabel setFont:[FYTheme fontBody]];
     [prev addTarget:self action:@selector(prevChapter) forControlEvents:UIControlEventTouchUpInside];
     [self.view addSubview:prev];
@@ -89,14 +97,23 @@
     next.layer.borderColor = [[FYTheme cardBorder] CGColor];
     [next setTitle:@"下一章" forState:UIControlStateNormal];
     [next setTitleColor:[FYTheme ink] forState:UIControlStateNormal];
+    [next.titleLabel setFont:[UIFont systemFontOfSize:12]];
+    [next setTitleEdgeInsets:UIEdgeInsetsMake(0, 16, 0, 0)];
+    [next addSubview:[FYIconView icon:FYIconSkipForward tint:[FYTheme ink] frame:CGRectMake(7, 14, 18, 18)]];
     [next.titleLabel setFont:[FYTheme fontBody]];
     [next addTarget:self action:@selector(nextChapter) forControlEvents:UIControlEventTouchUpInside];
     [self.view addSubview:next];
 
     // 进度条
-    _progress = [[UIProgressView alloc] initWithProgressViewStyle:UIProgressViewStyleDefault];
-    _progress.frame = CGRectMake(20, 184, vw - 40, 8);
-    [self.view addSubview:_progress];
+    _progTrack = [[UIView alloc] initWithFrame:CGRectMake(20, 185, vw - 40, 6)];
+    _progTrack.backgroundColor = [FYTheme line];
+    _progTrack.layer.cornerRadius = 3;
+    _progTrack.layer.masksToBounds = YES;
+    _progFill = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 2, 6)];
+    _progFill.backgroundColor = [FYTheme accent];
+    _progFill.layer.cornerRadius = 3;
+    [_progTrack addSubview:_progFill];
+    [self.view addSubview:_progTrack];
 
     // 倍速 / 定时 / 音色（整块矩形卡片）
     NSArray *labels = [NSArray arrayWithObjects:@"倍速", @"定时关闭", @"音色", nil];
@@ -167,9 +184,9 @@
         AVPlayerItem *it = [AVPlayerItem playerItemWithURL:u];
         [_player replaceCurrentItemWithPlayerItem:it];
         _player.rate = _rate;
-        [_playB setTitle:@"暂停" forState:UIControlStateNormal];
+        [self setPlayTitle:@"暂停"];
     } failure:^(NSError *e) {
-        [_playB setTitle:@"重试" forState:UIControlStateNormal];
+        [self setPlayTitle:@"重试"];
     }];
 }
 
@@ -177,12 +194,12 @@
 {
     if (_player.rate > 0) {
         [_player pause];
-        [_playB setTitle:@"播放" forState:UIControlStateNormal];
+        [self setPlayTitle:@"播放"];
     } else {
         if (!_player.currentItem) { [self playCurrent]; return; }
         [_player play];
         _player.rate = _rate;
-        [_playB setTitle:@"暂停" forState:UIControlStateNormal];
+        [self setPlayTitle:@"暂停"];
     }
 }
 - (void)prevChapter
@@ -249,13 +266,21 @@
         _sleepL.text = [NSString stringWithFormat:@"%ld分", (long)(_sleepSec/60 + 1)];
     }
 }
+- (void)setPlayTitle:(NSString *)t
+{
+    [_playB setTitle:t forState:UIControlStateNormal];
+    [_playIcon setKind:[t isEqualToString:@"暂停"] ? FYIconPause : ([t isEqualToString:@"重试"] ? FYIconAlert : FYIconPlay)];
+}
 - (void)tick:(NSTimer *)t
 {
     AVPlayerItem *it = _player.currentItem;
     if (it && _player.rate > 0) {
         Float64 d = CMTimeGetSeconds(it.duration);
         Float64 c = CMTimeGetSeconds(it.currentTime);
-        if (d > 0 && c >= 0) [_progress setProgress:(c / d) animated:NO];
+        if (d > 0 && c >= 0) {
+            CGFloat p = MAX(0.0, MIN(1.0, (CGFloat)(c / d)));
+            _progFill.frame = CGRectMake(0, 0, MAX(2, _progTrack.bounds.size.width * p), 6);
+        }
     }
 }
 - (void)dealloc
@@ -263,7 +288,8 @@
     [_timer invalidate]; [_sleepTimer invalidate];
     [_player pause]; [_player release];
     [_bid release]; [_iid release]; [_tone release]; [_chapters release];
-    [_titleL release]; [_chapterL release]; [_rateL release]; [_sleepL release]; [_progress release];
+    [_titleL release]; [_chapterL release]; [_rateL release]; [_sleepL release];
+    [_progTrack release]; [_progFill release]; [_playIcon release];
     [super dealloc];
 }
 - (void)viewWillDisappear:(BOOL)a { [super viewWillDisappear:a]; [_player pause]; }

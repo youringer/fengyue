@@ -1,5 +1,6 @@
 #import "FYTopBarView.h"
 #import "FYTheme.h"
+#import "FYIconView.h"
 
 #define kFYTopBarTag 8899
 #define kFYStatusBgTag 8897
@@ -114,10 +115,13 @@
         UIButton *back = [UIButton buttonWithType:UIButtonTypeCustom];
         back.frame = CGRectMake(0, 0, 72, 44);
         back.backgroundColor = [UIColor clearColor];
-        [back setTitle:@"‹ 返回" forState:UIControlStateNormal];
+        [back setTitle:@"返回" forState:UIControlStateNormal];
         back.titleLabel.font = [FYTheme fontBody];
+        back.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeft;
+        back.titleEdgeInsets = UIEdgeInsetsMake(0, 32, 0, 0);
         [back setTitleColor:[FYTheme accent] forState:UIControlStateNormal];
         [back setTitleColor:[FYTheme accentStrong] forState:UIControlStateHighlighted];
+        [back addSubview:[FYIconView icon:FYIconBack tint:[FYTheme accent] frame:CGRectMake(8, 12, 20, 20)]];
         [back addTarget:self action:@selector(goBack) forControlEvents:UIControlEventTouchUpInside];
         [self addSubview:back];
     } else {

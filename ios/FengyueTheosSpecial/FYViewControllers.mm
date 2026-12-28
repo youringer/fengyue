@@ -140,6 +140,13 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     FYPinFixedHead(head, self, kFYStoreHeadTag);
     [self rebuildCatBar];
     self.tableView.contentInset = UIEdgeInsetsMake(104, 0, 52, 0);
+    // fqapp TabSwipeArea：内容区左右滑动切换分类（不干扰列表上下滚动）
+    UISwipeGestureRecognizer *swL = [[[UISwipeGestureRecognizer alloc] initWithTarget:self action:@selector(swipeCat:)] autorelease];
+    swL.direction = UISwipeGestureRecognizerDirectionLeft;
+    [self.tableView addGestureRecognizer:swL];
+    UISwipeGestureRecognizer *swR = [[[UISwipeGestureRecognizer alloc] initWithTarget:self action:@selector(swipeCat:)] autorelease];
+    swR.direction = UISwipeGestureRecognizerDirectionRight;
+    [self.tableView addGestureRecognizer:swR];
     [self loadData];
 }
 // 分类条固定在顶栏下方，只横向滚动，不随列表上下滑，按钮整块矩形热区
@@ -269,6 +276,14 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         [self.tableView reloadData];
     } failure:^(NSError *e) { _catLoadingMore = NO; }];
 }
+- (void)swipeCat:(UISwipeGestureRecognizer *)g
+{
+    NSInteger next = _selCat + (g.direction == UISwipeGestureRecognizerDirectionLeft ? 1 : -1);
+    if (next < 0 || next >= (NSInteger)_cats.count) return;
+    UIButton *dummy = [UIButton buttonWithType:UIButtonTypeCustom];
+    dummy.tag = next;
+    [self pickCat:dummy];
+}
 - (void)openCategory
 {
     FYCategoryVC *c = [[FYCategoryVC alloc] init];
@@ -303,6 +318,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     }
     _selCat = idx;
     [self rebuildCatBar];
+    [self.tableView setContentOffset:CGPointMake(0, -104) animated:NO];
     [_rank release]; _rank = [[NSArray alloc] init];
     [self loadData];
 }
@@ -869,9 +885,9 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     // 连载书 + 有进度 + 最新章 ≠ 读到的章 → 已更新（对齐网页版）
     BOOL hasUpdate = lastIid.length && newIid.length && ![newIid isEqualToString:lastIid];
     NSString *prog = hasUpdate
-        ? [NSString stringWithFormat:@"● 已更新 · %@", [meta objectForKey:@"last_title"] ?: @"有新章节"]
-        : (off ? (last.length ? [NSString stringWithFormat:@"● 已缓存 · 读到 %@", last] : @"● 已离线缓存")
-               : @"○ 在线阅读");
+        ? [NSString stringWithFormat:@"已更新 · %@", [meta objectForKey:@"last_title"] ?: @"有新章节"]
+        : (off ? (last.length ? [NSString stringWithFormat:@"已缓存 · 读到 %@", last] : @"已离线缓存")
+               : @"在线阅读");
     // 连载/完结状态
     id finVal = [f objectForKey:@"finish"];
     if (![finVal isKindOfClass:[NSNumber class]] && ![finVal isKindOfClass:[NSString class]]) finVal = [f objectForKey:@"status"];

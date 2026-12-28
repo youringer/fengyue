@@ -1,5 +1,6 @@
 #import "FYComicReaderVC.h"
 #import "FYDialog.h"
+#import "FYIconView.h"
 #import "FYNetwork.h"
 #import "FYTheme.h"
 
@@ -43,15 +44,19 @@
     line.backgroundColor = [FYTheme line];
     [_bar addSubview:line];
     NSArray *ts = [NSArray arrayWithObjects:@"返回", @"上一章", @"目录", @"下一章", nil];
+    FYIconKind cKinds[] = {FYIconBack, FYIconSkipBack, FYIconList, FYIconSkipForward};
     SEL ss[] = {@selector(back), @selector(prevCh), @selector(openDir), @selector(nextCh)};
     CGFloat bw = vw / 4;
     for (int i = 0; i < 4; i++) {
         UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
         b.frame = CGRectMake(i * bw, 1, bw, 47);
         b.backgroundColor = [UIColor clearColor];
+        UIColor *cc = (i == 2 ? [FYTheme accent] : [FYTheme ink]);
         [b setTitle:[ts objectAtIndex:i] forState:UIControlStateNormal];
-        b.titleLabel.font = [FYTheme fontBody];
-        [b setTitleColor:(i == 2 ? [FYTheme accent] : [FYTheme ink]) forState:UIControlStateNormal];
+        b.titleLabel.font = [UIFont systemFontOfSize:10];
+        [b setTitleColor:cc forState:UIControlStateNormal];
+        [b setTitleEdgeInsets:UIEdgeInsetsMake(24, 0, 0, 0)];
+        [b addSubview:[FYIconView icon:cKinds[i] tint:cc frame:CGRectMake(bw / 2 - 9, 4, 18, 18)]];
         [b addTarget:self action:ss[i] forControlEvents:UIControlEventTouchUpInside];
         [_bar addSubview:b];
     }
