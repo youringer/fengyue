@@ -66,3 +66,6 @@ AGENT_GITHUB_TOKEN.txt
 # SQLite runtime artifacts
 fengyue.db-shm
 fengyue.db-wal
+fengxin.db
+fengxin.db-shm
+fengxin.db-wal
