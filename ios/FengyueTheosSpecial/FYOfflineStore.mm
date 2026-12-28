@@ -223,7 +223,7 @@ static NSString *FYStoreStr(id v, NSString *def) {
             NSMutableArray *f = [NSMutableArray arrayWithArray:[self favorites]];
             for (int i = 0; i < (int)f.count; i++) {
                 NSDictionary *d = [f objectAtIndex:i];
-                if ([[FYStoreStr([d objectForKey:@"bid"], @"") isEqualToString:bid]) {
+                if ([FYStoreStr([d objectForKey:@"bid"], @"") isEqualToString:bid]) {
                     NSMutableDictionary *m = [NSMutableDictionary dictionaryWithDictionary:d];
                     [m setObject:real forKey:@"name"];
                     [f replaceObjectAtIndex:i withObject:m];
