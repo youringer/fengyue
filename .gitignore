@@ -62,3 +62,7 @@ Thumbs.db
 
 # 给协作 agent 的临时凭据（禁止提交）
 AGENT_GITHUB_TOKEN.txt
+
+# SQLite runtime artifacts
+fengyue.db-shm
+fengyue.db-wal
