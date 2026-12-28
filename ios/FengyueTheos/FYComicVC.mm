@@ -4,6 +4,7 @@
 #import "FYNetwork.h"
 #import "FYBookCell.h"
 #import "FYTheme.h"
+#import "FYDialog.h"
 
 @implementation FYComicVC
 {
@@ -75,13 +76,16 @@
 {
     if (_loading) return;
     _loading = YES;
+    [[FYLoadingView showInView:self.view text:@"正在加载漫画…"] setProgress:0.15];
     [FYNetwork search:_keyword offset:_offset tabType:@"8" success:^(NSArray *books) {
+        [FYLoadingView hideInView:self.view];
         _loading = NO;
         if (!books.count) { [self.tableView reloadData]; return; }
         [_books addObjectsFromArray:books];
         _offset += books.count;
         [self.tableView reloadData];
     } failure:^(NSError *e) {
+        [FYLoadingView hideInView:self.view];
         _loading = NO;
         [self.tableView reloadData];
     }];
@@ -134,7 +138,9 @@
     if (!_books.count) return;
     NSDictionary *b = [_books objectAtIndex:ip.row];
     NSString *bid = [NSString stringWithFormat:@"%@", [b objectForKey:@"book_id"] ?: @""];
+    [[FYLoadingView showInView:self.view text:@"正在加载漫画目录…"] setProgress:0.12];
     [FYNetwork directory:bid success:^(NSArray *items) {
+        [FYLoadingView hideInView:self.view];
         if (!items.count) return;
         // 提取 iid/title
         NSMutableArray *chs = [NSMutableArray array];
@@ -148,7 +154,7 @@
         FYComicReaderVC *r = [[FYComicReaderVC alloc] initWithBookId:bid chapters:chs index:0];
         [self.navigationController pushViewController:r animated:YES];
         [r release];
-    } failure:^(NSError *e) { }];
+    } failure:^(NSError *e) { [FYLoadingView hideInView:self.view]; }];
 }
 - (void)scrollViewDidScroll:(UIScrollView *)sv
 {

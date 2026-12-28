@@ -666,8 +666,10 @@ static NSString *FYAIBase64(NSData *data)
     _streaming = YES;
     NSInteger aiRow = _msgs.count - 1;
     __block FYAIVC *me = self;
+    [[FYLoadingView showInView:self.view text:@"正在思考…"] setProgress:0.12];
     [FYNetwork streamChat:apiMsgs model:_model deepThinking:_deep smartSearch:_search
                     delta:^(NSString *chunk) {
+        [FYLoadingView hideInView:me.view];
         NSMutableDictionary *d = [me->_msgs objectAtIndex:aiRow];
         NSString *cur = [d objectForKey:@"text"] ?: @"";
         if ([cur isEqualToString:@"正在回答…"] || [cur isEqualToString:@"正在深度思考…"]) cur = @"";
@@ -676,6 +678,7 @@ static NSString *FYAIBase64(NSData *data)
                    withRowAnimation:UITableViewRowAnimationNone];
         [me scrollBottom];
     } reasoning:^(NSString *chunk) {
+        [FYLoadingView hideInView:me.view];
         NSMutableDictionary *d = [me->_msgs objectAtIndex:aiRow];
         NSString *cur = [d objectForKey:@"reason"] ?: @"";
         [d setObject:[cur stringByAppendingString:chunk] forKey:@"reason"];
@@ -683,6 +686,7 @@ static NSString *FYAIBase64(NSData *data)
                    withRowAnimation:UITableViewRowAnimationNone];
         [me scrollBottom];
     } complete:^(NSString *full, NSString *sources, NSError *err) {
+        [FYLoadingView hideInView:me.view];
         me->_streaming = NO;
         NSMutableDictionary *d = [me->_msgs objectAtIndex:aiRow];
         if (err) {

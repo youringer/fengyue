@@ -209,8 +209,10 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 }
 - (void)loadData
 {
+    [[FYLoadingView showInView:self.view text:@"正在加载书城…"] setProgress:0.12];
     if (_selCat == 0) {
         [FYNetwork homeRecommend:^(NSDictionary *s) {
+            [FYLoadingView hideInView:self.view];
             [_rank release]; _rank = [[s objectForKey:@"rank"] retain];
             [_books release]; _books = [[s objectForKey:@"recommend"] retain];
             _catOffset = (NSInteger)_books.count;
@@ -218,7 +220,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
             if (rd) [[NSUserDefaults standardUserDefaults] setObject:rd forKey:@"fy_rank_cache"];
             _loaded = YES;
             [self.tableView reloadData];
-        } failure:^(NSError *e) { [self loadCatFallback]; }];
+        } failure:^(NSError *e) { [FYLoadingView hideInView:self.view]; [self loadCatFallback]; }];
     } else {
         [self loadCat];
     }
@@ -235,11 +237,13 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 - (void)loadCat
 {
     NSString *q = [_cats objectAtIndex:_selCat];
+    [[FYLoadingView showInView:self.view text:@"正在加载分类书籍…"] setProgress:0.15];
     [FYNetwork search:q success:^(NSArray *books) {
+        [FYLoadingView hideInView:self.view];
         [_books release]; _books = [books copy];
         _catOffset = books.count;
         [self.tableView reloadData];
-    } failure:^(NSError *e) { }];
+    } failure:^(NSError *e) { [FYLoadingView hideInView:self.view]; }];
 }
 // 书城无限滚动：推荐与分类滚到底部都自动追加下一页
 - (void)scrollViewDidScroll:(UIScrollView *)sv

@@ -66,7 +66,9 @@
     _loading = YES;
     NSInteger ni = _idx + 1;
     NSString *iid = [[_chapters objectAtIndex:ni] objectForKey:@"iid"] ?: @"";
+    [[FYLoadingView showInView:self.view text:@"正在加载下一话…"] setProgress:0.12];
     [FYNetwork comicImages:iid bookId:_bid success:^(NSArray *urls) {
+        [FYLoadingView hideInView:self.view];
         _loading = NO;
         if (!urls.count) return;
         _idx = ni;
@@ -82,7 +84,7 @@
             _y += 360;
         }
         _scroll.contentSize = CGSizeMake(vw, _y + 48);
-    } failure:^(NSError *e) { _loading = NO; }];
+    } failure:^(NSError *e) { [FYLoadingView hideInView:self.view]; _loading = NO; }];
 }
 // 异步拉图并按真实比例重排（保持后续图片不重叠）
 - (void)loadImage:(NSString *)url into:(UIImageView *)iv width:(CGFloat)vw

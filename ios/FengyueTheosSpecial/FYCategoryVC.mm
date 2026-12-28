@@ -2,6 +2,7 @@
 #import <QuartzCore/QuartzCore.h>
 #import "FYNetwork.h"
 #import "FYTheme.h"
+#import "FYDialog.h"
 #import "FYViewControllers.h"
 #import "FYBookCell.h"
 
@@ -50,12 +51,14 @@
 - (void)loadCat
 {
     _loading = YES;
+    [[FYLoadingView showInView:self.view text:@"正在加载分类…"] setProgress:0.14];
     [FYNetwork search:(_author.length ? _author : _sel) offset:0 success:^(NSArray *books) {
+        [FYLoadingView hideInView:self.view];
         _loading = NO;
         _offset = books.count;
         [_books release]; _books = [books copy];
         [self.tableView reloadData];
-    } failure:^(NSError *e) { _loading = NO; }];
+    } failure:^(NSError *e) { [FYLoadingView hideInView:self.view]; _loading = NO; }];
 }
 - (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s
 {
