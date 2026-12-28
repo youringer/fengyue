@@ -245,7 +245,12 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         [_books release]; _books = [books copy];
         _loaded = YES;
         [self.tableView reloadData];
-    } failure:^(NSError *e) { }];
+    } failure:^(NSError *e) {
+        FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"加载失败"
+            message:@"推荐内容暂时无法读取，请检查网络后下拉重试"
+            delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
+        [a show]; [a release];
+    }];
 }
 - (void)loadCat
 {
@@ -1042,7 +1047,7 @@ static UIView *FYHeaderView(NSString *title, CGFloat width)
 {
     UIView *v = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, width, 34)] autorelease];
     v.backgroundColor = [FYTheme canvas];
-    UIView *bar = [[[UIView alloc] initWithFrame:CGRectMake(12, 10, 3, 14)] autorelease];
+    UIView *bar = [[[UIView alloc] initWithFrame:CGRectMake(12, 7, 3, 12)] autorelease];
     bar.backgroundColor = [FYTheme accent];
     bar.layer.cornerRadius = 1.5;
     [v addSubview:bar];
@@ -1284,27 +1289,27 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
     [super viewDidLoad];
     self.view.backgroundColor = [FYTheme canvas];
     self.tableView.backgroundColor = [FYTheme canvas];
-    self.tableView.rowHeight = 60;
+    self.tableView.rowHeight = 46;
     self.tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
-    // 用户卡片 + 功能网格（作为 tableHeaderView，随表格滚动，不固定置顶）
+    // 用户卡片 + 功能网格（紧凑版，一屏可见更多分组；作为 tableHeaderView 随表格滚动）
     NSString *uname = [FYOfflineStore userName];
-    UIView *head = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, self.view.bounds.size.width, 216)] autorelease];
+    UIView *head = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, self.view.bounds.size.width, 146)] autorelease];
     head.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     head.backgroundColor = [FYTheme powerSaveEnabled] ? [UIColor whiteColor] : [FYTheme accent];
-    UIView *avatar = [[[UIView alloc] initWithFrame:CGRectMake(16, 18, 48, 48)] autorelease];
-    avatar.layer.cornerRadius = 24;
+    UIView *avatar = [[[UIView alloc] initWithFrame:CGRectMake(14, 12, 40, 40)] autorelease];
+    avatar.layer.cornerRadius = 20;
     avatar.backgroundColor = [FYTheme powerSaveEnabled] ? [UIColor blackColor] : [UIColor colorWithWhite:1 alpha:0.9];
     avatar.layer.borderWidth = 2;
     avatar.layer.borderColor = [[FYTheme powerSaveEnabled] ? [UIColor blackColor] : [UIColor whiteColor] CGColor];
-    [avatar addSubview:[FYIconView icon:FYIconUser tint:[FYTheme accent] frame:CGRectMake(10, 10, 28, 28)]];
+    [avatar addSubview:[FYIconView icon:FYIconUser tint:[FYTheme accent] frame:CGRectMake(8, 8, 24, 24)]];
     [head addSubview:avatar];
-    UILabel *nm = [[[UILabel alloc] initWithFrame:CGRectMake(76, 24, 210, 22)] autorelease];
+    UILabel *nm = [[[UILabel alloc] initWithFrame:CGRectMake(64, 12, 210, 22)] autorelease];
     nm.text = uname.length ? uname : @"点击登录，同步你的书架";
     nm.font = [UIFont boldSystemFontOfSize:16];
     nm.textColor = [FYTheme powerSaveEnabled] ? [UIColor blackColor] : [UIColor whiteColor];
     nm.backgroundColor = [UIColor clearColor];
     [head addSubview:nm];
-    UILabel *sub = [[[UILabel alloc] initWithFrame:CGRectMake(76, 48, 210, 16)] autorelease];
+    UILabel *sub = [[[UILabel alloc] initWithFrame:CGRectMake(64, 34, 210, 16)] autorelease];
     sub.text = [FYOfflineStore accountEnabled] ? @"账号同步已开启" : @"本地阅读 · 无需登录";
     sub.font = [UIFont systemFontOfSize:12];
     sub.textColor = [FYTheme powerSaveEnabled] ? [UIColor darkGrayColor] : [UIColor colorWithWhite:1 alpha:0.8];
@@ -1313,11 +1318,11 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
     // 功能网格：5 个整块矩形入口（对齐 fqapp 我的页）
     NSArray *gLabels = [NSArray arrayWithObjects:@"历史", @"统计", @"听书", @"AI", @"消息", nil];
     SEL gSels[] = {@selector(goHistory), @selector(goStats), @selector(goListen), @selector(goAI), @selector(openMessages)};
-    CGFloat gGap = 6, gMargin = 12;
+    CGFloat gGap = 5, gMargin = 10;
     CGFloat gw = (self.view.bounds.size.width - gMargin * 2 - gGap * 4) / 5;
     for (int i = 0; i < 5; i++) {
         UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
-        b.frame = CGRectMake(gMargin + i * (gw + gGap), 94, gw, 48);
+        b.frame = CGRectMake(gMargin + i * (gw + gGap), 66, gw, 40);
         b.backgroundColor = [FYTheme surface];
         b.layer.cornerRadius = [FYTheme radius];
         b.layer.borderWidth = 1;
@@ -1336,7 +1341,7 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
     }
     // 头部作为表格头部视图，随内容一起滚动
     self.tableView.tableHeaderView = head;
-    self.tableView.contentInset = UIEdgeInsetsMake(20, 0, 52, 0);
+    self.tableView.contentInset = UIEdgeInsetsMake(20, 0, 0, 0);
     // 仅用户卡片区域（上半 84px）承载登录点击，不干扰下方功能网格
     UIView *tapArea = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, self.view.bounds.size.width, 84)] autorelease];
     tapArea.backgroundColor = [UIColor clearColor];
