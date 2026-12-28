@@ -18,6 +18,31 @@
 
 static UIView *FYHeaderView(NSString *title, CGFloat width);
 
+// 把一体化固定头挂到导航控制器的视图上（而非 tableView 子视图），
+// 这样它绝对不会随列表上下滚动，也不会被 contentInset 顶穿；可点击区域完整。
+#define kFYStoreHeadTag 8895
+#define kFYSearchHeadTag 8896
+static void FYPinFixedHead(UIView *head, UITableViewController *vc, NSInteger tag)
+{
+    if (!head) return;
+    head.tag = tag;
+    UIView *host = vc.navigationController.view;
+    if (!host) host = vc.view;
+    if (head.superview != host) {
+        [head removeFromSuperview];
+        [host addSubview:head];
+    }
+    head.hidden = NO;
+    [host bringSubviewToFront:head];
+}
+static void FYHideFixedHeads(UINavigationController *nc)
+{
+    UIView *a = [nc.view viewWithTag:kFYStoreHeadTag];
+    if (a) a.hidden = YES;
+    UIView *b = [nc.view viewWithTag:kFYSearchHeadTag];
+    if (b) b.hidden = YES;
+}
+
 static UIColor *FYAccent(void) { return [FYTheme accent]; }
 static NSString *FYAppVersion(void) {
     return [[[NSBundle mainBundle] infoDictionary] objectForKey:@"CFBundleShortVersionString"] ?: @"0.0.0";
@@ -112,7 +137,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     catLine.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     catLine.backgroundColor = [FYTheme line];
     [head addSubview:catLine];
-    [self.view addSubview:head];
+    FYPinFixedHead(head, self, kFYStoreHeadTag);
     [self rebuildCatBar];
     self.tableView.contentInset = UIEdgeInsetsMake(104, 0, 52, 0);
     [self loadData];
@@ -174,8 +199,13 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 - (void)viewWillAppear:(BOOL)animated
 {
     [super viewWillAppear:animated];
-    if (_topHead) [self.view bringSubviewToFront:_topHead];
+    FYPinFixedHead(_topHead, self, kFYStoreHeadTag);
     [self.tableView reloadData];
+}
+- (void)viewWillDisappear:(BOOL)animated
+{
+    [super viewWillDisappear:animated];
+    FYHideFixedHeads(self.navigationController);
 }
 - (void)loadData
 {
@@ -544,7 +574,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     cancel.titleLabel.font = [FYTheme fontSub];
     [cancel addTarget:self action:@selector(goSearchBack) forControlEvents:UIControlEventTouchUpInside];
     [sbar addSubview:cancel];
-    [self.view addSubview:sbar];
+    FYPinFixedHead(sbar, self, kFYSearchHeadTag);
     self.tableView.contentInset = UIEdgeInsetsMake(64, 0, 52, 0);
     // 热搜
     [FYNetwork hotSearch:^(NSArray *items) {
@@ -564,7 +594,13 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 - (void)viewWillAppear:(BOOL)animated
 {
     [super viewWillAppear:animated];
+    FYPinFixedHead([self.navigationController.view viewWithTag:kFYSearchHeadTag], self, kFYSearchHeadTag);
     [self.tableView reloadData];
+}
+- (void)viewWillDisappear:(BOOL)animated
+{
+    [super viewWillDisappear:animated];
+    FYHideFixedHeads(self.navigationController);
 }
 - (void)searchBarSearchButtonClicked:(UITextField *)sb
 {

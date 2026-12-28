@@ -44,6 +44,11 @@
         else [host insertSubview:sbg atIndex:0];
     }
     sbg.backgroundColor = profile ? [FYTheme accent] : [FYTheme surface];
+    BOOL immersive = [cn isEqualToString:@"FYReaderVC"] ||
+                     [cn isEqualToString:@"FYComicReaderVC"] ||
+                     [cn isEqualToString:@"FYDramaVC"] ||
+                     [cn isEqualToString:@"FYAIVC"];
+    sbg.hidden = immersive;
 
     // 通用顶栏 20..64，只服务需要「返回 + 标题」的二级页面
     // 主 Tab 页（书城/我的/短剧）与自带独立导航的页各自精确绘制顶部，不套通用顶栏
@@ -78,13 +83,22 @@
     self.hidden = standalone;
     for (UIView *v in [self.subviews copy]) [v removeFromSuperview];
 
-    CGFloat wantTop = [cn isEqualToString:@"FYProfileVC"] ? 20 : (standalone ? 20 : 64);
     if ([vc respondsToSelector:@selector(tableView)]) {
         UITableView *tv = [vc performSelector:@selector(tableView)];
         if (tv) {
             UIEdgeInsets in = tv.contentInset;
-            in.top = wantTop;
-            tv.contentInset = in;
+            if (standalone) {
+                // 独立固定头的页面各自精确设置 inset，只保证不小于固定头高度，绝不覆盖为 20
+                CGFloat minTop = [cn isEqualToString:@"FYBookStoreVC"] ? 104 :
+                                 ([cn isEqualToString:@"FYSearchVC"] ? 64 : 20);
+                if (in.top < minTop) {
+                    in.top = minTop;
+                    tv.contentInset = in;
+                }
+            } else {
+                in.top = 64;
+                tv.contentInset = in;
+            }
         }
     }
     if (standalone) return;
