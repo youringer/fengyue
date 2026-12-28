@@ -113,7 +113,7 @@ static void FYDialogButtonStyle(UIButton *b, BOOL primary, BOOL destructive)
         scroll.tag = 888;
         [_panel addSubview:scroll];
         for (int i = 0; i < (int)_titles.count; i++) {
-            UIButton *b = [_panel viewWithTag:100 + i];
+            UIButton *b = (UIButton *)[_panel viewWithTag:100 + i];
             if (b) [scroll addSubview:b];
         }
     }

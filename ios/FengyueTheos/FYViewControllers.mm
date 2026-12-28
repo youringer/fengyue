@@ -1034,6 +1034,88 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 - (void)dealloc { [_knob release]; [_track release]; [super dealloc]; }
 @end
 
+// Lucide 风格自绘矢量图标，替代汉字占位（对齐 fqapp）
+@interface FYProfileIconView : UIView
+{
+    NSInteger _kind;
+    UIColor *_tint;
+}
+- (id)initWithKind:(NSInteger)kind tint:(UIColor *)tint;
+@end
+@implementation FYProfileIconView
+- (id)initWithKind:(NSInteger)kind tint:(UIColor *)tint
+{
+    self = [super initWithFrame:CGRectMake(0, 0, 30, 30)];
+    if (self) {
+        _kind = kind;
+        _tint = [tint retain];
+        self.backgroundColor = [tint colorWithAlphaComponent:0.12];
+        self.layer.cornerRadius = 9;
+        self.layer.masksToBounds = YES;
+    }
+    return self;
+}
+- (void)drawRect:(CGRect)r
+{
+    CGContextRef c = UIGraphicsGetCurrentContext();
+    CGContextSetLineWidth(c, 1.6);
+    CGContextSetLineCap(c, kCGLineCapRound);
+    CGContextSetLineJoin(c, kCGLineJoinRound);
+    CGContextSetStrokeColorWithColor(c, [_tint CGColor]);
+    CGContextTranslateCTM(c, 5, 5);  // 20x20 绘图区
+    if (_kind == 0) {  // 闪电·省电
+        CGContextMoveToPoint(c, 11, 2); CGContextAddLineToPoint(c, 5, 11);
+        CGContextAddLineToPoint(c, 10, 11); CGContextAddLineToPoint(c, 9, 18);
+        CGContextAddLineToPoint(c, 16, 8); CGContextAddLineToPoint(c, 11, 8);
+        CGContextClosePath(c); CGContextStrokePath(c);
+    } else if (_kind == 1) {  // 四角星·体验优化
+        CGContextMoveToPoint(c, 10, 2); CGContextAddLineToPoint(c, 11.8, 8.2);
+        CGContextAddLineToPoint(c, 18, 10); CGContextAddLineToPoint(c, 11.8, 11.8);
+        CGContextAddLineToPoint(c, 10, 18); CGContextAddLineToPoint(c, 8.2, 11.8);
+        CGContextAddLineToPoint(c, 2, 10); CGContextAddLineToPoint(c, 8.2, 8.2);
+        CGContextClosePath(c); CGContextStrokePath(c);
+    } else if (_kind == 2) {  // 耳机·听书
+        CGContextAddArc(c, 10, 10, 7, M_PI, 0, 0); CGContextStrokePath(c);
+        CGContextStrokeRect(c, CGRectMake(2.5, 10, 3, 7));
+        CGContextStrokeRect(c, CGRectMake(14.5, 10, 3, 7));
+    } else if (_kind == 3) {  // 下载·离线缓存
+        CGContextMoveToPoint(c, 10, 3); CGContextAddLineToPoint(c, 10, 13);
+        CGContextMoveToPoint(c, 6.5, 9.5); CGContextAddLineToPoint(c, 10, 13); CGContextAddLineToPoint(c, 13.5, 9.5);
+        CGContextMoveToPoint(c, 3, 15); CGContextAddLineToPoint(c, 3, 18);
+        CGContextAddLineToPoint(c, 17, 18); CGContextAddLineToPoint(c, 17, 15);
+        CGContextStrokePath(c);
+    } else if (_kind == 4) {  // 垃圾桶·清除缓存
+        CGContextMoveToPoint(c, 3, 5.5); CGContextAddLineToPoint(c, 17, 5.5);
+        CGContextMoveToPoint(c, 8, 5.5); CGContextAddLineToPoint(c, 8, 3);
+        CGContextAddLineToPoint(c, 12, 3); CGContextAddLineToPoint(c, 12, 5.5);
+        CGContextMoveToPoint(c, 5, 5.5); CGContextAddLineToPoint(c, 6, 18);
+        CGContextAddLineToPoint(c, 14, 18); CGContextAddLineToPoint(c, 15, 5.5);
+        CGContextStrokePath(c);
+    } else if (_kind == 5) {  // 警示圆·清除数据
+        CGContextStrokeEllipseInRect(c, CGRectMake(2, 2, 16, 16));
+        CGContextMoveToPoint(c, 10, 6); CGContextAddLineToPoint(c, 10, 11.5); CGContextStrokePath(c);
+        CGContextSetFillColorWithColor(c, [_tint CGColor]);
+        CGContextFillRect(c, CGRectMake(9.2, 13.5, 1.6, 1.6));
+    } else {  // 用户/通用
+        CGContextStrokeEllipseInRect(c, CGRectMake(7, 3, 6, 6));
+        CGContextAddArc(c, 10, 18, 6.5, M_PI, 0, 0); CGContextStrokePath(c);
+    }
+}
+- (void)dealloc { [_tint release]; [super dealloc]; }
+@end
+
+static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
+{
+    if ([icon isEqualToString:@"电"]) return 0;
+    if ([icon isEqualToString:@"优"]) return 1;
+    if ([icon isEqualToString:@"听"]) return 2;
+    if ([icon isEqualToString:@"离"]) return 3;
+    if ([icon isEqualToString:@"清"] || [icon isEqualToString:@"删"]) {
+        return (title && [title rangeOfString:@"离线"].location != NSNotFound) ? 4 : 5;
+    }
+    return 6;
+}
+
 // ===== 全手写圆角卡片行（图标 + 标题 + 副标题 + 自绘开关/箭头）=====
 @interface FYProfileCell : UITableViewCell
 {
