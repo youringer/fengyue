@@ -1,5 +1,6 @@
 #import "FXChatsVC.h"
 #import <QuartzCore/QuartzCore.h>
+#import "FXGroupVC.h"
 #import "FXChatVC.h"
 #import "FXAddFriendVC.h"
 #import "FXNetwork.h"
@@ -89,7 +90,7 @@
 }
 - (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s
 {
-    return (NSInteger)_rows.count;
+    return (NSInteger)_rows.count + 1;
 }
 - (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip
 {
@@ -142,27 +143,34 @@
     }
     UIView *card = [c.contentView viewWithTag:10];
     card.frame = CGRectMake(10, 4, tv.bounds.size.width - 20, 58);
-    NSDictionary *d = [_rows objectAtIndex:ip.row];
-    NSString *nick = [d objectForKey:@"nick"] ?: [d objectForKey:@"peer_qq"] ?: @"未知";
-    BOOL native = [[d objectForKey:@"registered"] boolValue];
+    NSDictionary *d = ip.row == 0 ? nil : [_rows objectAtIndex:ip.row - 1];
+    NSString *nick = ip.row == 0 ? @"枫系列软件交流群" :
+                     ([d objectForKey:@"nick"] ?: [d objectForKey:@"peer_qq"] ?: @"未知");
+    BOOL native = ip.row == 0 ? YES : [[d objectForKey:@"registered"] boolValue];
     UILabel *ini = (UILabel *)[[card viewWithTag:11] viewWithTag:12];
     ini.text = nick.length ? [nick substringToIndex:1] : @"?";
     UILabel *name = (UILabel *)[card viewWithTag:13];
     name.text = nick;
     name.frame = CGRectMake(60, 8, tv.bounds.size.width - 160, 20);
     UILabel *badge = (UILabel *)[card viewWithTag:14];
-    badge.text = native ? @"原生" : @"机器人转达";
+    badge.text = ip.row == 0 ? @"默认群" : (native ? @"原生" : @"机器人转达");
     badge.frame = CGRectMake(tv.bounds.size.width - 98, 9, 68, 18);
     badge.textAlignment = NSTextAlignmentRight;
     UILabel *last = (UILabel *)[card viewWithTag:15];
-    last.text = [[d objectForKey:@"last_text"] length] ? [d objectForKey:@"last_text"] :
-                (native ? @"已可原生聊天 · 发消息吧" : @"未注册 · 消息由机器人转达");
+    last.text = ip.row == 0 ? [NSString stringWithFormat:@"群 %@ · App 发消息显示为「%@: 内容」，群消息同步回来", [FXStore defaultGroup], [FXStore user]] :
+                ([[d objectForKey:@"last_text"] length] ? [d objectForKey:@"last_text"] :
+                (native ? @"已可原生聊天 · 发消息吧" : @"未注册 · 消息由机器人转达"));
     return c;
 }
 - (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip
 {
     [tv deselectRowAtIndexPath:ip animated:NO];
-    NSDictionary *d = [_rows objectAtIndex:ip.row];
+    if (ip.row == 0) {
+        FXGroupVC *g = [[[FXGroupVC alloc] init] autorelease];
+        [self.navigationController pushViewController:g animated:YES];
+        return;
+    }
+    NSDictionary *d = [_rows objectAtIndex:ip.row - 1];
     FXChatVC *vc = [[[FXChatVC alloc] initWithPeerQQ:[d objectForKey:@"peer_qq"] ?: @""
                                                nick:[d objectForKey:@"nick"] ?: @""
                                               native:[[d objectForKey:@"registered"] boolValue]] autorelease];

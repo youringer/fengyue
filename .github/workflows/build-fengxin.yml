@@ -55,7 +55,7 @@ jobs:
           OUT="$RUNNER_TEMP/fxbuild"; rm -rf "$OUT"; mkdir -p "$OUT"
           cd ios/FengxinTheos
           for f in main FXAppDelegate FXStore FXNetwork FXCache FXTopBarView FXShellVC \
-                   FXOnboardVC FXChatsVC FXContactsVC FXAddFriendVC FXChatVC FXSettingsVC \
+                   FXOnboardVC FXChatsVC FXGroupVC FXContactsVC FXAddFriendVC FXChatVC FXSettingsVC \
                    FYTheme FYDialog FYIconView; do
             echo "CC $f.mm"
             clang++-18 -target armv7-apple-ios6.1 -miphoneos-version-min=6.1.3 -arch armv7 \
@@ -104,7 +104,7 @@ jobs:
           tag_name: fengxin-v${{ env.VERSION }}
           name: 枫信 v${{ env.VERSION }}
           body: |
-            枫信：加 QQ/群向机器人注册，机器人代为加好友与转达消息；好友也注册枫信时可直接原生聊天。最低支持 iOS 6.1.3。
+            枫信 v0.1.1：给 NeroNet 机器人发「注册枫信 用户名 密码」注册，默认加入群 175622735；App 发消息在群里显示「用户名: 内容」，群消息同步回 App。最低支持 iOS 6.1.3。
           files: ios/out/*.ipa
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

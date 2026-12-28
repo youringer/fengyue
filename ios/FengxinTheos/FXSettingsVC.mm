@@ -69,8 +69,8 @@
     c.accessoryType = UITableViewCellAccessoryNone;
     if (ip.section == 0) {
         if (ip.row == 0) {
-            c.textLabel.text = [NSString stringWithFormat:@"QQ：%@", [FXStore qq]];
-            c.detailTextLabel.text = [NSString stringWithFormat:@"昵称：%@", [FXStore nick]];
+            c.textLabel.text = [NSString stringWithFormat:@"枫信账号：%@", [FXStore user]];
+            c.detailTextLabel.text = [NSString stringWithFormat:@"绑定 QQ：%@", [FXStore qq].length ? [FXStore qq] : @"未绑定"];
         } else if (ip.row == 1) {
             c.textLabel.text = [NSString stringWithFormat:@"机器人 QQ：%@", [FXStore botQQ].length ? [FXStore botQQ] : @"未设置"];
             c.detailTextLabel.text = @"注册、加好友与消息转达都由它完成";
@@ -83,7 +83,7 @@
     } else if (ip.section == 1) {
         if (ip.row == 0) {
             c.textLabel.text = @"检查更新";
-            c.detailTextLabel.text = @"当前 v0.1.0";
+            c.detailTextLabel.text = @"当前 v0.1.1";
             c.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
         } else {
             c.textLabel.text = [NSString stringWithFormat:@"服务器：%@", [FXStore serverURL]];
@@ -106,13 +106,13 @@
     } else if (ip.section == 1 && ip.row == 0) {
         [[FYLoadingView showInView:self.view text:@"正在检查…"] setProgress:0.2];
         [FXNetwork request:@"/api/update" method:@"GET"
-                    params:[NSDictionary dictionaryWithObjectsAndKeys:@"fengxin", @"app", @"0.1.0", @"current", nil]
+                    params:[NSDictionary dictionaryWithObjectsAndKeys:@"fengxin", @"app", @"0.1.1", @"current", nil]
                 completion:^(NSDictionary *json, NSError *err) {
             [FYLoadingView hideInView:self.view];
             NSString *nv = [json objectForKey:@"new_version"];
             FYAlertView *a = [[FYAlertView alloc] initWithTitle:(nv ? @"发现新版本" : @"已是最新")
                 message:(nv ? [NSString stringWithFormat:@"枫信 v%@ 可更新，前往官网安装页下载：\n%@", nv, [json objectForKey:@"ipa_url"] ?: @""]
-                        : @"当前 v0.1.0 已是最新版本")
+                        : @"当前 v0.1.1 已是最新版本")
                 delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
             [a show]; [a release];
         }];
@@ -133,8 +133,8 @@
         [s showInView:self.view];
         [s release];
     } else {
-        FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"关于枫信 v0.1.0"
-            message:@"先加机器人 QQ / 群并向机器人注册；可请机器人代为加好友与转达消息；好友也注册枫信时直接原生聊天。最低支持 iOS 6.1.3。"
+        FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"关于枫信 v0.1.1"
+            message:[NSString stringWithFormat:@"给机器人 QQ %@ 发「注册枫信 用户名 密码」注册；默认加入群 %@；App 发消息在群里显示「用户名: 内容」，群消息同步回来。最低支持 iOS 6.1.3。", [FXStore botQQ], [FXStore defaultGroup]]
             delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
         [a show]; [a release];
     }

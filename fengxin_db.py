@@ -14,9 +14,11 @@ import time
 import sqlite3
 import threading
 import secrets
+import hashlib
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.path.join(BASE, 'fengxin.db')
+FX_DEFAULT_GROUP = '175622735'  # 默认群：枫系列软件交流群
 _WLOCK = threading.Lock()
 _LOCAL = threading.local()
 
@@ -77,6 +79,26 @@ def init():
             k TEXT PRIMARY KEY,
             v TEXT DEFAULT ''
         );
+        CREATE TABLE IF NOT EXISTS fengxin_accounts (
+            user TEXT PRIMARY KEY,
+            pass_hash TEXT NOT NULL,
+            salt TEXT NOT NULL,
+            qq TEXT DEFAULT '',
+            created_at INTEGER DEFAULT 0
+        );
+        CREATE TABLE IF NOT EXISTS fengxin_group_messages (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            group_id TEXT NOT NULL,
+            sender_user TEXT DEFAULT '',
+            sender_qq TEXT DEFAULT '',
+            sender_name TEXT DEFAULT '',
+            source TEXT DEFAULT 'qq',
+            text TEXT NOT NULL,
+            raw TEXT DEFAULT '',
+            status TEXT DEFAULT 'done',
+            created_at INTEGER DEFAULT 0
+        );
+        CREATE INDEX IF NOT EXISTS idx_fx_gmsg ON fengxin_group_messages(group_id, id);
         ''')
         c.commit()
     return True
@@ -299,3 +321,87 @@ def bot_ack(cmd_id, res='done'):
         c.execute('UPDATE fengxin_commands SET status=? WHERE id=?', (str(res or 'done'), int(cmd_id)))
         c.commit()
     return True
+
+
+# ===== 账号密码注册 + 默认群聊 =====
+
+def _pw_hash(pw, salt):
+    return hashlib.sha256((salt + ':' + str(pw)).encode('utf-8')).hexdigest()
+
+
+def account_get(user):
+    init()
+    return _row(_conn().execute('SELECT * FROM fengxin_accounts WHERE user=?', (str(user),)).fetchone())
+
+
+def account_by_qq(qq):
+    init()
+    return _row(_conn().execute('SELECT * FROM fengxin_accounts WHERE qq=? ORDER BY created_at DESC LIMIT 1',
+                                (str(qq),)).fetchone())
+
+
+def account_register(user, password, qq=''):
+    """用户给 bot 发「注册枫信 user password」时调用；同一账号重复注册返回已存在。"""
+    user = str(user or '').strip()[:32]
+    password = str(password or '').strip()[:64]
+    if not user or not password:
+        return None, '请提供用户名和密码'
+    if any(ch in user for ch in ' \t\r\n:'):
+        return None, '用户名不能包含空格或冒号'
+    init()
+    c = _conn()
+    ex = account_get(user)
+    if ex:
+        if ex['pass_hash'] != _pw_hash(password, ex['salt']):
+            return None, '该用户名已被注册，请换一个'
+        if qq:
+            with _WLOCK:
+                c.execute('UPDATE fengxin_accounts SET qq=? WHERE user=?', (str(qq), user))
+                c.commit()
+        return account_get(user), 'ok'
+    salt = secrets.token_hex(8)
+    now = int(time.time())
+    with _WLOCK:
+        c.execute('INSERT INTO fengxin_accounts (user,pass_hash,salt,qq,created_at) VALUES (?,?,?,?,?)',
+                  (user, _pw_hash(password, salt), salt, str(qq or ''), now))
+        c.commit()
+    return account_get(user), 'ok'
+
+
+def account_login(user, password):
+    a = account_get(user)
+    if not a or a['pass_hash'] != _pw_hash(password, a['salt']):
+        return None
+    return {k: a[k] for k in ('user', 'qq', 'created_at')}
+
+
+def group_msg_add(group_id, sender_user='', sender_qq='', sender_name='', source='qq',
+                  text='', raw='', status='done'):
+    text = str(text or '').strip()
+    if not text:
+        return None
+    init()
+    c = _conn()
+    now = int(time.time())
+    sql = ('INSERT INTO fengxin_group_messages '
+           '(group_id,sender_user,sender_qq,sender_name,source,text,raw,status,created_at) '
+           'VALUES (?,?,?,?,?,?,?,?,?)')
+    with _WLOCK:
+        cur = c.execute(sql, (str(group_id or FX_DEFAULT_GROUP), str(sender_user or ''),
+                              str(sender_qq or ''), str(sender_name or '')[:40], source,
+                              text[:2000], str(raw or '')[:2000], status, now))
+        mid = cur.lastrowid
+        c.commit()
+    return _row(c.execute('SELECT * FROM fengxin_group_messages WHERE id=?', (mid,)).fetchone())
+
+
+def group_messages(group_id=FX_DEFAULT_GROUP, since=0, limit=100):
+    init()
+    try:
+        since = int(since or 0)
+    except ValueError:
+        since = 0
+    rows = _conn().execute(
+        'SELECT * FROM fengxin_group_messages WHERE group_id=? AND id>? ORDER BY id ASC LIMIT ?',
+        (str(group_id or FX_DEFAULT_GROUP), since, max(1, min(200, int(limit or 100))))).fetchall()
+    return [dict(r) for r in rows]

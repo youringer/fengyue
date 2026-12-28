@@ -16,4 +16,11 @@
       completion:(void (^)(NSDictionary *json, NSError *err))completion;
 + (void)pull:(NSString *)qq since:(NSInteger)since completion:(void (^)(NSArray *items, NSError *err))completion;
 + (void)configWithCompletion:(void (^)(NSDictionary *json, NSError *err))completion;
++ (void)accountRegisterUser:(NSString *)user password:(NSString *)pw qq:(NSString *)qq
+                 completion:(void (^)(NSDictionary *json, NSError *err))completion;
++ (void)accountLoginUser:(NSString *)user password:(NSString *)pw
+              completion:(void (^)(NSDictionary *json, NSError *err))completion;
++ (void)groupSendUser:(NSString *)user password:(NSString *)pw text:(NSString *)text
+           completion:(void (^)(NSDictionary *json, NSError *err))completion;
++ (void)groupMessagesSince:(NSInteger)since completion:(void (^)(NSArray *items, NSError *err))completion;
 @end

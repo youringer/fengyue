@@ -6,10 +6,9 @@
 
 @interface FXOnboardVC : UITableViewController <UITextFieldDelegate>
 {
+    UITextField *_userF;
+    UITextField *_pwF;
     UITextField *_qqF;
-    UITextField *_nickF;
-    UITextField *_botF;
-    UITextField *_groupF;
     id<FXOnboardDelegate> _delegate;
 }
 - (id)initWithDelegate:(id<FXOnboardDelegate>)delegate;

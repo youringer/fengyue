@@ -38,7 +38,7 @@ static NSString *FXEncode(NSString *s)
     NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:urlStr]
                                                        cachePolicy:NSURLRequestReloadIgnoringLocalCacheData
                                                    timeoutInterval:20];
-    [req setValue:@"Fengxin/0.1.0 (iOS6)" forHTTPHeaderField:@"User-Agent"];
+    [req setValue:@"Fengxin/0.1.1 (iOS6)" forHTTPHeaderField:@"User-Agent"];
     if ([method isEqualToString:@"POST"]) {
         [req setHTTPMethod:@"POST"];
         [req setHTTPBody:[body dataUsingEncoding:NSUTF8StringEncoding]];
@@ -123,6 +123,47 @@ static NSString *FXEncode(NSString *s)
 + (void)configWithCompletion:(void (^)(NSDictionary *json, NSError *err))completion
 {
     [self request:@"/api/fengxin/config" method:@"GET" params:nil completion:completion];
+}
+
++ (void)accountRegisterUser:(NSString *)user password:(NSString *)pw qq:(NSString *)qq
+                 completion:(void (^)(NSDictionary *json, NSError *err))completion
+{
+    [self request:@"/api/fengxin/account_register" method:@"POST"
+           params:[NSDictionary dictionaryWithObjectsAndKeys:user ?: @"", @"user",
+                   pw ?: @"", @"password", qq ?: @"", @"qq", nil]
+       completion:completion];
+}
+
++ (void)accountLoginUser:(NSString *)user password:(NSString *)pw
+              completion:(void (^)(NSDictionary *json, NSError *err))completion
+{
+    [self request:@"/api/fengxin/account_login" method:@"POST"
+           params:[NSDictionary dictionaryWithObjectsAndKeys:user ?: @"", @"user",
+                   pw ?: @"", @"password", nil]
+       completion:completion];
+}
+
++ (void)groupSendUser:(NSString *)user password:(NSString *)pw text:(NSString *)text
+           completion:(void (^)(NSDictionary *json, NSError *err))completion
+{
+    [self request:@"/api/fengxin/group_send" method:@"POST"
+           params:[NSDictionary dictionaryWithObjectsAndKeys:user ?: @"", @"user",
+                   pw ?: @"", @"password", text ?: @"", @"text", nil]
+       completion:completion];
+}
+
++ (void)groupMessagesSince:(NSInteger)since completion:(void (^)(NSArray *items, NSError *err))completion
+{
+    [self request:@"/api/fengxin/group_messages" method:@"GET"
+           params:[NSDictionary dictionaryWithObject:[NSString stringWithFormat:@"%ld", (long)since]
+                                               forKey:@"since"]
+       completion:^(NSDictionary *json, NSError *err) {
+        if (completion) {
+            NSArray *arr = [[json objectForKey:@"messages"] isKindOfClass:[NSArray class]]
+                         ? [json objectForKey:@"messages"] : [NSArray array];
+            completion(arr, err);
+        }
+    }];
 }
 
 @end

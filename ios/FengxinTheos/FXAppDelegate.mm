@@ -1,4 +1,5 @@
 #import "FXAppDelegate.h"
+#import "FXGroupVC.h"
 #import "FXChatsVC.h"
 #import "FXContactsVC.h"
 #import "FXSettingsVC.h"
@@ -14,7 +15,7 @@
     self.window = [[[UIWindow alloc] initWithFrame:[[UIScreen mainScreen] bounds]] autorelease];
 
     UIViewController *root0 = [FXStore registered]
-        ? (UIViewController *)[[[FXChatsVC alloc] init] autorelease]
+        ? (UIViewController *)[[[FXGroupVC alloc] init] autorelease]
         : (UIViewController *)[[[FXOnboardVC alloc] initWithDelegate:self] autorelease];
     UINavigationController *n1 = [[[UINavigationController alloc] initWithRootViewController:root0] autorelease];
     UINavigationController *n2 = [[[UINavigationController alloc] initWithRootViewController:
@@ -45,7 +46,7 @@
 - (void)onboardDidRegister
 {
     UINavigationController *n1 = [self.shell.viewControllers objectAtIndex:0];
-    [n1 setViewControllers:[NSArray arrayWithObject:[[[FXChatsVC alloc] init] autorelease]] animated:YES];
+    [n1 setViewControllers:[NSArray arrayWithObject:[[[FXGroupVC alloc] init] autorelease]] animated:YES];
     [self.shell selectTab:0];
 }
 
