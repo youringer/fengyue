@@ -25,6 +25,8 @@ import fengxin_db  # 枫信 SQLite 数据层（注册/联系人/消息/机器人
 import cleanup  # 服务器缓存定期清理
 
 PORT = 8091
+# iOS6 OTA 直连端点：证书链为 Root YR（与 /cert/ISRG-Root-YR.crt 匹配），无 307 跳转
+OTA_BASE = 'https://lyfl.148368.xyz:9394'
 
 # ===== NeroNet OneBot (E://NeroNet) 枫信机器人链路 =====
 NERONET_HTTP = 'http://127.0.0.1:3000'
@@ -3190,7 +3192,7 @@ def settings_page(user='', pc=False):
              '</div></div>'
              '<div class="set-group"><div class="set-title">关于</div>'
              '<div class="readset"><div class="row"><span>版本</span><div class="btns">'
-             '<a class="sel">枫阅 v0.8.22</a></div></div></div></div>'
+             '<a class="sel">枫阅 v0.8.23</a></div></div></div></div>'
              '<script>'
              'function togglePowerSave(){var b=document.getElementById("psbtn");'
              'var on=b.textContent==="开启";b.textContent=on?"关闭":"开启";'
@@ -4058,10 +4060,10 @@ class Handler(BaseHTTPRequestHandler):
                         self.resp(json.dumps({'code': -2, 'msg': '语音生成失败'}), ctype='application/json; charset=utf-8')
             elif path == '/api/update':
                 # 原生 App / 网页 追更更新检测：客户端传 ?current=&app= 版本号，低于最新则提示升级
-                # app: 'reader' (枫阅 v0.8.22) / 'ai' (枫灵Ai v0.1.5) / 'special' (特供版独立渠道)
-                LATEST_READER = '0.8.22'
+                # app: 'reader' (枫阅 v0.8.23) / 'ai' (枫灵Ai v0.1.5) / 'special' (特供版独立渠道)
+                LATEST_READER = '0.8.23'
                 LATEST_AI = '0.1.5'
-                LATEST_SPECIAL = '1.0.10'
+                LATEST_SPECIAL = '1.0.11'
                 LATEST_FENGXIN = '0.1.2'
                 app = qs.get('app', ['reader'])[0].strip()
                 cur = qs.get('current', [''])[0].strip()
@@ -4075,8 +4077,8 @@ class Handler(BaseHTTPRequestHandler):
                     # 特供版独立更新渠道，不与主版本混用
                     LATEST = LATEST_SPECIAL
                     cur = cur or LATEST_SPECIAL
-                    ipa_name = 'FengyueSpecial-v1.0.10.ipa'
-                    release_tag = 'fengyue-special-v1.0.10'
+                    ipa_name = 'FengyueSpecial-v1.0.11.ipa'
+                    release_tag = 'fengyue-special-v1.0.11'
                     app_name = '洋柿子小说'
                 elif app == 'fengxin':
                     LATEST = LATEST_FENGXIN
@@ -4087,8 +4089,8 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     LATEST = LATEST_READER
                     cur = cur or LATEST_READER
-                    ipa_name = 'Fengyue-v0.8.22.ipa'
-                    release_tag = 'v0.8.22'
+                    ipa_name = 'Fengyue-v0.8.23.ipa'
+                    release_tag = 'v0.8.23'
                     app_name = '枫阅'
                 def _vt(s):
                     try:
@@ -4156,6 +4158,23 @@ class Handler(BaseHTTPRequestHandler):
                 except ValueError:
                     para = 0
                 cs = fydb.get_para_comments(bid, iid, para) if bid and iid else []
+                # 优先拉取番茄官方段评（para_index），失败时回落本地表
+                if bid and iid:
+                    try:
+                        up = api(f'/api/v1/books/{bid}/reviews',
+                                 _timeout=8, group_id=iid, para_index=para, count=20)
+                        if isinstance(up, dict) and up.get('Code') == 0:
+                            raw = up.get('data') or {}
+                            arr = raw.get('comments') or raw.get('comment_list') or []
+                            got = []
+                            for c in arr if isinstance(arr, list) else []:
+                                if not isinstance(c, dict): continue
+                                u = c.get('user_name') or c.get('nickname') or c.get('author_name') or '匿名'
+                                t = c.get('text') or c.get('content') or c.get('comment_text') or ''
+                                if t: got.append({'user': str(u), 'text': str(t)})
+                            if got: cs = got
+                    except Exception:
+                        pass
                 self.resp(json.dumps({'code': 0, 'comments': cs}, ensure_ascii=False),
                           ctype='application/json; charset=utf-8')
             elif path == '/api/bookmeta':
@@ -4315,7 +4334,7 @@ class Handler(BaseHTTPRequestHandler):
                     target += '?' + u.query
                 req = urllib.request.Request(target, headers={'Authorization': 'Bearer ' + TOKEN})
                 try:
-                    with urllib.request.urlopen(req, timeout=_timeout) as r:
+                    with urllib.request.urlopen(req, timeout=30) as r:
                         data = r.read()
                     self.resp(data, ctype='application/json; charset=utf-8')
                 except Exception as ex:
@@ -4565,6 +4584,18 @@ class Handler(BaseHTTPRequestHandler):
                 self.resp(install_qq_page(user, pc, base))
             elif path == '/browsers':
                 self.resp(browsers_page(user, pc, base))
+            elif path == '/cert/ISRG-Root-X2.crt':
+                fp = os.path.join(DL_DIR, 'ISRG-Root-X2.crt')
+                if os.path.isfile(fp):
+                    self.send_response(200)
+                    self.send_header('Content-Type', 'application/x-x509-ca-cert')
+                    self.send_header('Content-Length', str(os.path.getsize(fp)))
+                    self.send_header('Content-Disposition', 'attachment; filename="ISRG-Root-X2.crt"')
+                    self.end_headers()
+                    with open(fp, 'rb') as f:
+                        self.wfile.write(f.read())
+                else:
+                    self.send_error(404)
             elif path == '/cert/ISRG-Root-YR.crt':
                 fp = os.path.join(DL_DIR, 'ISRG-Root-YR.crt')
                 if os.path.isfile(fp):
@@ -4578,12 +4609,12 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     self.send_error(404)
             elif path == '/manifest.plist':
-                ipa_url = qs.get('url', ['/ipa/Fengyue-v0.8.22.ipa'])[0]
+                ipa_url = qs.get('url', ['/ipa/Fengyue-v0.8.23.ipa'])[0]
                 if ipa_url.startswith('/'):
                     ipa_url = base + ipa_url
                 fname = urllib.parse.unquote(ipa_url.split('?')[0].rsplit('/', 1)[-1])
                 mv = re.search(r'v?(\d+\.\d+\.\d+(?:\.\d+)?)', fname)
-                bver = qs.get('version', [mv.group(1) if mv else '0.8.22'])[0]
+                bver = qs.get('version', [mv.group(1) if mv else '0.8.23'])[0]
                 bid = qs.get('bid', ['com.yl.com.fengyue.special' if 'Special' in fname
                                      else 'com.yl.com.fengyue.reader'])[0]
                 ttl = qs.get('title', ['洋柿子小说' if 'Special' in fname else '枫阅'])[0]
@@ -4597,11 +4628,11 @@ class Handler(BaseHTTPRequestHandler):
                                          bundle_version='0.1.2', title='枫信'),
                           ctype='application/xml; charset=utf-8')
             elif path == '/manifest-special.plist':
-                ipa_url = qs.get('url', ['/ipa/FengyueSpecial-v1.0.10.ipa'])[0]
+                ipa_url = qs.get('url', ['/ipa/FengyueSpecial-v1.0.11.ipa'])[0]
                 if ipa_url.startswith('/'):
                     ipa_url = base + ipa_url
                 self.resp(manifest_plist(ipa_url, bundle_id='com.yl.com.fengyue.special',
-                                         bundle_version='1.0.10', title='洋柿子小说'),
+                                         bundle_version='1.0.11', title='洋柿子小说'),
                           ctype='application/xml; charset=utf-8')
             elif path == '/manifestchatbox.plist':
                 ipa_url = qs.get('url', ['/ipa/ChatBox-v0.1.5.ipa'])[0]
@@ -4701,7 +4732,7 @@ def lan_links(path):
 def install_fengxin_page(user='', pc=False, base=''):
     """枫信安装页：QQ 机器人转达 + 原生聊天双模式。"""
     ipa_url = '/ipa/Fengxin-v0.1.2.ipa'
-    plist_url = base + '/manifest-fengxin.plist?url=' + urllib.parse.quote(base + ipa_url, safe='')
+    plist_url = OTA_BASE + '/manifest-fengxin.plist?url=' + urllib.parse.quote(OTA_BASE + ipa_url, safe='')
     install_link = f'itms-services://?action=download-manifest&url={urllib.parse.quote(plist_url, safe="")}'
     body = ('<div class="art">'
             '<h2>枫信 v0.1.2</h2>'
@@ -4758,11 +4789,11 @@ def fengxin_intro_page(user='', pc=False, base=''):
 
 def install_page(user='', pc=False, base=''):
     """IPA 安装页：类 88ipa 一键安装，iOS 通过 itms-services 协议下载安装。"""
-    ipa_url = '/ipa/Fengyue-v0.8.22.ipa'
+    ipa_url = '/ipa/Fengyue-v0.8.23.ipa'
     # iOS itms-services 要求 plist 与 IPA 均为绝对 URL
-    plist_url = base + '/manifest.plist?v=0.8.22&url=' + urllib.parse.quote(base + ipa_url, safe='')
+    plist_url = OTA_BASE + '/manifest.plist?v=0.8.23&url=' + urllib.parse.quote(OTA_BASE + ipa_url, safe='')
     install_link = f'itms-services://?action=download-manifest&url={urllib.parse.quote(plist_url, safe="")}'
-    direct_link = '/ipa/Fengyue-v0.8.22.ipa'
+    direct_link = '/ipa/Fengyue-v0.8.23.ipa'
     desktop_link = '/dl/FinkReader-1.0.4-x64.Setup.exe'
     desktop_block = (
         '<div style="margin-top:16px;padding:14px;background:#f4f1ee;border-radius:8px;">'
@@ -4799,7 +4830,7 @@ def install_page(user='', pc=False, base=''):
         '</div>')
     body = ('<div class="art">'
             '<h2>枫阅 iOS 安装</h2>'
-            '<div class="meta">枫阅 · v0.8.22 · iPhone / iPad 通用 · armv7 · iOS 6.0+ · 竖屏</div>'
+            '<div class="meta">枫阅 · v0.8.23 · iPhone / iPad 通用 · armv7 · iOS 6.0+ · 竖屏</div>'
             '<div class="meta">兼容：iPhone 4s/5/5s/SE、iPad 2/3/4/mini/Air（32 位 ARMv7，iPad 为兼容布局）</div>'
             f'<a class="nav pc-btn red" href="{install_link}" style="display:block;width:220px;margin:16px auto;text-align:center;">一键安装 IPA（iPhone/iPad）</a>'
             f'<a class="nav pc-btn gray" href="{direct_link}" style="display:block;width:220px;margin:0 auto;text-align:center;">直接下载 IPA 文件</a>'
@@ -4826,12 +4857,12 @@ def install_page(user='', pc=False, base=''):
 
 def install_special_page(user='', pc=False, base=''):
     """特供版独立更新渠道安装页：无账号同步、无服务器转发、不留痕迹。"""
-    ipa_url = '/ipa/FengyueSpecial-v1.0.10.ipa'
-    plist_url = base + '/manifest-special.plist?url=' + urllib.parse.quote(base + ipa_url, safe='')
+    ipa_url = '/ipa/FengyueSpecial-v1.0.11.ipa'
+    plist_url = OTA_BASE + '/manifest-special.plist?url=' + urllib.parse.quote(OTA_BASE + ipa_url, safe='')
     install_link = f'itms-services://?action=download-manifest&url={urllib.parse.quote(plist_url, safe="")}'
     body = ('<div class="art">'
-            '<h2>洋柿子小说 v1.0.10</h2>'
-            '<div class="meta">v1.0.10 · iPhone / iPad 通用 · armv7 · iOS 6.0 - 9.3.6</div>'
+            '<h2>洋柿子小说 v1.0.11</h2>'
+            '<div class="meta">v1.0.11 · iPhone / iPad 通用 · armv7 · iOS 6.0 - 9.3.6</div>'
             '<div class="tip" style="margin-top:12px;">'
             'iPhone / iPad 原生版 · 本地阅读'
             '</div>'
@@ -4879,7 +4910,7 @@ def install_qq_page(user='', pc=False, base=''):
     return page('安装 QQ 客户端 - 枫阅', body, tab='app', user=user, pc=pc)
 
 
-def manifest_plist(ipa_url, bundle_id='com.yl.com.fengyue.reader', bundle_version='0.8.22', title='枫阅'):
+def manifest_plist(ipa_url, bundle_id='com.yl.com.fengyue.reader', bundle_version='0.8.23', title='枫阅'):
     """itms-services manifest.plist，供 iOS 一键安装读取。"""
     return f'''<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -4916,7 +4947,7 @@ def install_remote_page(user='', pc=False, base=''):
             '<div class="readset" style="padding:14px;">'
             '<div class="row"><span>IPA 安装地址</span></div>'
             '<div class="row" style="-webkit-box-orient:vertical;-webkit-box-align:start;">'
-            '<input type="text" id="remoteUrl" placeholder="例如 https://你的域名/ipa/Fengyue-v0.8.22.ipa" '
+            '<input type="text" id="remoteUrl" placeholder="例如 https://你的域名/ipa/Fengyue-v0.8.23.ipa" '
             'style="width:92%;padding:10px;border:1px solid #d8cabc;border-radius:8px;font-size:15px;margin-bottom:10px;">'
             '<a class="nav pc-btn red" href="javascript:installRemote()" style="width:100%;margin-top:6px;">生成一键安装链接</a>'
             '</div></div>'
@@ -4927,7 +4958,7 @@ def install_remote_page(user='', pc=False, base=''):
             '2. 点「生成一键安装链接」，将出现 itms-services 安装地址。<br>'
             '3. 在 iPhone/iPad Safari 点击该地址，即可一键下载安装该 IPA。<br>'
             '<b>内置 IPA 地址：</b><br>'
-            f'<a class="nav pc-btn gray" href="https://v4.gh-proxy.org/https://github.com/youringer/fengyue/releases/download/v0.8.22/Fengyue.ipa" style="display:inline-block;margin:6px 6px 0 0;">枫阅 v0.8.22 IPA 直链</a>'
+            f'<a class="nav pc-btn gray" href="https://v4.gh-proxy.org/https://github.com/youringer/fengyue/releases/download/v0.8.23/Fengyue.ipa" style="display:inline-block;margin:6px 6px 0 0;">枫阅 v0.8.23 IPA 直链</a>'
             '</div>'
             '<script>'
             'function installRemote(){'

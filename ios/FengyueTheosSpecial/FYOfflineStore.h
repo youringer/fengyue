@@ -27,6 +27,7 @@
 
 // 书架收藏（带封面/作者等元信息）
 + (NSArray *)favorites;
++ (void)repairFavoriteNames;
 + (void)addFavorite:(NSString *)bid name:(NSString *)name;
 + (void)addFavorite:(NSString *)bid info:(NSDictionary *)info;
 + (void)removeFavorite:(NSString *)bid;

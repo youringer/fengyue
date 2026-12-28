@@ -1044,12 +1044,33 @@ static void FYConnDone(FYStreamConn *c)
 + (void)paraComments:(NSString *)bid iid:(NSString *)iid para:(NSInteger)para
             success:(void (^)(NSArray *))success failure:(void (^)(NSError *))failure
 {
-    if (success) success([FYOfflineStore paraCommentsFor:bid iid:iid para:para]);
+    NSArray *local = [FYOfflineStore paraCommentsFor:bid iid:iid para:para];
+    [self get:@"/api/parac" params:@{@"bid": bid ?: @"", @"iid": iid ?: @"",
+                                      @"para": [NSNumber numberWithInteger:para]}
+      success:^(id json) {
+        NSArray *cs = [json isKindOfClass:[NSDictionary class]] ? [json objectForKey:@"comments"] : nil;
+        if ([cs isKindOfClass:[NSArray class]] && cs.count) {
+            if (success) success(cs);
+        } else if (success) success(local);
+      } failure:^(NSError *e) {
+        if (success) success(local);
+    }];
 }
 + (void)sendParaComment:(NSString *)bid iid:(NSString *)iid para:(NSInteger)para text:(NSString *)text
                 success:(void (^)(void))success failure:(void (^)(NSError *))failure
 {
     [FYOfflineStore addParaComment:text forBook:bid iid:iid para:para];
-    if (success) success();
+    NSString *body = [NSString stringWithFormat:@"bid=%@&iid=%@&para=%ld&text=%@",
+                      [self encode:bid ?: @""], [self encode:iid ?: @""],
+                      (long)para, [self encode:text ?: @""]];
+    NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:[NSString stringWithFormat:@"%@/api/parac", [self siteURL]]]
+                                                     cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:20];
+    [req setHTTPMethod:@"POST"];
+    [req setHTTPBody:[body dataUsingEncoding:NSUTF8StringEncoding]];
+    [req setValue:@"application/x-www-form-urlencoded" forHTTPHeaderField:@"Content-Type"];
+    [NSURLConnection sendAsynchronousRequest:req queue:[NSOperationQueue mainQueue]
+                           completionHandler:^(NSURLResponse *resp, NSData *data, NSError *err) {
+        if (success) success();
+    }];
 }
 @end

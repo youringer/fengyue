@@ -1,4 +1,5 @@
 #import "FYOfflineStore.h"
+#import "FYNetwork.h"
 
 static NSString *FYStoreStr(id v, NSString *def) {
     return [v isKindOfClass:[NSString class]] ? v : (def ?: @"");
@@ -205,6 +206,34 @@ static NSString *FYStoreStr(id v, NSString *def) {
     [f addObject:@{@"bid": bid, @"name": name ?: @"未知"}];
     [[NSUserDefaults standardUserDefaults] setObject:f forKey:[self favKey]];
     [[NSUserDefaults standardUserDefaults] synchronize];
+}
+
++ (void)repairFavoriteNames
+{
+    NSArray *favs = [self favorites];
+    for (NSDictionary *f in favs) {
+        NSString *bid = FYStoreStr([f objectForKey:@"bid"], @"");
+        NSString *name = FYStoreStr([f objectForKey:@"name"], @"");
+        if (!bid.length || (name.length && ![name isEqualToString:@"未知"])) continue;
+        [FYNetwork getData:[NSString stringWithFormat:@"/api/v1/books/%@", bid] params:nil
+                   success:^(id data) {
+            NSString *real = FYStoreStr([data objectForKey:@"book_name"], @"");
+            if (!real.length) real = FYStoreStr([data objectForKey:@"title"], @"");
+            if (!real.length || [real isEqualToString:@"未知"]) return;
+            NSMutableArray *f = [NSMutableArray arrayWithArray:[self favorites]];
+            for (int i = 0; i < (int)f.count; i++) {
+                NSDictionary *d = [f objectAtIndex:i];
+                if ([[FYStoreStr([d objectForKey:@"bid"], @"") isEqualToString:bid]) {
+                    NSMutableDictionary *m = [NSMutableDictionary dictionaryWithDictionary:d];
+                    [m setObject:real forKey:@"name"];
+                    [f replaceObjectAtIndex:i withObject:m];
+                    break;
+                }
+            }
+            [[NSUserDefaults standardUserDefaults] setObject:f forKey:[self favKey]];
+            [[NSUserDefaults standardUserDefaults] synchronize];
+        } failure:nil];
+    }
 }
 
 + (void)removeFavorite:(NSString *)bid

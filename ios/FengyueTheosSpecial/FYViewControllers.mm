@@ -207,6 +207,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 {
     [super viewWillAppear:animated];
     FYPinFixedHead(_topHead, self, kFYStoreHeadTag);
+    [FYOfflineStore repairFavoriteNames];
     [self.tableView reloadData];
 }
 - (void)viewWillDisappear:(BOOL)animated

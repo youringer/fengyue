@@ -214,7 +214,7 @@
 {
     NSString *cn = NSStringFromClass([vc class]);
     return [cn isEqualToString:@"FYReaderVC"] || [cn isEqualToString:@"FYComicReaderVC"] ||
-           [cn isEqualToString:@"FYDramaVC"];
+           [cn isEqualToString:@"FYDramaVC"] || [cn isEqualToString:@"FYAIVC"];
 }
 
 // push/pop 过渡开始前就同步顶栏与底栏，避免动画期间出现空白或短暂重合
