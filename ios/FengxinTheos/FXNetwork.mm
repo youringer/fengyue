@@ -38,7 +38,7 @@ static NSString *FXEncode(NSString *s)
     NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:urlStr]
                                                        cachePolicy:NSURLRequestReloadIgnoringLocalCacheData
                                                    timeoutInterval:20];
-    [req setValue:@"Fengxin/0.1.1 (iOS6)" forHTTPHeaderField:@"User-Agent"];
+    [req setValue:@"Fengxin/0.1.2 (iOS6)" forHTTPHeaderField:@"User-Agent"];
     if ([method isEqualToString:@"POST"]) {
         [req setHTTPMethod:@"POST"];
         [req setHTTPBody:[body dataUsingEncoding:NSUTF8StringEncoding]];
@@ -146,9 +146,16 @@ static NSString *FXEncode(NSString *s)
 + (void)groupSendUser:(NSString *)user password:(NSString *)pw text:(NSString *)text
            completion:(void (^)(NSDictionary *json, NSError *err))completion
 {
+    [self groupSendUser:user password:pw text:text image:nil completion:completion];
+}
+
++ (void)groupSendUser:(NSString *)user password:(NSString *)pw text:(NSString *)text
+                image:(NSString *)imageB64
+           completion:(void (^)(NSDictionary *json, NSError *err))completion
+{
     [self request:@"/api/fengxin/group_send" method:@"POST"
            params:[NSDictionary dictionaryWithObjectsAndKeys:user ?: @"", @"user",
-                   pw ?: @"", @"password", text ?: @"", @"text", nil]
+                   pw ?: @"", @"password", text ?: @"", @"text", imageB64 ?: @"", @"image_b64", nil]
        completion:completion];
 }
 
@@ -164,6 +171,88 @@ static NSString *FXEncode(NSString *s)
             completion(arr, err);
         }
     }];
+}
+
++ (void)appGroups:(NSString *)user completion:(void (^)(NSArray *items, NSError *err))completion
+{
+    [self request:@"/api/fengxin/app_groups" method:@"GET"
+           params:[NSDictionary dictionaryWithObject:user ?: @"" forKey:@"user"]
+       completion:^(NSDictionary *json, NSError *err) {
+        if (completion) completion([[json objectForKey:@"groups"] isKindOfClass:[NSArray class]]
+                                   ? [json objectForKey:@"groups"] : [NSArray array], err);
+    }];
+}
++ (void)appGroupCreate:(NSString *)name user:(NSString *)user password:(NSString *)pw
+            completion:(void (^)(NSDictionary *json, NSError *err))completion
+{
+    [self request:@"/api/fengxin/app_group_create" method:@"POST"
+           params:[NSDictionary dictionaryWithObjectsAndKeys:name ?: @"", @"name", user ?: @"", @"user",
+                   pw ?: @"", @"password", nil] completion:completion];
+}
++ (void)appGroupJoin:(NSString *)code user:(NSString *)user password:(NSString *)pw
+          completion:(void (^)(NSDictionary *json, NSError *err))completion
+{
+    [self request:@"/api/fengxin/app_group_join" method:@"POST"
+           params:[NSDictionary dictionaryWithObjectsAndKeys:code ?: @"", @"code", user ?: @"", @"user",
+                   pw ?: @"", @"password", nil] completion:completion];
+}
++ (void)appGroupMembers:(NSString *)code completion:(void (^)(NSArray *items, NSError *err))completion
+{
+    [self request:@"/api/fengxin/app_group_members" method:@"GET"
+           params:[NSDictionary dictionaryWithObject:code ?: @"" forKey:@"code"]
+       completion:^(NSDictionary *json, NSError *err) {
+        if (completion) completion([[json objectForKey:@"members"] isKindOfClass:[NSArray class]]
+                                   ? [json objectForKey:@"members"] : [NSArray array], err);
+    }];
+}
++ (void)appGroupMessages:(NSString *)code since:(NSInteger)since
+              completion:(void (^)(NSArray *items, NSError *err))completion
+{
+    [self request:@"/api/fengxin/app_group_messages" method:@"GET"
+           params:[NSDictionary dictionaryWithObjectsAndKeys:code ?: @"", @"code",
+                   [NSString stringWithFormat:@"%ld", (long)since], @"since", nil]
+       completion:^(NSDictionary *json, NSError *err) {
+        if (completion) completion([[json objectForKey:@"messages"] isKindOfClass:[NSArray class]]
+                                   ? [json objectForKey:@"messages"] : [NSArray array], err);
+    }];
+}
++ (void)appGroupSend:(NSString *)code user:(NSString *)user password:(NSString *)pw
+                text:(NSString *)text image:(NSString *)imageB64
+          completion:(void (^)(NSDictionary *json, NSError *err))completion
+{
+    [self request:@"/api/fengxin/app_group_send" method:@"POST"
+           params:[NSDictionary dictionaryWithObjectsAndKeys:code ?: @"", @"code", user ?: @"", @"user",
+                   pw ?: @"", @"password", text ?: @"", @"text", imageB64 ?: @"", @"image_b64", nil]
+       completion:completion];
+}
++ (void)qqFriends:(NSString *)user completion:(void (^)(NSArray *items, NSError *err))completion
+{
+    [self request:@"/api/fengxin/qq_friends" method:@"GET"
+           params:[NSDictionary dictionaryWithObject:user ?: @"" forKey:@"user"]
+       completion:^(NSDictionary *json, NSError *err) {
+        if (completion) completion([[json objectForKey:@"friends"] isKindOfClass:[NSArray class]]
+                                   ? [json objectForKey:@"friends"] : [NSArray array], err);
+    }];
+}
++ (void)qqDmMessages:(NSString *)user peerQQ:(NSString *)peerQQ since:(NSInteger)since
+          completion:(void (^)(NSArray *items, NSError *err))completion
+{
+    [self request:@"/api/fengxin/qq_dm" method:@"GET"
+           params:[NSDictionary dictionaryWithObjectsAndKeys:user ?: @"", @"user",
+                   peerQQ ?: @"", @"peer_qq", [NSString stringWithFormat:@"%ld", (long)since], @"since", nil]
+       completion:^(NSDictionary *json, NSError *err) {
+        if (completion) completion([[json objectForKey:@"messages"] isKindOfClass:[NSArray class]]
+                                   ? [json objectForKey:@"messages"] : [NSArray array], err);
+    }];
+}
++ (void)qqDmSend:(NSString *)user password:(NSString *)pw peerQQ:(NSString *)peerQQ
+            text:(NSString *)text image:(NSString *)imageB64
+      completion:(void (^)(NSDictionary *json, NSError *err))completion
+{
+    [self request:@"/api/fengxin/qq_dm_send" method:@"POST"
+           params:[NSDictionary dictionaryWithObjectsAndKeys:user ?: @"", @"user", pw ?: @"", @"password",
+                   peerQQ ?: @"", @"peer_qq", text ?: @"", @"text", imageB64 ?: @"", @"image_b64", nil]
+       completion:completion];
 }
 
 @end

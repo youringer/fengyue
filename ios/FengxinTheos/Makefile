@@ -4,7 +4,8 @@ ARCHS := armv7
 
 include $(THEOS)/makefiles/common.mk
 
-Fengxin_FILES := main.mm FXAppDelegate.mm FXStore.mm FXNetwork.mm FXCache.mm \
+Fengxin_FILES := main.mm FXAppDelegate.mm FXStore.mm FXNetwork.mm FXCache.mm FXImageUtil.mm FXMsgCell.mm \
+                FXChatRoomVC.mm FXAppGroupVC.mm FXQqDmVC.mm FXGroupManageVC.mm FXQQFriendVC.mm \
                 FXTopBarView.mm FXShellVC.mm FXOnboardVC.mm FXChatsVC.mm FXGroupVC.mm \
                 FXContactsVC.mm FXAddFriendVC.mm FXChatVC.mm FXSettingsVC.mm \
                 FYTheme.mm FYDialog.mm FYIconView.mm

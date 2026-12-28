@@ -1,6 +1,6 @@
 Package: com.yl.com.fengxin.messenger
 Name: Fengxin
-Version: 0.1.1
+Version: 0.1.2
 Architecture: iphoneos-arm
 Description: QQ bot relay + native chat messenger for iOS 6.1.3+
 Maintainer: youring

@@ -2,81 +2,11 @@
 #import <QuartzCore/QuartzCore.h>
 #import "FXNetwork.h"
 #import "FXStore.h"
+#import "FXImageUtil.h"
+#import "FXMsgCell.h"
 #import "FYTheme.h"
 #import "FYDialog.h"
-
-@interface FXGroupBubbleCell : UITableViewCell
-{
-    UILabel *_nameL;
-    UILabel *_bubble;
-    BOOL _mine;
-}
-- (void)setMessage:(NSDictionary *)m me:(NSString *)me width:(CGFloat)width;
-+ (CGFloat)heightForMessage:(NSDictionary *)m me:(NSString *)me width:(CGFloat)width;
-@end
-
-@implementation FXGroupBubbleCell
-- (id)initWithStyle:(UITableViewCellStyle)style reuseIdentifier:(NSString *)rid
-{
-    self = [super initWithStyle:style reuseIdentifier:rid];
-    if (self) {
-        self.selectionStyle = UITableViewCellSelectionStyleNone;
-        self.backgroundColor = [FYTheme canvas];
-        _nameL = [[UILabel alloc] initWithFrame:CGRectZero];
-        _nameL.font = [FYTheme fontCaption];
-        _nameL.textColor = [FYTheme inkSub];
-        _nameL.backgroundColor = [UIColor clearColor];
-        [self.contentView addSubview:_nameL];
-        _bubble = [[UILabel alloc] initWithFrame:CGRectZero];
-        _bubble.numberOfLines = 0;
-        _bubble.font = [FYTheme fontBody];
-        _bubble.layer.cornerRadius = 12;
-        _bubble.layer.masksToBounds = YES;
-        [self.contentView addSubview:_bubble];
-    }
-    return self;
-}
-+ (NSString *)displayText:(NSDictionary *)m
-{
-    NSString *src = [m objectForKey:@"source"] ?: @"qq";
-    NSString *raw = [m objectForKey:@"raw"] ?: @"";
-    NSString *text = [m objectForKey:@"text"] ?: @"";
-    return [src isEqualToString:@"app"] ? (raw.length ? raw : text) : text;
-}
-+ (CGFloat)heightForMessage:(NSDictionary *)m me:(NSString *)me width:(CGFloat)width
-{
-    NSString *text = [self displayText:m];
-    CGSize s = [text sizeWithFont:[FYTheme fontBody]
-                constrainedToSize:CGSizeMake(width - 92, 1200)
-                    lineBreakMode:NSLineBreakByWordWrapping];
-    return MAX(56, s.height + 40);
-}
-- (void)setMessage:(NSDictionary *)m me:(NSString *)me width:(CGFloat)width
-{
-    NSString *src = [m objectForKey:@"source"] ?: @"qq";
-    NSString *text = [[self class] displayText:m];
-    NSString *sender = [m objectForKey:@"sender_name"] ?: [m objectForKey:@"sender_user"] ?:
-                       [m objectForKey:@"sender_qq"] ?: @"群友";
-    _mine = [src isEqualToString:@"app"] && [[m objectForKey:@"sender_user"] isEqualToString:me];
-    CGSize s = [text sizeWithFont:[FYTheme fontBody]
-                constrainedToSize:CGSizeMake(width - 92, 1200)
-                    lineBreakMode:NSLineBreakByWordWrapping];
-    CGFloat bw = MAX(44, s.width + 22);
-    CGFloat bh = s.height + 18;
-    CGFloat x = _mine ? (width - 12 - bw) : 12;
-    _bubble.frame = CGRectMake(x, 24, bw, bh);
-    _bubble.text = text;
-    _bubble.textColor = _mine ? [UIColor whiteColor] : [FYTheme ink];
-    _bubble.backgroundColor = _mine ? [FYTheme accent] : [FYTheme surface];
-    _bubble.layer.borderWidth = _mine ? 0 : 1;
-    _bubble.layer.borderColor = [[FYTheme line] CGColor];
-    NSString *tag = [src isEqualToString:@"app"] ? @"App" : @"QQ群";
-    _nameL.text = [NSString stringWithFormat:@"%@ · %@", sender, tag];
-    _nameL.frame = CGRectMake(_mine ? width - 180 : 12, 6, 168, 15);
-    _nameL.textAlignment = _mine ? NSTextAlignmentRight : NSTextAlignmentLeft;
-}
-- (void)dealloc { [_nameL release]; [_bubble release]; [super dealloc]; }
-@end
+#import "FYIconView.h"
 
 @implementation FXGroupVC
 {
@@ -102,7 +32,7 @@
 - (void)topRightAction
 {
     FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"枫信 · 群同步说明"
-        message:[NSString stringWithFormat:@"默认群 %@（枫系列软件交流群）。\n在应用内发消息，群里显示「%@: 内容」；群里其他人发的消息会自动同步回这里。\n给机器人发「注册枫信 用户名 密码」即可注册。",
+        message:[NSString stringWithFormat:@"默认群 %@（枫系列软件交流群）。\n在应用内发文字或图片，群里显示「%@: 内容」；群里其他人发的消息会自动同步回这里。\n注册指令：注册枫信 用户名 密码",
                  [FXStore defaultGroup], [FXStore user]]
         delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
     [a show]; [a release];
@@ -134,7 +64,17 @@
     hint.backgroundColor = [UIColor clearColor];
     [_bar addSubview:hint];
 
-    _input = [[UITextView alloc] initWithFrame:CGRectMake(10, 30, vw - 78, 54)];
+    UIButton *picB = [UIButton buttonWithType:UIButtonTypeCustom];
+    picB.frame = CGRectMake(8, 34, 38, 46);
+    picB.backgroundColor = [FYTheme canvas];
+    picB.layer.cornerRadius = 10;
+    picB.layer.borderWidth = 1;
+    picB.layer.borderColor = [[FYTheme line] CGColor];
+    [picB addSubview:[FYIconView icon:FYIconImage tint:[FYTheme accent] frame:CGRectMake(10, 14, 18, 18)]];
+    [picB addTarget:self action:@selector(pickImage) forControlEvents:UIControlEventTouchUpInside];
+    [_bar addSubview:picB];
+
+    _input = [[UITextView alloc] initWithFrame:CGRectMake(52, 30, vw - 114, 54)];
     _input.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     _input.font = [FYTheme fontBody];
     _input.textColor = [FYTheme ink];
@@ -146,12 +86,12 @@
     [_bar addSubview:_input];
 
     UIButton *sendB = [UIButton buttonWithType:UIButtonTypeCustom];
-    sendB.frame = CGRectMake(vw - 62, 34, 52, 46);
+    sendB.frame = CGRectMake(vw - 56, 34, 48, 46);
     sendB.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin;
     sendB.backgroundColor = [FYTheme accent];
     sendB.layer.cornerRadius = 10;
     [sendB setTitle:@"发送" forState:UIControlStateNormal];
-    [sendB.titleLabel setFont:[FYTheme fontBody]];
+    [sendB.titleLabel setFont:[FYTheme fontSub]];
     [sendB setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
     [sendB addTarget:self action:@selector(sendTap) forControlEvents:UIControlEventTouchUpInside];
     [_bar addSubview:sendB];
@@ -204,36 +144,73 @@
         }
     }];
 }
-- (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s
+- (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s { return (NSInteger)_msgs.count; }
+- (NSString *)displayText:(NSDictionary *)m
 {
-    return (NSInteger)_msgs.count;
+    NSString *src = [m objectForKey:@"source"] ?: @"qq";
+    NSString *raw = [m objectForKey:@"raw"] ?: @"";
+    NSString *text = [m objectForKey:@"text"] ?: @"";
+    return [src isEqualToString:@"app"] ? (raw.length ? raw : text) : text;
 }
-- (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip
+- ( UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip
 {
     static NSString *cid = @"fxgbubble";
-    FXGroupBubbleCell *c = [tv dequeueReusableCellWithIdentifier:cid];
-    if (!c) c = [[[FXGroupBubbleCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:cid] autorelease];
-    [c setMessage:[_msgs objectAtIndex:ip.row] me:[FXStore user] width:tv.bounds.size.width];
+    FXMsgCell *c = [tv dequeueReusableCellWithIdentifier:cid];
+    if (!c) c = [[[FXMsgCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:cid] autorelease];
+    NSDictionary *m = [_msgs objectAtIndex:ip.row];
+    NSString *src = [m objectForKey:@"source"] ?: @"qq";
+    BOOL mine = [src isEqualToString:@"app"] && [[m objectForKey:@"sender_user"] isEqualToString:[FXStore user]];
+    NSString *sender = [m objectForKey:@"sender_name"] ?: [m objectForKey:@"sender_user"] ?:
+                       [m objectForKey:@"sender_qq"] ?: @"群友";
+    NSString *img = [m objectForKey:@"image_b64"] ?: @"";
+    [c setSender:sender text:[self displayText:m] image:img mine:mine
+             tag:([src isEqualToString:@"app"] ? @"App" : @"QQ群") width:tv.bounds.size.width];
     return c;
 }
 - (CGFloat)tableView:(UITableView *)tv heightForRowAtIndexPath:(NSIndexPath *)ip
 {
-    return [FXGroupBubbleCell heightForMessage:[_msgs objectAtIndex:ip.row]
-                                            me:[FXStore user] width:tv.bounds.size.width];
+    NSDictionary *m = [_msgs objectAtIndex:ip.row];
+    return [FXMsgCell heightForText:[self displayText:m] image:[m objectForKey:@"image_b64"] ?: @""
+                              width:tv.bounds.size.width];
 }
 - (void)sendTap
 {
+    [self sendText:[_input.text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]]
+             image:nil];
+}
+- (void)pickImage
+{
+    if (![UIImagePickerController isSourceTypeAvailable:UIImagePickerControllerSourceTypePhotoLibrary]) return;
+    UIImagePickerController *p = [[[UIImagePickerController alloc] init] autorelease];
+    p.sourceType = UIImagePickerControllerSourceTypePhotoLibrary;
+    p.delegate = self;
+    [self presentModalViewController:p animated:YES];
+}
+- (void)imagePickerController:(UIImagePickerController *)picker
+        didFinishPickingMediaWithInfo:(NSDictionary *)info
+{
+    UIImage *img = [info objectForKey:UIImagePickerControllerOriginalImage];
     NSString *txt = [_input.text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-    if (!txt.length) return;
+    [self dismissModalViewControllerAnimated:YES];
+    if (!img) return;
     _input.text = @"";
+    NSString *b64 = [FXImageUtil base64ForImage:img maxBytes:120000];
+    [self sendText:txt image:b64];
+}
+- (void)imagePickerControllerDidCancel:(UIImagePickerController *)picker
+{
+    [self dismissModalViewControllerAnimated:YES];
+}
+- (void)sendText:(NSString *)txt image:(NSString *)imageB64
+{
+    if (!txt.length && !imageB64.length) return;
     [_input resignFirstResponder];
     [[FYLoadingView showInView:self.view text:@"正在发到群…"] setProgress:0.2];
-    [FXNetwork groupSendUser:[FXStore user] password:[FXStore password] text:txt
+    [FXNetwork groupSendUser:[FXStore user] password:[FXStore password] text:txt image:imageB64
                   completion:^(NSDictionary *json, NSError *err) {
         [FYLoadingView hideInView:self.view];
         NSDictionary *m = [json objectForKey:@"message"];
         if (err || [[json objectForKey:@"code"] integerValue] != 0 || ![m isKindOfClass:[NSDictionary class]]) {
-            _input.text = txt;
             FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"发送失败"
                 message:[json objectForKey:@"msg"] ?: @"请检查网络或重新登录"
                 delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];

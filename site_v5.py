@@ -44,15 +44,44 @@ def neronet_action(action, params):
         return json.loads(r.read().decode('utf-8', 'replace'))
 
 
+def fx_clean_b64(v):
+    v = str(v or '').strip()
+    if v.startswith('data:') and ';base64,' in v:
+        v = v.split(';base64,', 1)[1]
+    if v.startswith('base64://'):
+        v = v[9:]
+    return v[:400000]
+
+
+def fx_msg_segments(text, image_b64=''):
+    segs = []
+    if text:
+        segs.append({'type': 'text', 'data': {'text': text}})
+    ib = fx_clean_b64(image_b64)
+    if ib:
+        segs.append({'type': 'image', 'data': {'file': 'base64://' + ib}})
+    return segs if segs else ''
+
+
+def fx_bot_friend_ids():
+    try:
+        r = neronet_action('get_friend_list', {})
+        return {str(x.get('user_id')): (x.get('remark') or x.get('nickname') or str(x.get('user_id')))
+                for x in (r.get('data') or []) if isinstance(x, dict)}
+    except Exception:
+        return {}
+
+
 def fx_register_prompt(user, ok=True, reason=''):
     if not ok:
         return '注册失败：' + reason + '\n用法：注册枫信 用户名 密码'
     return ('注册成功！欢迎使用枫信，账号：%s\n'
             '已默认加入群 %s（枫系列软件交流群）。\n'
             '使用提示：\n'
-            '1) 在枫信 App 内发消息，群里会显示「%s: 内容」；\n'
+            '1) 在枫信 App 内发消息/图片，群里会显示「%s: 内容」；\n'
             '2) 群里其他人发的消息会自动同步回枫信 App；\n'
-            '3) App 安装页：/install-fengxin' % (user, FX_DEFAULT_GROUP, user))
+            '3) 发「加好友 QQ号」可添加机器人好友私聊，App 内可建群；\n'
+            '4) App 安装页：/install-fengxin' % (user, FX_DEFAULT_GROUP, user))
 
 # 与 iOS 端 FYIconView 同源的 Lucide 风格自绘矢量图标（网页端不使用字符/emoji 冒充图标）
 ICO_PATHS = {
@@ -3495,6 +3524,47 @@ class Handler(BaseHTTPRequestHandler):
                     elif sub == 'bot_ack':
                         fengxin_db.bot_ack(g('id'), g('status', 'done'))
                         self.resp(json.dumps({'code': 0}, ensure_ascii=False), ctype)
+                    elif sub == 'app_group_create':
+                        if not fengxin_db.account_login(g('user'), g('password')):
+                            self.resp(json.dumps({'code': -1, 'msg': '账号或密码错误'}, ensure_ascii=False), ctype); return
+                        grp = fengxin_db.app_group_create(g('name'), g('user'))
+                        self.resp(json.dumps({'code': 0 if grp else -1, 'group': grp,
+                                              'msg': '建群成功' if grp else '请填写群名'}, ensure_ascii=False), ctype)
+                        return
+                    elif sub == 'app_group_join':
+                        if not fengxin_db.account_login(g('user'), g('password')):
+                            self.resp(json.dumps({'code': -1, 'msg': '账号或密码错误'}, ensure_ascii=False), ctype); return
+                        grp = fengxin_db.app_group_join(g('code'), g('user'))
+                        self.resp(json.dumps({'code': 0 if grp else -1, 'group': grp,
+                                              'msg': '已加入群' if grp else '群号不存在或不是 App 用户'}, ensure_ascii=False), ctype)
+                        return
+                    elif sub == 'app_group_send':
+                        user = g('user'); pw = g('password'); code = g('code'); text = g('text').strip()
+                        img = fx_clean_b64(g('image_b64'))
+                        if not fengxin_db.account_login(user, pw):
+                            self.resp(json.dumps({'code': -1, 'msg': '账号或密码错误'}, ensure_ascii=False), ctype); return
+                        m = fengxin_db.app_group_msg_add(code, user, text=text, image_b64=img)
+                        self.resp(json.dumps({'code': 0 if m else -1, 'message': m}, ensure_ascii=False), ctype)
+                        return
+                    elif sub == 'qq_dm_send':
+                        user = g('user'); pw = g('password'); peer_qq = g('peer_qq').strip()
+                        text = g('text').strip(); img = fx_clean_b64(g('image_b64'))
+                        if not fengxin_db.account_login(user, pw):
+                            self.resp(json.dumps({'code': -1, 'msg': '账号或密码错误'}, ensure_ascii=False), ctype); return
+                        if not fengxin_db.qq_friend_get(user, peer_qq):
+                            self.resp(json.dumps({'code': -1, 'msg': '请先通过 QQ 给机器人发「加好友 %s」' % peer_qq},
+                                                 ensure_ascii=False), ctype); return
+                        content = '%s: %s' % (user, text or ('[图片]' if img else ''))
+                        try:
+                            neronet_action('send_private_msg', {'user_id': int(peer_qq),
+                                                                'message': fx_msg_segments(content, img)})
+                            m = fengxin_db.qq_dm_add(user, peer_qq, sender_user=user, source='app',
+                                                     text=text, image_b64=img)
+                            self.resp(json.dumps({'code': 0, 'message': m, 'sent_text': content},
+                                                 ensure_ascii=False), ctype)
+                        except Exception as ex:
+                            self.resp(json.dumps({'code': -1, 'msg': '发送失败：%s' % ex}, ensure_ascii=False), ctype)
+                        return
                     elif sub == 'account_register':
                         # 私聊/群聊「注册枫信 user password」由 bot 转发到此；注册成功后 bot 自动发使用提示
                         acc, reason = fengxin_db.account_register(g('user'), g('password'), g('qq'))
@@ -3523,6 +3593,7 @@ class Handler(BaseHTTPRequestHandler):
                         uid = g('user_id')
                         gid = g('group_id') or FX_DEFAULT_GROUP
                         name = g('sender_name') or uid
+                        img = fx_clean_b64(g('image'))
                         if msgtype == 'group' and uid and str(uid) == str(fengxin_db.config_get('bot_qq', '3870092769')):
                             self.resp(json.dumps({'code': 0, 'ignored': 'self'}, ensure_ascii=False), ctype)
                             return
@@ -3558,34 +3629,72 @@ class Handler(BaseHTTPRequestHandler):
                                     pass
                                 self.resp(json.dumps({'code': -1, 'reply': tip}, ensure_ascii=False), ctype)
                                 return
-                        if msgtype == 'group' and text:
+                        if text.startswith('加好友'):
+                            parts = text.split()
+                            if len(parts) >= 2:
+                                acc = fengxin_db.account_by_qq(uid)
+                                peer_qq = parts[1].strip()
+                                friends = fx_bot_friend_ids()
+                                if not acc:
+                                    reply = '请先发「注册枫信 用户名 密码」注册并绑定你的 QQ，再添加好友。'
+                                elif not peer_qq.isdigit():
+                                    reply = '用法：加好友 QQ号（例如：加好友 123456）'
+                                elif peer_qq in friends:
+                                    fengxin_db.qq_friend_add(acc['user'], peer_qq, friends[peer_qq])
+                                    reply = ('加好友成功：%s(%s) 是机器人好友，已加入你的枫信好友列表。\n'
+                                             '在 App 里给他发消息会显示「%s: 内容」，他回复的消息会同步回 App。'
+                                             % (friends[peer_qq], peer_qq, acc['user']))
+                                else:
+                                    reply = ('对方还不是机器人好友，请先让对方加机器人 QQ %s 为好友，再发「加好友 %s」。'
+                                             % (fengxin_db.config_get('bot_qq', '3870092769'), peer_qq))
+                                act = 'send_group_msg' if msgtype == 'group' else 'send_private_msg'
+                                target = {'group_id': int(gid)} if msgtype == 'group' else {'user_id': int(uid)}
+                                target['message'] = reply
+                                try:
+                                    neronet_action(act, target)
+                                except Exception:
+                                    pass
+                                self.resp(json.dumps({'code': 0, 'reply': reply}, ensure_ascii=False), ctype)
+                                return
+                        if msgtype == 'group' and (text or img):
                             acc = fengxin_db.account_by_qq(uid)
                             m = fengxin_db.group_msg_add(gid,
                                                          sender_user=(acc['user'] if acc else ''),
                                                          sender_qq=uid, sender_name=name,
-                                                         source='qq', text=text, raw=g('raw') or text)
+                                                         source='qq', text=text or ('[图片]' if img else ''),
+                                                         raw=g('raw') or text, image_b64=img)
                             self.resp(json.dumps({'code': 0, 'message': m}, ensure_ascii=False), ctype)
+                            return
+                        if msgtype == 'private' and (text or img):
+                            owners = fengxin_db.qq_dm_owners_for_peer(uid)
+                            saved = []
+                            for ow in owners:
+                                saved.append(fengxin_db.qq_dm_add(ow, uid, sender_qq=uid, sender_name=name,
+                                                                  source='qq', text=text, image_b64=img))
+                            self.resp(json.dumps({'code': 0, 'saved': len(saved)}, ensure_ascii=False), ctype)
                             return
                         self.resp(json.dumps({'code': 0, 'ignored': True}, ensure_ascii=False), ctype)
                         return
                     elif sub == 'group_send':
                         # App 发消息 -> 在默认群 175622735 发送「user: xxxxx」，并同步进群消息表
                         user = g('user'); pw = g('password'); text = g('text').strip()
+                        img = fx_clean_b64(g('image_b64'))
                         acc = fengxin_db.account_login(user, pw)
                         if not acc:
                             self.resp(json.dumps({'code': -1, 'msg': '账号或密码错误，请重新登录'}, ensure_ascii=False), ctype)
                             return
                         gid = g('group_id') or FX_DEFAULT_GROUP
-                        content = '%s: %s' % (user, text)
+                        content = '%s: %s' % (user, text or ('[图片]' if img else ''))
                         try:
-                            neronet_action('send_group_msg', {'group_id': int(gid), 'message': content})
+                            neronet_action('send_group_msg', {'group_id': int(gid),
+                                                              'message': fx_msg_segments(content, img)})
                             m = fengxin_db.group_msg_add(gid, sender_user=user, source='app',
-                                                         text=text, raw=content, status='done')
+                                                         text=text, raw=content, status='done', image_b64=img)
                             self.resp(json.dumps({'code': 0, 'message': m, 'sent_text': content},
                                                  ensure_ascii=False), ctype)
                         except Exception as ex:
                             fengxin_db.group_msg_add(gid, sender_user=user, source='app',
-                                                     text=text, raw=content, status='failed')
+                                                     text=text, raw=content, status='failed', image_b64=img)
                             self.resp(json.dumps({'code': -1, 'msg': '群消息发送失败：%s' % ex},
                                                  ensure_ascii=False), ctype)
                         return
@@ -3839,6 +3948,22 @@ class Handler(BaseHTTPRequestHandler):
                     self.resp(json.dumps({'code': 0, 'commands': cmds,
                                           'bot_qq': fengxin_db.config_get('bot_qq'),
                                           'group_qq': fengxin_db.config_get('group_qq')}, ensure_ascii=False), ctype)
+                elif sub == 'app_groups':
+                    self.resp(json.dumps({'code': 0, 'groups': fengxin_db.app_group_list(qs.get('user', [''])[0])},
+                                         ensure_ascii=False), ctype)
+                elif sub == 'app_group_members':
+                    self.resp(json.dumps({'code': 0, 'members': fengxin_db.app_group_members(qs.get('code', [''])[0])},
+                                         ensure_ascii=False), ctype)
+                elif sub == 'app_group_messages':
+                    self.resp(json.dumps({'code': 0, 'messages': fengxin_db.app_group_messages(
+                        qs.get('code', [''])[0], qs.get('since', ['0'])[0])}, ensure_ascii=False), ctype)
+                elif sub == 'qq_friends':
+                    self.resp(json.dumps({'code': 0, 'friends': fengxin_db.qq_friends(qs.get('user', [''])[0])},
+                                         ensure_ascii=False), ctype)
+                elif sub == 'qq_dm':
+                    self.resp(json.dumps({'code': 0, 'messages': fengxin_db.qq_dm_messages(
+                        qs.get('user', [''])[0], qs.get('peer_qq', [''])[0], qs.get('since', ['0'])[0])},
+                        ensure_ascii=False), ctype)
                 elif sub == 'group_messages':
                     self.resp(json.dumps({'code': 0,
                                           'group_id': qs.get('group_id', [FX_DEFAULT_GROUP])[0],
@@ -3937,7 +4062,7 @@ class Handler(BaseHTTPRequestHandler):
                 LATEST_READER = '0.8.22'
                 LATEST_AI = '0.1.5'
                 LATEST_SPECIAL = '1.0.10'
-                LATEST_FENGXIN = '0.1.1'
+                LATEST_FENGXIN = '0.1.2'
                 app = qs.get('app', ['reader'])[0].strip()
                 cur = qs.get('current', [''])[0].strip()
                 if app == 'ai':
@@ -3956,8 +4081,8 @@ class Handler(BaseHTTPRequestHandler):
                 elif app == 'fengxin':
                     LATEST = LATEST_FENGXIN
                     cur = cur or LATEST_FENGXIN
-                    ipa_name = 'Fengxin-v0.1.1.ipa'
-                    release_tag = 'fengxin-v0.1.1'
+                    ipa_name = 'Fengxin-v0.1.2.ipa'
+                    release_tag = 'fengxin-v0.1.2'
                     app_name = '枫信'
                 else:
                     LATEST = LATEST_READER
@@ -4465,11 +4590,11 @@ class Handler(BaseHTTPRequestHandler):
                 self.resp(manifest_plist(ipa_url, bundle_id=bid, bundle_version=bver, title=ttl),
                           ctype='application/xml; charset=utf-8')
             elif path == '/manifest-fengxin.plist':
-                ipa_url = qs.get('url', ['/ipa/Fengxin-v0.1.1.ipa'])[0]
+                ipa_url = qs.get('url', ['/ipa/Fengxin-v0.1.2.ipa'])[0]
                 if ipa_url.startswith('/'):
                     ipa_url = base + ipa_url
                 self.resp(manifest_plist(ipa_url, bundle_id='com.yl.com.fengxin.messenger',
-                                         bundle_version='0.1.1', title='枫信'),
+                                         bundle_version='0.1.2', title='枫信'),
                           ctype='application/xml; charset=utf-8')
             elif path == '/manifest-special.plist':
                 ipa_url = qs.get('url', ['/ipa/FengyueSpecial-v1.0.10.ipa'])[0]
@@ -4575,12 +4700,12 @@ def lan_links(path):
 
 def install_fengxin_page(user='', pc=False, base=''):
     """枫信安装页：QQ 机器人转达 + 原生聊天双模式。"""
-    ipa_url = '/ipa/Fengxin-v0.1.1.ipa'
+    ipa_url = '/ipa/Fengxin-v0.1.2.ipa'
     plist_url = base + '/manifest-fengxin.plist?url=' + urllib.parse.quote(base + ipa_url, safe='')
     install_link = f'itms-services://?action=download-manifest&url={urllib.parse.quote(plist_url, safe="")}'
     body = ('<div class="art">'
-            '<h2>枫信 v0.1.1</h2>'
-            '<div class="meta">v0.1.1 · iPhone / iPad 通用 · armv7 · iOS 6.1.3 - 9.3.6</div>'
+            '<h2>枫信 v0.1.2</h2>'
+            '<div class="meta">v0.1.2 · iPhone / iPad 通用 · armv7 · iOS 6.1.3 - 9.3.6</div>'
             '<div class="tip" style="margin-top:12px;">'
             '加 QQ / 群后向机器人注册 · 机器人代为加好友与转达消息 · 好友也用枫信即可原生聊天'
             '</div>'
@@ -4613,7 +4738,7 @@ def fengxin_intro_page(user='', pc=False, base=''):
             '<div class="tip">1. 给机器人发 <b>注册枫信 用户名 密码</b>，注册成功后机器人回复使用提示。<br>'
             '2. 注册即默认加入群 <b>175622735</b>（枫系列软件交流群）。<br>'
             '3. 在 App 内发消息，群里显示「用户名: 内容」；群里人发的消息会自动同步回 App。<br>'
-            '4. 也可发「加好友 QQ 备注」，好友也注册枫信时可直接原生聊天。</div>'
+            '4. 给机器人发「加好友 QQ号」（对方须是机器人好友），即可在 App 与他私聊，消息显示为「用户名: 内容」，回复同步回来。<br>5. App 内可建群（仅 App 端用户可加入），支持发送图片。</div>'
             '<h3 style="margin:16px 0 6px;">QQ 机器人对接接口</h3>'
             '<div class="tip" style="font-size:12px;line-height:1.7;">'
             '· 取待办：<code>GET /api/fengxin/bot_queue</code>（返回 register / add_friend / relay 指令）<br>'

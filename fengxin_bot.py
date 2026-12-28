@@ -139,6 +139,18 @@ def text_of(ev):
     return str(msg or ev.get('raw_message') or '').strip()
 
 
+def image_of(ev):
+    msg = ev.get('message')
+    if isinstance(msg, list):
+        for seg in msg:
+            if isinstance(seg, dict) and seg.get('type') == 'image':
+                f = str((seg.get('data') or {}).get('file') or '')
+                if f.startswith('base64://'):
+                    return f[9:]
+                return f
+    return ''
+
+
 def forward(payload):
     req = urllib.request.Request(
         LOCAL_API,
@@ -167,7 +179,9 @@ def handle_event(ev):
     sender = ev.get('sender') or {}
     name = sender.get('card') or sender.get('nickname') or uid
     payload = {'message_type': mt, 'user_id': uid, 'group_id': gid or DEFAULT_GROUP,
-               'sender_name': name, 'text': text, 'raw': ev.get('raw_message') or text}
+               'self_id': str(ev.get('self_id') or BOT_QQ),
+               'sender_name': name, 'text': text, 'raw': ev.get('raw_message') or text,
+               'image': image_of(ev)}
     res = forward(payload)
     log('FORWARD', mt, uid, name, text[:60], '->', str(res)[:120])
 
