@@ -233,9 +233,7 @@
         NSDictionary *m = [json objectForKey:@"message"];
         if (err || ![m isKindOfClass:[NSDictionary class]]) {
             _input.text = txt;
-            FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"发送失败" message:@"请检查网络后重试"
-                                                       delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
-            [a show]; [a release];
+            [FYToast showInView:self.view text:[NSString stringWithFormat:@"%@%@", @"发送失败", @"请检查网络后重试" ?: @""]];
             return;
         }
         [[FXCache shared] addMessages:[NSArray arrayWithObject:m]];

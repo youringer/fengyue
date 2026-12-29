@@ -59,6 +59,13 @@ static void FXAsyncRequest(NSURLRequest *req, void (^done)(NSHTTPURLResponse *re
 
 @implementation FXNetwork
 
++ (void)asyncRequest:(NSURLRequest *)req completion:(void (^)(NSData *data, NSError *err))completion
+{
+    FXAsyncRequest(req, ^(NSHTTPURLResponse *resp, NSData *data, NSError *err) {
+        if (completion) completion(data, err);
+    });
+}
+
 + (NSString *)baseURL
 {
     NSString *u = [FXStore serverURL];
@@ -94,7 +101,7 @@ static NSString *FXEncode(NSString *s)
     NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:urlStr]
                                                        cachePolicy:NSURLRequestReloadIgnoringLocalCacheData
                                                    timeoutInterval:20];
-    [req setValue:@"Fengxin/0.1.4 (iOS6)" forHTTPHeaderField:@"User-Agent"];
+    [req setValue:@"Fengxin/0.1.5 (iOS6)" forHTTPHeaderField:@"User-Agent"];
     if ([method isEqualToString:@"POST"]) {
         [req setHTTPMethod:@"POST"];
         [req setHTTPBody:[body dataUsingEncoding:NSUTF8StringEncoding]];

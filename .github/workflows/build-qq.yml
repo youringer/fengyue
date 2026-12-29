@@ -54,21 +54,38 @@ jobs:
         run: |
           set -e
           SDK="$SDK"; TC="$TOOLCHAIN"; LD="$TC/bin/arm-apple-darwin11-ld"
+          LNK="$GITHUB_WORKSPACE/ios/legacy-network-kit"
           OUT="$RUNNER_TEMP/qqbuild"; rm -rf "$OUT"; mkdir -p "$OUT"
           cd ios/QQClient
           for f in main AppDelegate QQLoginVC QQNetwork QQContactVC QQChatVC QQMessage; do
             echo "CC $f.mm"
             clang++-18 -target armv7-apple-ios6.0 -miphoneos-version-min=6.0 -arch armv7 \
-              -isysroot "$SDK" -I. -O2 -fobjc-abi-version=2 \
+              -isysroot "$SDK" -I. -I../FengyueTheos -I"$LNK/include" -O2 -fobjc-abi-version=2 \
               -c "$f.mm" -o "$OUT/$f.o"
           done
+          for f in FYDialog FYTheme; do
+            echo "CC ../FengyueTheos/$f.mm"
+            clang++-18 -target armv7-apple-ios6.0 -miphoneos-version-min=6.0 -arch armv7 \
+              -isysroot "$SDK" -I../FengyueTheos -O2 -fobjc-abi-version=2 \
+              -c "../FengyueTheos/$f.mm" -o "$OUT/$f.o"
+          done
+          for f in LNKClient LNKRequest LNKResponse LNKTask LNKMediaStream; do
+            echo "CC(ARC) $f.m"
+            clang++-18 -target armv7-apple-ios6.0 -miphoneos-version-min=6.0 -arch armv7 \
+              -isysroot "$SDK" -O2 -fobjc-abi-version=2 -fobjc-arc \
+              -I"$LNK/include" -I"$LNK/src" -I"$LNK/prebuilt/include" -I"$LNK/prebuilt/include/curl" \
+              -c "$LNK/src/$f.m" -o "$OUT/$f.o"
+          done
+          clang++-18 -target armv7-apple-ios6.0 -miphoneos-version-min=6.0 -arch armv7 \
+            -isysroot "$SDK" -O2 -I"$LNK/src" -I"$LNK/prebuilt/include" -I"$LNK/prebuilt/include/curl" \
+            -x c -c "$LNK/src/lnk_tls.c" -o "$OUT/lnk_tls.o"
           cd "$OUT"
           clang++-18 -target armv7-apple-ios6.0 -miphoneos-version-min=6.0 -arch armv7 \
             -isysroot "$SDK" -F"$SDK/System/Library/Frameworks" -fuse-ld="$LD" \
             -framework UIKit -framework Foundation -framework CoreGraphics \
             -framework QuartzCore -framework CoreFoundation \
             -framework CFNetwork -framework Security -framework SystemConfiguration \
-            -lobjc -lc++ *.o -o QQClient
+            *.o -L"$LNK/prebuilt/lib/armv7" -lcurl -lssl -lcrypto -lz -lobjc -lc++ -o QQClient
           file QQClient
           echo "QQ_BUILD=$OUT" >> "$GITHUB_ENV"
 
@@ -81,6 +98,7 @@ jobs:
           rm -rf Payload; mkdir -p Payload/QQClient.app
           cp QQClient Payload/QQClient.app/QQClient
           cp "$SRC/Resources/Info.plist" Payload/QQClient.app/Info.plist
+          cp "$GITHUB_WORKSPACE/ios/legacy-network-kit/resources/ca-bundle.crt" Payload/QQClient.app/
           chmod +x Payload/QQClient.app/QQClient
           zip -qr QQClient.ipa Payload
           mkdir -p "$GITHUB_WORKSPACE/ios/out"

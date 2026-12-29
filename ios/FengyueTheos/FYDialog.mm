@@ -228,17 +228,19 @@ static void FYDialogButtonStyle(UIButton *b, BOOL primary, BOOL destructive)
             y += 30;
         }
         if (message.length) {
-            UIScrollView *msgScroll = [[[UIScrollView alloc] initWithFrame:CGRectMake(0, y, pw, 0)] autorelease];
+            CGFloat mh = [message sizeWithFont:[FYTheme fontBody]
+                             constrainedToSize:CGSizeMake(pw - 32, 10000)
+                                 lineBreakMode:NSLineBreakByWordWrapping].height + 8;
+            CGFloat visH = MIN(mh + 16, 240);
+            UIScrollView *msgScroll = [[[UIScrollView alloc] initWithFrame:CGRectMake(0, y, pw, visH)] autorelease];
             msgScroll.showsVerticalScrollIndicator = YES;
             msgScroll.showsHorizontalScrollIndicator = NO;
             msgScroll.bounces = YES;
             msgScroll.scrollEnabled = YES;
             msgScroll.tag = 998;
             [_panel addSubview:msgScroll];
-            CGFloat mh = [message sizeWithFont:[FYTheme fontBody]
-                             constrainedToSize:CGSizeMake(pw - 32, 10000)
-                                 lineBreakMode:NSLineBreakByWordWrapping].height + 8;
-            UILabel *ml = [[[UILabel alloc] initWithFrame:CGRectMake(16, y, pw - 32, mh)] autorelease];
+            // 子视图坐标相对滚动容器，必须从 0/8 起排；原先误用了父视图 y，导致正文被挤到可视区外
+            UILabel *ml = [[[UILabel alloc] initWithFrame:CGRectMake(16, 8, pw - 32, mh)] autorelease];
             ml.text = message;
             ml.font = [FYTheme fontBody];
             ml.textColor = [FYTheme inkSub];
@@ -248,10 +250,7 @@ static void FYDialogButtonStyle(UIButton *b, BOOL primary, BOOL destructive)
             ml.tag = 999;
             [msgScroll addSubview:ml];
             msgScroll.contentSize = CGSizeMake(pw, mh + 16);
-            y += MIN(mh + 26, 240); // 内容过长时限制弹窗高度，超出部分滚动
-            if (mh + 16 > 240) {
-                msgScroll.frame = CGRectMake(0, y - 240 + 14, pw, 226);
-            }
+            y += visH + 10;
         }
         _panel.tag = 500 + (NSInteger)y; // 记录内容高度，show 时布局按钮/输入框
     }
@@ -272,7 +271,12 @@ static void FYDialogButtonStyle(UIButton *b, BOOL primary, BOOL destructive)
         f.size.height = mh;
         ml.frame = f;
         UIScrollView *ms = (UIScrollView *)[_panel viewWithTag:998];
-        if (ms) ms.contentSize = CGSizeMake(ms.bounds.size.width, mh + 16);
+        if (ms) {
+            ms.contentSize = CGSizeMake(ms.bounds.size.width, mh + 16);
+            CGRect mf = ms.frame;
+            mf.size.height = MIN(mh + 16, 240);
+            ms.frame = mf;
+        }
     }
 }
 
@@ -493,6 +497,118 @@ static void FYDialogButtonStyle(UIButton *b, BOOL primary, BOOL destructive)
 {
     [_timer invalidate]; [_timer release];
     [_label release]; [_track release]; [_fill release];
+    [super dealloc];
+}
+@end
+
+#pragma mark - FYToast
+
+@implementation FYToast
+
++ (void)showInView:(UIView *)view text:(NSString *)text
+{
+    [self showInView:view text:text duration:1.8];
+}
+
++ (void)showInView:(UIView *)view text:(NSString *)text duration:(NSTimeInterval)duration
+{
+    if (!view || !text.length) return;
+    UIView *old = [view viewWithTag:8892];
+    if (old) [old removeFromSuperview];
+    CGFloat vw = view.bounds.size.width;
+    CGFloat maxW = MIN(280, vw - 48);
+    CGFloat th = [text sizeWithFont:[UIFont systemFontOfSize:13]
+                  constrainedToSize:CGSizeMake(maxW - 28, 80)
+                      lineBreakMode:NSLineBreakByWordWrapping].height + 16;
+    FYToast *t = [[[FYToast alloc] initWithFrame:CGRectMake((vw - maxW) / 2,
+                                                          view.bounds.size.height - 108 - th,
+                                                          maxW, th)] autorelease];
+    t.tag = 8892;
+    t.autoresizingMask = UIViewAutoresizingFlexibleTopMargin |
+                         UIViewAutoresizingFlexibleLeftMargin |
+                         UIViewAutoresizingFlexibleRightMargin;
+    t.backgroundColor = [UIColor colorWithWhite:0.12 alpha:0.88];
+    t.layer.cornerRadius = 10;
+    t.userInteractionEnabled = NO;
+    UILabel *l = [[[UILabel alloc] initWithFrame:CGRectMake(14, 8, maxW - 28, th - 16)] autorelease];
+    l.text = text;
+    l.font = [UIFont systemFontOfSize:13];
+    l.textColor = [UIColor whiteColor];
+    l.numberOfLines = 0;
+    l.textAlignment = NSTextAlignmentCenter;
+    l.backgroundColor = [UIColor clearColor];
+    [t addSubview:l];
+    [view addSubview:t];
+    [view bringSubviewToFront:t];
+    t->_timer = [[NSTimer scheduledTimerWithTimeInterval:duration target:t
+                                              selector:@selector(expire) userInfo:nil repeats:NO] retain];
+}
+
+- (void)expire
+{
+    [_timer invalidate]; [_timer release]; _timer = nil;
+    [self removeFromSuperview];
+}
+
+- (void)dealloc
+{
+    [_timer invalidate]; [_timer release];
+    [super dealloc];
+}
+@end
+
+#pragma mark - FYInlineProgress
+
+@implementation FYInlineProgress
+
+- (id)initWithFrame:(CGRect)r
+{
+    self = [super initWithFrame:r];
+    if (self) {
+        self.backgroundColor = [FYTheme line];
+        self.userInteractionEnabled = NO;
+        _fill = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 0, r.size.height)];
+        _fill.backgroundColor = [FYTheme accent];
+        [self addSubview:_fill];
+        _progress = -1;
+        if ([FYTheme animationsEnabled]) {
+            _timer = [[NSTimer scheduledTimerWithTimeInterval:0.08 target:self
+                                               selector:@selector(tick) userInfo:nil repeats:YES] retain];
+        }
+    }
+    return self;
+}
+
+- (void)setHidden:(BOOL)h
+{
+    [super setHidden:h];
+    if (h) {
+        [_timer invalidate]; [_timer release]; _timer = nil;
+    } else if (!_timer && [FYTheme animationsEnabled]) {
+        _timer = [[NSTimer scheduledTimerWithTimeInterval:0.08 target:self
+                                           selector:@selector(tick) userInfo:nil repeats:YES] retain];
+    }
+}
+
+- (void)tick
+{
+    CGFloat w = self.bounds.size.width;
+    if (w <= 0) return;
+    if (_progress >= 0) {
+        _fill.frame = CGRectMake(0, 0, w * MAX(0.02, MIN(1.0, _progress)), self.bounds.size.height);
+    } else {
+        _phase += 0.08;
+        CGFloat fw = w * 0.3;
+        CGFloat x = (w - fw) * (0.5 - 0.5 * cos(_phase * 2.5));
+        _fill.frame = CGRectMake(x, 0, fw, self.bounds.size.height);
+    }
+}
+
+- (void)setProgress:(CGFloat)p { _progress = p; [self tick]; }
+
+- (void)dealloc
+{
+    [_timer invalidate]; [_timer release]; [_fill release];
     [super dealloc];
 }
 @end

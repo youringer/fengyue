@@ -1,5 +1,6 @@
 #import "QQLoginVC.h"
 #import "QQNetwork.h"
+#import "FYDialog.h"
 #import "AppDelegate.h"
 
 @implementation QQLoginVC
@@ -147,12 +148,7 @@
 {
     [_spinner stopAnimating];
     [_loginBtn setEnabled:YES];
-    UIAlertView *alert = [[[UIAlertView alloc] initWithTitle:@"登录失败"
-                                                     message:msg
-                                                    delegate:nil
-                                           cancelButtonTitle:@"好"
-                                           otherButtonTitles:nil] autorelease];
-    [alert show];
+    [FYToast showInView:self.view text:msg];
 }
 
 - (void)dealloc

@@ -233,6 +233,8 @@ static NSString *FYAIBase64(NSData *data)
     UIButton *_deepB;
     UIButton *_searchB;
     NSString *_pendingImg;
+    FYInlineProgress *_streamBar;
+    UIImageView *_pendingPreview;
     CGFloat _kbH;
     CGFloat _top;
 }
@@ -311,13 +313,28 @@ static NSString *FYAIBase64(NSData *data)
     UIView *nl = [[[UIView alloc] initWithFrame:CGRectMake(0, 51, vw, 1)] autorelease];
     nl.backgroundColor = [FYTheme line];
     [nav addSubview:nl];
+    BOOL canBack = self.navigationController.viewControllers.count > 1;
+    CGFloat leftW = canBack ? 64 : 52;
+    if (canBack) {
+        UIButton *back = [UIButton buttonWithType:UIButtonTypeCustom];
+        back.frame = CGRectMake(0, 0, 64, 52);
+        back.backgroundColor = [UIColor clearColor];
+        [back setTitle:@"返回" forState:UIControlStateNormal];
+        [back setTitleColor:[FYTheme accent] forState:UIControlStateNormal];
+        back.titleLabel.font = [FYTheme fontBody];
+        back.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeft;
+        back.titleEdgeInsets = UIEdgeInsetsMake(0, 28, 0, 0);
+        [back addSubview:[FYIconView icon:FYIconBack tint:[FYTheme accent] frame:CGRectMake(6, 16, 18, 18)]];
+        [back addTarget:self action:@selector(aiGoBack) forControlEvents:UIControlEventTouchUpInside];
+        [nav addSubview:back];
+    }
     UIButton *menuB = [UIButton buttonWithType:UIButtonTypeCustom];
-    menuB.frame = CGRectMake(0, 0, 52, 52);
+    menuB.frame = CGRectMake(canBack ? vw - 104 : 0, 0, 52, 52);
     [menuB addSubview:[FYIconView icon:FYIconMenu tint:[FYTheme accent] frame:CGRectMake(15, 15, 22, 22)]];
     [menuB addTarget:self action:@selector(toggleDrawer) forControlEvents:UIControlEventTouchUpInside];
     [nav addSubview:menuB];
     UIButton *modelB = [UIButton buttonWithType:UIButtonTypeCustom];
-    modelB.frame = CGRectMake(60, 4, vw - 120, 44);
+    modelB.frame = CGRectMake(leftW + 4, 4, vw - leftW - (canBack ? 160 : 112), 44);
     modelB.backgroundColor = [UIColor clearColor];
     [modelB addTarget:self action:@selector(pickModel) forControlEvents:UIControlEventTouchUpInside];
     UILabel *t = [[[UILabel alloc] initWithFrame:CGRectMake(0, 2, vw - 120, 22)] autorelease];
@@ -341,6 +358,12 @@ static NSString *FYAIBase64(NSData *data)
     [plusB addTarget:self action:@selector(newChat) forControlEvents:UIControlEventTouchUpInside];
     [nav addSubview:plusB];
     [self.view addSubview:nav];
+
+    // 内嵌细进度条：流式传输时显示，不弹窗、不遮罩
+    _streamBar = [[FYInlineProgress alloc] initWithFrame:CGRectMake(0, top + 52, vw, 3)];
+    _streamBar.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    _streamBar.hidden = YES;
+    [self.view addSubview:_streamBar];
 
     _tv = [[UITableView alloc] initWithFrame:CGRectMake(0, top + 52, vw, vh - top - 52 - 100) style:UITableViewStylePlain];
     _tv.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
@@ -376,26 +399,35 @@ static NSString *FYAIBase64(NSData *data)
     [_searchB addSubview:si];
     [_searchB addTarget:self action:@selector(toggleSearch) forControlEvents:UIControlEventTouchUpInside];
     [bar addSubview:_searchB];
-    UIButton *picTag = [UIButton buttonWithType:UIButtonTypeCustom];
-    picTag.frame = CGRectMake(vw - 88, 6, 78, 26);
-    picTag.backgroundColor = [FYTheme canvas];
-    picTag.layer.cornerRadius = 13;
-    [picTag setTitle:@"图片" forState:UIControlStateNormal];
-    [picTag setTitleColor:[FYTheme accent] forState:UIControlStateNormal];
-    picTag.titleLabel.font = [UIFont systemFontOfSize:12];
-    picTag.titleEdgeInsets = UIEdgeInsetsMake(0, 16, 0, 0);
-    [picTag addSubview:[FYIconView icon:FYIconImage tint:[FYTheme accent] frame:CGRectMake(8, 5, 16, 16)]];
-    [picTag addTarget:self action:@selector(pickImage) forControlEvents:UIControlEventTouchUpInside];
-    [bar addSubview:picTag];
     [self refreshToolButtons];
 
+    // 图片入口唯一：左下角加号；选图后原地显示缩略图并出现 × 清除按钮
     UIButton *pic = [UIButton buttonWithType:UIButtonTypeCustom];
     pic.frame = CGRectMake(8, 48, 40, 40);
     pic.backgroundColor = [FYTheme canvas];
     pic.layer.cornerRadius = 20;
+    pic.tag = 964;
     [pic addSubview:[FYIconView icon:FYIconPlus tint:[FYTheme accent] frame:CGRectMake(10, 10, 20, 20)]];
     [pic addTarget:self action:@selector(pickImage) forControlEvents:UIControlEventTouchUpInside];
     [bar addSubview:pic];
+    _pendingPreview = [[UIImageView alloc] initWithFrame:CGRectMake(2, 2, 36, 36)];
+    _pendingPreview.contentMode = UIViewContentModeScaleAspectFill;
+    _pendingPreview.layer.cornerRadius = 18;
+    _pendingPreview.layer.masksToBounds = YES;
+    _pendingPreview.hidden = YES;
+    _pendingPreview.userInteractionEnabled = NO;
+    [pic addSubview:_pendingPreview];
+    UIButton *clearPic = [UIButton buttonWithType:UIButtonTypeCustom];
+    clearPic.frame = CGRectMake(36, 44, 20, 20);
+    clearPic.backgroundColor = [UIColor colorWithWhite:0.2 alpha:0.85];
+    clearPic.layer.cornerRadius = 10;
+    [clearPic setTitle:@"×" forState:UIControlStateNormal];
+    [clearPic setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+    clearPic.titleLabel.font = [UIFont boldSystemFontOfSize:13];
+    clearPic.hidden = YES;
+    clearPic.tag = 966;
+    [clearPic addTarget:self action:@selector(clearPendingImage) forControlEvents:UIControlEventTouchUpInside];
+    [bar addSubview:clearPic];
     _input = [[UITextView alloc] initWithFrame:CGRectMake(56, 46, vw - 122, 44)];
     _input.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     _input.font = [FYTheme fontBody];
@@ -593,9 +625,21 @@ static NSString *FYAIBase64(NSData *data)
     [_pendingImg release];
     _pendingImg = [FYAIBase64(jpg) copy];
     [self dismissViewControllerAnimated:YES completion:nil];
-    FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"已选图片" message:@"点发送即可发给支持视觉的模型"
-                                      delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
-    [a show]; [a release];
+    _pendingPreview.image = im;
+    _pendingPreview.hidden = NO;
+    [[self.view viewWithTag:966] setHidden:NO];
+    [FYToast showInView:self.view text:@"已选图片 · 点发送即可，× 可取消"];
+}
+- (void)clearPendingImage
+{
+    [_pendingImg release]; _pendingImg = nil;
+    _pendingPreview.image = nil;
+    _pendingPreview.hidden = YES;
+    [[self.view viewWithTag:966] setHidden:YES];
+}
+- (void)aiGoBack
+{
+    [self.navigationController popViewControllerAnimated:YES];
 }
 - (void)imagePickerControllerDidCancel:(UIImagePickerController *)picker
 {
@@ -617,6 +661,9 @@ static NSString *FYAIBase64(NSData *data)
         [_sessions replaceObjectAtIndex:_cur withObject:s];
     }
     [_pendingImg release]; _pendingImg = nil;
+    _pendingPreview.image = nil;
+    _pendingPreview.hidden = YES;
+    [[self.view viewWithTag:966] setHidden:YES];
     _input.text = @"";
     NSMutableDictionary *am = [NSMutableDictionary dictionaryWithObjectsAndKeys:
                                @"assistant", @"role", (_deep ? @"正在深度思考…" : @"正在回答…"), @"text",
@@ -627,7 +674,6 @@ static NSString *FYAIBase64(NSData *data)
     [self saveSessions];
 
     NSMutableArray *apiMsgs = [NSMutableArray array];
-    __block NSString *webSources = @"";
     if (_search) {
         NSString *q = text.length ? text : @"图片内容";
         NSString *sbody = [NSString stringWithFormat:@"q=%@", [self urlEncode:q]];
@@ -637,7 +683,8 @@ static NSString *FYAIBase64(NSData *data)
         [sreq setHTTPBody:[sbody dataUsingEncoding:NSUTF8StringEncoding]];
         [sreq setValue:@"application/x-www-form-urlencoded" forHTTPHeaderField:@"Content-Type"];
         [sreq setTimeoutInterval:10];
-        NSData *sdata = [NSURLConnection sendSynchronousRequest:sreq returningResponse:nil error:nil];
+        [FYNetwork asyncRequest:sreq completion:^(NSData *sdata, NSError *serr) {
+            NSString *ws = @"";
         NSDictionary *sj = sdata ? [NSJSONSerialization JSONObjectWithData:sdata options:0 error:nil] : nil;
         NSArray *results = [sj objectForKey:@"results"];
         if ([results isKindOfClass:[NSArray class]] && results.count) {
@@ -652,13 +699,21 @@ static NSString *FYAIBase64(NSData *data)
                 NSString *u = FYAIStr([r objectForKey:@"url"], @"");
                 if (u.length) [urls addObject:[NSString stringWithFormat:@"[%d] %@", n, u]];
             }
-            webSources = [urls componentsJoinedByString:@"\n"];
+            ws = [urls componentsJoinedByString:@"\n"];
             [apiMsgs addObject:@{@"role": @"system", @"content": ctx}];
         } else {
             [apiMsgs addObject:@{@"role": @"system",
                                  @"content": @"你无法访问实时网络；若问题涉及时效信息，请如实说明无法确认。"}];
         }
+            [self startStreamWithMessages:apiMsgs webSources:ws];
+        }];
+    } else {
+        [self startStreamWithMessages:apiMsgs webSources:@""];
     }
+}
+
+- (void)startStreamWithMessages:(NSMutableArray *)apiMsgs webSources:(NSString *)webSources
+{
     for (NSDictionary *m in _msgs) {
         NSString *role = [m objectForKey:@"role"];
         NSString *tx = [m objectForKey:@"text"] ?: @"";
@@ -675,10 +730,11 @@ static NSString *FYAIBase64(NSData *data)
     _streaming = YES;
     NSInteger aiRow = _msgs.count - 1;
     __block FYAIVC *me = self;
-    [[FYLoadingView showInView:self.view text:@"正在思考…"] setProgress:0.12];
+    [_streamBar setProgress:-1];
+    _streamBar.hidden = NO;
     [FYNetwork streamChat:apiMsgs model:_model deepThinking:_deep smartSearch:_search
                     delta:^(NSString *chunk) {
-        [FYLoadingView hideInView:me.view];
+        me->_streamBar.hidden = YES;
         NSMutableDictionary *d = [me->_msgs objectAtIndex:aiRow];
         NSString *cur = [d objectForKey:@"text"] ?: @"";
         if ([cur isEqualToString:@"正在回答…"] || [cur isEqualToString:@"正在深度思考…"]) cur = @"";
@@ -687,7 +743,7 @@ static NSString *FYAIBase64(NSData *data)
                    withRowAnimation:UITableViewRowAnimationNone];
         [me scrollBottom];
     } reasoning:^(NSString *chunk) {
-        [FYLoadingView hideInView:me.view];
+        me->_streamBar.hidden = YES;
         NSMutableDictionary *d = [me->_msgs objectAtIndex:aiRow];
         NSString *cur = [d objectForKey:@"reason"] ?: @"";
         [d setObject:[cur stringByAppendingString:chunk] forKey:@"reason"];
@@ -695,7 +751,7 @@ static NSString *FYAIBase64(NSData *data)
                    withRowAnimation:UITableViewRowAnimationNone];
         [me scrollBottom];
     } complete:^(NSString *full, NSString *sources, NSError *err) {
-        [FYLoadingView hideInView:me.view];
+        me->_streamBar.hidden = YES;
         me->_streaming = NO;
         NSMutableDictionary *d = [me->_msgs objectAtIndex:aiRow];
         if (err) {
@@ -786,6 +842,7 @@ static NSString *FYAIBase64(NSData *data)
     [_sessions release]; [_msgs release]; [_model release]; [_tv release]; [_input release];
     [_modelL release]; [_drawer release]; [_drawerTV release]; [_mask release]; [_pendingImg release];
     [_deepB release]; [_searchB release];
+        [_streamBar release]; [_pendingPreview release];
     [super dealloc];
 }
 @end

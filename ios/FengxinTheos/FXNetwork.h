@@ -43,4 +43,7 @@
 + (void)qqDmSend:(NSString *)user password:(NSString *)pw peerQQ:(NSString *)peerQQ
             text:(NSString *)text image:(NSString *)imageB64
       completion:(void (^)(NSDictionary *json, NSError *err))completion;
+
+// 走静态现代 TLS 栈的通用异步请求（主线程回调）
++ (void)asyncRequest:(NSURLRequest *)req completion:(void (^)(NSData *data, NSError *err))completion;
 @end

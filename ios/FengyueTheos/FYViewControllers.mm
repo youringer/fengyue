@@ -453,8 +453,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
             [[NSUserDefaults standardUserDefaults] synchronize];
             NSString *u = [FYOfflineStore userName];
             if (u.length) [FYNetwork uploadSync:u shelf:[FYOfflineStore favoritesForCloud] progress:[FYOfflineStore allProgressForSync] success:^{} failure:^(NSError *e) {}];
-            FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"已加入书架" message:[NSString stringWithFormat:@"%@（%@）", name, [groups objectAtIndex:b]] delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
-            [a show]; [a release];
+            [FYToast showInView:self.view text:[NSString stringWithFormat:@"%@%@", @"已加入书架", [NSString stringWithFormat:@"%@（%@）", name, [groups objectAtIndex:b]] ?: @""]];
         }
         [_menuBook release]; _menuBook = nil;
         return;
@@ -464,8 +463,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         NSString *url = [NSString stringWithFormat:@"%@/book/%@", [FYNetwork siteURL], bid];
         if (b == 0) {
             [[UIPasteboard generalPasteboard] setString:url];
-            FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"已复制链接" message:url delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
-            [a show]; [a release];
+            [FYToast showInView:self.view text:[NSString stringWithFormat:@"%@%@", @"已复制链接", url ?: @""], duration:3.0];
         } else if (b == 1) {
             [[UIApplication sharedApplication] openURL:[NSURL URLWithString:[NSString stringWithFormat:@"sms:?body=%@", url]]];
         }
@@ -1830,8 +1828,7 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
         } else {
             NSString *j = [UIPasteboard generalPasteboard].string;
             if (!j.length) {
-                FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"导入" message:@"剪贴板为空，请先复制备份内容" delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
-                [a show]; [a release];
+                [FYToast showInView:self.view text:[NSString stringWithFormat:@"%@%@", @"导入", @"剪贴板为空，请先复制备份内容"]];
                 return;
             }
             FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"从剪贴板导入"
@@ -2182,8 +2179,7 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
             [FYNetwork fetchAllChapters:_bid progress:^(NSInteger done, NSInteger total) {
             } success:^(NSArray *chs, NSString *title) {
                 [FYOfflineStore saveBook:_bid title:title chapters:chs];
-                FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"缓存完成" message:[NSString stringWithFormat:@"《%@》共 %lu 章", title, (unsigned long)chs.count] delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
-                [a show]; [a release];
+                [FYToast showInView:self.view text:[NSString stringWithFormat:@"%@%@", @"缓存完成", [NSString stringWithFormat:@"《%@》共 %lu 章", title, (unsigned long)chs.count] ?: @""]];
             } failure:^(NSError *e) { }];
         } else if (b == 2) {
             // 下载 EPUB：打开官网下载页
@@ -2424,8 +2420,7 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
     // 未指定章节（从「听书」「听书音色」入口进）：自动取第一章，保证一定能开始听
     [FYNetwork directory:_bid success:^(NSArray *items) {
         if (!items.count) {
-            FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"听书" message:@"这本书暂无可用章节" delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
-            [a show]; [a release];
+            [FYToast showInView:self.view text:[NSString stringWithFormat:@"%@%@", @"听书", @"这本书暂无可用章节"]];
             return;
         }
         NSDictionary *first = [items objectAtIndex:0];
@@ -2435,8 +2430,7 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
         [self.navigationController pushViewController:p animated:YES];
         [p release];
     } failure:^(NSError *e) {
-        FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"听书" message:@"目录加载失败，请检查网络后重试" delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
-        [a show]; [a release];
+        [FYToast showInView:self.view text:[NSString stringWithFormat:@"%@%@", @"听书", @"目录加载失败，请检查网络后重试"]];
     }];
 }
 
@@ -2447,8 +2441,7 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
         [self stopSleepTimer];
         _sleepMinutes = 0;  // 清除“已开启”标记
         // 关闭音频：返回首页/锁屏即可中断播放（iOS6 无法直接杀掉 Safari 音频）
-        FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"定时已到" message:@"听书已自动停止，祝您好梦" delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
-        [a show]; [a release];
+        [FYToast showInView:self.view text:@"定时已到 · 听书已自动停止"];
         [self.tableView reloadData];
     }
 }

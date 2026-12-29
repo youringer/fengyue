@@ -88,7 +88,7 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
     NSInteger _page;
     NSInteger _pagesCount;
     UIView *_settingsPanel;
-    FYAlertView *_progressAlert;
+    FYInlineProgress *_cacheBar;
     NSString *_pageMode;   // @"scroll" @"page" @"book"
     NSInteger _paraNo;     // 当前段评的段落号
     NSString *_bookIntro;  // 书籍简介（对齐 fqapp 阅读页）
@@ -272,6 +272,10 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
     // 底部浮层工具条（默认隐藏，点屏幕中央唤出）
     CGFloat barH = 52;
     _bottomChrome = [[UIView alloc] initWithFrame:CGRectMake(0, vh - barH, vw, barH)];
+    _cacheBar = [[FYInlineProgress alloc] initWithFrame:CGRectMake(0, 0, vw, 3)];
+    _cacheBar.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    _cacheBar.hidden = YES;
+    [self.view addSubview:_cacheBar];
     _bottomChrome.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleTopMargin;
     _bottomChrome.backgroundColor = [FYTheme surface];
     _bottomChrome.alpha = 0;
@@ -535,8 +539,7 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
 {
     if (_autoTimer) {
         [_autoTimer invalidate]; _autoTimer = nil;
-        FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"自动滚动" message:@"已停止" delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
-        [a show]; [a release];
+        [FYToast showInView:self.view text:@"自动滚动已停止"];
         return;
     }
     if (![_pageMode isEqualToString:@"scroll"]) {
@@ -546,8 +549,7 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
         [self applyPageModeLayout];
     }
     _autoTimer = [NSTimer scheduledTimerWithTimeInterval:0.1 target:self selector:@selector(autoScrollTick:) userInfo:nil repeats:YES];
-    FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"自动滚动" message:@"已开启，点「更多 → 自动滚动」停止" delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
-    [a show]; [a release];
+    [FYToast showInView:self.view text:[NSString stringWithFormat:@"%@%@", @"自动滚动", @"已开启，点「更多 → 自动滚动」停止"]];
 }
 - (void)autoScrollTick:(NSTimer *)t
 {
@@ -579,8 +581,7 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
         _idx++; _page = 0;
         [self loadChapterAtIndex:_idx];
     } else {
-        FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"已经是最后一章" message:nil delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
-        [a show]; [a release];
+        [FYToast showInView:self.view text:@"已经是最后一章"];
     }
 }
 - (void)prevChapter
@@ -589,8 +590,7 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
         _idx--; _page = 0;
         [self loadChapterAtIndex:_idx];
     } else {
-        FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"已经是第一章" message:nil delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
-        [a show]; [a release];
+        [FYToast showInView:self.view text:@"已经是第一章"];
     }
 }
 // fqapp 仿真翻页动画：book 模式卷曲翻页，page 模式覆盖翻页（无动画）
@@ -991,16 +991,13 @@ static UILabel *FYSettingLabel(CGRect r, NSString *t)
             NSString *key = [NSString stringWithFormat:@"fy_bm_%@_%ld", _bid, (long)_paraNo];
             [[NSUserDefaults standardUserDefaults] setObject:[[_chapters objectAtIndex:_idx] objectForKey:@"iid"] ?: @"" forKey:key];
             [[NSUserDefaults standardUserDefaults] synchronize];
-            FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"已加入书签" message:nil delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
-            [a show]; [a release];
+            [FYToast showInView:self.view text:@"已加入书签"];
         } else if (b == 3) {
             [self openParaComment];
         } else if (b == 4) {
-            FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"搜索" message:[NSString stringWithFormat:@"第%ld段内容已复制，可到书城搜索", (long)(_paraNo + 1)] delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
-            [a show]; [a release];
+            [FYToast showInView:self.view text:[NSString stringWithFormat:@"第%ld段已复制，可到书城搜索", (long)(_paraNo + 1)]];
         } else if (b == 5) {
-            FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"分享" message:[NSString stringWithFormat:@"%@/book/%@", [FYNetwork siteURL], _bid] delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
-            [a show]; [a release];
+            [FYToast showInView:self.view text:[NSString stringWithFormat:@"链接：%@/book/%@", [FYNetwork siteURL], _bid] duration:3.0];
         }
         return;
     }
@@ -1029,23 +1026,18 @@ static UILabel *FYSettingLabel(CGRect r, NSString *t)
         if ([_pageMode isEqualToString:@"scroll"]) [self renderScrollAll];
         else [self renderPage];
     } else if (s.tag == 2 && b == 0) {
-        if (_progressAlert) { [_progressAlert release]; _progressAlert = nil; }  // 防止重复缓存泄漏
-        _progressAlert = [[FYAlertView alloc] initWithTitle:@"正在缓存" message:@"0/0 章" delegate:nil cancelButtonTitle:nil otherButtonTitles:nil];
-        [_progressAlert show];
+        [_cacheBar setProgress:0];
+        _cacheBar.hidden = NO;
         [FYNetwork fetchAllChapters:_bid
                            progress:^(NSInteger done, NSInteger total) {
-            [_progressAlert setMessage:[NSString stringWithFormat:@"%d/%d 章", (int)done, (int)total]];
+            [_cacheBar setProgress:(CGFloat)done / MAX(1, total)];
         } success:^(NSArray *chapters, NSString *title) {
-            [_progressAlert dismissWithClickedButtonIndex:0 animated:YES];
-            [_progressAlert release]; _progressAlert = nil;
+            _cacheBar.hidden = YES;
             [FYOfflineStore saveBook:_bid title:title chapters:chapters];
-            FYAlertView *a = [[[FYAlertView alloc] initWithTitle:@"缓存完成" message:[NSString stringWithFormat:@"《%@》共 %lu 章，断网也可阅读", title, (unsigned long)chapters.count] delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil] autorelease];
-            [a show];
+            [FYToast showInView:self.view text:[NSString stringWithFormat:@"%@%@", @"缓存完成", [NSString stringWithFormat:@"《%@》共 %lu 章，断网也可阅读", title, (unsigned long)chapters.count] ?: @""]];
         } failure:^(NSError *e) {
-            [_progressAlert dismissWithClickedButtonIndex:0 animated:YES];
-            [_progressAlert release]; _progressAlert = nil;
-            FYAlertView *a = [[[FYAlertView alloc] initWithTitle:@"缓存失败" message:[e localizedDescription] delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil] autorelease];
-            [a show];
+            _cacheBar.hidden = YES;
+            [FYToast showInView:self.view text:[NSString stringWithFormat:@"%@%@", @"缓存失败", [e localizedDescription] ?: @""]];
         }];
     }
 }
@@ -1053,8 +1045,7 @@ static UILabel *FYSettingLabel(CGRect r, NSString *t)
 - (void)cacheBook
 {
     if (_offline) {
-        FYAlertView *a = [[[FYAlertView alloc] initWithTitle:@"已缓存" message:@"这本书已在离线缓存中" delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil] autorelease];
-        [a show];
+        [FYToast showInView:self.view text:[NSString stringWithFormat:@"%@%@", @"已缓存", @"这本书已在离线缓存中" ?: @""]];
         return;
     }
     FYActionSheet *s = [[[FYActionSheet alloc] initWithTitle:@"缓存整本书到本地？\n缓存后断网也能阅读"
@@ -1095,8 +1086,7 @@ static UILabel *FYSettingLabel(CGRect r, NSString *t)
         a.tag = 301;
         [a show];
     } failure:^(NSError *e) {
-        FYAlertView *a = [[[FYAlertView alloc] initWithTitle:@"段评" message:@"加载失败，请检查网络" delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil] autorelease];
-        [a show];
+        [FYToast showInView:self.view text:[NSString stringWithFormat:@"%@%@", @"段评", @"加载失败，请检查网络" ?: @""]];
     }];
 }
 - (void)alertView:(UIAlertView *)a clickedButtonAtIndex:(NSInteger)b
@@ -1125,8 +1115,7 @@ static UILabel *FYSettingLabel(CGRect r, NSString *t)
         [FYNetwork sendParaComment:_bid iid:iid para:_paraNo text:text success:^{
             [self loadParaComments];  // 刷新列表
         } failure:^(NSError *e) {
-            FYAlertView *x = [[[FYAlertView alloc] initWithTitle:@"段评" message:@"发送失败，请检查网络" delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil] autorelease];
-            [x show];
+            [FYToast showInView:self.view text:[NSString stringWithFormat:@"%@%@", @"段评", @"发送失败，请检查网络" ?: @""]];
         }];
     }
 }
@@ -1137,7 +1126,7 @@ static UILabel *FYSettingLabel(CGRect r, NSString *t)
     [_loadTimer invalidate];
     [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(disarmExit) object:nil];
     [_topChrome release]; [_bottomChrome release];
-    [_bid release]; [_chapters release]; [_paragraphs release]; [_text release]; [_settingsPanel release]; [_progressAlert release];
+    [_bid release]; [_chapters release]; [_paragraphs release]; [_text release]; [_settingsPanel release]; [_cacheBar release];
     [_bookIntro release];
     [super dealloc];
 }

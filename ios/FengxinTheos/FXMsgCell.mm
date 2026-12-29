@@ -2,6 +2,7 @@
 #import <QuartzCore/QuartzCore.h>
 #import "FYTheme.h"
 #import "FXImageUtil.h"
+#import "FXNetwork.h"
 
 static NSMutableDictionary *FXImgCache = nil;
 
@@ -124,8 +125,7 @@ static NSMutableDictionary *FXImgCache = nil;
         NSURLRequest *req = [NSURLRequest requestWithURL:url
                                             cachePolicy:NSURLRequestReturnCacheDataElseLoad
                                         timeoutInterval:15];
-        [NSURLConnection sendAsynchronousRequest:req queue:[NSOperationQueue mainQueue]
-                               completionHandler:^(NSURLResponse *resp, NSData *data, NSError *err) {
+        [FXNetwork asyncRequest:req completion:^(NSData *data, NSError *err) {
             if (err || !data) return;
             UIImage *ui = [UIImage imageWithData:data];
             if (!ui) return;

@@ -4,7 +4,6 @@
 
 #define FX_SHELL_TAG 7799
 #define FX_BAR_TAG 7797
-#define FX_SBG_TAG 7796
 
 @implementation FXTopBarView
 {
@@ -26,26 +25,16 @@
     UIView *ncv = vc.navigationController.view;
     BOOL aboveNav = (ncv && ncv.superview == host);
 
-    UIView *sbg = (UIView *)[host viewWithTag:FX_SBG_TAG];
-    if (!sbg) {
-        sbg = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, host.bounds.size.width, 20)] autorelease];
-        sbg.tag = FX_SBG_TAG;
-        sbg.autoresizingMask = UIViewAutoresizingFlexibleWidth;
-        if (aboveNav) [host insertSubview:sbg aboveSubview:ncv];
-        else [host insertSubview:sbg atIndex:0];
-    }
-    sbg.backgroundColor = [FYTheme surface];
-
+    // iOS 6 中 view 原点已在 20pt 状态栏下方，不能再画状态栏底色条或把顶栏下移 20pt
     FXTopBarView *bar = (FXTopBarView *)[host viewWithTag:FX_BAR_TAG];
     if (!bar) {
-        bar = [[[FXTopBarView alloc] initWithFrame:CGRectMake(0, 20, host.bounds.size.width, 44)] autorelease];
+        bar = [[[FXTopBarView alloc] initWithFrame:CGRectMake(0, 0, host.bounds.size.width, 44)] autorelease];
         bar.tag = FX_BAR_TAG;
         bar.autoresizingMask = UIViewAutoresizingFlexibleWidth;
         if (aboveNav) [host insertSubview:bar aboveSubview:ncv];
         else [host insertSubview:bar atIndex:0];
     }
     [bar configureFor:vc];
-    [host bringSubviewToFront:sbg];
     [host bringSubviewToFront:bar];
 }
 
@@ -109,7 +98,7 @@
         UITableView *tv = [vc performSelector:@selector(tableView)];
         if (tv) {
             UIEdgeInsets in = tv.contentInset;
-            if (in.top < 64) { in.top = 64; tv.contentInset = in; }
+            if (in.top < 44) { in.top = 44; tv.contentInset = in; }
         }
     }
 }

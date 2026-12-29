@@ -1,6 +1,7 @@
 #import "QQChatVC.h"
 #import <QuartzCore/QuartzCore.h>
 #import "QQNetwork.h"
+#import "FYDialog.h"
 #import "QQMessage.h"
 
 @interface QQChatVC ()
@@ -141,12 +142,7 @@
               [self _scrollToBottom];
               _inputField.text = @"";
           } failure:^(NSError *e) {
-              UIAlertView *alert = [[[UIAlertView alloc] initWithTitle:@"发送失败"
-                                                               message:e.localizedDescription
-                                                              delegate:nil
-                                                      cancelButtonTitle:@"好"
-                                                      otherButtonTitles:nil] autorelease];
-              [alert show];
+              [FYToast showInView:self.view text:e.localizedDescription];
           }];
 }
 

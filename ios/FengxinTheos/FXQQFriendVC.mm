@@ -133,17 +133,11 @@
     [self.view endEditing:YES];
     NSString *qq = [_qqF.text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
     if (!qq.length) {
-        FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"提示" message:@"请填写对方 QQ 号"
-                                                   delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
-        [a show]; [a release]; return;
+        [FYToast showInView:self.view text:[NSString stringWithFormat:@"%@%@", @"提示", @"请填写对方 QQ 号" ?: @""]]; return;
     }
     NSString *cmd = [NSString stringWithFormat:@"加好友 %@", qq];
     [UIPasteboard generalPasteboard].string = cmd;
-    FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"指令已复制"
-        message:[NSString stringWithFormat:@"请把「%@」发给机器人 QQ %@；对方须是机器人好友，成功后回到此页即可发消息。",
-                 cmd, [FXStore botQQ]]
-        delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
-    [a show]; [a release];
+    [FYToast showInView:self.view text:[NSString stringWithFormat:@"%@%@", @"指令已复制", [NSString stringWithFormat:@"请把「%@」发给机器人 QQ %@；对方须是机器人好友，成功后回到此页即可发消息。", cmd, [FXStore botQQ]] ?: @""]];
 }
 - (void)dealloc { [_friends release]; [super dealloc]; }
 @end

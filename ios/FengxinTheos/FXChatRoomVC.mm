@@ -181,10 +181,7 @@
         [FYLoadingView hideInView:self.view];
         NSDictionary *m = [json objectForKey:@"message"];
         if (err || [[json objectForKey:@"code"] integerValue] != 0 || ![m isKindOfClass:[NSDictionary class]]) {
-            FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"发送失败"
-                message:[json objectForKey:@"msg"] ?: @"请检查网络或重新登录"
-                delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
-            [a show]; [a release];
+            [FYToast showInView:self.view text:[NSString stringWithFormat:@"%@%@", @"发送失败", [json objectForKey:@"msg"] ?: @"请检查网络或重新登录" ?: @""]];
             return;
         }
         NSInteger mid = [[m objectForKey:@"id"] integerValue];

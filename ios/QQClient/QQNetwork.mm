@@ -1,4 +1,40 @@
 #import "QQNetwork.h"
+#import "LNKClient.h"
+#import "LNKRequest.h"
+
+static LNKClient *QQModernClient(void)
+{
+    static LNKClient *c = nil;
+    if (!c) {
+        NSString *ca = [[NSBundle mainBundle] pathForResource:@"ca-bundle" ofType:@"crt"];
+        c = [[LNKClient clientWithCABundlePath:ca] retain];
+        c.defaultConnectTimeout = 10;
+        c.defaultTimeout = 25;
+    }
+    return c;
+}
+
+static void QQAsyncRequest(NSURLRequest *req, void (^done)(NSHTTPURLResponse *resp, NSData *data, NSError *err))
+{
+    LNKRequest *r = [LNKRequest requestWithURL:[[req URL] absoluteString]];
+    r.method = [req HTTPMethod] ?: LNKMethodGET;
+    r.body = [req HTTPBody];
+    r.timeout = [req timeoutInterval] > 0 ? [req timeoutInterval] : 25;
+    r.headers = [req allHTTPHeaderFields];
+    NSURL *u = [req URL];
+    [QQModernClient() sendRequest:r completion:^(LNKResponse *resp, NSData *data, NSError *error) {
+        NSHTTPURLResponse *http = resp ? [[[NSHTTPURLResponse alloc] initWithURL:u
+                                             statusCode:resp.statusCode HTTPVersion:resp.httpVersion ?: @"HTTP/1.1"
+                                                          headerFields:resp.headers] autorelease] : nil;
+        NSError *e = error;
+        if (!e && (!resp || resp.statusCode < 200 || resp.statusCode >= 300)) {
+            e = [NSError errorWithDomain:@"QQHTTP" code:resp.statusCode userInfo:nil];
+        }
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (done) done(http, data, e);
+        });
+    }];
+}
 
 static NSString *const kDefaultHost = @"ls.148368.xyz";
 static NSInteger const kDefaultPort = 3001;
@@ -232,9 +268,7 @@ static NSString *QQBase64Encode(NSData *data)
         if (body) req.HTTPBody = body;
     }
 
-    [NSURLConnection sendAsynchronousRequest:req
-                                   queue:[NSOperationQueue mainQueue]
-                       completionHandler:^(NSURLResponse *resp, NSData *data, NSError *err) {
+    QQAsyncRequest(req, ^(NSHTTPURLResponse *resp, NSData *data, NSError *err) {
                            [req release]; // 修复：alloc 出来的 request 需释放，避免每次请求泄漏
                            if (err || !data) {
                                if (failure) failure(err ?: [NSError errorWithDomain:@"QQNetwork" code:-1 userInfo:nil]);
@@ -249,7 +283,7 @@ static NSString *QQBase64Encode(NSData *data)
                            }
                            id json = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
                            if (success) success(json ?: data);
-                       }];
+                       });
 }
 
 - (void)onMessage:(QQMsgBlock)block

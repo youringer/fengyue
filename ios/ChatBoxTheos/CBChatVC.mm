@@ -2,6 +2,7 @@
 #import <QuartzCore/QuartzCore.h>
 #import "CBTheme.h"
 #import "CBNetwork.h"
+#import "FYDialog.h"
 
 #define CB_SHARED_BASE @"http://novel.148368.xyz"
 
@@ -187,6 +188,8 @@ static NSString *CBStr(id v, NSString *d) { return [v isKindOfClass:[NSString cl
     UIButton *_searchB;
     UIButton *_accountB;
     NSString *_pendingImg;
+    FYInlineProgress *_streamBar;
+    UIImageView *_pendingPreview;
     CGFloat _kbH;
     CGFloat _top;
 }
@@ -255,8 +258,7 @@ static NSString *CBStr(id v, NSString *d) { return [v isKindOfClass:[NSString cl
     [req setHTTPBody:[body dataUsingEncoding:NSUTF8StringEncoding]];
     [req setValue:@"application/x-www-form-urlencoded" forHTTPHeaderField:@"Content-Type"];
     [req setTimeoutInterval:20];
-    [NSURLConnection sendAsynchronousRequest:req queue:[NSOperationQueue mainQueue]
-                           completionHandler:^(NSURLResponse *resp, NSData *data, NSError *e) {
+    [CBNetwork asyncRequest:req completion:^(NSData *data, NSError *e) {
         if (e || !data) return;
         NSDictionary *j = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
         if (![j isKindOfClass:[NSDictionary class]] || [[j objectForKey:@"code"] integerValue] != 0) return;
@@ -331,6 +333,11 @@ static NSString *CBStr(id v, NSString *d) { return [v isKindOfClass:[NSString cl
     [nav addSubview:plusB];
     [self.view addSubview:nav];
 
+    _streamBar = [[FYInlineProgress alloc] initWithFrame:CGRectMake(0, top + 52, vw, 3)];
+    _streamBar.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    _streamBar.hidden = YES;
+    [self.view addSubview:_streamBar];
+
     _tv = [[UITableView alloc] initWithFrame:CGRectMake(0, top + 52, vw, vh - top - 52 - 100) style:UITableViewStylePlain];
     _tv.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     _tv.dataSource = self; _tv.delegate = self;
@@ -357,26 +364,37 @@ static NSString *CBStr(id v, NSString *d) { return [v isKindOfClass:[NSString cl
     _searchB.titleLabel.font = [UIFont systemFontOfSize:12];
     [_searchB addTarget:self action:@selector(toggleSearch) forControlEvents:UIControlEventTouchUpInside];
     [bar addSubview:_searchB];
-    UIButton *picTag = [UIButton buttonWithType:UIButtonTypeCustom];
-    picTag.frame = CGRectMake(vw - 88, 6, 78, 26);
-    picTag.backgroundColor = [CBTheme bg];
-    picTag.layer.cornerRadius = 13;
-    [picTag setTitle:@"＋ 图片" forState:UIControlStateNormal];
-    [picTag setTitleColor:[CBTheme blue] forState:UIControlStateNormal];
-    picTag.titleLabel.font = [UIFont systemFontOfSize:12];
-    [picTag addTarget:self action:@selector(pickImage) forControlEvents:UIControlEventTouchUpInside];
-    [bar addSubview:picTag];
     [self refreshToolButtons];
 
+    // 图片入口唯一：左下角加号；选图后显示缩略图，× 可取消
     UIButton *pic = [UIButton buttonWithType:UIButtonTypeCustom];
     pic.frame = CGRectMake(8, 48, 40, 40);
     pic.backgroundColor = [CBTheme bg];
     pic.layer.cornerRadius = 20;
+    pic.tag = 964;
     [pic setTitle:@"＋" forState:UIControlStateNormal];
     [pic.titleLabel setFont:[UIFont boldSystemFontOfSize:22]];
     [pic setTitleColor:[CBTheme blue] forState:UIControlStateNormal];
     [pic addTarget:self action:@selector(pickImage) forControlEvents:UIControlEventTouchUpInside];
     [bar addSubview:pic];
+    _pendingPreview = [[UIImageView alloc] initWithFrame:CGRectMake(2, 2, 36, 36)];
+    _pendingPreview.contentMode = UIViewContentModeScaleAspectFill;
+    _pendingPreview.layer.cornerRadius = 18;
+    _pendingPreview.layer.masksToBounds = YES;
+    _pendingPreview.hidden = YES;
+    _pendingPreview.userInteractionEnabled = NO;
+    [pic addSubview:_pendingPreview];
+    UIButton *clearPic = [UIButton buttonWithType:UIButtonTypeCustom];
+    clearPic.frame = CGRectMake(36, 44, 20, 20);
+    clearPic.backgroundColor = [UIColor colorWithWhite:0.2 alpha:0.85];
+    clearPic.layer.cornerRadius = 10;
+    [clearPic setTitle:@"×" forState:UIControlStateNormal];
+    [clearPic setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+    clearPic.titleLabel.font = [UIFont boldSystemFontOfSize:13];
+    clearPic.hidden = YES;
+    clearPic.tag = 966;
+    [clearPic addTarget:self action:@selector(clearPendingImage) forControlEvents:UIControlEventTouchUpInside];
+    [bar addSubview:clearPic];
     _input = [[UITextView alloc] initWithFrame:CGRectMake(56, 46, vw - 122, 44)];
     _input.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     _input.font = [CBTheme fontBody];
@@ -483,15 +501,12 @@ static NSString *CBStr(id v, NSString *d) { return [v isKindOfClass:[NSString cl
 }
 - (void)showAbout
 {
-    UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"枫灵Ai · 应用介绍"
-        message:@"枫灵Ai 是一款面向移动端对话场景的 AI 助手客户端，定位为轻量概念验证，整体设计简洁清爽，方便用户在手机上随时进行问答、写作与资料查询。应用支持多款免费模型切换、深度思考、智能搜索与图片输入，对话以流式方式逐字呈现，并可按会话分类保存；登录后可与洋柿子小说共用账号，实现对话记录云端同步。它不作复杂扩展，重点放在基础对话体验上，适合希望随时体验轻量 AI 助手的用户。"
-        delegate:nil cancelButtonTitle:@"知道了" otherButtonTitles:nil];
-    [a show]; [a release];
+    [FYToast showInView:self.view text:@"枫灵Ai · 支持多款免费模型、深度思考、智能搜索与图片输入" duration:3.0];
 }
 - (void)accountAction
 {
     if ([self sharedUser].length) {
-        UIActionSheet *s = [[UIActionSheet alloc] initWithTitle:@"与洋柿子小说共用同一账号，退出仅影响本机登录态"
+        FYActionSheet *s = [[FYActionSheet alloc] initWithTitle:@"与洋柿子小说共用同一账号，退出仅影响本机登录态"
                                         delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:@"退出登录"
                                         otherButtonTitles:nil];
         s.tag = 51;
@@ -499,7 +514,7 @@ static NSString *CBStr(id v, NSString *d) { return [v isKindOfClass:[NSString cl
         [s release];
         return;
     }
-    UIActionSheet *s = [[UIActionSheet alloc] initWithTitle:@"与洋柿子小说共用账号\n登录后对话可云端同步"
+    FYActionSheet *s = [[FYActionSheet alloc] initWithTitle:@"与洋柿子小说共用账号\n登录后对话可云端同步"
                                     delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
                                     otherButtonTitles:@"登录", @"注册", nil];
     s.tag = 50;
@@ -508,7 +523,7 @@ static NSString *CBStr(id v, NSString *d) { return [v isKindOfClass:[NSString cl
 }
 - (void)doAuth:(BOOL)reg
 {
-    UIAlertView *a = [[UIAlertView alloc] initWithTitle:(reg ? @"注册共用账号" : @"登录共用账号")
+    FYAlertView *a = [[FYAlertView alloc] initWithTitle:(reg ? @"注册共用账号" : @"登录共用账号")
         message:@"与洋柿子小说使用同一账号与服务器" delegate:self
         cancelButtonTitle:@"取消" otherButtonTitles:(reg ? @"注册" : @"登录"), nil];
     a.alertViewStyle = UIAlertViewStyleLoginAndPasswordInput;
@@ -539,23 +554,17 @@ static NSString *CBStr(id v, NSString *d) { return [v isKindOfClass:[NSString cl
     [req setHTTPBody:[body dataUsingEncoding:NSUTF8StringEncoding]];
     [req setValue:@"application/x-www-form-urlencoded" forHTTPHeaderField:@"Content-Type"];
     [req setTimeoutInterval:20];
-    [NSURLConnection sendAsynchronousRequest:req queue:[NSOperationQueue mainQueue]
-                           completionHandler:^(NSURLResponse *resp, NSData *data, NSError *e) {
+    [CBNetwork asyncRequest:req completion:^(NSData *data, NSError *e) {
         NSDictionary *j = data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
         if (e || ![j isKindOfClass:[NSDictionary class]] || [[j objectForKey:@"code"] integerValue] != 0) {
-            UIAlertView *err = [[UIAlertView alloc] initWithTitle:@"登录失败"
-                message:[[j objectForKey:@"msg"] isKindOfClass:[NSString class]] ? [j objectForKey:@"msg"] : @"网络异常，请稍后重试"
-                delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
-            [err show]; [err release];
+            [FYToast showInView:self.view text:[[j objectForKey:@"msg"] isKindOfClass:[NSString class]] ? [j objectForKey:@"msg"] : @"网络异常，请稍后重试"];
             return;
         }
         [[NSUserDefaults standardUserDefaults] setObject:u forKey:@"cb_user"];
         [[NSUserDefaults standardUserDefaults] synchronize];
         [self refreshAccountButton];
         [self syncCloud:YES];
-        UIAlertView *ok = [[UIAlertView alloc] initWithTitle:@"已登录"
-            message:@"已与洋柿子小说共用同一账号，对话记录将自动云端同步" delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
-        [ok show]; [ok release];
+        [FYToast showInView:self.view text:@"已与洋柿子小说共用同一账号"];
     }];
 }
 - (void)actionSheet:(UIActionSheet *)s clickedButtonAtIndex:(NSInteger)b
@@ -613,7 +622,7 @@ static NSString *CBStr(id v, NSString *d) { return [v isKindOfClass:[NSString cl
 }
 - (void)pickModel
 {
-    UIActionSheet *s = [[UIActionSheet alloc] initWithTitle:@"选择模型（★视觉 · ◉推理）" delegate:self
+    FYActionSheet *s = [[FYActionSheet alloc] initWithTitle:@"选择模型（★视觉 · ◉推理）" delegate:self
                                         cancelButtonTitle:@"取消" destructiveButtonTitle:nil otherButtonTitles:nil];
     for (NSString *m in CB_MODELS) {
         BOOL vis = [CB_VISION containsObject:m];
@@ -651,9 +660,16 @@ static NSString *CBStr(id v, NSString *d) { return [v isKindOfClass:[NSString cl
     [_pendingImg release];
     _pendingImg = [[CBNetwork base64:jpg] copy];
     [self dismissModalViewControllerAnimated:YES];
-    UIAlertView *a = [[UIAlertView alloc] initWithTitle:@"已选图片" message:@"点发送即可发给视觉模型（★）"
+    FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"已选图片" message:@"点发送即可发给视觉模型（★）"
                                       delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
     [a show]; [a release];
+}
+- (void)clearPendingImage
+{
+    [_pendingImg release]; _pendingImg = nil;
+    _pendingPreview.image = nil;
+    _pendingPreview.hidden = YES;
+    [[self.view viewWithTag:966] setHidden:YES];
 }
 - (void)imagePickerControllerDidCancel:(UIImagePickerController *)picker
 {
@@ -675,6 +691,9 @@ static NSString *CBStr(id v, NSString *d) { return [v isKindOfClass:[NSString cl
         [_sessions replaceObjectAtIndex:_cur withObject:s];
     }
     [_pendingImg release]; _pendingImg = nil;
+    _pendingPreview.image = nil;
+    _pendingPreview.hidden = YES;
+    [[self.view viewWithTag:966] setHidden:YES];
     _input.text = @"";
     NSMutableDictionary *am = [NSMutableDictionary dictionaryWithObjectsAndKeys:
                                @"assistant", @"role", (_deep ? @"正在深度思考…" : @"正在回答…"), @"text",
@@ -685,7 +704,6 @@ static NSString *CBStr(id v, NSString *d) { return [v isKindOfClass:[NSString cl
     [self saveSessions];
 
     NSMutableArray *apiMsgs = [NSMutableArray array];
-    __block NSString *webSources = @"";
     if (_search) {
         NSString *q = text.length ? text : @"图片内容";
         NSString *sbody = [NSString stringWithFormat:@"q=%@", [self urlEncode:q]];
@@ -695,7 +713,8 @@ static NSString *CBStr(id v, NSString *d) { return [v isKindOfClass:[NSString cl
         [sreq setHTTPBody:[sbody dataUsingEncoding:NSUTF8StringEncoding]];
         [sreq setValue:@"application/x-www-form-urlencoded" forHTTPHeaderField:@"Content-Type"];
         [sreq setTimeoutInterval:10];
-        NSData *sdata = [NSURLConnection sendSynchronousRequest:sreq returningResponse:nil error:nil];
+        [CBNetwork asyncRequest:sreq completion:^(NSData *sdata, NSError *serr) {
+            NSString *ws = @"";
         NSDictionary *sj = sdata ? [NSJSONSerialization JSONObjectWithData:sdata options:0 error:nil] : nil;
         NSArray *results = [sj objectForKey:@"results"];
         if ([results isKindOfClass:[NSArray class]] && results.count) {
@@ -710,13 +729,21 @@ static NSString *CBStr(id v, NSString *d) { return [v isKindOfClass:[NSString cl
                 NSString *u = CBStr([r objectForKey:@"url"], @"");
                 if (u.length) [urls addObject:[NSString stringWithFormat:@"[%d] %@", n, u]];
             }
-            webSources = [urls componentsJoinedByString:@"\n"];
+            ws = [urls componentsJoinedByString:@"\n"];
             [apiMsgs addObject:@{@"role": @"system", @"content": ctx}];
         } else {
             [apiMsgs addObject:@{@"role": @"system",
                                  @"content": @"你无法访问实时网络；若问题涉及时效信息，请如实说明无法确认。"}];
         }
+            [self startStreamWithMessages:apiMsgs webSources:ws];
+        }];
+    } else {
+        [self startStreamWithMessages:apiMsgs webSources:@""];
     }
+}
+
+- (void)startStreamWithMessages:(NSMutableArray *)apiMsgs webSources:(NSString *)webSources
+{
     for (NSDictionary *m in _msgs) {
         NSString *role = [m objectForKey:@"role"];
         NSString *tx = [m objectForKey:@"text"] ?: @"";
@@ -733,6 +760,8 @@ static NSString *CBStr(id v, NSString *d) { return [v isKindOfClass:[NSString cl
     _streaming = YES;
     NSInteger aiRow = _msgs.count - 1;
     __block CBChatVC *me = self;
+    [me->_streamBar setProgress:-1];
+    me->_streamBar.hidden = NO;
     [CBNetwork streamChat:apiMsgs model:_model deepThinking:_deep smartSearch:_search
                     delta:^(NSString *chunk) {
         NSMutableDictionary *d = [me->_msgs objectAtIndex:aiRow];
@@ -742,6 +771,7 @@ static NSString *CBStr(id v, NSString *d) { return [v isKindOfClass:[NSString cl
         [me->_tv reloadRowsAtIndexPaths:[NSArray arrayWithObject:[NSIndexPath indexPathForRow:aiRow inSection:0]]
                        withRowAnimation:UITableViewRowAnimationNone];
         [me scrollBottom];
+        me->_streamBar.hidden = YES;
     } reasoning:^(NSString *chunk) {
         NSMutableDictionary *d = [me->_msgs objectAtIndex:aiRow];
         NSString *cur = [d objectForKey:@"reason"] ?: @"";
@@ -749,6 +779,7 @@ static NSString *CBStr(id v, NSString *d) { return [v isKindOfClass:[NSString cl
         [me->_tv reloadRowsAtIndexPaths:[NSArray arrayWithObject:[NSIndexPath indexPathForRow:aiRow inSection:0]]
                        withRowAnimation:UITableViewRowAnimationNone];
         [me scrollBottom];
+        me->_streamBar.hidden = YES;
     } complete:^(NSString *full, NSString *sources, NSError *err) {
         me->_streaming = NO;
         NSMutableDictionary *d = [me->_msgs objectAtIndex:aiRow];
@@ -775,7 +806,7 @@ static NSString *CBStr(id v, NSString *d) { return [v isKindOfClass:[NSString cl
 {
     [CBNetwork checkUpdate:^(NSString *newV, NSString *ipaURL, NSString *msg) {
         if (newV.length) {
-            UIAlertView *a = [[UIAlertView alloc] initWithTitle:[NSString stringWithFormat:@"发现新版本 %@", newV]
+            FYAlertView *a = [[FYAlertView alloc] initWithTitle:[NSString stringWithFormat:@"发现新版本 %@", newV]
                 message:[NSString stringWithFormat:@"当前版本 v%@，有新版本可用。\\n点击「去官网下载」前往安装页更新。\\n\\n%@", [[NSBundle mainBundle] objectForInfoDictionaryKey:@"CFBundleShortVersionString"] ?: @"0.0.0", msg.length ? msg : @""]
                 delegate:self cancelButtonTitle:@"稍后" otherButtonTitles:@"去官网下载", nil];
             a.tag = 200;
@@ -852,6 +883,7 @@ static NSString *CBStr(id v, NSString *d) { return [v isKindOfClass:[NSString cl
     [_sessions release]; [_msgs release]; [_model release]; [_tv release]; [_input release];
     [_modelL release]; [_drawer release]; [_drawerTV release]; [_mask release]; [_pendingImg release];
     [_deepB release]; [_searchB release]; [_accountB release];
+    [_streamBar release]; [_pendingPreview release];
     [super dealloc];
 }
 @end

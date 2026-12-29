@@ -150,9 +150,7 @@
     NSString *pw = [_pwF.text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
     NSString *qq = [_qqF.text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
     if (!u.length || !pw.length) {
-        FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"提示" message:@"请填写用户名和密码"
-                                                   delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
-        [a show]; [a release];
+        [FYToast showInView:self.view text:[NSString stringWithFormat:@"%@%@", @"提示", @"请填写用户名和密码" ?: @""]];
         return;
     }
     [FXStore setUser:u];
@@ -172,10 +170,7 @@
         if (b.tag == 150) {
             [UIPasteboard generalPasteboard].string = [NSString stringWithFormat:@"注册枫信 %@ %@", u, pw];
         }
-        FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"注册成功"
-            message:(b.tag == 150 ? [json objectForKey:@"reply"] : @"登录成功，已默认加入群 175622735。")
-            delegate:nil cancelButtonTitle:@"进入枫信" otherButtonTitles:nil];
-        [a show]; [a release];
+        [FYToast showInView:self.view text:[NSString stringWithFormat:@"%@%@", @"注册成功", (b.tag == 150 ? [json objectForKey:@"reply"] : @"登录成功，已默认加入群 175622735。") ?: @""]];
         if ([_delegate respondsToSelector:@selector(onboardDidRegister)])
             [_delegate onboardDidRegister];
     };

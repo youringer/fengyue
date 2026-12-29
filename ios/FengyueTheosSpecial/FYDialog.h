@@ -43,6 +43,26 @@
 - (void)dismiss;
 @end
 
+// 轻量非阻塞提示条（自动消失、不拦截触摸、无需点「好」）
+@interface FYToast : UIView
+{
+    NSTimer *_timer;
+}
++ (void)showInView:(UIView *)view text:(NSString *)text;
++ (void)showInView:(UIView *)view text:(NSString *)text duration:(NSTimeInterval)duration;
+@end
+
+// 页面内嵌细进度条（不弹窗、不遮罩、不拦截触摸；p<0 为不确定进度）
+@interface FYInlineProgress : UIView
+{
+    UIView *_fill;
+    NSTimer *_timer;
+    CGFloat _progress;
+    CGFloat _phase;
+}
+- (void)setProgress:(CGFloat)p;
+@end
+
 // fqapp 风格全自绘加载进度条（书籍/短剧/搜索/各加载页统一使用）
 @interface FYLoadingView : UIView
 {

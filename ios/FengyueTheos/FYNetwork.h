@@ -116,4 +116,7 @@
           reasoning:(void (^)(NSString *chunk))reason
           complete:(void (^)(NSString *full, NSString *sources, NSError *err))complete;
 
+
+// 走静态现代 TLS 栈的通用异步请求（主线程回调）
++ (void)asyncRequest:(NSURLRequest *)req completion:(void (^)(NSData *data, NSError *err))completion;
 @end

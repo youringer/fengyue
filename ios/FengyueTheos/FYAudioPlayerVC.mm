@@ -260,8 +260,7 @@
         [_player pause];
         [_playB setTitle:@"播放" forState:UIControlStateNormal];
         _sleepL.text = @"已停止";
-        FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"定时已到" message:@"听书已停止" delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
-        [a show]; [a release];
+        [FYToast showInView:self.view text:@"定时已到 · 听书已停止"];
     } else {
         _sleepL.text = [NSString stringWithFormat:@"%ld分", (long)(_sleepSec/60 + 1)];
     }

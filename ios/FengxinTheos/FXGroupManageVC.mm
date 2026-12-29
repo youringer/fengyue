@@ -164,18 +164,14 @@
     [self.view endEditing:YES];
     NSString *name = [_nameF.text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
     if (!name.length) {
-        FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"提示" message:@"请填写群名"
-                                                   delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
-        [a show]; [a release]; return;
+        [FYToast showInView:self.view text:[NSString stringWithFormat:@"%@%@", @"提示", @"请填写群名" ?: @""]]; return;
     }
     [[FYLoadingView showInView:self.view text:@"正在建群…"] setProgress:0.2];
     [FXNetwork appGroupCreate:name user:[FXStore user] password:[FXStore password]
                    completion:^(NSDictionary *json, NSError *err) {
         [FYLoadingView hideInView:self.view];
         if (err || [[json objectForKey:@"code"] integerValue] != 0) {
-            FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"建群失败"
-                message:[json objectForKey:@"msg"] ?: @"请稍后重试" delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
-            [a show]; [a release]; return;
+            [FYToast showInView:self.view text:[NSString stringWithFormat:@"%@%@", @"建群失败", [json objectForKey:@"msg"] ?: @"请稍后重试" ?: @""]]; return;
         }
         _nameF.text = @"";
         [self reloadGroups];
@@ -187,18 +183,14 @@
     [self.view endEditing:YES];
     NSString *code = [_codeF.text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
     if (!code.length) {
-        FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"提示" message:@"请填写群号"
-                                                   delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
-        [a show]; [a release]; return;
+        [FYToast showInView:self.view text:[NSString stringWithFormat:@"%@%@", @"提示", @"请填写群号" ?: @""]]; return;
     }
     [[FYLoadingView showInView:self.view text:@"正在加入…"] setProgress:0.2];
     [FXNetwork appGroupJoin:code user:[FXStore user] password:[FXStore password]
                  completion:^(NSDictionary *json, NSError *err) {
         [FYLoadingView hideInView:self.view];
         if (err || [[json objectForKey:@"code"] integerValue] != 0) {
-            FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"加入失败"
-                message:[json objectForKey:@"msg"] ?: @"群号不存在或不是 App 用户" delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
-            [a show]; [a release]; return;
+            [FYToast showInView:self.view text:[NSString stringWithFormat:@"%@%@", @"加入失败", [json objectForKey:@"msg"] ?: @"群号不存在或不是 App 用户" ?: @""]]; return;
         }
         [self reloadGroups];
         [self openGroup:[json objectForKey:@"group"]];

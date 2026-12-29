@@ -65,6 +65,13 @@ static void CBConnDone(CBStreamConn *c);
 
 @implementation CBNetwork
 
++ (void)asyncRequest:(NSURLRequest *)req completion:(void (^)(NSData *data, NSError *err))completion
+{
+    CBAsyncRequest(req, ^(NSHTTPURLResponse *resp, NSData *data, NSError *err) {
+        if (completion) completion(data, err);
+    });
+}
+
 + (NSString *)base64:(NSData *)data
 {
     static const char *tbl = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";

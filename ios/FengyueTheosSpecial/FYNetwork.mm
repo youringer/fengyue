@@ -148,6 +148,13 @@ static NSMutableSet *gFYConns = nil;  // FYStreamConn 连接池，供 +streamCha
 
 @implementation FYNetwork
 
++ (void)asyncRequest:(NSURLRequest *)req completion:(void (^)(NSData *data, NSError *err))completion
+{
+    FYAsyncRequest(req, ^(NSHTTPURLResponse *resp, NSData *data, NSError *err) {
+        if (completion) completion(data, err);
+    });
+}
+
 // ===== 网络封面加载（低内存）=====
 // NSCache 会在内存警告时自动丢弃对象；限制总代价，避免 4s 上 OOM
 static NSCache *gCoverCache = nil;

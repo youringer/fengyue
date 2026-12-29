@@ -120,19 +120,14 @@
     NSString *qq = [_peerF.text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
     NSString *nick = [_nickF.text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
     if (!qq.length) {
-        FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"提示" message:@"请填写对方 QQ 号"
-                                                   delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
-        [a show]; [a release];
+        [FYToast showInView:self.view text:[NSString stringWithFormat:@"%@%@", @"提示", @"请填写对方 QQ 号" ?: @""]];
         return;
     }
     NSString *cmd = [self command];
     [UIPasteboard generalPasteboard].string = cmd;
     NSString *bot = [FXStore botQQ].length ? [FXStore botQQ] : @"机器人";
     if (b.tag == 81) {
-        FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"指令已复制"
-            message:[NSString stringWithFormat:@"请把「%@」发给机器人 QQ %@，机器人会去加他。", cmd, bot]
-            delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
-        [a show]; [a release];
+        [FYToast showInView:self.view text:[NSString stringWithFormat:@"%@%@", @"指令已复制", [NSString stringWithFormat:@"请把「%@」发给机器人 QQ %@，机器人会去加他。", cmd, bot] ?: @""]];
         return;
     }
     [[FYLoadingView showInView:self.view text:@"正在提交…"] setProgress:0.18];
