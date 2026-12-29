@@ -128,7 +128,7 @@ static NSMutableSet *gFYConns = nil;  // FYStreamConn 连接池，供 +streamCha
 
 @interface FYStreamConn : NSObject
 {
-    LNKMediaStream *_stream;
+    LNKTask *_task;
     NSMutableData *_buf;
     NSMutableString *_partial;
     NSMutableString *_full;
@@ -937,7 +937,7 @@ static void FYConnDone(FYStreamConn *c)
         LNKRequest *lr = FYLNKRequestFromURLRequest(req);
         lr.timeout = 90;
         __block FYStreamConn *keep = self;
-        _stream = [[FYModernClient() streamRequest:lr
+        _task = [[FYModernClient() streamRequest:lr
                                          onData:^(NSData *chunk) {
             NSData *cp = [chunk copy];
             dispatch_async(dispatch_get_main_queue(), ^{
@@ -966,7 +966,7 @@ static void FYConnDone(FYStreamConn *c)
                 keep = nil;
             });
         }] retain];
-        if (!_stream) {
+        if (!_task) {
             _done = YES;
             FYConnDone(self);
             if (_complete) _complete(@"", @"", [NSError errorWithDomain:@"FYNetwork" code:-1 userInfo:nil]);
@@ -979,7 +979,7 @@ static void FYConnDone(FYStreamConn *c)
 {
     if (!_done) FYConnDone(self);
     _done = YES;
-    [_stream cancel];
+    [_task cancel];
 }
 
 - (void)collectSources:(id)obj
@@ -1046,7 +1046,7 @@ static void FYConnDone(FYStreamConn *c)
 - (void)dealloc
 {
     [self cancel];
-    [_stream release]; [_buf release]; [_partial release]; [_full release]; [_sources release];
+    [_task release]; [_buf release]; [_partial release]; [_full release]; [_sources release];
     [_delta release]; [_reason release]; [_complete release];
     [super dealloc];
 }
