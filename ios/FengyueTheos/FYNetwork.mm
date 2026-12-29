@@ -56,6 +56,8 @@ static id FYJSONSafe(id v)
 // iOS6 系统 NSURLConnection 仅支持 TLS 1.0，无法连接现代 HTTPS 站点（Lyfl:9394 / Cloudflare /
 // 番茄官方接口），仅跳过证书校验无效。此处统一走静态编入的现代 TLS 栈并校验随包 CA bundle。
 #import "LNKClient.h"
+#import "LNKRequest.h"
+#import "LNKMediaStream.h"
 
 static LNKClient *FYModernClient(void)
 {
