@@ -57,4 +57,3 @@
 // 统一风格的基础列表单元格：消除系统默认蓝字/白底/蓝色选中与自绘卡片的不协调
 @interface FYBaseCell : UITableViewCell
 @end
-@end
