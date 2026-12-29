@@ -232,6 +232,8 @@ static NSString *kReadThemeKey = @"fy_read_theme_v1";
 + (UIColor *)cardBorder { return [self line]; }
 
 
+@end
+
 #pragma mark - FYBaseCell
 
 @implementation FYBaseCell
