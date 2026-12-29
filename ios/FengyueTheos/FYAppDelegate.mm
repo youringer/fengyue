@@ -20,7 +20,7 @@
         [[NSUserDefaults standardUserDefaults] setBool:YES forKey:@"fy_opt_init"];
         [[NSUserDefaults standardUserDefaults] synchronize];
     }
-    [FYNetwork setBaseURL:[FYOfflineStore optimizationEnabled] ? @"https://lyfl.148368.xyz:9394" : @"https://api.fqnovel.com"];
+    [FYNetwork setBaseURL:@""];  // 走 novel.148368.xyz 307 跳转 + 落地缓存
 
     // 手绘壳层：悬浮 dock + 手绘顶栏，完全不用原生 UITabBar / UINavigationBar
     FYBookStoreVC *store = [[[FYBookStoreVC alloc] init] autorelease];

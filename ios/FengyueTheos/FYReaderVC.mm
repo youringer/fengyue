@@ -48,7 +48,7 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
 {
     static NSString *idn = @"chapcell";
     UITableViewCell *c = [tv dequeueReusableCellWithIdentifier:idn];
-    if (!c) c = [[[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:idn] autorelease];
+    if (!c) c = [[[FYBaseCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:idn] autorelease];
     NSDictionary *ch = [_chs objectAtIndex:ip.row];
     c.textLabel.text = [NSString stringWithFormat:@"%ld. %@", (long)(ip.row + 1),
                         [ch objectForKey:@"title"] ?: @"正文"];
@@ -73,6 +73,51 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
 - (NSString *)contentOfChapterAtIndex:(NSInteger)i;
 @end
 
+
+// ===== iOS 6 原生翻页单页（UIPageViewController 数据源）=====
+@interface FYReaderPageVC : UIViewController
+{
+    UITextView *_tv;
+    NSInteger _index;
+    id _owner;   // assign，避免与宿主循环引用
+}
+- (id)initWithIndex:(NSInteger)idx owner:(id)owner;
+- (void)setAttributedText:(NSAttributedString *)s fontSize:(CGFloat)fs;
+- (NSInteger)index;
+@end
+
+@implementation FYReaderPageVC
+- (id)initWithIndex:(NSInteger)idx owner:(id)owner
+{
+    self = [super init];
+    if (self) { _index = idx; _owner = owner; }
+    return self;
+}
+- (void)viewDidLoad
+{
+    [super viewDidLoad];
+    self.view.backgroundColor = [UIColor clearColor];
+    CGRect r = self.view.bounds;
+    _tv = [[UITextView alloc] initWithFrame:CGRectMake(12, 6, r.size.width - 24, r.size.height - 12)];
+    _tv.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    _tv.backgroundColor = [UIColor clearColor];
+    _tv.editable = NO;
+    _tv.scrollEnabled = NO;
+    UILongPressGestureRecognizer *lp = [[[UILongPressGestureRecognizer alloc] initWithTarget:_owner
+                                                          action:@selector(longPressPara:)] autorelease];
+    lp.minimumPressDuration = 0.6;
+    [_tv addGestureRecognizer:lp];
+    [self.view addSubview:_tv];
+}
+- (void)setAttributedText:(NSAttributedString *)s fontSize:(CGFloat)fs
+{
+    _tv.font = [UIFont systemFontOfSize:fs];
+    [_tv setAttributedText:s];
+}
+- (NSInteger)index { return _index; }
+- (void)dealloc { [_tv release]; [super dealloc]; }
+@end
+
 @implementation FYReaderVC
 {
     NSString *_bid;
@@ -80,6 +125,8 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
     NSInteger _idx;
     BOOL _offline;
     UITextView *_text;
+    UIPageViewController *_pager;
+    NSMutableArray *_pageStrings;
     UILabel *_pageInfo;
     NSInteger _fontSize;
     CGFloat _lineSpacing;
@@ -175,7 +222,7 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
         _page = 0;
         // fqapp 风格默认覆盖翻页：左右点击翻页，可切仿真/滚动
         _pageMode = [[NSUserDefaults standardUserDefaults] stringForKey:kPageModeKey];
-        if (!_pageMode.length) _pageMode = @"page";
+        if (!_pageMode.length) _pageMode = @"book";   // 默认 iOS6 原生仿真翻页
     }
     return self;
 }
@@ -261,13 +308,7 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
                                           action:@selector(longPressPara:)] autorelease];
     lp.minimumPressDuration = 0.6;
     [_text addGestureRecognizer:lp];
-    // 左右滑动
-    UISwipeGestureRecognizer *swipeL = [[[UISwipeGestureRecognizer alloc] initWithTarget:self action:@selector(swipeLeft:)] autorelease];
-    swipeL.direction = UISwipeGestureRecognizerDirectionLeft;
-    [self.view addGestureRecognizer:swipeL];
-    UISwipeGestureRecognizer *swipeR = [[[UISwipeGestureRecognizer alloc] initWithTarget:self action:@selector(swipeRight:)] autorelease];
-    swipeR.direction = UISwipeGestureRecognizerDirectionRight;
-    [self.view addGestureRecognizer:swipeR];
+    // 横向滑动翻页交给 UIPageViewController 原生手势处理
 
     // 底部浮层工具条（默认隐藏，点屏幕中央唤出）
     CGFloat barH = 52;
@@ -403,10 +444,14 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
     if ([_pageMode isEqualToString:@"scroll"]) {
         _text.scrollEnabled = YES;
         _text.userInteractionEnabled = YES;
+        _text.hidden = NO;
+        _pager.view.hidden = YES;
         _pageInfo.hidden = YES;
     } else {
         _text.scrollEnabled = NO;
         _text.userInteractionEnabled = NO;
+        _text.hidden = YES;
+        _pager.view.hidden = NO;
         _pageInfo.hidden = NO;
     }
 }
@@ -448,6 +493,8 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
 {
     // 滚动模式：直接显示全章内容，可滚动阅读
     if ([_pageMode isEqualToString:@"scroll"]) {
+        _text.hidden = NO;
+        _pager.view.hidden = YES;
         NSString *all = [_paragraphs componentsJoinedByString:@"\n"] ?: @"";
         NSMutableParagraphStyle *ps = [[[NSMutableParagraphStyle alloc] init] autorelease];
         ps.lineSpacing = (_lineSpacing - 1.0) * _fontSize;
@@ -462,14 +509,12 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
         return;
     }
 
-    // 分页 / 仿真书模式：按真实渲染行高精确分页，文字撑满一页
+    // 分页 / 仿真翻页：按真实渲染行高精确分页，由 UIPageViewController 原生翻页
     NSString *all = [_paragraphs componentsJoinedByString:@"\n"] ?: @"";
     NSArray *starts = [self pageStartsForAll:all];
     if (_page < 0 || _page >= (NSInteger)starts.count) _page = 0;
-    NSInteger start = [[starts objectAtIndex:_page] integerValue];
-    NSInteger end = (_page + 1 < (NSInteger)starts.count) ? [[starts objectAtIndex:_page + 1] integerValue] : (NSInteger)all.length;
-    NSString *seg = (start < end && end <= (NSInteger)all.length) ? [all substringWithRange:NSMakeRange(start, end - start)] : @"";
-    if ([FYTheme textAlignment] == 1 && seg.length) seg = [@"\u3000\u3000" stringByAppendingString:seg];
+    _pagesCount = MAX(1, (NSInteger)starts.count);
+    _pageInfo.text = [NSString stringWithFormat:@"%d/%d 页", (int)_page + 1, (int)_pagesCount];
 
     NSMutableParagraphStyle *ps = [[[NSMutableParagraphStyle alloc] init] autorelease];
     ps.lineSpacing = (_lineSpacing - 1.0) * _fontSize;
@@ -479,12 +524,66 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
     NSDictionary *attrs = [NSDictionary dictionaryWithObjectsAndKeys:
                            [UIFont systemFontOfSize:_fontSize], UITextAttributeFont,
                            fg, UITextAttributeTextColor, ps, NSParagraphStyleAttributeName, nil];
+    NSMutableArray *pages = [NSMutableArray arrayWithCapacity:starts.count];
+    for (NSInteger i = 0; i < (NSInteger)starts.count; i++) {
+        NSInteger ss = [[starts objectAtIndex:i] integerValue];
+        NSInteger ee = (i + 1 < (NSInteger)starts.count) ? [[starts objectAtIndex:i + 1] integerValue] : (NSInteger)all.length;
+        NSString *seg = (ss < ee && ee <= (NSInteger)all.length) ? [all substringWithRange:NSMakeRange(ss, ee - ss)] : @"";
+        if ([FYTheme textAlignment] == 1 && seg.length) seg = [@"\u3000\u3000" stringByAppendingString:seg];
+        [pages addObject:[[[NSAttributedString alloc] initWithString:seg attributes:attrs] autorelease]];
+    }
+    [_pageStrings release];
+    _pageStrings = [pages copy];
     _text.font = [UIFont systemFontOfSize:_fontSize];
-    [_text setAttributedText:[[[NSAttributedString alloc] initWithString:seg attributes:attrs] autorelease]];
-    _pagesCount = MAX(1, (NSInteger)starts.count);
-    _pageInfo.text = [NSString stringWithFormat:@"%d/%d 页", (int)_page + 1, (int)_pagesCount];
-}
+    [_text setAttributedText:[_pageStrings objectAtIndex:_page]];
+    _text.hidden = YES;
 
+    UIPageViewControllerTransitionStyle ts = [_pageMode isEqualToString:@"book"]
+        ? UIPageViewControllerTransitionStylePageCurl
+        : UIPageViewControllerTransitionStyleScroll;
+    if (!_pager || _pager.transitionStyle != ts) {
+        [_pager.view removeFromSuperview];
+        [_pager release];
+        _pager = [[UIPageViewController alloc] initWithTransitionStyle:ts
+                                          navigationOrientation:UIPageViewControllerNavigationOrientationHorizontal
+                                                        options:nil];
+        _pager.dataSource = self;
+        _pager.view.frame = _text.frame;
+        _pager.view.autoresizingMask = _text.autoresizingMask;
+        [self.view insertSubview:_pager.view belowSubview:_bottomChrome];
+        [self.view insertSubview:_pager.view belowSubview:_topChrome];
+    }
+    [_pager setViewControllers:[NSArray arrayWithObject:[self pageVCAtIndex:_page]]
+                     direction:UIPageViewControllerNavigationDirectionForward
+                      animated:NO completion:nil];
+}
+- (FYReaderPageVC *)pageVCAtIndex:(NSInteger)idx
+{
+    if (idx < 0 || idx >= (NSInteger)_pageStrings.count) return nil;
+    FYReaderPageVC *vc = [[[FYReaderPageVC alloc] initWithIndex:idx owner:self] autorelease];
+    [vc setAttributedText:[_pageStrings objectAtIndex:idx] fontSize:_fontSize];
+    return vc;
+}
+- (UIViewController *)pageViewController:(UIPageViewController *)pvc
+      viewControllerBeforeViewController:(UIViewController *)vc
+{
+    NSInteger i = [(FYReaderPageVC *)vc index];
+    return i > 0 ? [self pageVCAtIndex:i - 1] : nil;
+}
+- (UIViewController *)pageViewController:(UIPageViewController *)pvc
+       viewControllerAfterViewController:(UIViewController *)vc
+{
+    NSInteger i = [(FYReaderPageVC *)vc index];
+    return i + 1 < (NSInteger)_pageStrings.count ? [self pageVCAtIndex:i + 1] : nil;
+}
+- (void)pageViewController:(UIPageViewController *)pvc didFinishAnimating:(BOOL)finished
+   previousViewControllers:(NSArray *)previousViewControllers transitionCompleted:(BOOL)completed
+{
+    if (completed && pvc.viewControllers.count) {
+        _page = [(FYReaderPageVC *)[pvc.viewControllers objectAtIndex:0] index];
+        _pageInfo.text = [NSString stringWithFormat:@"%d/%d 页", (int)_page + 1, (int)_pagesCount];
+    }
+}
 - (void)tap:(UITapGestureRecognizer *)g
 {
     CGPoint p = [g locationInView:self.view];
@@ -618,82 +717,38 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
         [FYToast showInView:self.view text:@"已经是第一章"];
     }
 }
-// fqapp 仿真翻页动画：book 模式卷曲翻页，page 模式覆盖翻页（无动画）
-- (void)animateCurl:(BOOL)forward
-{
-    if (![FYTheme animationsEnabled] || ![_pageMode isEqualToString:@"book"]) return;
-    CATransition *tr = [CATransition animation];
-    tr.type = @"pageCurl";
-    tr.subtype = forward ? kCATransitionFromRight : kCATransitionFromLeft;
-    tr.duration = 0.42;
-    tr.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
-    [_text.layer addAnimation:tr forKey:@"pageCurl"];
-}
-- (void)finishCurl
-{
-}
-- (void)flipDidStop:(NSString *)aid finished:(NSNumber *)f context:(void *)ctx
-{
-    UIView *snap = (UIView *)ctx;
-    [snap removeFromSuperview];
-    [snap release];
-}
-- (void)animateCoverFlip:(BOOL)forward
-{
-    if (![FYTheme animationsEnabled]) return;
-    UIGraphicsBeginImageContext(_text.bounds.size);
-    [_text.layer renderInContext:UIGraphicsGetCurrentContext()];
-    UIImage *snapImg = UIGraphicsGetImageFromCurrentImageContext();
-    UIGraphicsEndImageContext();
-    if (!snapImg) return;
-    UIImageView *snap = [[[UIImageView alloc] initWithImage:snapImg] autorelease];
-    snap.frame = _text.frame;
-    snap.backgroundColor = [self pageBackground];
-    snap.autoresizingMask = _text.autoresizingMask;
-    UIView *shade = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, 20, snap.bounds.size.height)] autorelease];
-    CAGradientLayer *g = [CAGradientLayer layer];
-    g.frame = shade.bounds;
-    g.colors = forward ? [NSArray arrayWithObjects:(id)[[UIColor colorWithWhite:0 alpha:.22] CGColor], (id)[[UIColor clearColor] CGColor], nil]
-                       : [NSArray arrayWithObjects:(id)[[UIColor clearColor] CGColor], (id)[[UIColor colorWithWhite:0 alpha:.22] CGColor], nil];
-    g.startPoint = CGPointMake(0, .5); g.endPoint = CGPointMake(1, .5);
-    [shade.layer addSublayer:g];
-    shade.autoresizingMask = UIViewAutoresizingFlexibleHeight;
-    [snap addSubview:shade];
-    [self.view insertSubview:snap aboveSubview:_text];
-    [snap retain];
-    CGRect dest = snap.frame;
-    dest.origin.x = forward ? -dest.size.width : dest.size.width;
-    [UIView beginAnimations:@"fyFlip" context:snap];
-    [UIView setAnimationDuration:0.26];
-    [UIView setAnimationCurve:UIViewAnimationCurveEaseOut];
-    [UIView setAnimationDelegate:self];
-    [UIView setAnimationDidStopSelector:@selector(flipDidStop:finished:context:)];
-    snap.frame = dest;
-    [UIView commitAnimations];
-}
+// 原生翻页：由 UIPageViewController 提供 PageCurl（仿真）/ Scroll（平移）动画
 - (void)nextPage
 {
     if ([_pageMode isEqualToString:@"scroll"]) return;
-    if ([_pageMode isEqualToString:@"book"]) [self animateCurl:YES];
-    else [self animateCoverFlip:YES];
-    if (_page + 1 < _pagesCount) { _page++; [self renderPage]; }
-    else if (_idx + 1 < (NSInteger)_chapters.count) {
+    if (_page + 1 < _pagesCount) {
+        _page++;
+        if (_pager) {
+            [_pager setViewControllers:[NSArray arrayWithObject:[self pageVCAtIndex:_page]]
+                             direction:UIPageViewControllerNavigationDirectionForward
+                              animated:YES completion:nil];
+        }
+        _pageInfo.text = [NSString stringWithFormat:@"%d/%d 页", (int)_page + 1, (int)_pagesCount];
+    } else if (_idx + 1 < (NSInteger)_chapters.count) {
         _idx++; _page = 0;
         [self loadChapterAtIndex:_idx];
     }
-    [self finishCurl];
 }
 - (void)prevPage
 {
     if ([_pageMode isEqualToString:@"scroll"]) return;
-    if ([_pageMode isEqualToString:@"book"]) [self animateCurl:NO];
-    else [self animateCoverFlip:NO];
-    if (_page > 0) { _page--; [self renderPage]; }
-    else if (_idx > 0) {
+    if (_page > 0) {
+        _page--;
+        if (_pager) {
+            [_pager setViewControllers:[NSArray arrayWithObject:[self pageVCAtIndex:_page]]
+                             direction:UIPageViewControllerNavigationDirectionReverse
+                              animated:YES completion:nil];
+        }
+        _pageInfo.text = [NSString stringWithFormat:@"%d/%d 页", (int)_page + 1, (int)_pagesCount];
+    } else if (_idx > 0) {
         _idx--; _page = 0;
         [self loadChapterAtIndex:_idx];
     }
-    [self finishCurl];
 }
 // 按需读取第 i 章的正文：离线时从磁盘单章读取（_chapters 为索引数组，不含 content），
 // 在线时从已缓存到内存的章节数组读取。这样离线阅读不再把整本书正文常驻内存。
@@ -950,7 +1005,7 @@ static UILabel *FYSettingLabel(CGRect r, NSString *t)
     }
     // 翻页 + 对齐
     [p addSubview:FYSettingLabel(CGRectMake(x0, 178, lw, 30), @"翻页")];
-    NSString *pm = [_pageMode isEqualToString:@"scroll"] ? @"滚动" : ([_pageMode isEqualToString:@"page"] ? @"上下" : @"左右");
+    NSString *pm = [_pageMode isEqualToString:@"scroll"] ? @"滚动" : ([_pageMode isEqualToString:@"page"] ? @"平移" : @"仿真");
     [p addSubview:FYSettingBtn(CGRectMake(x0 + lw + 4, 176, bw, 32), pm, 930, YES)];
     [p addSubview:FYSettingBtn(CGRectMake(x0 + lw + 8 + bw, 176, bw, 32),
         [FYTheme textAlignment] == 0 ? @"左对齐" : @"首行缩进", 934, NO)];
@@ -1150,7 +1205,7 @@ static UILabel *FYSettingLabel(CGRect r, NSString *t)
     [_autoTimer invalidate];
     [_loadTimer invalidate];
     [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(disarmExit) object:nil];
-    [_topChrome release]; [_bottomChrome release];
+    [_topChrome release]; [_bottomChrome release]; [_pager release]; [_pageStrings release];
     [_bid release]; [_chapters release]; [_paragraphs release]; [_text release]; [_settingsPanel release]; [_cacheBar release];
     [_bookIntro release];
     [super dealloc];

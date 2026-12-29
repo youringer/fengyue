@@ -1,4 +1,5 @@
 #import "QQContactVC.h"
+#import "FYTheme.h"
 #import "QQNetwork.h"
 #import "QQChatVC.h"
 
@@ -88,7 +89,7 @@
     static NSString *kId = @"Cell";
     UITableViewCell *cell = [tv dequeueReusableCellWithIdentifier:kId];
     if (!cell) {
-        cell = [[[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle
+        cell = [[[FYBaseCell alloc] initWithStyle:UITableViewCellStyleSubtitle
                                            reuseIdentifier:kId] autorelease];
         cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
     }

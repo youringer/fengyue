@@ -1,4 +1,5 @@
 #import "CBChatVC.h"
+#import "FYTheme.h"
 #import <QuartzCore/QuartzCore.h>
 #import "CBTheme.h"
 #import "CBNetwork.h"
@@ -829,7 +830,7 @@ static NSString *CBStr(id v, NSString *d) { return [v isKindOfClass:[NSString cl
     if (tv == _drawerTV) {
         static NSString *idn = @"dcell";
         UITableViewCell *c = [tv dequeueReusableCellWithIdentifier:idn];
-        if (!c) c = [[[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:idn] autorelease];
+        if (!c) c = [[[FYBaseCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:idn] autorelease];
         NSDictionary *s = [_sessions objectAtIndex:ip.row];
         c.textLabel.text = [s objectForKey:@"title"] ?: @"新对话";
         c.textLabel.font = [CBTheme fontBody];

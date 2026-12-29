@@ -99,7 +99,7 @@
     static NSString *cid = @"fxchatcell";
     UITableViewCell *c = [tv dequeueReusableCellWithIdentifier:cid];
     if (!c) {
-        c = [[[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:cid] autorelease];
+        c = [[[FYBaseCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:cid] autorelease];
         c.selectionStyle = UITableViewCellSelectionStyleNone;
         c.backgroundColor = [FYTheme canvas];
         UIView *card = [[[UIView alloc] initWithFrame:CGRectMake(10, 4, tv.bounds.size.width - 20, 58)] autorelease];

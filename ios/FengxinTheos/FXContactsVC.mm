@@ -47,7 +47,7 @@
     static NSString *cid = @"fxcontactcell";
     UITableViewCell *c = [tv dequeueReusableCellWithIdentifier:cid];
     if (!c) {
-        c = [[[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:cid] autorelease];
+        c = [[[FYBaseCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:cid] autorelease];
         c.selectionStyle = UITableViewCellSelectionStyleNone;
         c.backgroundColor = [FYTheme surface];
         c.textLabel.font = [FYTheme fontBody];

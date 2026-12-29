@@ -69,7 +69,7 @@
     if (!_author.length && _sel.length && ip.row == 0) {
         static NSString *cid = @"catbar";
         UITableViewCell *c = [tv dequeueReusableCellWithIdentifier:cid];
-        if (!c) c = [[[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:cid] autorelease];
+        if (!c) c = [[[FYBaseCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:cid] autorelease];
         [[c.contentView viewWithTag:888] removeFromSuperview];
         UIScrollView *bar = [[[UIScrollView alloc] initWithFrame:CGRectMake(0, 0, tv.bounds.size.width, 44)] autorelease];
         bar.tag = 888;

@@ -40,7 +40,7 @@
 {
     static NSString *idn = @"ocell";
     UITableViewCell *c = [tv dequeueReusableCellWithIdentifier:idn];
-    if (!c) c = [[[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:idn] autorelease];
+    if (!c) c = [[[FYBaseCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:idn] autorelease];
     NSDictionary *b = [_books objectAtIndex:ip.row];
     c.textLabel.text = [b objectForKey:@"title"];
     c.textLabel.textColor = [FYTheme ink];

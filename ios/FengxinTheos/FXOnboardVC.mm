@@ -98,7 +98,7 @@
     static NSString *cid = @"fxonboard";
     UITableViewCell *c = [tv dequeueReusableCellWithIdentifier:cid];
     if (!c) {
-        c = [[[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:cid] autorelease];
+        c = [[[FYBaseCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:cid] autorelease];
         c.selectionStyle = UITableViewCellSelectionStyleNone;
         c.backgroundColor = [FYTheme surface];
         c.textLabel.font = [FYTheme fontBody];

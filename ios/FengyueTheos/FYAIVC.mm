@@ -889,7 +889,7 @@ static NSString *FYAIBase64(NSData *data)
     if (tv == _drawerTV) {
         static NSString *idn = @"dcell";
         UITableViewCell *c = [tv dequeueReusableCellWithIdentifier:idn];
-        if (!c) c = [[[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:idn] autorelease];
+        if (!c) c = [[[FYBaseCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:idn] autorelease];
         NSDictionary *s = [_sessions objectAtIndex:ip.row];
         c.textLabel.text = [s objectForKey:@"title"] ?: @"新对话";
         c.textLabel.font = [FYTheme fontBody];

@@ -695,7 +695,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     if (!_searching) {
         static NSString *idn = @"hotcell";
         UITableViewCell *c = [tv dequeueReusableCellWithIdentifier:idn];
-        if (!c) c = [[[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:idn] autorelease];
+        if (!c) c = [[[FYBaseCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:idn] autorelease];
         c.accessoryType = UITableViewCellAccessoryNone;
         if (ip.row == 0) {
             c.textLabel.text = _suggesting ? @"联想词（点词可搜）" : @" 搜索历史（点词可搜）";
@@ -853,7 +853,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     if (ip.section == 0) {
         static NSString *gid = @"shelfgrp";
         UITableViewCell *c = [tv dequeueReusableCellWithIdentifier:gid];
-        if (!c) c = [[[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:gid] autorelease];
+        if (!c) c = [[[FYBaseCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:gid] autorelease];
         [[c.contentView viewWithTag:777] removeFromSuperview];
         UIScrollView *bar = [[[UIScrollView alloc] initWithFrame:CGRectMake(0, 0, tv.bounds.size.width, 44)] autorelease];
         bar.tag = 777; bar.showsHorizontalScrollIndicator = NO;
@@ -1420,7 +1420,7 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
 - (void)toggleOptimization:(FYToggle *)sw
 {
     [FYOfflineStore setOptimizationEnabled:[sw on]];
-    [FYNetwork setBaseURL:[sw on] ? @"https://lyfl.148368.xyz:9394" : @"https://api.fqnovel.com"];
+    [FYNetwork setBaseURL:@""];  // 体验优化控制 307 落地缓存，不写死落地域名
     [self.tableView reloadData];
 }
 - (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip
@@ -1676,7 +1676,7 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
 {
     static NSString *idn = @"icell";
     UITableViewCell *c = [tv dequeueReusableCellWithIdentifier:idn];
-    if (!c) c = [[[UITableViewCell alloc] initWithStyle:UITableViewCellStyleValue1 reuseIdentifier:idn] autorelease];
+    if (!c) c = [[[FYBaseCell alloc] initWithStyle:UITableViewCellStyleValue1 reuseIdentifier:idn] autorelease];
     c.accessoryType = UITableViewCellAccessoryNone;
     c.selectionStyle = UITableViewCellSelectionStyleNone;
     c.textLabel.font = [UIFont systemFontOfSize:14];
@@ -1726,7 +1726,7 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
     if (ip.section == 1) {
         static NSString *idn = @"chcell";
         UITableViewCell *c = [tv dequeueReusableCellWithIdentifier:idn];
-        if (!c) c = [[[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:idn] autorelease];
+        if (!c) c = [[[FYBaseCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:idn] autorelease];
         c.selectionStyle = UITableViewCellSelectionStyleDefault;
         c.accessoryType = UITableViewCellAccessoryNone;
         c.textLabel.font = [FYTheme fontBody];
@@ -1772,7 +1772,7 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
     }
     static NSString *idn = @"cmcell";
     UITableViewCell *c = [tv dequeueReusableCellWithIdentifier:idn];
-    if (!c) c = [[[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:idn] autorelease];
+    if (!c) c = [[[FYBaseCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:idn] autorelease];
     NSDictionary *cm = [_comments objectAtIndex:ip.row];
     c.textLabel.text = [NSString stringWithFormat:@"%@：%@", [cm objectForKey:@"user"] ?: @"读者", [cm objectForKey:@"text"] ?: @""];
     c.textLabel.font = [UIFont systemFontOfSize:13];
@@ -1950,7 +1950,7 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
 {
     static NSString *idn = @"cmcell";
     UITableViewCell *c = [tv dequeueReusableCellWithIdentifier:idn];
-    if (!c) c = [[[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:idn] autorelease];
+    if (!c) c = [[[FYBaseCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:idn] autorelease];
     NSDictionary *cm = [_comments objectAtIndex:ip.row];
     c.textLabel.text = [NSString stringWithFormat:@"%@：%@", [cm objectForKey:@"user"] ?: @"读者", [cm objectForKey:@"text"] ?: @""];
     c.textLabel.font = [UIFont systemFontOfSize:14];
@@ -2030,7 +2030,7 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
     if (ip.section == 1) {
         static NSString *idn = @"note";
         UITableViewCell *c = [tv dequeueReusableCellWithIdentifier:idn];
-        if (!c) c = [[[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:idn] autorelease];
+        if (!c) c = [[[FYBaseCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:idn] autorelease];
         c.textLabel.text = @"用洋柿子真人音色朗读，音质优于普通合成";
         c.textLabel.font = [UIFont systemFontOfSize:12];
         c.textLabel.numberOfLines = 0;
@@ -2040,7 +2040,7 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
     if (ip.section == 2) {
         static NSString *idn = @"sleep";
         UITableViewCell *c = [tv dequeueReusableCellWithIdentifier:idn];
-        if (!c) c = [[[UITableViewCell alloc] initWithStyle:UITableViewCellStyleValue1 reuseIdentifier:idn] autorelease];
+        if (!c) c = [[[FYBaseCell alloc] initWithStyle:UITableViewCellStyleValue1 reuseIdentifier:idn] autorelease];
         c.selectionStyle = UITableViewCellSelectionStyleDefault;
         c.textLabel.textColor = [FYTheme ink];
         c.detailTextLabel.textColor = [FYTheme inkSub];
@@ -2052,7 +2052,7 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
     }
     static NSString *idn = @"tonecell";
     UITableViewCell *c = [tv dequeueReusableCellWithIdentifier:idn];
-    if (!c) c = [[[UITableViewCell alloc] initWithStyle:UITableViewCellStyleValue1 reuseIdentifier:idn] autorelease];
+    if (!c) c = [[[FYBaseCell alloc] initWithStyle:UITableViewCellStyleValue1 reuseIdentifier:idn] autorelease];
     NSDictionary *t = [_tones objectAtIndex:ip.row];
     NSString *tid = [NSString stringWithFormat:@"%@", [t objectForKey:@"id"] ?: @"4"];
     c.textLabel.text = [t objectForKey:@"title"] ?: @"音色";

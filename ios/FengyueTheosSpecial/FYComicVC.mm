@@ -131,7 +131,7 @@
     if (!_books.count) {
         static NSString *eid = @"empty";
         UITableViewCell *c = [tv dequeueReusableCellWithIdentifier:eid];
-        if (!c) c = [[[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:eid] autorelease];
+        if (!c) c = [[[FYBaseCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:eid] autorelease];
         c.textLabel.text = _loading ? @"正在加载漫画…" : @"暂无漫画结果，换个关键词试试";
         c.textLabel.font = [UIFont systemFontOfSize:14];
         c.textLabel.textColor = [FYTheme inkSub];

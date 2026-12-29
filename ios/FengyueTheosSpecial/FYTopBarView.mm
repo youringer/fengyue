@@ -112,14 +112,8 @@
         [back addSubview:[FYIconView icon:FYIconBack tint:[FYTheme accent] frame:CGRectMake(8, 12, 20, 20)]];
         [back addTarget:self action:@selector(goBack) forControlEvents:UIControlEventTouchUpInside];
         [self addSubview:back];
-    } else {
-        UILabel *logo = [[[UILabel alloc] initWithFrame:CGRectMake(12, 8, 140, 28)] autorelease];
-        logo.text = @"洋柿子小说";
-        logo.font = [FYTheme fontTitle];
-        logo.textColor = [FYTheme accent];
-        logo.backgroundColor = [UIColor clearColor];
-        [self addSubview:logo];
     }
+    // 主 Tab 根页（如书架）不画重复的品牌 logo，避免与页标题、右上按钮三者挤在一起
     BOOL hasRight = [vc respondsToSelector:@selector(topRightTitle)];
     NSString *rt = hasRight ? [vc performSelector:@selector(topRightTitle)] : nil;
     if (hasRight && [rt isKindOfClass:[NSString class]] && rt.length) {
@@ -133,7 +127,7 @@
         [self addSubview:rb];
     }
     if (vc.title.length) {
-        CGFloat lx = canBack ? 72 : 152;
+        CGFloat lx = canBack ? 72 : 12;
         CGFloat rx = (hasRight && rt.length) ? 76 : 12;
         UILabel *t = [[[UILabel alloc] initWithFrame:CGRectMake(lx, 8, vw - lx - rx, 28)] autorelease];
         t.text = vc.title;

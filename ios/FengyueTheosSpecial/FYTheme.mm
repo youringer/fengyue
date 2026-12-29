@@ -231,4 +231,54 @@ static NSString *kReadThemeKey = @"fy_read_theme_v1";
 + (UIFont *)fontCaption { return [UIFont systemFontOfSize:11]; }
 + (UIColor *)cardBorder { return [self line]; }
 
+
+#pragma mark - FYBaseCell
+
+@implementation FYBaseCell
+
+- (id)initWithStyle:(UITableViewCellStyle)style reuseIdentifier:(NSString *)reuseIdentifier
+{
+    self = [super initWithStyle:style reuseIdentifier:reuseIdentifier];
+    if (self) {
+        self.selectionStyle = UITableViewCellSelectionStyleNone;
+        self.backgroundColor = [FYTheme canvas];
+        self.contentView.backgroundColor = [UIColor clearColor];
+        self.textLabel.backgroundColor = [UIColor clearColor];
+        self.textLabel.font = [FYTheme fontBody];
+        self.textLabel.textColor = [FYTheme ink];
+        self.detailTextLabel.backgroundColor = [UIColor clearColor];
+        self.detailTextLabel.font = [FYTheme fontSub];
+        self.detailTextLabel.textColor = [FYTheme inkSub];
+        UIView *line = [[[UIView alloc] initWithFrame:CGRectZero] autorelease];
+        line.tag = 8896;
+        line.backgroundColor = [FYTheme line];
+        [self.contentView addSubview:line];
+    }
+    return self;
+}
+
+- (void)layoutSubviews
+{
+    [super layoutSubviews];
+    self.backgroundColor = [FYTheme canvas];
+    self.contentView.backgroundColor = [UIColor clearColor];
+    self.textLabel.backgroundColor = [UIColor clearColor];
+    self.textLabel.font = [FYTheme fontBody];
+    self.textLabel.textColor = [FYTheme ink];
+    self.detailTextLabel.backgroundColor = [UIColor clearColor];
+    self.detailTextLabel.font = [FYTheme fontSub];
+    self.detailTextLabel.textColor = [FYTheme inkSub];
+    UIView *line = [self.contentView viewWithTag:8896];
+    if (line) {
+        line.frame = CGRectMake(12, self.contentView.bounds.size.height - 1,
+                                self.contentView.bounds.size.width - 24, 1);
+    }
+}
+
+- (void)setSelected:(BOOL)selected animated:(BOOL)animated
+{
+    // 不显示系统蓝色选中态
+}
+
+@end
 @end

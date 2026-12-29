@@ -3,7 +3,7 @@
 #import <UIKit/UIKit.h>
 #import <ImageIO/ImageIO.h>
 
-static NSString *gBaseURL = @"https://api.fqnovel.com";
+static NSString *gBaseURL = @"";   // 默认空：走 siteURL 的 307 跳转链路
 
 // API 307/302 重定向地址缓存：path -> 最终落地主机前缀(scheme://host:port)，避免每次打开书/章节都走一次重定向往返
 // 注意：变量名与函数名不能同名（否则 "redefinition as different kind of symbol" 编译失败）
@@ -117,6 +117,7 @@ static NSMutableSet *gFYConns = nil;  // FYStreamConn 连接池，供 +streamCha
 {
     LNKTask *_task;
     NSMutableData *_data;
+    NSString *_cacheKey;
     void (^_success)(id json);
     void (^_failure)(NSError *);
     BOOL _done;
@@ -462,17 +463,22 @@ static UIImage *FYDownsample(NSData *data, CGSize targetSize)
 + (void)get:(NSString *)path params:(NSDictionary *)params
     success:(void (^)(id json))success failure:(void (^)(NSError *error))failure
 {
-    // 只有番茄内容接口 /api/v1/* 跟随体验优化切换；枫阅自有接口固定走 siteURL
-    BOOL isContentAPI = [path hasPrefix:@"/api/v1/"] || [path hasPrefix:@"/api/drama/"];
-    NSString *cached = [path hasPrefix:@"/api/v1/"] ? [RedirectCache() objectForKey:path] : nil;
-    NSString *base = isContentAPI ? (cached ?: (gBaseURL.length ? gBaseURL :
-        ([FYOfflineStore optimizationEnabled] ? @"https://lyfl.148368.xyz:9394" : @"https://api.fqnovel.com")))
-        : [self siteURL];
+    // 所有请求统一从 siteURL(http://novel.148368.xyz) 发起，由服务端 307 决定落地域名/端口；
+    // 体验优化开启时缓存 307 落地前缀，同路径直连加速；请求失败立即清缓存，下次重新 307 获取新落地。
+    BOOL canCache = [path hasPrefix:@"/api/v1/"] || [path hasPrefix:@"/api/drama/"] ||
+                    [path hasPrefix:@"/api/auth/"] || [path hasPrefix:@"/api/chat/"];
+    NSString *cached = (canCache && [FYOfflineStore optimizationEnabled]) ? [RedirectCache() objectForKey:path] : nil;
+    NSString *base = (cached.length && !gBaseURL.length) ? cached : (gBaseURL.length ? gBaseURL : [self siteURL]);
     NSString *full = [NSString stringWithFormat:@"%@%@%@", base, path, [self queryString:params]];
     NSURLRequest *req = [NSURLRequest requestWithURL:[NSURL URLWithString:full]
                                     cachePolicy:NSURLRequestReloadIgnoringLocalCacheData
                                 timeoutInterval:25];
-    FYGetConn *conn = [[FYGetConn alloc] initWithRequest:req success:success failure:failure];
+    FYGetConn *conn = [[FYGetConn alloc] initWithRequest:req success:^(id json) {
+        if (success) success(json);
+    } failure:^(NSError *e) {
+        if (canCache) [RedirectCache() removeObjectForKey:path];
+        if (failure) failure(e);
+    }];
     [conn start];
 }
 
@@ -840,6 +846,7 @@ static void FYGetConnDone(FYGetConn *c)
     if (self) {
         _success = [success copy];
         _failure = [failure copy];
+        _cacheKey = [[[req URL] path] copy];
         __block FYGetConn *keep = self;  // MRC 下 __block 不 retain，避免 task -> block -> conn 循环引用
         _task = [[FYModernClient() sendRequest:FYLNKRequestFromURLRequest(req)
                                   completion:^(LNKResponse *resp, NSData *data, NSError *error) {
@@ -852,6 +859,11 @@ static void FYGetConnDone(FYGetConn *c)
             if (resp.statusCode < 200 || resp.statusCode >= 300) {
                 if (keep->_failure) keep->_failure([NSError errorWithDomain:@"FYHTTP" code:resp.statusCode userInfo:nil]);
                 return;
+            }
+            // 缓存 307/302 跳转后的落地主机前缀（scheme://host:port），下次同路径直连
+            if (resp.finalURL.length && keep->_cacheKey.length) {
+                NSString *prefix = FYURLBasePrefix([NSURL URLWithString:resp.finalURL]);
+                if (prefix.length) [RedirectCache() setObject:prefix forKey:keep->_cacheKey];
             }
             id json = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
             if (json) {
@@ -882,7 +894,7 @@ static void FYGetConnDone(FYGetConn *c)
 - (void)dealloc
 {
     [self cancel];
-    [_task release]; [_data release];
+    [_task release]; [_data release]; [_cacheKey release];
     [_success release]; [_failure release];
     [super dealloc];
 }

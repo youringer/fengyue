@@ -102,7 +102,7 @@
 {
     static NSString *idn = @"scell";
     UITableViewCell *c = [tv dequeueReusableCellWithIdentifier:idn];
-    if (!c) c = [[[UITableViewCell alloc] initWithStyle:UITableViewCellStyleValue1 reuseIdentifier:idn] autorelease];
+    if (!c) c = [[[FYBaseCell alloc] initWithStyle:UITableViewCellStyleValue1 reuseIdentifier:idn] autorelease];
     c.backgroundColor = [FYTheme surface];
     c.textLabel.textColor = [FYTheme ink];
     c.detailTextLabel.textColor = [FYTheme inkSub];

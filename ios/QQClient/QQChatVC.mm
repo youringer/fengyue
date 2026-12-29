@@ -1,4 +1,5 @@
 #import "QQChatVC.h"
+#import "FYTheme.h"
 #import <QuartzCore/QuartzCore.h>
 #import "QQNetwork.h"
 #import "FYDialog.h"
@@ -167,7 +168,7 @@
     NSString *idStr = msg.isSelf ? kSelf : kOther;
     UITableViewCell *cell = [tv dequeueReusableCellWithIdentifier:idStr];
     if (!cell) {
-        cell = [[[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle
+        cell = [[[FYBaseCell alloc] initWithStyle:UITableViewCellStyleSubtitle
                                            reuseIdentifier:idStr] autorelease];
         cell.selectionStyle = UITableViewCellSelectionStyleNone;
     }
