@@ -98,7 +98,7 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
     [super viewDidLoad];
     self.view.backgroundColor = [UIColor clearColor];
     CGRect r = self.view.bounds;
-    _tv = [[UITextView alloc] initWithFrame:CGRectMake(12, 6, r.size.width - 24, r.size.height - 12)];
+    _tv = [[UITextView alloc] initWithFrame:self.view.bounds];
     _tv.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     _tv.backgroundColor = [UIColor clearColor];
     _tv.editable = NO;
@@ -153,7 +153,10 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
 - (void)toggleChrome
 {
     _chromeShown = !_chromeShown;
-    _topChrome.hidden = NO; _bottomChrome.hidden = NO; _pageInfo.hidden = !_chromeShown;
+    _topChrome.hidden = NO; _bottomChrome.hidden = NO;
+    BOOL scrollMode = [_pageMode isEqualToString:@"scroll"];
+    _text.hidden = scrollMode ? NO : (_pager != nil);
+    _pager.view.hidden = scrollMode;
     [UIView beginAnimations:nil context:nil];
     [UIView setAnimationDuration:0.22];
     [UIView setAnimationCurve:UIViewAnimationCurveEaseOut];
@@ -287,14 +290,12 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
     [_topChrome addSubview:titleL];
     [self.view addSubview:_topChrome];
 
-    _pageInfo = [[[UILabel alloc] initWithFrame:CGRectMake(vw - 92, top + vh - 70, 80, 16)] autorelease];
-    _pageInfo.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleTopMargin;
+    _pageInfo = [[[UILabel alloc] initWithFrame:CGRectMake(vw - 92, 0, 80, 16)] autorelease];
+    _pageInfo.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin;
     _pageInfo.font = [FYTheme fontCaption];
     _pageInfo.textAlignment = NSTextAlignmentRight;
     _pageInfo.backgroundColor = [UIColor clearColor];
     _pageInfo.textColor = [FYTheme inkSub];
-    _pageInfo.hidden = YES;
-    [self.view addSubview:_pageInfo];
 
     // 应用翻页模式布局
     [self applyPageModeLayout];
@@ -350,6 +351,7 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
         }
     }
     [self.view addSubview:_bottomChrome];
+    [_bottomChrome addSubview:_pageInfo];
 
     // 准备段落（按需读取：离线时只把当前章正文读入内存，避免整本书常驻）
     NSString *content = [self contentOfChapterAtIndex:_idx];
@@ -425,8 +427,8 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
     } else {
         _text.scrollEnabled = NO;
         _text.userInteractionEnabled = NO;
-        _text.hidden = YES;
         _pager.view.hidden = NO;
+        _text.hidden = (_pager != nil);
         _pageInfo.hidden = NO;
     }
 }
@@ -523,7 +525,7 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
                                           navigationOrientation:UIPageViewControllerNavigationOrientationHorizontal
                                                         options:nil];
         _pager.dataSource = self;
-        _pager.view.frame = _text.frame;
+        _pager.view.frame = self.view.bounds;
         _pager.view.autoresizingMask = _text.autoresizingMask;
         [self.view insertSubview:_pager.view belowSubview:_bottomChrome];
         [self.view insertSubview:_pager.view belowSubview:_topChrome];

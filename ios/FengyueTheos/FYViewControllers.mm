@@ -1,5 +1,6 @@
 #import "FYViewControllers.h"
 #import "FYDialog.h"
+#import "FYAuthVC.h"
 #import "FYAIVC.h"
 #import <QuartzCore/QuartzCore.h>
 // iOS6 SDK 兼容：SelectionStyleDefault 是 iOS7 才引入，iOS6 用 Blue 代替
@@ -220,20 +221,35 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     [super viewWillDisappear:animated];
     FYHideFixedHeads(self.navigationController);
 }
+- (void)applyHomeData:(NSDictionary *)s cache:(BOOL)save
+{
+    [_rank release]; _rank = [[s objectForKey:@"rank"] retain];
+    [_books release]; _books = [[s objectForKey:@"recommend"] retain];
+    _catOffset = (NSInteger)_books.count;
+    _loaded = YES;
+    [self.tableView reloadData];
+    if (save) {
+        NSData *cd = [NSJSONSerialization dataWithJSONObject:s options:0 error:nil];
+        if (cd) [[NSUserDefaults standardUserDefaults] setObject:cd forKey:@"fy_home_cache"];
+        NSData *rd = [NSJSONSerialization dataWithJSONObject:_rank ?: @[] options:0 error:nil];
+        if (rd) [[NSUserDefaults standardUserDefaults] setObject:rd forKey:@"fy_rank_cache"];
+    }
+}
 - (void)loadData
 {
-    [[FYLoadingView showInView:self.view text:@"正在加载书城…"] setProgress:0.12];
     if (_selCat == 0) {
+        // 缓存优先秒开，顶部 3pt 细进度条后台刷新，不用模态加载框挡住书城
+        NSData *cached = [[NSUserDefaults standardUserDefaults] dataForKey:@"fy_home_cache"];
+        if (cached) {
+            NSDictionary *s = [NSJSONSerialization JSONObjectWithData:cached options:0 error:nil];
+            if ([s isKindOfClass:[NSDictionary class]]) [self applyHomeData:s cache:NO];
+        }
         [FYNetwork homeRecommend:^(NSDictionary *s) {
-            [FYLoadingView hideInView:self.view];
-            [_rank release]; _rank = [[s objectForKey:@"rank"] retain];
-            [_books release]; _books = [[s objectForKey:@"recommend"] retain];
-            _catOffset = (NSInteger)_books.count;
-            NSData *rd = [NSJSONSerialization dataWithJSONObject:_rank ?: @[] options:0 error:nil];
-            if (rd) [[NSUserDefaults standardUserDefaults] setObject:rd forKey:@"fy_rank_cache"];
-            _loaded = YES;
-            [self.tableView reloadData];
-        } failure:^(NSError *e) { [FYLoadingView hideInView:self.view]; [self loadCatFallback]; }];
+            [self applyHomeData:s cache:YES];
+        } failure:^(NSError *e) {
+            if (!_loaded) [self loadCatFallback];
+            else [FYToast showInView:self.view text:@"刷新失败，当前显示上次缓存"];
+        }];
     } else {
         [self loadCat];
     }
@@ -1387,12 +1403,9 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
 }
 - (void)showLoginOptions
 {
-    FYActionSheet *s = [[FYActionSheet alloc] initWithTitle:@"账号与云同步"
-        delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
-        otherButtonTitles:@"登录", @"注册", nil];
-    s.tag = 40;
-    [s showInView:self.view];
-    [s release];
+    FYAuthVC *vc = [[FYAuthVC alloc] initWithRegisterMode:NO];
+    [self.navigationController pushViewController:vc animated:YES];
+    [vc release];
 }
 - (NSString *)topRightTitle { return [FYOfflineStore accountEnabled] ? @"消息" : nil; }
 - (void)topRightAction { [self openMessages]; }
@@ -1778,24 +1791,7 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
             delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
         [r show]; [r release];
         [self.tableView reloadData];
-    } else if ((a.tag == 100 || a.tag == 101) && b == 1) {
-        NSString *u = [[a textFieldAtIndex:0] text];
-        NSString *p = [[a textFieldAtIndex:1] text];
-        void (^ok)(NSDictionary *) = ^(NSDictionary *user) {
-            [FYOfflineStore saveUser:[user objectForKey:@"username"] token:[user objectForKey:@"token"]];
-            [self.tableView reloadData];
-            FYAlertView *s = [[FYAlertView alloc] initWithTitle:@"成功" message:@"登录成功" delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
-            [s show]; [s release];
-        };
-        void (^bad)(NSError *) = ^(NSError *e) {
-            FYAlertView *s = [[FYAlertView alloc] initWithTitle:@"失败"
-                                                        message:[[e userInfo] objectForKey:NSLocalizedDescriptionKey] ?: @"网络错误"
-                                                       delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
-            [s show]; [s release];
-        };
-        if (a.tag == 100) [FYNetwork loginUser:u password:p success:ok failure:bad];
-        else [FYNetwork registerUser:u password:p success:ok failure:bad];
-    }
+}
 }
 - (void)actionSheet:(UIActionSheet *)s clickedButtonAtIndex:(NSInteger)b
 {
@@ -1806,14 +1802,6 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
         [[NSUserDefaults standardUserDefaults] setObject:[names objectAtIndex:b] forKey:@"fy_tone_name"];
         [[NSUserDefaults standardUserDefaults] synchronize];
         [self.tableView reloadData];
-    } else if (s.tag == 40 && b < 2) {
-        FYAlertView *a = [[FYAlertView alloc] initWithTitle:(b == 0 ? @"登录" : @"注册")
-                                                    message:(b == 0 ? @"输入用户名和密码" : @"用户名至少2字，密码至少4位")
-                                                   delegate:self cancelButtonTitle:@"取消"
-                                          otherButtonTitles:(b == 0 ? @"登录" : @"注册"), nil];
-        a.alertViewStyle = UIAlertViewStyleLoginAndPasswordInput;
-        a.tag = b == 0 ? 100 : 101;
-        [a show]; [a release];
     } else if (s.tag == 2 && b == 0) {
         for (NSString *bid in [FYOfflineStore offlineBookIds]) [FYOfflineStore removeBook:bid];
         [self.tableView reloadData];
@@ -1861,6 +1849,64 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
 @end
 
 // ===== 书籍详情/目录（增强） =====
+
+// 书籍详情页全宽简介卡：避免系统 Value1 单元格把简介挤在右侧窄列并被 44pt 行高裁切
+@interface FYBookIntroCell : UITableViewCell
+{
+    UILabel *_introL;
+    UILabel *_tipL;
+}
+- (void)setIntro:(NSString *)s expanded:(BOOL)expanded width:(CGFloat)w;
++ (CGFloat)heightForIntro:(NSString *)s expanded:(BOOL)expanded width:(CGFloat)w;
+@end
+
+@implementation FYBookIntroCell
+- (id)initWithStyle:(UITableViewCellStyle)style reuseIdentifier:(NSString *)rid
+{
+    self = [super initWithStyle:style reuseIdentifier:rid];
+    if (self) {
+        self.selectionStyle = UITableViewCellSelectionStyleNone;
+        self.backgroundColor = [FYTheme surface];
+        self.contentView.backgroundColor = [UIColor clearColor];
+        _introL = [[UILabel alloc] initWithFrame:CGRectZero];
+        _introL.font = [UIFont systemFontOfSize:13];
+        _introL.textColor = [FYTheme inkSub];
+        _introL.numberOfLines = 0;
+        _introL.backgroundColor = [UIColor clearColor];
+        [self.contentView addSubview:_introL];
+        _tipL = [[UILabel alloc] initWithFrame:CGRectZero];
+        _tipL.font = [FYTheme fontCaption];
+        _tipL.textColor = [FYTheme accent];
+        _tipL.backgroundColor = [UIColor clearColor];
+        [self.contentView addSubview:_tipL];
+    }
+    return self;
+}
++ (CGFloat)heightForIntro:(NSString *)s expanded:(BOOL)expanded width:(CGFloat)w
+{
+    CGFloat tw = MAX(120, w - 32);
+    if (!expanded && s.length > 60) s = [[s substringToIndex:60] stringByAppendingString:@"…"];
+    CGSize sz = [s sizeWithFont:[UIFont systemFontOfSize:13]
+               constrainedToSize:CGSizeMake(tw, 2000)
+                   lineBreakMode:NSLineBreakByWordWrapping];
+    return MAX(44, sz.height + 28);
+}
+- (void)setIntro:(NSString *)s expanded:(BOOL)expanded width:(CGFloat)w
+{
+    CGFloat tw = MAX(120, w - 32);
+    NSString *text = s.length ? s : @"暂无简介";
+    if (!expanded && text.length > 60) text = [[text substringToIndex:60] stringByAppendingString:@"…"];
+    CGSize sz = [text sizeWithFont:[UIFont systemFontOfSize:13]
+                 constrainedToSize:CGSizeMake(tw, 2000)
+                     lineBreakMode:NSLineBreakByWordWrapping];
+    _introL.frame = CGRectMake(14, 8, tw, sz.height);
+    _introL.text = text;
+    _tipL.frame = CGRectMake(14, 8 + sz.height + 2, tw, 14);
+    _tipL.text = expanded ? @"收起 ‹" : @"展开全部 ›";
+}
+- (void)dealloc { [_introL release]; [_tipL release]; [super dealloc]; }
+@end
+
 @implementation FYBookDetailVC
 {
     NSString *_bid;
@@ -1981,8 +2027,23 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
     }
     return _comments.count;
 }
+- (CGFloat)tableView:(UITableView *)tv heightForRowAtIndexPath:(NSIndexPath *)ip
+{
+    if (ip.section == 0 && ip.row == 0) {
+        NSString *ab = [[self bookInfo] objectForKey:@"abstract"] ?: [[self bookInfo] objectForKey:@"book_abstract_v2"] ?: @"暂无简介";
+        return [FYBookIntroCell heightForIntro:ab expanded:_descExpanded width:tv.bounds.size.width];
+    }
+    return 50;
+}
 - (UITableViewCell *)infoCell:(UITableView *)tv row:(NSInteger)row
 {
+    if (row == 0) {
+        FYBookIntroCell *ic = [tv dequeueReusableCellWithIdentifier:@"introcell"];
+        if (!ic) ic = [[[FYBookIntroCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"introcell"] autorelease];
+        NSString *ab = [[self bookInfo] objectForKey:@"abstract"] ?: [[self bookInfo] objectForKey:@"book_abstract_v2"] ?: @"暂无简介";
+        [ic setIntro:ab expanded:_descExpanded width:tv.bounds.size.width];
+        return ic;
+    }
     static NSString *idn = @"icell";
     UITableViewCell *c = [tv dequeueReusableCellWithIdentifier:idn];
     if (!c) c = [[[FYBaseCell alloc] initWithStyle:UITableViewCellStyleValue1 reuseIdentifier:idn] autorelease];
@@ -1994,13 +2055,7 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
     c.textLabel.textColor = [FYTheme ink];
     c.detailTextLabel.textColor = [FYTheme inkSub];
     c.backgroundColor = [FYTheme surface];
-    if (row == 0) {
-        NSString *ab = [info objectForKey:@"abstract"] ?: [info objectForKey:@"book_abstract_v2"] ?: @"暂无简介";
-        c.textLabel.text = @"简介";
-        c.detailTextLabel.text = _descExpanded ? ab : (ab.length > 40 ? [[ab substringToIndex:40] stringByAppendingString:@"…"] : ab);
-        c.selectionStyle = UITableViewCellSelectionStyleDefault;
-        c.detailTextLabel.numberOfLines = _descExpanded ? 0 : 1;
-    } else if (row == 1) {
+    if (row == 1) {
         NSString *score = [info objectForKey:@"score"] ?: @"";
         NSString *cat = [info objectForKey:@"category"] ?: @"";
         NSString *status = [[info objectForKey:@"creation_status"] integerValue] == 4 ? @"完结" : @"连载";
