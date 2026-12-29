@@ -1,4 +1,5 @@
 #import "FYNetwork.h"
+#import "FYOfflineStore.h"
 #import <UIKit/UIKit.h>
 #import <ImageIO/ImageIO.h>
 
