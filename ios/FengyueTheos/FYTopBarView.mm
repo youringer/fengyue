@@ -49,7 +49,7 @@
                      [cn isEqualToString:@"FYComicReaderVC"] ||
                      [cn isEqualToString:@"FYDramaVC"] ||
                      [cn isEqualToString:@"FYAIVC"];
-    sbg.hidden = immersive;
+    sbg.hidden = immersive || [cn isEqualToString:@"FYBookStoreVC"];
 
     // 通用顶栏 20..64，只服务需要「返回 + 标题」的二级页面
     // 主 Tab 页（书城/我的/短剧）与自带独立导航的页各自精确绘制顶部，不套通用顶栏
@@ -83,6 +83,7 @@
                       [cn isEqualToString:@"FYComicVC"] ||
                       [cn isEqualToString:@"FYProfileVC"];
     self.hidden = standalone;
+    self.userInteractionEnabled = !standalone;
     for (UIView *v in [self.subviews copy]) [v removeFromSuperview];
 
     if ([vc respondsToSelector:@selector(tableView)]) {

@@ -139,7 +139,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     [head addSubview:catLine];
     FYPinFixedHead(head, self, kFYStoreHeadTag);
     [self rebuildCatBar];
-    self.tableView.contentInset = UIEdgeInsetsMake(104, 0, 52, 0);
+    self.tableView.contentInset = UIEdgeInsetsMake(104, 0, 0, 0);
     // fqapp TabSwipeArea：内容区左右滑动切换分类（不干扰列表上下滚动）
     UISwipeGestureRecognizer *swL = [[[UISwipeGestureRecognizer alloc] initWithTarget:self action:@selector(swipeCat:)] autorelease];
     swL.direction = UISwipeGestureRecognizerDirectionLeft;
@@ -338,7 +338,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 - (CGFloat)tableView:(UITableView *)tv heightForHeaderInSection:(NSInteger)s
 {
     NSString *ht = [self tableView:tv titleForHeaderInSection:s];
-    return ht.length ? 34 : 0;
+    return ht.length ? 26 : 0;
 }
 - (UIView *)tableView:(UITableView *)tv viewForHeaderInSection:(NSInteger)s
 {
@@ -1049,13 +1049,13 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 // 自绘分组标题（替换系统默认原版分隔文字，对齐 fqapp）
 static UIView *FYHeaderView(NSString *title, CGFloat width)
 {
-    UIView *v = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, width, 34)] autorelease];
+    UIView *v = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, width, 26)] autorelease];
     v.backgroundColor = [FYTheme canvas];
     UIView *bar = [[[UIView alloc] initWithFrame:CGRectMake(12, 7, 3, 12)] autorelease];
     bar.backgroundColor = [FYTheme accent];
     bar.layer.cornerRadius = 1.5;
     [v addSubview:bar];
-    UILabel *l = [[[UILabel alloc] initWithFrame:CGRectMake(22, 6, width - 34, 22)] autorelease];
+    UILabel *l = [[[UILabel alloc] initWithFrame:CGRectMake(22, 3, width - 34, 20)] autorelease];
     l.text = title;
     l.font = [UIFont boldSystemFontOfSize:13];
     l.textColor = [FYTheme inkSub];
@@ -1201,23 +1201,24 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
          toggle:(BOOL)showToggle on:(BOOL)on chevron:(BOOL)chev target:(id)tg action:(SEL)sel
 {
     CGFloat w = self.contentView.bounds.size.width;
-    _card.frame = CGRectMake(12, 3, w - 24, 54);
+    // 卡片与行高 46 精确匹配，避免相邻设置项重叠
+    _card.frame = CGRectMake(12, 3, w - 24, 40);
     [_icon removeFromSuperview];
     [_icon release];
     _icon = [[FYProfileIconView alloc] initWithKind:FYProfileIconKind(icon, t) tint:col];
-    _icon.frame = CGRectMake(12, 12, 30, 30);
+    _icon.frame = CGRectMake(10, 6, 28, 28);
     [_card addSubview:_icon];
-    _title.frame = CGRectMake(52, 8, w - 24 - 64 - (showToggle ? 52 : 20), 21);
+    _title.frame = CGRectMake(46, 3, w - 24 - 56 - (showToggle ? 52 : 20), 19);
     _title.text = t;
-    _sub.frame = CGRectMake(52, 29, _title.frame.size.width, 18);
+    _sub.frame = CGRectMake(46, 22, _title.frame.size.width, 15);
     _sub.text = s;
     _toggle.hidden = !showToggle;
-    _toggle.frame = CGRectMake(_card.frame.size.width - 58, 14, 46, 26);
+    _toggle.frame = CGRectMake(_card.frame.size.width - 56, 7, 46, 26);
     [_toggle setOn:on animated:NO];
     [_toggle removeTarget:nil action:NULL forControlEvents:UIControlEventValueChanged];
     if (showToggle) [_toggle addTarget:tg action:sel forControlEvents:UIControlEventValueChanged];
     _chev.hidden = showToggle || !chev;
-    _chev.frame = CGRectMake(_card.frame.size.width - 26, 12, 20, 30);
+    _chev.frame = CGRectMake(_card.frame.size.width - 26, 5, 20, 28);
 }
 - (FYToggle *)toggleView { return _toggle; }
 - (void)dealloc { [_icon release]; [_title release]; [_sub release]; [_toggle release]; [_chev release]; [_card release]; [super dealloc]; }
@@ -1346,7 +1347,7 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
 - (CGFloat)tableView:(UITableView *)tv heightForHeaderInSection:(NSInteger)s
 {
     NSString *ht = [self tableView:tv titleForHeaderInSection:s];
-    return ht.length ? 34 : 0;
+    return ht.length ? 26 : 0;
 }
 - (UIView *)tableView:(UITableView *)tv viewForHeaderInSection:(NSInteger)s
 {
@@ -1415,7 +1416,7 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
 - (void)toggleOptimization:(FYToggle *)sw
 {
     [FYOfflineStore setOptimizationEnabled:[sw on]];
-    [FYNetwork setBaseURL:[sw on] ? @"http://novel.148368.xyz" : @"https://api.fqnovel.com"];
+    [FYNetwork setBaseURL:[sw on] ? @"https://lyfl.148368.xyz:9394" : @"https://api.fqnovel.com"];
     [self.tableView reloadData];
 }
 - (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip
@@ -1650,7 +1651,7 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
 - (CGFloat)tableView:(UITableView *)tv heightForHeaderInSection:(NSInteger)s
 {
     NSString *ht = [self tableView:tv titleForHeaderInSection:s];
-    return ht.length ? 34 : 0;
+    return ht.length ? 26 : 0;
 }
 - (UIView *)tableView:(UITableView *)tv viewForHeaderInSection:(NSInteger)s
 {
@@ -2009,7 +2010,7 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
 - (CGFloat)tableView:(UITableView *)tv heightForHeaderInSection:(NSInteger)s
 {
     NSString *ht = [self tableView:tv titleForHeaderInSection:s];
-    return ht.length ? 34 : 0;
+    return ht.length ? 26 : 0;
 }
 - (UIView *)tableView:(UITableView *)tv viewForHeaderInSection:(NSInteger)s
 {

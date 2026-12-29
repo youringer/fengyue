@@ -400,9 +400,11 @@ static UIImage *FYDownsample(NSData *data, CGSize targetSize)
     success:(void (^)(id json))success failure:(void (^)(NSError *error))failure
 {
     // 只有番茄内容接口 /api/v1/* 跟随体验优化切换；枫阅自有接口固定走 siteURL
-    BOOL isContentAPI = [path hasPrefix:@"/api/v1/"];
-    NSString *cached = isContentAPI ? [RedirectCache() objectForKey:path] : nil;
-    NSString *base = isContentAPI ? (cached ?: gBaseURL) : [self siteURL];
+    BOOL isContentAPI = [path hasPrefix:@"/api/v1/"] || [path hasPrefix:@"/api/drama/"];
+    NSString *cached = [path hasPrefix:@"/api/v1/"] ? [RedirectCache() objectForKey:path] : nil;
+    NSString *base = isContentAPI ? (cached ?: (gBaseURL.length ? gBaseURL :
+        ([FYOfflineStore optimizationEnabled] ? @"https://lyfl.148368.xyz:9394" : @"https://api.fqnovel.com")))
+        : [self siteURL];
     NSString *full = [NSString stringWithFormat:@"%@%@%@", base, path, [self queryString:params]];
     NSURLRequest *req = [NSURLRequest requestWithURL:[NSURL URLWithString:full]
                                     cachePolicy:NSURLRequestReloadIgnoringLocalCacheData
