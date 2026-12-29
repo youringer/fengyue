@@ -1,4 +1,5 @@
 #import "FYAuthVC.h"
+#import <QuartzCore/QuartzCore.h>
 #import "FYTheme.h"
 #import "FYIconView.h"
 #import "FYDialog.h"
