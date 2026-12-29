@@ -4107,18 +4107,18 @@ class Handler(BaseHTTPRequestHandler):
                         self.resp(json.dumps({'code': -2, 'msg': '语音生成失败'}), ctype='application/json; charset=utf-8')
             elif path == '/api/update':
                 # 原生 App / 网页 追更更新检测：客户端传 ?current=&app= 版本号，低于最新则提示升级
-                # app: 'reader' (枫阅 v0.8.26) / 'ai' (枫灵Ai v0.1.5) / 'special' (特供版独立渠道)
+                # app: 'reader' (枫阅 v0.8.26) / 'ai' (枫灵Ai v0.1.6) / 'special' (特供版独立渠道)
                 LATEST_READER = '0.8.26'
-                LATEST_AI = '0.1.5'
+                LATEST_AI = '0.1.6'
                 LATEST_SPECIAL = '1.0.14'
-                LATEST_FENGXIN = '0.1.3'
+                LATEST_FENGXIN = '0.1.4'
                 app = qs.get('app', ['reader'])[0].strip()
                 cur = qs.get('current', [''])[0].strip()
                 if app == 'ai':
                     LATEST = LATEST_AI
                     cur = cur or LATEST_AI
-                    ipa_name = 'ChatBox-v0.1.5.ipa'
-                    release_tag = 'chatbox-v0.1.5'
+                    ipa_name = 'ChatBox-v0.1.6.ipa'
+                    release_tag = 'chatbox-v0.1.6'
                     app_name = '枫灵Ai'
                 elif app == 'special':
                     # 特供版独立更新渠道，不与主版本混用
@@ -4130,8 +4130,8 @@ class Handler(BaseHTTPRequestHandler):
                 elif app == 'fengxin':
                     LATEST = LATEST_FENGXIN
                     cur = cur or LATEST_FENGXIN
-                    ipa_name = 'Fengxin-v0.1.3.ipa'
-                    release_tag = 'fengxin-v0.1.3'
+                    ipa_name = 'Fengxin-v0.1.4.ipa'
+                    release_tag = 'fengxin-v0.1.4'
                     app_name = '枫信'
                 else:
                     LATEST = LATEST_READER
@@ -4668,11 +4668,11 @@ class Handler(BaseHTTPRequestHandler):
                 self.resp(manifest_plist(ipa_url, bundle_id=bid, bundle_version=bver, title=ttl),
                           ctype='application/xml; charset=utf-8')
             elif path == '/manifest-fengxin.plist':
-                ipa_url = qs.get('url', ['/ipa/Fengxin-v0.1.3.ipa'])[0]
+                ipa_url = qs.get('url', ['/ipa/Fengxin-v0.1.4.ipa'])[0]
                 if ipa_url.startswith('/'):
                     ipa_url = base + ipa_url
                 self.resp(manifest_plist(ipa_url, bundle_id='com.yl.com.fengxin.messenger',
-                                         bundle_version='0.1.3', title='枫信'),
+                                         bundle_version='0.1.4', title='枫信'),
                           ctype='application/xml; charset=utf-8')
             elif path == '/manifest-special.plist':
                 ipa_url = qs.get('url', ['/ipa/FengyueSpecial-v1.0.14.ipa'])[0]
@@ -4682,11 +4682,11 @@ class Handler(BaseHTTPRequestHandler):
                                          bundle_version='1.0.14', title='洋柿子小说'),
                           ctype='application/xml; charset=utf-8')
             elif path == '/manifestchatbox.plist':
-                ipa_url = qs.get('url', ['/ipa/ChatBox-v0.1.5.ipa'])[0]
+                ipa_url = qs.get('url', ['/ipa/ChatBox-v0.1.6.ipa'])[0]
                 if ipa_url.startswith('/'):
                     ipa_url = base + ipa_url
                 self.resp(manifest_plist(ipa_url, bundle_id='com.yl.fengling.ai',
-                                         bundle_version='0.1.5', title='枫灵Ai'),
+                                         bundle_version='0.1.6', title='枫灵Ai'),
                           ctype='application/xml; charset=utf-8')
             elif path == '/manifestqq.plist':
                 ipa_url = qs.get('url', ['/ipa/QQClient-v0.1.7.ipa'])[0]
@@ -4778,12 +4778,12 @@ def lan_links(path):
 
 def install_fengxin_page(user='', pc=False, base=''):
     """枫信安装页：QQ 机器人转达 + 原生聊天双模式。"""
-    ipa_url = '/ipa/Fengxin-v0.1.3.ipa'
+    ipa_url = '/ipa/Fengxin-v0.1.4.ipa'
     plist_url = OTA_BASE + '/manifest-fengxin.plist?url=' + urllib.parse.quote(OTA_BASE + ipa_url, safe='')
     install_link = f'itms-services://?action=download-manifest&url={urllib.parse.quote(plist_url, safe="")}'
     body = ('<div class="art">'
-            '<h2>枫信 v0.1.3</h2>'
-            '<div class="meta">v0.1.3 · iPhone / iPad 通用 · armv7 · iOS 6.1.3 - 9.3.6</div>'
+            '<h2>枫信 v0.1.4</h2>'
+            '<div class="meta">v0.1.4 · iPhone / iPad 通用 · armv7 · iOS 6.1.3 - 9.3.6</div>'
             '<div class="tip" style="margin-top:12px;">'
             '加 QQ / 群后向机器人注册 · 机器人代为加好友与转达消息 · 好友也用枫信即可原生聊天'
             '</div>'
@@ -4849,15 +4849,15 @@ def install_page(user='', pc=False, base=''):
         '<div class="meta">无需 .NET，Rust + GPUI 原生窗口，Win7 Aero / Win10 Fluent 双主题</div>'
         f'<a class="nav pc-btn red" href="{desktop_link}" style="display:block;width:220px;margin:10px auto 0;text-align:center;">下载桌面版 v1.0.4</a>'
         '</div>')
-    cb_plist = base + '/manifestchatbox.plist?v=0.1.5'
+    cb_plist = base + '/manifestchatbox.plist?v=0.1.6'
     cb_link = f'itms-services://?action=download-manifest&url={urllib.parse.quote(cb_plist, safe="")}'
     chatbox_block = (
         '<div style="margin-top:16px;padding:14px;background:#eef1ff;border-radius:8px;">'
         '<h3 style="font-size:15px;margin-bottom:8px;">枫灵Ai · 类 DeepSeek 对话应用</h3>'
-        '<div class="meta">v0.1.5 · Kilo 免费模型 · 流式输出 / 视觉输入 / 多会话</div>'
+        '<div class="meta">v0.1.6 · Kilo 免费模型 · 流式输出 / 视觉输入 / 多会话</div>'
         '<div style="font-size:13px;line-height:1.7;margin:8px 0;">'+'枫灵Ai 是一款面向移动端对话场景的 AI 助手客户端，定位为轻量概念验证，整体设计简洁清爽，方便用户在手机上随时进行问答、写作与资料查询。应用支持多款免费模型切换、深度思考、智能搜索与图片输入，对话以流式方式逐字呈现，并可按会话分类保存；登录后可与枫阅共用账号，实现对话记录云端同步。它不作复杂扩展，重点放在基础对话体验上，适合希望随时体验轻量 AI 助手的用户。'+'</div>'
         f'<a class="nav pc-btn red" href="{cb_link}" style="display:block;width:220px;margin:10px auto 0;text-align:center;">一键安装 枫灵Ai</a>'
-        '<a class="nav pc-btn gray" href="/ipa/ChatBox-v0.1.5.ipa" style="display:block;width:220px;margin:8px auto 0;text-align:center;">直接下载 枫灵Ai IPA</a>'
+        '<a class="nav pc-btn gray" href="/ipa/ChatBox-v0.1.6.ipa" style="display:block;width:220px;margin:8px auto 0;text-align:center;">直接下载 枫灵Ai IPA</a>'
         '</div>')
     special_block = (
         '<div style="margin-top:16px;padding:14px;background:#FFF1EE;border-radius:8px;">'

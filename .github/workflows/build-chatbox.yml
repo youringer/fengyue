@@ -54,21 +54,32 @@ jobs:
         run: |
           set -e
           SDK="$SDK"; TC="$TOOLCHAIN"; LD="$TC/bin/arm-apple-darwin11-ld"
+          LNK="$GITHUB_WORKSPACE/ios/legacy-network-kit"
           OUT="$RUNNER_TEMP/fybuild"; rm -rf "$OUT"; mkdir -p "$OUT"
           cd ios/ChatBoxTheos
           for f in main CBAppDelegate CBTheme CBNetwork CBChatVC; do
             echo "CC $f.mm"
             clang++-18 -target armv7-apple-ios6.0 -miphoneos-version-min=6.0 -arch armv7 \
-              -isysroot "$SDK" -I. -O2 -fobjc-abi-version=2 \
+              -isysroot "$SDK" -I. -I"$LNK/include" -O2 -fobjc-abi-version=2 \
               -c "$f.mm" -o "$OUT/$f.o"
           done
+          for f in LNKClient LNKRequest LNKResponse LNKTask LNKMediaStream; do
+            echo "CC(ARC) $f.m"
+            clang++-18 -target armv7-apple-ios6.0 -miphoneos-version-min=6.0 -arch armv7 \
+              -isysroot "$SDK" -O2 -fobjc-abi-version=2 -fobjc-arc \
+              -I"$LNK/include" -I"$LNK/src" -I"$LNK/prebuilt/include" -I"$LNK/prebuilt/include/curl" \
+              -c "$LNK/src/$f.m" -o "$OUT/$f.o"
+          done
+          echo "CC lnk_tls.c"
+          clang++-18 -target armv7-apple-ios6.0 -miphoneos-version-min=6.0 -arch armv7 \
+            -isysroot "$SDK" -O2 -I"$LNK/src" -I"$LNK/prebuilt/include" -I"$LNK/prebuilt/include/curl" -x c -c "$LNK/src/lnk_tls.c" -o "$OUT/lnk_tls.o"
           cd "$OUT"
           clang++-18 -target armv7-apple-ios6.0 -miphoneos-version-min=6.0 -arch armv7 \
             -isysroot "$SDK" -F"$SDK/System/Library/Frameworks" -fuse-ld="$LD" \
             -framework UIKit -framework Foundation -framework CoreGraphics \
             -framework QuartzCore -framework CoreFoundation -framework ImageIO \
             -framework MediaPlayer -framework AVFoundation -framework CoreMedia \
-            -lobjc -lc++ *.o -o ChatBox
+            *.o -L"$LNK/prebuilt/lib/armv7" -lcurl -lssl -lcrypto -lz -lobjc -lc++ -o ChatBox
           file ChatBox
           echo "FY_BUILD=$OUT" >> "$GITHUB_ENV"
 
@@ -82,6 +93,7 @@ jobs:
           cp ChatBox Payload/ChatBox.app/ChatBox
           cp "$SRC/Resources/Info.plist" Payload/ChatBox.app/Info.plist
           cp "$SRC/Resources"/Icon*.png Payload/ChatBox.app/ 2>/dev/null || true
+          cp "$GITHUB_WORKSPACE/ios/legacy-network-kit/resources/ca-bundle.crt" Payload/ChatBox.app/
           chmod +x Payload/ChatBox.app/ChatBox
           zip -qr ChatBox.ipa Payload
           mkdir -p "$GITHUB_WORKSPACE/ios/out"

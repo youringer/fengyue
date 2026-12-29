@@ -1,6 +1,62 @@
 #import "FXNetwork.h"
 #import "FXStore.h"
 
+// ===== iOS6 现代 HTTPS 适配层（静态 OpenSSL 3.5.8 + libcurl 8.23）=====
+#import "LNKClient.h"
+#import "LNKRequest.h"
+#import "LNKMediaStream.h"
+
+static LNKClient *FXModernClient(void)
+{
+    static LNKClient *c = nil;
+    if (!c) {
+        NSString *ca = [[NSBundle mainBundle] pathForResource:@"ca-bundle" ofType:@"crt"];
+        c = [[LNKClient clientWithCABundlePath:ca] retain];
+        c.defaultConnectTimeout = 12;
+        c.defaultTimeout = 35;
+    }
+    return c;
+}
+
+static LNKRequest *FXLNKRequestFromURLRequest(NSURLRequest *req)
+{
+    LNKRequest *r = [LNKRequest requestWithURL:[[req URL] absoluteString]];
+    r.method = [req HTTPMethod] ?: LNKMethodGET;
+    r.body = [req HTTPBody];
+    r.timeout = [req timeoutInterval] > 0 ? [req timeoutInterval] : 35;
+    NSMutableDictionary *h = [NSMutableDictionary dictionary];
+    NSDictionary *src = [req allHTTPHeaderFields];
+    for (NSString *k in src) [h setObject:[src objectForKey:k] forKey:k];
+    if (![h objectForKey:@"Accept-Encoding"]) [h setObject:@"gzip" forKey:@"Accept-Encoding"];
+    r.headers = h;
+    return r;
+}
+
+static void FXAsyncRequest(NSURLRequest *req, void (^done)(NSHTTPURLResponse *resp, NSData *data, NSError *err))
+{
+    LNKRequest *r = FXLNKRequestFromURLRequest(req);
+    NSURL *u = [req URL];
+    [FXModernClient() sendRequest:r completion:^(LNKResponse *resp, NSData *data, NSError *error) {
+        NSHTTPURLResponse *http = nil;
+        if (resp) {
+            http = [[[NSHTTPURLResponse alloc] initWithURL:u
+                                                 statusCode:resp.statusCode
+                                                HTTPVersion:resp.httpVersion ?: @"HTTP/1.1"
+                                               headerFields:resp.headers] autorelease];
+        }
+        NSError *e = error;
+        if (!e && (!resp || resp.statusCode < 200 || resp.statusCode >= 300)) {
+            e = [NSError errorWithDomain:@"LNKHTTP" code:resp ? resp.statusCode : -1
+                             userInfo:[NSDictionary dictionaryWithObject:
+                                       [NSString stringWithFormat:@"HTTP %ld", (long)(resp ? resp.statusCode : 0)]
+                                                              forKey:NSLocalizedDescriptionKey]];
+        }
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (done) done(http, data, e);
+        });
+    }];
+}
+
 @implementation FXNetwork
 
 + (NSString *)baseURL
@@ -38,14 +94,13 @@ static NSString *FXEncode(NSString *s)
     NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:urlStr]
                                                        cachePolicy:NSURLRequestReloadIgnoringLocalCacheData
                                                    timeoutInterval:20];
-    [req setValue:@"Fengxin/0.1.3 (iOS6)" forHTTPHeaderField:@"User-Agent"];
+    [req setValue:@"Fengxin/0.1.4 (iOS6)" forHTTPHeaderField:@"User-Agent"];
     if ([method isEqualToString:@"POST"]) {
         [req setHTTPMethod:@"POST"];
         [req setHTTPBody:[body dataUsingEncoding:NSUTF8StringEncoding]];
         [req setValue:@"application/x-www-form-urlencoded; charset=utf-8" forHTTPHeaderField:@"Content-Type"];
     }
-    [NSURLConnection sendAsynchronousRequest:req queue:[NSOperationQueue mainQueue]
-                           completionHandler:^(NSURLResponse *resp, NSData *data, NSError *err) {
+    FXAsyncRequest(req, ^(NSHTTPURLResponse *resp, NSData *data, NSError *err) {
         if (err || !data) {
             if (completion) completion(nil, err ?: [NSError errorWithDomain:@"Fengxin" code:-1 userInfo:nil]);
             return;
@@ -56,7 +111,7 @@ static NSString *FXEncode(NSString *s)
             return;
         }
         if (completion) completion((NSDictionary *)obj, nil);
-    }];
+    });
 }
 
 + (void)registerQQ:(NSString *)qq nick:(NSString *)nick botQQ:(NSString *)botQQ groupQQ:(NSString *)groupQQ

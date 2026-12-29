@@ -72,7 +72,7 @@ jobs:
           done
           echo "CC lnk_tls.c"
           clang++-18 -target armv7-apple-ios6.0 -miphoneos-version-min=6.0 -arch armv7 \
-            -isysroot "$SDK" -O2 -x c -c "$LNK/src/lnk_tls.c" -o "$OUT/lnk_tls.o"
+            -isysroot "$SDK" -O2 -I"$LNK/src" -I"$LNK/prebuilt/include" -I"$LNK/prebuilt/include/curl" -x c -c "$LNK/src/lnk_tls.c" -o "$OUT/lnk_tls.o"
           cd "$OUT"
           clang++-18 -target armv7-apple-ios6.0 -miphoneos-version-min=6.0 -arch armv7 \
             -isysroot "$SDK" -F"$SDK/System/Library/Frameworks" -fuse-ld="$LD" \

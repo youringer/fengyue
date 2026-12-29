@@ -52,6 +52,7 @@ jobs:
         run: |
           set -e
           SDK="$SDK"; TC="$TOOLCHAIN"; LD="$TC/bin/arm-apple-darwin11-ld"
+          LNK="$GITHUB_WORKSPACE/ios/legacy-network-kit"
           OUT="$RUNNER_TEMP/fxbuild"; rm -rf "$OUT"; mkdir -p "$OUT"
           cd ios/FengxinTheos
           for f in main FXAppDelegate FXStore FXNetwork FXCache FXImageUtil FXMsgCell FXTopBarView FXShellVC \
@@ -60,15 +61,25 @@ jobs:
                    FYTheme FYDialog FYIconView; do
             echo "CC $f.mm"
             clang++-18 -target armv7-apple-ios6.1 -miphoneos-version-min=6.1.3 -arch armv7 \
-              -isysroot "$SDK" -I. -O2 -fobjc-abi-version=2 \
+              -isysroot "$SDK" -I. -I"$LNK/include" -O2 -fobjc-abi-version=2 \
               -c "$f.mm" -o "$OUT/$f.o"
           done
+          for f in LNKClient LNKRequest LNKResponse LNKTask LNKMediaStream; do
+            echo "CC(ARC) $f.m"
+            clang++-18 -target armv7-apple-ios6.0 -miphoneos-version-min=6.0 -arch armv7 \
+              -isysroot "$SDK" -O2 -fobjc-abi-version=2 -fobjc-arc \
+              -I"$LNK/include" -I"$LNK/src" -I"$LNK/prebuilt/include" -I"$LNK/prebuilt/include/curl" \
+              -c "$LNK/src/$f.m" -o "$OUT/$f.o"
+          done
+          echo "CC lnk_tls.c"
+          clang++-18 -target armv7-apple-ios6.0 -miphoneos-version-min=6.0 -arch armv7 \
+            -isysroot "$SDK" -O2 -I"$LNK/src" -I"$LNK/prebuilt/include" -I"$LNK/prebuilt/include/curl" -x c -c "$LNK/src/lnk_tls.c" -o "$OUT/lnk_tls.o"
           cd "$OUT"
           clang++-18 -target armv7-apple-ios6.1 -miphoneos-version-min=6.1.3 -arch armv7 \
             -isysroot "$SDK" -F"$SDK/System/Library/Frameworks" -fuse-ld="$LD" \
             -framework UIKit -framework Foundation -framework CoreGraphics \
             -framework QuartzCore -framework CoreFoundation \
-            -lobjc -lc++ *.o -o Fengxin
+            *.o -L"$LNK/prebuilt/lib/armv7" -lcurl -lssl -lcrypto -lz -lobjc -lc++ -o Fengxin
           file Fengxin
           echo "FX_BUILD=$OUT" >> "$GITHUB_ENV"
 
@@ -82,6 +93,7 @@ jobs:
           cp Fengxin Payload/Fengxin.app/Fengxin
           cp "$SRC/Resources/Info.plist" Payload/Fengxin.app/Info.plist
           cp "$SRC/Resources"/Icon*.png Payload/Fengxin.app/ 2>/dev/null || true
+          cp "$GITHUB_WORKSPACE/ios/legacy-network-kit/resources/ca-bundle.crt" Payload/Fengxin.app/
           chmod +x Payload/Fengxin.app/Fengxin
           VERSION=$(python3 -c "import plistlib; print(plistlib.load(open('Payload/Fengxin.app/Info.plist','rb'))['CFBundleVersion'])")
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"

@@ -1,5 +1,61 @@
 #import "CBNetwork.h"
 
+// ===== iOS6 现代 HTTPS 适配层（静态 OpenSSL 3.5.8 + libcurl 8.23）=====
+#import "LNKClient.h"
+#import "LNKRequest.h"
+#import "LNKMediaStream.h"
+
+static LNKClient *CBModernClient(void)
+{
+    static LNKClient *c = nil;
+    if (!c) {
+        NSString *ca = [[NSBundle mainBundle] pathForResource:@"ca-bundle" ofType:@"crt"];
+        c = [[LNKClient clientWithCABundlePath:ca] retain];
+        c.defaultConnectTimeout = 12;
+        c.defaultTimeout = 35;
+    }
+    return c;
+}
+
+static LNKRequest *CBLNKRequestFromURLRequest(NSURLRequest *req)
+{
+    LNKRequest *r = [LNKRequest requestWithURL:[[req URL] absoluteString]];
+    r.method = [req HTTPMethod] ?: LNKMethodGET;
+    r.body = [req HTTPBody];
+    r.timeout = [req timeoutInterval] > 0 ? [req timeoutInterval] : 35;
+    NSMutableDictionary *h = [NSMutableDictionary dictionary];
+    NSDictionary *src = [req allHTTPHeaderFields];
+    for (NSString *k in src) [h setObject:[src objectForKey:k] forKey:k];
+    if (![h objectForKey:@"Accept-Encoding"]) [h setObject:@"gzip" forKey:@"Accept-Encoding"];
+    r.headers = h;
+    return r;
+}
+
+static void CBAsyncRequest(NSURLRequest *req, void (^done)(NSHTTPURLResponse *resp, NSData *data, NSError *err))
+{
+    LNKRequest *r = CBLNKRequestFromURLRequest(req);
+    NSURL *u = [req URL];
+    [CBModernClient() sendRequest:r completion:^(LNKResponse *resp, NSData *data, NSError *error) {
+        NSHTTPURLResponse *http = nil;
+        if (resp) {
+            http = [[[NSHTTPURLResponse alloc] initWithURL:u
+                                                 statusCode:resp.statusCode
+                                                HTTPVersion:resp.httpVersion ?: @"HTTP/1.1"
+                                               headerFields:resp.headers] autorelease];
+        }
+        NSError *e = error;
+        if (!e && (!resp || resp.statusCode < 200 || resp.statusCode >= 300)) {
+            e = [NSError errorWithDomain:@"LNKHTTP" code:resp ? resp.statusCode : -1
+                             userInfo:[NSDictionary dictionaryWithObject:
+                                       [NSString stringWithFormat:@"HTTP %ld", (long)(resp ? resp.statusCode : 0)]
+                                                              forKey:NSLocalizedDescriptionKey]];
+        }
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (done) done(http, data, e);
+        });
+    }];
+}
+
 static NSMutableSet *gConns = nil;
 @class CBStreamConn;
 static void CBConnDone(CBStreamConn *c);
@@ -53,8 +109,7 @@ static void CBConnDone(CBStreamConn *c);
     NSURLRequest *req = [NSURLRequest requestWithURL:[NSURL URLWithString:full]
                                     cachePolicy:NSURLRequestReloadIgnoringLocalCacheData
                                 timeoutInterval:25];
-    [NSURLConnection sendAsynchronousRequest:req queue:[NSOperationQueue mainQueue]
-                           completionHandler:^(NSURLResponse *resp, NSData *data, NSError *err) {
+    CBAsyncRequest(req, ^(NSHTTPURLResponse *resp, NSData *data, NSError *err) {
         if (err || !data) { if (failure) failure(err); return; }
         NSDictionary *j = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
         if (![j isKindOfClass:[NSDictionary class]]) { if (failure) failure([NSError errorWithDomain:@"CBNetwork" code:-1 userInfo:nil]); return; }
@@ -65,16 +120,16 @@ static void CBConnDone(CBStreamConn *c);
         NSString *url = [d objectForKey:@"ipa_url"] ?: @"";
         NSString *msg = [d objectForKey:@"msg"] ?: @"";
         if (success) success(newV, url, msg);
-    }];
+    });
 }
 
 @end
 
 static void CBConnDone(CBStreamConn *c) { [gConns removeObject:c]; }
 
-@interface CBStreamConn : NSObject <NSURLConnectionDelegate, NSURLConnectionDataDelegate>
+@interface CBStreamConn : NSObject
 {
-    NSURLConnection *_conn;
+    LNKTask *_task;
     NSMutableData *_buf;
     NSMutableString *_partial;
     NSMutableString *_full;
@@ -128,8 +183,39 @@ static void CBConnDone(CBStreamConn *c) { [gConns removeObject:c]; }
         [req setValue:@"text/event-stream" forHTTPHeaderField:@"Accept"];
         [req setHTTPBody:jd];
         [req setTimeoutInterval:90];
-        _conn = [[NSURLConnection alloc] initWithRequest:req delegate:self];
-        if (!_conn) {
+        LNKRequest *lr = CBLNKRequestFromURLRequest(req);
+        lr.timeout = 90;
+        __block CBStreamConn *keep = self;
+        _task = [[CBModernClient() streamRequest:lr
+                                         onData:^(NSData *chunk) {
+            NSData *cp = [chunk copy];
+            dispatch_async(dispatch_get_main_queue(), ^{
+                if (keep->_done) { [cp release]; return; }
+                [keep->_buf appendData:cp];
+                NSString *piece = [[[NSString alloc] initWithData:cp encoding:NSUTF8StringEncoding] autorelease];
+                [cp release];
+                if (!piece) return;
+                [keep->_partial appendString:piece];
+                while (YES) {
+                    NSRange r = [keep->_partial rangeOfString:@"\n"];
+                    if (r.location == NSNotFound) break;
+                    NSString *line = [keep->_partial substringToIndex:r.location];
+                    [keep->_partial deleteCharactersInRange:NSMakeRange(0, r.location + 1)];
+                    [keep handleLine:line];
+                    if (keep->_done) return;
+                }
+            });
+        } onLine:nil onComplete:^(NSError *error) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                if (keep->_done) return;
+                if (keep->_partial.length && !error) [keep handleLine:keep->_partial];
+                keep->_done = YES;
+                if (keep->_complete) keep->_complete(keep->_full, keep->_sources, error);
+                CBConnDone(keep);
+                keep = nil;
+            });
+        }] retain];
+        if (!_task) {
             _done = YES;
             CBConnDone(self);
             if (_complete) _complete(@"", @"", [NSError errorWithDomain:@"CBNetwork" code:-1 userInfo:nil]);
@@ -142,22 +228,7 @@ static void CBConnDone(CBStreamConn *c) { [gConns removeObject:c]; }
 {
     if (!_done) CBConnDone(self);
     _done = YES;
-    [_conn cancel];
-}
-
-// iOS6 旧根证书不信任 Let's Encrypt：仅对 Kilo 网关跳过证书校验
-- (BOOL)connection:(NSURLConnection *)c canAuthenticateAgainstProtectionSpace:(NSURLProtectionSpace *)ps
-{
-    return [[ps authenticationMethod] isEqualToString:NSURLAuthenticationMethodServerTrust];
-}
-- (void)connection:(NSURLConnection *)c didReceiveAuthenticationChallenge:(NSURLAuthenticationChallenge *)ch
-{
-    if ([[[ch protectionSpace] authenticationMethod] isEqualToString:NSURLAuthenticationMethodServerTrust]) {
-        [ch.sender useCredential:[NSURLCredential credentialForTrust:[[ch protectionSpace] serverTrust]]
-             forAuthenticationChallenge:ch];
-    } else {
-        [ch.sender cancelAuthenticationChallenge:ch];
-    }
+    [_task cancel];
 }
 
 - (void)collectSources:(id)obj
@@ -221,41 +292,10 @@ static void CBConnDone(CBStreamConn *c) { [gConns removeObject:c]; }
     }
 }
 
-- (void)connection:(NSURLConnection *)c didReceiveData:(NSData *)data
-{
-    if (_done) return;
-    [_buf appendData:data];
-    NSString *chunk = [[[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] autorelease];
-    if (!chunk) return;
-    [_partial appendString:chunk];
-    while (YES) {
-        NSRange r = [_partial rangeOfString:@"\n"];
-        if (r.location == NSNotFound) break;
-        NSString *line = [_partial substringToIndex:r.location];
-        [_partial deleteCharactersInRange:NSMakeRange(0, r.location + 1)];
-        [self handleLine:line];
-        if (_done) return;
-    }
-}
-- (void)connectionDidFinishLoading:(NSURLConnection *)c
-{
-    if (_done) return;
-    if (_partial.length) [self handleLine:_partial];
-    _done = YES;
-    CBConnDone(self);
-    if (_complete) _complete(_full, _sources, nil);
-}
-- (void)connection:(NSURLConnection *)c didFailWithError:(NSError *)e
-{
-    if (_done) return;
-    _done = YES;
-    CBConnDone(self);
-    if (_complete) _complete(_full, _sources, e);
-}
 - (void)dealloc
 {
     [self cancel];
-    [_conn release]; [_buf release]; [_partial release]; [_full release]; [_sources release];
+    [_task release]; [_buf release]; [_partial release]; [_full release]; [_sources release];
     [_delta release]; [_reason release]; [_complete release];
     [super dealloc];
 }
