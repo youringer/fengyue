@@ -463,7 +463,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         NSString *url = [NSString stringWithFormat:@"%@/book/%@", [FYNetwork siteURL], bid];
         if (b == 0) {
             [[UIPasteboard generalPasteboard] setString:url];
-            [FYToast showInView:self.view text:[NSString stringWithFormat:@"%@%@", @"已复制链接", url ?: @""], duration:3.0];
+            [FYToast showInView:self.view text:[NSString stringWithFormat:@"%@%@", @"已复制链接", url ?: @""] duration:3.0];
         } else if (b == 1) {
             [[UIApplication sharedApplication] openURL:[NSURL URLWithString:[NSString stringWithFormat:@"sms:?body=%@", url]]];
         }
