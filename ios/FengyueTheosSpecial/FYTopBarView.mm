@@ -33,29 +33,15 @@
     UIView *ncv = vc.navigationController.view;
     BOOL aboveNav = (ncv && ncv.superview == host);
     NSString *cn = NSStringFromClass([vc class]);
-    BOOL profile = [cn isEqualToString:@"FYProfileVC"];
 
-    // 状态栏底色 0..20：与顶栏同色，避免视觉断层；「我的」页与头部卡片同色
-    UIView *sbg = (UIView *)[host viewWithTag:kFYStatusBgTag];
-    if (!sbg) {
-        sbg = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, host.bounds.size.width, 20)] autorelease];
-        sbg.tag = kFYStatusBgTag;
-        sbg.autoresizingMask = UIViewAutoresizingFlexibleWidth;
-        if (aboveNav) [host insertSubview:sbg aboveSubview:ncv];
-        else [host insertSubview:sbg atIndex:0];
-    }
-    sbg.backgroundColor = profile ? [FYTheme accent] : [FYTheme surface];
-    BOOL immersive = [cn isEqualToString:@"FYReaderVC"] ||
-                     [cn isEqualToString:@"FYComicReaderVC"] ||
-                     [cn isEqualToString:@"FYDramaVC"] ||
-                     [cn isEqualToString:@"FYAIVC"];
-    sbg.hidden = immersive || [cn isEqualToString:@"FYBookStoreVC"];
-
-    // 通用顶栏 20..64，只服务需要「返回 + 标题」的二级页面
+    // iOS 6 坐标规则：navigationController.view 与 rootViewController.view 的 y=0
+    // 已在 20pt 状态栏下方，绝不能再为「状态栏底色」画 20pt 视图或把顶栏下移 20pt，
+    // 否则状态栏与内容之间会多出一根隐形条、二级页顶部多出 20/64pt 空白。
+    // 通用顶栏 0..44，只服务需要「返回 + 标题」的二级页面
     // 主 Tab 页（书城/我的/短剧）与自带独立导航的页各自精确绘制顶部，不套通用顶栏
     FYTopBarView *bar = (FYTopBarView *)[host viewWithTag:kFYTopBarTag];
     if (!bar) {
-        bar = [[[FYTopBarView alloc] initWithFrame:CGRectMake(0, 20, host.bounds.size.width, 44)] autorelease];
+        bar = [[[FYTopBarView alloc] initWithFrame:CGRectMake(0, 0, host.bounds.size.width, 44)] autorelease];
         bar.tag = kFYTopBarTag;
         bar.autoresizingMask = UIViewAutoresizingFlexibleWidth;
         bar.backgroundColor = [FYTheme surface];
@@ -64,7 +50,6 @@
         else [host insertSubview:bar atIndex:0];
     }
     [bar configureFor:vc];
-    [host bringSubviewToFront:sbg];
     [host bringSubviewToFront:bar];
 }
 
@@ -91,16 +76,16 @@
         if (tv) {
             UIEdgeInsets in = tv.contentInset;
             if (standalone) {
-                // 独立固定头的页面各自精确设置 inset，只保证不小于固定头高度，绝不覆盖为 20
-                CGFloat minTop = [cn isEqualToString:@"FYBookStoreVC"] ? 104 :
-                                 ([cn isEqualToString:@"FYComicVC"] ? 72 :
-                                  ([cn isEqualToString:@"FYSearchVC"] ? 64 : 20));
+                // 独立固定头的页面各自精确设置 inset；iOS 6 下顶栏从 y=0 起排，不额外加状态栏 20pt
+                CGFloat minTop = [cn isEqualToString:@"FYBookStoreVC"] ? 84 :
+                                 ([cn isEqualToString:@"FYComicVC"] ? 52 :
+                                  ([cn isEqualToString:@"FYSearchVC"] ? 44 : 0));
                 if (in.top < minTop) {
                     in.top = minTop;
                     tv.contentInset = in;
                 }
             } else {
-                in.top = 64;
+                in.top = 44;
                 tv.contentInset = in;
             }
         }

@@ -100,18 +100,18 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     self.tableView.rowHeight = 98;
     CGFloat vw = self.view.bounds.size.width;
     // 一体化固定顶栏：0..20 状态栏底色，20..64 品牌+内嵌搜索框，64..104 固定分类横条
-    UIView *head = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, vw, 104)] autorelease];
+    UIView *head = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, vw, 84)] autorelease];
     head.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     head.backgroundColor = [FYTheme surface];
     head.opaque = YES;
     _topHead = [head retain];
 
-    UIView *line = [[[UIView alloc] initWithFrame:CGRectMake(0, 63, vw, 1)] autorelease];
+    UIView *line = [[[UIView alloc] initWithFrame:CGRectMake(0, 43, vw, 1)] autorelease];
     line.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     line.backgroundColor = [FYTheme line];
     [head addSubview:line];
 
-    UILabel *logo = [[[UILabel alloc] initWithFrame:CGRectMake(12, 26, 80, 28)] autorelease];
+    UILabel *logo = [[[UILabel alloc] initWithFrame:CGRectMake(12, 6, 80, 28)] autorelease];
     logo.text = @"枫阅";
     logo.font = [UIFont boldSystemFontOfSize:15];
     logo.textColor = [FYTheme accent];
@@ -119,7 +119,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     [head addSubview:logo];
 
     UIButton *searchBox = [UIButton buttonWithType:UIButtonTypeCustom];
-    searchBox.frame = CGRectMake(92, 26, vw - 104, 32);
+    searchBox.frame = CGRectMake(92, 6, vw - 104, 32);
     searchBox.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     [searchBox setTitle:@"搜索小说、作者" forState:UIControlStateNormal];
     searchBox.titleLabel.font = [FYTheme fontSub];
@@ -135,13 +135,13 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     [searchBox addTarget:self action:@selector(gotoSearch) forControlEvents:UIControlEventTouchUpInside];
     [head addSubview:searchBox];
 
-    UIView *catLine = [[[UIView alloc] initWithFrame:CGRectMake(0, 103, vw, 1)] autorelease];
+    UIView *catLine = [[[UIView alloc] initWithFrame:CGRectMake(0, 83, vw, 1)] autorelease];
     catLine.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     catLine.backgroundColor = [FYTheme line];
     [head addSubview:catLine];
     FYPinFixedHead(head, self, kFYStoreHeadTag);
     [self rebuildCatBar];
-    self.tableView.contentInset = UIEdgeInsetsMake(104, 0, 0, 0);
+    self.tableView.contentInset = UIEdgeInsetsMake(84, 0, 0, 0);
     // fqapp TabSwipeArea：内容区左右滑动切换分类（不干扰列表上下滚动）
     UISwipeGestureRecognizer *swL = [[[UISwipeGestureRecognizer alloc] initWithTarget:self action:@selector(swipeCat:)] autorelease];
     swL.direction = UISwipeGestureRecognizerDirectionLeft;
@@ -156,7 +156,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 {
     UIScrollView *bar = (UIScrollView *)[_topHead viewWithTag:100];
     if (!bar) {
-        bar = [[[UIScrollView alloc] initWithFrame:CGRectMake(0, 64, _topHead.bounds.size.width, 40)] autorelease];
+        bar = [[[UIScrollView alloc] initWithFrame:CGRectMake(0, 44, _topHead.bounds.size.width, 40)] autorelease];
         bar.autoresizingMask = UIViewAutoresizingFlexibleWidth;
         bar.tag = 100;
         bar.showsHorizontalScrollIndicator = NO;
@@ -246,11 +246,17 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         _loaded = YES;
         [self.tableView reloadData];
     } failure:^(NSError *e) {
+        NSString *why = e.localizedDescription.length ? e.localizedDescription : @"内容暂时无法读取";
         FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"加载失败"
-            message:@"推荐内容暂时无法读取，请检查网络后下拉重试"
-            delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
+            message:[NSString stringWithFormat:@"%@\n请检查网络后点「重试」", why]
+            delegate:self cancelButtonTitle:@"稍后" otherButtonTitles:@"重试", nil];
+        a.tag = 601;
         [a show]; [a release];
     }];
+}
+- (void)alertView:(UIAlertView *)a clickedButtonAtIndex:(NSInteger)b
+{
+    if (a.tag == 601 && b == 1) [self loadCat];
 }
 - (void)loadCat
 {
@@ -554,10 +560,10 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     self.tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
     self.tableView.rowHeight = 98;
     CGFloat vw = self.view.bounds.size.width;
-    CGFloat top = 20;
+    CGFloat top = 0;
 
     // 全自绘搜索框（fqapp 风格：白底圆角输入 + 橙色搜索按钮）
-    UIView *sbar = [[[UIView alloc] initWithFrame:CGRectMake(0, 20, vw, 44)] autorelease];
+    UIView *sbar = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, vw, 44)] autorelease];
     sbar.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     sbar.backgroundColor = [FYTheme surface];
     sbar.opaque = YES;
@@ -604,7 +610,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     [cancel addTarget:self action:@selector(goSearchBack) forControlEvents:UIControlEventTouchUpInside];
     [sbar addSubview:cancel];
     FYPinFixedHead(sbar, self, kFYSearchHeadTag);
-    self.tableView.contentInset = UIEdgeInsetsMake(64, 0, 52, 0);
+    self.tableView.contentInset = UIEdgeInsetsMake(44, 0, 52, 0);
     // 热搜
     [FYNetwork hotSearch:^(NSArray *items) {
         [_hotWords release]; _hotWords = [items copy];
@@ -788,7 +794,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         self.tabBarItem = [[[UITabBarItem alloc] initWithTabBarSystemItem:UITabBarSystemItemBookmarks tag:2] autorelease];
         self.tableView.rowHeight = 98;
         self.tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
-        self.tableView.contentInset = UIEdgeInsetsMake(64, 0, 52, 0);
+        self.tableView.contentInset = UIEdgeInsetsMake(44, 0, 52, 0);
     }
     return self;
 }
@@ -796,7 +802,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 {
     [super viewWillAppear:animated];
     UIEdgeInsets in = self.tableView.contentInset;
-    if (in.top < 64) { in.top = 64; self.tableView.contentInset = in; }
+    if (in.top < 44) { in.top = 44; self.tableView.contentInset = in; }
     [_favs release]; _favs = [[FYOfflineStore favorites] retain];
     [_offline release]; _offline = [[FYOfflineStore offlineBookIds] retain];
     [self applyGroupFilter];
@@ -1112,7 +1118,7 @@ static UIView *FYHeaderView(NSString *title, CGFloat width)
     [self setOn:!_on animated:YES];
     [self sendActionsForControlEvents:UIControlEventValueChanged];
 }
-- (void)dealloc { [_knob release]; [_track release]; [super dealloc]; }
+- (void)dealloc { [super dealloc]; }
 @end
 
 // Lucide 风格自绘矢量图标，替代汉字占位（对齐 fqapp）
@@ -1272,7 +1278,7 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
     _chev.frame = CGRectMake(_card.frame.size.width - 26, 5, 20, 28);
 }
 - (FYToggle *)toggleView { return _toggle; }
-- (void)dealloc { [_icon release]; [_title release]; [_sub release]; [_toggle release]; [_chev release]; [_card release]; [super dealloc]; }
+- (void)dealloc { [_icon release]; [_toggle release]; [super dealloc]; }
 @end
 
 @implementation FYProfileVC
@@ -1329,7 +1335,7 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
         b.layer.borderWidth = 1;
         b.layer.borderColor = [[FYTheme cardBorder] CGColor];
         b.layer.masksToBounds = YES;
-        FYIconKind gKinds[] = {FYIconClock, FYIconBarChart, FYIconHeadphones, FYIconSparkles};
+        FYIconKind gKinds[] = {FYIconClock, FYIconBarChart, FYIconHeadphones, FYIconSparkles, FYIconComment};
         UIColor *gc = (i == 2 || i == 3) ? [FYTheme accent] : [FYTheme ink];
         [b setTitle:[gLabels objectAtIndex:i] forState:UIControlStateNormal];
         [b setTitleColor:gc forState:UIControlStateNormal];
@@ -1342,7 +1348,7 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
     }
     // 头部作为表格头部视图，随内容一起滚动
     self.tableView.tableHeaderView = head;
-    self.tableView.contentInset = UIEdgeInsetsMake(20, 0, 0, 0);
+    self.tableView.contentInset = UIEdgeInsetsMake(0, 0, 0, 0);
     // 仅用户卡片区域（上半 84px）承载登录点击，不干扰下方功能网格
     UIView *tapArea = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, self.view.bounds.size.width, 84)] autorelease];
     tapArea.backgroundColor = [UIColor clearColor];

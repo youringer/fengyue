@@ -51,11 +51,69 @@ static id FYJSONSafe(id v)
     return nil;
 }
 
+
+// ===== iOS6 现代 HTTPS 适配层（LegacyNetworkKit：静态 OpenSSL 3.5.8 + libcurl 8.23）=====
+// iOS6 系统 NSURLConnection 仅支持 TLS 1.0，无法连接现代 HTTPS 站点（Lyfl:9394 / Cloudflare /
+// 番茄官方接口），仅跳过证书校验无效。此处统一走静态编入的现代 TLS 栈并校验随包 CA bundle。
+#import "LNKClient.h"
+
+static LNKClient *FYModernClient(void)
+{
+    static LNKClient *c = nil;
+    if (!c) {
+        NSString *ca = [[NSBundle mainBundle] pathForResource:@"ca-bundle" ofType:@"crt"];
+        c = [[LNKClient clientWithCABundlePath:ca] retain];
+        c.defaultConnectTimeout = 12;
+        c.defaultTimeout = 35;
+    }
+    return c;
+}
+
+static LNKRequest *FYLNKRequestFromURLRequest(NSURLRequest *req)
+{
+    LNKRequest *r = [LNKRequest requestWithURL:[[req URL] absoluteString]];
+    r.method = [req HTTPMethod] ?: LNKMethodGET;
+    r.body = [req HTTPBody];
+    r.timeout = [req timeoutInterval] > 0 ? [req timeoutInterval] : 35;
+    NSMutableDictionary *h = [NSMutableDictionary dictionary];
+    NSDictionary *src = [req allHTTPHeaderFields];
+    for (NSString *k in src) [h setObject:[src objectForKey:k] forKey:k];
+    if (![h objectForKey:@"Accept-Encoding"]) [h setObject:@"gzip" forKey:@"Accept-Encoding"];
+    r.headers = h;
+    return r;
+}
+
+// completion 统一切回主线程后再交给调用方（与 NSURLConnection 语义一致）
+static void FYAsyncRequest(NSURLRequest *req, void (^done)(NSHTTPURLResponse *resp, NSData *data, NSError *err))
+{
+    LNKRequest *r = FYLNKRequestFromURLRequest(req);
+    NSURL *u = [req URL];
+    [FYModernClient() sendRequest:r completion:^(LNKResponse *resp, NSData *data, NSError *error) {
+        NSHTTPURLResponse *http = nil;
+        if (resp) {
+            http = [[[NSHTTPURLResponse alloc] initWithURL:u
+                                                 statusCode:resp.statusCode
+                                                HTTPVersion:resp.httpVersion ?: @"HTTP/1.1"
+                                               headerFields:resp.headers] autorelease];
+        }
+        NSError *e = error;
+        if (!e && (!resp || resp.statusCode < 200 || resp.statusCode >= 300)) {
+            e = [NSError errorWithDomain:@"FYHTTP" code:resp ? resp.statusCode : -1
+                             userInfo:[NSDictionary dictionaryWithObject:
+                                       [NSString stringWithFormat:@"HTTP %ld", (long)(resp ? resp.statusCode : 0)]
+                                                              forKey:NSLocalizedDescriptionKey]];
+        }
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (done) done(http, data, e);
+        });
+    }];
+}
+
 static NSMutableSet *gFYConns = nil;  // FYStreamConn 连接池，供 +streamChat: 使用
 
-@interface FYGetConn : NSObject <NSURLConnectionDelegate, NSURLConnectionDataDelegate>
+@interface FYGetConn : NSObject
 {
-    NSURLConnection *_conn;
+    LNKTask *_task;
     NSMutableData *_data;
     void (^_success)(id json);
     void (^_failure)(NSError *);
@@ -66,9 +124,9 @@ static NSMutableSet *gFYConns = nil;  // FYStreamConn 连接池，供 +streamCha
 - (void)cancel;
 @end
 
-@interface FYStreamConn : NSObject <NSURLConnectionDelegate, NSURLConnectionDataDelegate>
+@interface FYStreamConn : NSObject
 {
-    NSURLConnection *_conn;
+    LNKMediaStream *_stream;
     NSMutableData *_buf;
     NSMutableString *_partial;
     NSMutableString *_full;
@@ -177,11 +235,10 @@ static UIImage *FYDownsample(NSData *data, CGSize targetSize)
     [req setHTTPMethod:@"POST"];
     [req setHTTPBody:[body dataUsingEncoding:NSUTF8StringEncoding]];
     [req setValue:@"application/x-www-form-urlencoded" forHTTPHeaderField:@"Content-Type"];
-    [NSURLConnection sendAsynchronousRequest:req queue:[NSOperationQueue mainQueue]
-                           completionHandler:^(NSURLResponse *resp, NSData *data, NSError *err) {
+    FYAsyncRequest(req, ^(NSHTTPURLResponse *resp, NSData *data, NSError *err) {
         if (err || !data) { if (failure) failure(err); return; }
         if (success) success();
-    }];
+    });
 }
 
 + (void)fetchMessages:(NSString *)user success:(void (^)(NSArray *))success failure:(void (^)(NSError *))failure
@@ -203,11 +260,10 @@ static UIImage *FYDownsample(NSData *data, CGSize targetSize)
     [req setHTTPMethod:@"POST"];
     [req setHTTPBody:[body dataUsingEncoding:NSUTF8StringEncoding]];
     [req setValue:@"application/x-www-form-urlencoded" forHTTPHeaderField:@"Content-Type"];
-    [NSURLConnection sendAsynchronousRequest:req queue:[NSOperationQueue mainQueue]
-                           completionHandler:^(NSURLResponse *resp, NSData *data, NSError *err) {
+    FYAsyncRequest(req, ^(NSHTTPURLResponse *resp, NSData *data, NSError *err) {
         if (err || !data) { if (failure) failure(err); return; }
         if (success) success();
-    }];
+    });
 }
 
 + (void)directory:(NSString *)bid success:(void (^)(NSArray *))success failure:(void (^)(NSError *))failure
@@ -292,8 +348,7 @@ static UIImage *FYDownsample(NSData *data, CGSize targetSize)
     [req setHTTPMethod:@"POST"];
     [req setHTTPBody:[body dataUsingEncoding:NSUTF8StringEncoding]];
     [req setValue:@"application/x-www-form-urlencoded" forHTTPHeaderField:@"Content-Type"];
-    [NSURLConnection sendAsynchronousRequest:req queue:[NSOperationQueue mainQueue]
-                           completionHandler:^(NSURLResponse *resp, NSData *data, NSError *err) {
+    FYAsyncRequest(req, ^(NSHTTPURLResponse *resp, NSData *data, NSError *err) {
         if (err || !data) { if (failure) failure(err); return; }
         NSDictionary *j = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
         if (![j isKindOfClass:[NSDictionary class]] || [[j objectForKey:@"code"] integerValue] != 0) {
@@ -304,7 +359,7 @@ static UIImage *FYDownsample(NSData *data, CGSize targetSize)
         }
         NSArray *bs = [j objectForKey:@"books"];
         if (success) success([bs isKindOfClass:[NSArray class]] ? bs : @[]);
-    }];
+    });
 }
 
 + (void)sendParaComment:(NSString *)bid iid:(NSString *)iid para:(NSInteger)para text:(NSString *)text
@@ -318,11 +373,10 @@ static UIImage *FYDownsample(NSData *data, CGSize targetSize)
     [req setHTTPMethod:@"POST"];
     [req setHTTPBody:[body dataUsingEncoding:NSUTF8StringEncoding]];
     [req setValue:@"application/x-www-form-urlencoded" forHTTPHeaderField:@"Content-Type"];
-    [NSURLConnection sendAsynchronousRequest:req queue:[NSOperationQueue mainQueue]
-                           completionHandler:^(NSURLResponse *resp, NSData *data, NSError *err) {
+    FYAsyncRequest(req, ^(NSHTTPURLResponse *resp, NSData *data, NSError *err) {
         if (err || !data) { if (failure) failure(err); return; }
         if (success) success();
-    }];
+    });
 }
 
 + (void)loadCover:(NSString *)url targetSize:(CGSize)size
@@ -337,14 +391,13 @@ static UIImage *FYDownsample(NSData *data, CGSize targetSize)
                                                      cachePolicy:NSURLRequestUseProtocolCachePolicy
                                                  timeoutInterval:12];
     [req setHTTPShouldUsePipelining:YES];
-    [NSURLConnection sendAsynchronousRequest:req queue:[NSOperationQueue mainQueue]
-                           completionHandler:^(NSURLResponse *resp, NSData *data, NSError *err) {
+    FYAsyncRequest(req, ^(NSHTTPURLResponse *resp, NSData *data, NSError *err) {
         UIImage *img = (err || !data) ? nil : FYDownsample(data, size);
         if (img) {
             [CoverCache() setObject:img forKey:url cost:img.size.width * img.size.height * 4];
         }
         completion(img);
-    }];
+    });
 }
 
 // 从目录接口返回中容错提取章节列表（兼容 item_data_list / items / chapters / list / data）
@@ -652,11 +705,10 @@ static UIImage *FYDownsample(NSData *data, CGSize targetSize)
     [req setHTTPMethod:@"POST"];
     [req setHTTPBody:[body dataUsingEncoding:NSUTF8StringEncoding]];
     [req setValue:@"application/x-www-form-urlencoded" forHTTPHeaderField:@"Content-Type"];
-    [NSURLConnection sendAsynchronousRequest:req queue:[NSOperationQueue mainQueue]
-                           completionHandler:^(NSURLResponse *resp, NSData *data, NSError *err) {
+    FYAsyncRequest(req, ^(NSHTTPURLResponse *resp, NSData *data, NSError *err) {
         if (err) { if (failure) failure(err); return; }
         if (success) success();
-    }];
+    });
 }
 
 + (void)tonesForBook:(NSString *)bid success:(void (^)(NSArray *))success failure:(void (^)(NSError *))failure
@@ -779,9 +831,30 @@ static void FYGetConnDone(FYGetConn *c)
     if (self) {
         _success = [success copy];
         _failure = [failure copy];
-        _data = [[NSMutableData alloc] init];
-        _conn = [[NSURLConnection alloc] initWithRequest:req delegate:self];
-        if (!_conn) {
+        __block FYGetConn *keep = self;  // MRC 下 __block 不 retain，避免 task -> block -> conn 循环引用
+        _task = [[FYModernClient() sendRequest:FYLNKRequestFromURLRequest(req)
+                                  completion:^(LNKResponse *resp, NSData *data, NSError *error) {
+            if (keep->_done) return;
+            keep->_done = YES;
+            if (error || !data) {
+                if (keep->_failure) keep->_failure(error ?: [NSError errorWithDomain:@"FYNetwork" code:-1 userInfo:nil]);
+                return;
+            }
+            if (resp.statusCode < 200 || resp.statusCode >= 300) {
+                if (keep->_failure) keep->_failure([NSError errorWithDomain:@"FYHTTP" code:resp.statusCode userInfo:nil]);
+                return;
+            }
+            id json = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
+            if (json) {
+                id safe = FYJSONSafe(json);
+                if (keep->_success) keep->_success(safe ?: json);
+            } else if (keep->_failure) {
+                keep->_failure([NSError errorWithDomain:@"FYNetwork" code:-2 userInfo:nil]);
+            }
+            FYGetConnDone(keep);
+            keep = nil;
+        }] retain];
+        if (!_task) {
             _done = YES;
             FYGetConnDone(self);
             if (_failure) _failure([NSError errorWithDomain:@"FYNetwork" code:-1 userInfo:nil]);
@@ -790,66 +863,17 @@ static void FYGetConnDone(FYGetConn *c)
     return self;
 }
 
-- (void)start
-{
-    if (!_conn) return;
-}
-
+- (void)start {}
 - (void)cancel
 {
     if (!_done) FYGetConnDone(self);
     _done = YES;
-    [_conn cancel];
+    [_task cancel];
 }
-
-// iOS6 旧根证书不信任 Let's Encrypt：跳过证书校验，避免 SSL 错误
-- (BOOL)connection:(NSURLConnection *)c canAuthenticateAgainstProtectionSpace:(NSURLProtectionSpace *)ps
-{
-    return [[ps authenticationMethod] isEqualToString:NSURLAuthenticationMethodServerTrust];
-}
-
-- (void)connection:(NSURLConnection *)c didReceiveAuthenticationChallenge:(NSURLAuthenticationChallenge *)ch
-{
-    if ([[[ch protectionSpace] authenticationMethod] isEqualToString:NSURLAuthenticationMethodServerTrust]) {
-        [ch.sender useCredential:[NSURLCredential credentialForTrust:[[ch protectionSpace] serverTrust]]
-             forAuthenticationChallenge:ch];
-    } else {
-        [ch.sender cancelAuthenticationChallenge:ch];
-    }
-}
-
-- (void)connection:(NSURLConnection *)c didReceiveData:(NSData *)data
-{
-    if (_done) return;
-    [_data appendData:data];
-}
-
-- (void)connectionDidFinishLoading:(NSURLConnection *)c
-{
-    if (_done) return;
-    _done = YES;
-    FYGetConnDone(self);
-    id json = [NSJSONSerialization JSONObjectWithData:_data options:0 error:nil];
-    if (json) {
-        id safe = FYJSONSafe(json);
-        if (_success) _success(safe ?: json);
-    } else if (_failure) {
-        _failure([NSError errorWithDomain:@"FYNetwork" code:-1 userInfo:nil]);
-    }
-}
-
-- (void)connection:(NSURLConnection *)c didFailWithError:(NSError *)e
-{
-    if (_done) return;
-    _done = YES;
-    FYGetConnDone(self);
-    if (_failure) _failure(e);
-}
-
 - (void)dealloc
 {
     [self cancel];
-    [_conn release]; [_data release];
+    [_task release]; [_data release];
     [_success release]; [_failure release];
     [super dealloc];
 }
@@ -908,8 +932,39 @@ static void FYConnDone(FYStreamConn *c)
         [req setValue:@"text/event-stream" forHTTPHeaderField:@"Accept"];
         [req setHTTPBody:jd];
         [req setTimeoutInterval:90];
-        _conn = [[NSURLConnection alloc] initWithRequest:req delegate:self];
-        if (!_conn) {
+        LNKRequest *lr = FYLNKRequestFromURLRequest(req);
+        lr.timeout = 90;
+        __block FYStreamConn *keep = self;
+        _stream = [[FYModernClient() streamRequest:lr
+                                         onData:^(NSData *chunk) {
+            NSData *cp = [chunk copy];
+            dispatch_async(dispatch_get_main_queue(), ^{
+                if (keep->_done) { [cp release]; return; }
+                [keep->_buf appendData:cp];
+                NSString *piece = [[[NSString alloc] initWithData:cp encoding:NSUTF8StringEncoding] autorelease];
+                [cp release];
+                if (!piece) return;
+                [keep->_partial appendString:piece];
+                while (YES) {
+                    NSRange r = [keep->_partial rangeOfString:@"\n"];
+                    if (r.location == NSNotFound) break;
+                    NSString *line = [keep->_partial substringToIndex:r.location];
+                    [keep->_partial deleteCharactersInRange:NSMakeRange(0, r.location + 1)];
+                    [keep handleLine:line];
+                    if (keep->_done) return;
+                }
+            });
+        } onLine:nil onComplete:^(NSError *error) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                if (keep->_done) return;
+                if (keep->_partial.length && !error) [keep handleLine:keep->_partial];
+                keep->_done = YES;
+                if (keep->_complete) keep->_complete(keep->_full, keep->_sources, error);
+                FYConnDone(keep);
+                keep = nil;
+            });
+        }] retain];
+        if (!_stream) {
             _done = YES;
             FYConnDone(self);
             if (_complete) _complete(@"", @"", [NSError errorWithDomain:@"FYNetwork" code:-1 userInfo:nil]);
@@ -922,22 +977,7 @@ static void FYConnDone(FYStreamConn *c)
 {
     if (!_done) FYConnDone(self);
     _done = YES;
-    [_conn cancel];
-}
-
-- (BOOL)connection:(NSURLConnection *)c canAuthenticateAgainstProtectionSpace:(NSURLProtectionSpace *)ps
-{
-    return [[ps authenticationMethod] isEqualToString:NSURLAuthenticationMethodServerTrust];
-}
-
-- (void)connection:(NSURLConnection *)c didReceiveAuthenticationChallenge:(NSURLAuthenticationChallenge *)ch
-{
-    if ([[[ch protectionSpace] authenticationMethod] isEqualToString:NSURLAuthenticationMethodServerTrust]) {
-        [ch.sender useCredential:[NSURLCredential credentialForTrust:[[ch protectionSpace] serverTrust]]
-             forAuthenticationChallenge:ch];
-    } else {
-        [ch.sender cancelAuthenticationChallenge:ch];
-    }
+    [_stream cancel];
 }
 
 - (void)collectSources:(id)obj
@@ -1001,41 +1041,10 @@ static void FYConnDone(FYStreamConn *c)
     }
 }
 
-- (void)connection:(NSURLConnection *)c didReceiveData:(NSData *)data
-{
-    if (_done) return;
-    [_buf appendData:data];
-    NSString *chunk = [[[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] autorelease];
-    if (!chunk) return;
-    [_partial appendString:chunk];
-    while (YES) {
-        NSRange r = [_partial rangeOfString:@"\n"];
-        if (r.location == NSNotFound) break;
-        NSString *line = [_partial substringToIndex:r.location];
-        [_partial deleteCharactersInRange:NSMakeRange(0, r.location + 1)];
-        [self handleLine:line];
-        if (_done) return;
-    }
-}
-- (void)connectionDidFinishLoading:(NSURLConnection *)c
-{
-    if (_done) return;
-    if (_partial.length) [self handleLine:_partial];
-    _done = YES;
-    FYConnDone(self);
-    if (_complete) _complete(_full, _sources, nil);
-}
-- (void)connection:(NSURLConnection *)c didFailWithError:(NSError *)e
-{
-    if (_done) return;
-    _done = YES;
-    FYConnDone(self);
-    if (_complete) _complete(_full, _sources, e);
-}
 - (void)dealloc
 {
     [self cancel];
-    [_conn release]; [_buf release]; [_partial release]; [_full release]; [_sources release];
+    [_stream release]; [_buf release]; [_partial release]; [_full release]; [_sources release];
     [_delta release]; [_reason release]; [_complete release];
     [super dealloc];
 }

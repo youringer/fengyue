@@ -302,16 +302,16 @@
             _loadL.hidden = NO;
             _loadL.text = @"片源加载失败，上滑切换下一段";
         } else {
-            [lv setText:[NSString stringWithFormat:@"转码中 %@，请稍候…", [d objectForKey:@"msg"] ?: @"…"]];
+            [lv setText:[NSString stringWithFormat:@"%@，请稍候\n首次播放需转码，可上滑切换下一段", [d objectForKey:@"msg"] ?: @"片源处理中"]];
             [lv setProgress:0.55];
-            if (!_readyTimer) _readyTimer = [NSTimer scheduledTimerWithTimeInterval:1.5 target:self
+            if (!_readyTimer) _readyTimer = [NSTimer scheduledTimerWithTimeInterval:2.5 target:self
                                                     selector:@selector(retryReady) userInfo:nil repeats:NO];
         }
     } failure:^(NSError *e) {
         if (![vid isEqualToString:_pendingVid]) return;
         [lv setText:@"网络异常，重试中…"];
         [lv setProgress:0.3];
-        if (!_readyTimer) _readyTimer = [NSTimer scheduledTimerWithTimeInterval:2.0 target:self
+        if (!_readyTimer) _readyTimer = [NSTimer scheduledTimerWithTimeInterval:2.5 target:self
                                                 selector:@selector(retryReady) userInfo:nil repeats:NO];
     }];
 }

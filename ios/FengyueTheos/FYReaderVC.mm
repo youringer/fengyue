@@ -33,12 +33,12 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
 {
     [super viewDidLoad];
     self.view.backgroundColor = [FYTheme canvas];
-    // 统一使用 FYTopBarView 通用顶栏（20..64），不再自绘重复顶栏
+    // 统一使用 FYTopBarView 通用顶栏（0..44），不再自绘重复顶栏
     CGFloat vw = self.view.bounds.size.width, vh = self.view.bounds.size.height;
     UITableView *tv = [[[UITableView alloc] initWithFrame:CGRectMake(0, 0, vw, vh)
                                                     style:UITableViewStylePlain] autorelease];
     tv.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-    tv.contentInset = UIEdgeInsetsMake(64, 0, 0, 0);
+    tv.contentInset = UIEdgeInsetsMake(44, 0, 0, 0);
     tv.dataSource = self; tv.delegate = self;
     tv.backgroundColor = [FYTheme surface];
     [self.view addSubview:tv];

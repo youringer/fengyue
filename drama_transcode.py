@@ -75,7 +75,7 @@ def _download(vid, src):
     """
     url = 'http://127.0.0.1:18921/src/' + vid + '.mp4'
     last_err = None
-    for attempt in range(3):
+    for attempt in range(2):
         # 触发网关 download_and_save（非 stream 模式），首次会写缓存与 .key
         try:
             if _API:
@@ -84,7 +84,7 @@ def _download(vid, src):
             print('[drama_transcode] resolve %s: %s' % (vid, e), flush=True)
         try:
             req = urllib.request.Request(url, headers={'Authorization': 'Bearer ' + _TOKEN})
-            with urllib.request.urlopen(req, timeout=120) as r, open(src, 'wb') as f:
+            with urllib.request.urlopen(req, timeout=45) as r, open(src, 'wb') as f:
                 while True:
                     b = r.read(65536)
                     if not b:
