@@ -443,8 +443,8 @@ form.search input[type=submit]:active{opacity:.85;}
  text-overflow:ellipsis;white-space:nowrap;-webkit-box-flex:1;}
 .feed .fscore{font-size:12px;color:#FA6725;font-weight:bold;margin-left:6px;-webkit-box-flex:0;}
 .feed .fauthor{font-size:12px;color:#A09589;margin-top:6px;}
-.feed .fabs{font-size:12px;color:#8D8276;line-height:1.55;margin-top:7px;
- display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;max-height:38px;}
+.feed .fabs{font-size:12px;color:#8D8276;line-height:1.45;margin-top:6px;
+ display:block;height:36px;overflow:hidden;word-wrap:break-word;}
 .feed .ftags{margin-top:8px;}
 .feed .ftag{display:inline-block;font-size:11px;color:#9A8E82;background:#F5F2ED;
  padding:2px 8px;border-radius:9px;margin:0 5px 0 0;}
@@ -1140,24 +1140,18 @@ window.onload=function(){
 };
 // ===== 版权公告弹窗（弹一次，关闭后永久不再弹）=====
 function closeNotice(){
-  var m=document.getElementById('fyNoticeMask');
-  if(m&&m.parentNode)m.parentNode.removeChild(m);   // 删除整个遮罩，不留黑屏
+  var t=document.getElementById('fyNoticeTip');
+  if(t&&t.parentNode)t.parentNode.removeChild(t);
 }
 function showNotice(){
   try{if(localStorage.getItem('fy_notice_shown_v2')==='1')return;}catch(e){}
-  // 弹窗一出现就写标记：即使没点按钮就切走/返回，下次也不会再弹
   try{localStorage.setItem('fy_notice_shown_v2','1');}catch(e){}
-  if(document.getElementById('fyNoticeMask'))return;
-  var m=document.createElement('div');
-  m.id='fyNoticeMask';m.className='notice-mask';
-  m.innerHTML='<div class="notice-panel">'
-    +'<h3>应用介绍</h3>'
-    +'<div class="notice-txt" style="margin-bottom:0;">'
-    +'枫阅是一款面向小说阅读场景的第三方客户端，主要围绕番茄小说内容提供移动端阅读入口。应用定位为概念验证，整体设计以轻量、简洁为主，方便读者在手机上集中浏览和阅读小说内容，适合希望体验第三方小说客户端的用户。它不作复杂扩展，重点放在基础阅读体验上，对喜欢网络文学、习惯使用轻量阅读工具的人群较为友好。应用默认直连官方接口，账号与云同步默认关闭，可在官方接口限频时按需开启体验优化。</div>'
-    +'<div class="notice-btns">'
-    +'<a class="nav" href="javascript:;" onclick="closeNotice()">我知道了</a>'
-    +'</div></div>';
-  document.body.appendChild(m);
+  if(document.getElementById('fyNoticeTip'))return;
+  var t=document.createElement('div');
+  t.id='fyNoticeTip';
+  t.style.cssText='position:fixed;left:12px;right:12px;bottom:64px;z-index:9999;padding:10px 12px;border-radius:10px;background:rgba(255,249,238,.97);border:1px solid #f0dcc0;color:#6b625a;font-size:12px;line-height:1.5;box-shadow:0 2px 10px rgba(0,0,0,.08);';
+  t.innerHTML='<b>枫阅</b> · 老设备第三方小说客户端，默认直连官方接口，可在「我的」开启体验优化。 <a href="javascript:;" onclick="closeNotice()" style="color:#EF5038;margin-left:6px;">知道了</a>';
+  document.body.appendChild(t);
 }
 // ===== 段评（点击段落浮层）=====
 var _pcBid='',_pcIid='',_pcPara=0;
@@ -4863,7 +4857,7 @@ def install_page(user='', pc=False, base=''):
     special_block = (
         '<div style="margin-top:16px;padding:14px;background:#FFF1EE;border-radius:8px;">'
         '<h3 style="font-size:15px;margin-bottom:8px;">洋柿子小说 · 原生版</h3>'
-        '<div class="meta">v1.0.4 · 本地阅读 · iPhone / iPad 通用 · armv7 · iOS 6.0 - 9.3.6</div>'
+        '<div class="meta">v1.0.16 · 本地阅读 · iPhone / iPad 通用 · armv7 · iOS 6.0 - 9.3.6</div>'
         + (f'<a class="nav pc-btn red" href="/install-special" style="display:block;width:220px;margin:10px auto 0;text-align:center;">前往安装 洋柿子小说</a>'
            if not pc else f'<a class="nav pc-btn red" href="/install-special?pc=1" style="display:block;width:220px;margin:10px auto 0;text-align:center;">前往安装 洋柿子小说</a>')
         + '</div>')
