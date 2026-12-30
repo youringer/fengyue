@@ -7,8 +7,8 @@
 <key>CFBundleDisplayName</key><string>洋柿子小说</string>
 <key>CFBundleIconFile</key><string>Icon.png</string>
 <key>CFBundleIconFiles</key><array><string>Icon.png</string><string>Icon@2x.png</string><string>Icon-72.png</string></array>
-<key>CFBundleVersion</key><string>1.0.36</string>
-	<key>CFBundleShortVersionString</key><string>1.0.36</string>
+<key>CFBundleVersion</key><string>1.0.37</string>
+	<key>CFBundleShortVersionString</key><string>1.0.37</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>LSRequiresIPhoneOS</key><true/>
 <key>CFBundleSupportedPlatforms</key><array><string>iPhoneOS</string></array>
@@ -17,5 +17,6 @@
 <key>UISupportedInterfaceOrientations</key><array><string>UIInterfaceOrientationPortrait</string></array>
 <key>UISupportedInterfaceOrientations~ipad</key><array><string>UIInterfaceOrientationPortrait</string><string>UIInterfaceOrientationPortraitUpsideDown</string></array>
 <key>MinimumOSVersion</key><string>6.0</string>
+<key>UIBackgroundModes</key><array><string>audio</string></array>
 <key>NSAppTransportSecurity</key><dict><key>NSAllowsArbitraryLoads</key><true/></dict>
 </dict></plist>

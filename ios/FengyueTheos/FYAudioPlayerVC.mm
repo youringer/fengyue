@@ -4,6 +4,7 @@
 #import "FYTheme.h"
 #import "FYOfflineStore.h"
 #import "FYIconView.h"
+#import "FYAudioManager.h"
 #import "FYStreamProxy.h"
 #import <AVFoundation/AVFoundation.h>
 #import <QuartzCore/QuartzCore.h>
@@ -11,7 +12,7 @@
 
 // 对齐 fqapp audio_page / audio_listening_layout / audio_control_rows / audio_subtitle_lines：
 // 顶栏模式切换（真人讲书 / 智能朗读）+ 书籍行 + 固定高度字幕槽 + 快捷图标行 +
-// 可拖动进度条 + 播放控制 + 音色行 + 更多菜单；音频以 LNKMediaStream 本地代理真流式播放。
+// 可拖动进度条 + 播放控制 + 音色行 + 更多菜单；播放由常驻 FYAudioManager 承接，离开页面继续后台听书。
 static NSString *FYAudioStr(id v, NSString *def) { return [v isKindOfClass:[NSString class]] ? v : (def ?: @""); }
 static NSString *FYTimeStr(Float64 sec)
 {
@@ -26,25 +27,17 @@ static NSString *FYTimeStr(Float64 sec)
     NSString *_iid;
     NSString *_tone;
     NSInteger _mode;             // 0=真人讲书 1=智能朗读
-    AVPlayer *_player;
-    NSArray *_chapters;
-    NSInteger _idx;
     UIScrollView *_scroll;
     UILabel *_bookL, *_chapterL, *_subtitleL, *_statusL, *_timeL, *_voiceL, *_hintL;
     UIButton *_playB;
     UISlider *_seek;
     UIImageView *_cover;
     FYIconView *_playIcon;
-    NSTimer *_timer, *_sleepTimer;
-    NSInteger _sleepSec;
-    float _rate;
     BOOL _seeking;
-    BOOL _loading;
     BOOL _subtitleOn;
     NSString *_intro;
-    NSArray *_related;
 }
-- (void)setPlayTitle:(NSString *)t;
+- (void)refreshFromManager;
 - (void)playCurrent;
 - (void)updateLabels;
 @end
@@ -58,7 +51,6 @@ static NSString *FYTimeStr(Float64 sec)
         _bid = [bid copy];
         _iid = [iid copy];
         _tone = [toneId copy];
-        _rate = 1.0;
         _subtitleOn = YES;
         self.title = @"听书";
     }
@@ -77,13 +69,6 @@ static NSString *FYTimeStr(Float64 sec)
     _scroll.backgroundColor = [FYTheme canvas];
     _scroll.showsVerticalScrollIndicator = YES;
     [self.view addSubview:_scroll];
-
-    AVAudioSession *as = [AVAudioSession sharedInstance];
-    [as setCategory:AVAudioSessionCategoryPlayback error:nil];
-    [as setActive:YES error:nil];
-    [[UIApplication sharedApplication] beginReceivingRemoteControlEvents];
-
-    _player = [[AVPlayer alloc] init];
 
     // 模式切换（fqapp AudioModeSwitch：真人讲书 / 智能朗读）
     UIView *seg = [[[UIView alloc] initWithFrame:CGRectMake(12, y, vw - 24, 36)] autorelease];
@@ -162,7 +147,7 @@ static NSString *FYTimeStr(Float64 sec)
     _statusL.font = [FYTheme fontCaption];
     _statusL.textColor = [FYTheme inkSub];
     _statusL.backgroundColor = [UIColor clearColor];
-    _statusL.text = @"流式播放 · 边下边播";
+    _statusL.text = @"流式播放 · 后台续听 · 可拖动进度";
     [subBox addSubview:_statusL];
     UIButton *subToggle = [UIButton buttonWithType:UIButtonTypeCustom];
     subToggle.frame = CGRectMake(vw - 46, y + 26, 30, 30);
@@ -270,33 +255,72 @@ static NSString *FYTimeStr(Float64 sec)
     [_scroll addSubview:_hintL];
     _scroll.contentSize = CGSizeMake(vw, y + 96);
 
-    // 目录
-    [FYNetwork getData:[NSString stringWithFormat:@"/api/v1/books/%@/directory", _bid]
-                params:nil success:^(id d) {
-        NSArray *items = [FYNetwork extractDirectoryItems:d];
-        NSMutableArray *chs = [NSMutableArray arrayWithCapacity:items.count];
-        for (NSDictionary *it in items) {
-            [chs addObject:@{@"item_id": FYAudioStr([it objectForKey:@"item_id"], @""),
-                             @"title": FYAudioStr([it objectForKey:@"title"], @"正文")}];
-        }
-        [_chapters release]; _chapters = [chs copy];
-        _idx = 0;
-        for (int i = 0; i < (int)_chapters.count; i++) {
-            if ([[[_chapters objectAtIndex:i] objectForKey:@"item_id"] isEqual:_iid]) { _idx = i; break; }
-        }
-        [self updateLabels];
-    } failure:^(NSError *e) { _statusL.text = @"目录加载失败，仍可播放当前章"; }];
-
     // 书籍简介与相关推荐（fqapp AudioExtras）
     [FYNetwork bookDetail:_bid success:^(NSDictionary *info2) {
         [_intro release]; _intro = [FYAudioStr([info2 objectForKey:@"abstract"], @"暂无简介") copy];
-        id rel = [info2 objectForKey:@"related"] ?: [info2 objectForKey:@"recommend"];
-        if ([rel isKindOfClass:[NSArray class]]) { [_related release]; _related = [rel copy]; }
     } failure:^(NSError *e) {}];
 
     [self updateLabels];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(refreshFromManager)
+                                                 name:FYAudioStateChanged object:nil];
     [self playCurrent];
-    _timer = [NSTimer scheduledTimerWithTimeInterval:1 target:self selector:@selector(tick:) userInfo:nil repeats:YES];
+    [self refreshFromManager];
+}
+
+- (void)viewWillAppear:(BOOL)animated
+{
+    [super viewWillAppear:animated];
+    [self refreshFromManager];
+}
+- (void)viewWillDisappear:(BOOL)animated
+{
+    [super viewWillDisappear:animated];
+    // 离开听书页不暂停，由 FYAudioManager 后台续听并显示悬浮胶囊
+}
+
+- (void)playCurrent
+{
+    FYAudioManager *m = [FYAudioManager shared];
+    if (![_bid isEqualToString:m.bid] || ![_iid isEqualToString:m.iid]) {
+        [m startBook:_bid chapter:_iid tone:_tone ?: @"4"];
+    } else if (!m.active && !m.loading) {
+        [m play];
+    }
+    [m setBookName:_bookL.text];
+    [self refreshFromManager];
+}
+
+- (void)refreshFromManager
+{
+    FYAudioManager *m = [FYAudioManager shared];
+    if (![m.bid isEqualToString:_bid]) return;
+    _statusL.text = m.status.length ? m.status : @"流式播放 · 后台续听";
+    _chapterL.text = m.chapterTitle.length ? m.chapterTitle : @"正在加载目录…";
+    _bookL.text = m.bookName.length ? m.bookName : (_bookL.text ?: @"听书");
+    if (!_iid.length && m.iid.length) {
+        [_iid release]; _iid = [m.iid copy];
+    }
+    [self setPlayTitle:(m.active ? @"暂停" : (m.loading ? @"打开中" : @"播放"))];
+    Float64 d = [m duration], c = [m currentTime];
+    if (d > 0 && !_seeking) _seek.value = (float)(c / d);
+    _timeL.text = [NSString stringWithFormat:@"%@ / %@", FYTimeStr(c), FYTimeStr(d)];
+    if (_subtitleOn && m.loading) {
+        _subtitleL.text = m.subtitle.length ? m.subtitle : @"正在打开听书…";
+    } else if (_subtitleOn && _intro.length) {
+        NSArray *lines = [_intro componentsSeparatedByString:@"\n"];
+        if (lines.count) {
+            NSUInteger li = MIN(lines.count - 1, (d > 0 ? (NSUInteger)(c / d * lines.count) : 0));
+            _subtitleL.text = [lines objectAtIndex:li];
+        }
+    } else if (_subtitleOn) {
+        _subtitleL.text = [NSString stringWithFormat:@"%@\n%@", m.chapterTitle ?: @"", m.bookName ?: @""];
+    }
+    UIButton *rb = (UIButton *)[self.view viewWithTag:201];
+    [rb setTitle:[NSString stringWithFormat:@"%.2fx", m.rate] forState:UIControlStateNormal];
+    UIButton *sb = (UIButton *)[self.view viewWithTag:200];
+    [sb setTitle:(m.sleepSec > 0 ? [NSString stringWithFormat:@"%ld分", (long)(m.sleepSec / 60)] : @"定时")
+        forState:UIControlStateNormal];
+    [self updateVoiceLabel];
 }
 
 - (void)refreshModeButtons
@@ -311,16 +335,15 @@ static NSString *FYTimeStr(Float64 sec)
 }
 - (void)switchMode:(UIButton *)b
 {
-    NSInteger m = b.tag - 100;
-    if (m == _mode) return;
-    _mode = m;
+    NSInteger mm = b.tag - 100;
+    if (mm == _mode) return;
+    _mode = mm;
     [self refreshModeButtons];
-    [_tone release];
-    _tone = [m == 0 ? @"4" : @"1" copy];
-    [[NSUserDefaults standardUserDefaults] setObject:_tone forKey:@"fy_tone_id"];
+    NSString *tid = (mm == 0 ? @"4" : @"1");
+    NSString *tname = (mm == 0 ? @"成熟大叔音" : @"甜美少女音");
+    [_tone release]; _tone = [tid copy];
+    [[FYAudioManager shared] setTone:tid name:tname];
     [self updateVoiceLabel];
-    [_player pause];
-    [self playCurrent];
 }
 - (void)updateVoiceLabel
 {
@@ -332,102 +355,42 @@ static NSString *FYTimeStr(Float64 sec)
 {
     NSDictionary *info = [FYOfflineStore favoriteInfo:_bid];
     _bookL.text = [info objectForKey:@"name"] ?: [FYOfflineStore titleOfBook:_bid] ?: @"听书";
-    NSDictionary *ch = _idx < (NSInteger)_chapters.count ? [_chapters objectAtIndex:_idx] : nil;
-    _chapterL.text = [ch objectForKey:@"title"] ?: @"正在加载目录…";
+    FYAudioManager *m = [FYAudioManager shared];
+    _chapterL.text = m.chapterTitle.length ? m.chapterTitle : @"正在加载目录…";
     [self updateVoiceLabel];
-    if (!_iid.length && ch) {
-        [_iid release]; _iid = [[ch objectForKey:@"item_id"] copy];
-        [self playCurrent];
-    }
 }
 - (void)setStatus:(NSString *)s { _statusL.text = s; }
 
-// 真流式播放：通过本地 127.0.0.1 代理把现代 TLS 音频逐块喂给 AVPlayer
-- (void)playCurrent
-{
-    if (!_iid.length) return;
-    _loading = YES;
-    _subtitleL.text = @"正在打开听书…";
-    [FYNetwork audioForBook:_bid chapter:_iid tone:_tone ?: @"4" success:^(NSDictionary *audio) {
-        NSString *url = [audio objectForKey:@"url"];
-        if (!url.length) {
-            _loading = NO;
-            _subtitleL.text = @"音频地址为空，请重试";
-            [self setPlayTitle:@"重试"];
-            return;
-        }
-        NSString *local = [[FYStreamProxy sharedProxy] proxyURLForRemote:url];
-        AVPlayerItem *it = [AVPlayerItem playerItemWithURL:[NSURL URLWithString:local]];
-        [_player replaceCurrentItemWithPlayerItem:it];
-        [_player play];
-        _player.rate = _rate;
-        _loading = NO;
-        [self setPlayTitle:@"暂停"];
-        [self setStatus:@"流式播放 · 边下边播 · 可拖动进度"];
-        _subtitleL.text = [NSString stringWithFormat:@"%@\n%@", _chapterL.text ?: @"", _bookL.text ?: @""];
-    } failure:^(NSError *e) {
-        _loading = NO;
-        _subtitleL.text = e.localizedDescription.length ? e.localizedDescription : @"音频获取失败，请重试";
-        [self setPlayTitle:@"重试"];
-    }];
-}
-- (void)togglePlay
-{
-    if (_loading) return;
-    if (_player.rate > 0) {
-        [_player pause];
-        [self setPlayTitle:@"播放"];
-    } else {
-        if (!_player.currentItem) { [self playCurrent]; return; }
-        [_player play];
-        _player.rate = _rate;
-        [self setPlayTitle:@"暂停"];
-    }
-}
-- (void)seekBy:(Float64)delta
-{
-    CMTime t = CMTimeAdd(_player.currentTime, CMTimeMakeWithSeconds(delta, 1));
-    if (CMTIME_IS_VALID(t)) [_player seekToTime:t];
-}
+- (void)togglePlay { [[FYAudioManager shared] togglePlay]; }
+- (void)seekBy:(Float64)delta { [[FYAudioManager shared] seekBy:delta]; }
 - (void)back15 { [self seekBy:-15]; }
 - (void)forward15 { [self seekBy:15]; }
 - (void)seekDown { _seeking = YES; }
 - (void)seekChanged:(UISlider *)s
 {
-    Float64 d = CMTimeGetSeconds(_player.currentItem.duration);
+    Float64 d = [[FYAudioManager shared] duration];
     if (d > 0) _timeL.text = [NSString stringWithFormat:@"%@ / %@", FYTimeStr(d * s.value), FYTimeStr(d)];
 }
 - (void)seekUp
 {
-    Float64 d = CMTimeGetSeconds(_player.currentItem.duration);
-    if (d > 0) [_player seekToTime:CMTimeMakeWithSeconds(d * _seek.value, 1)];
+    [[FYAudioManager shared] setProgress:_seek.value];
     _seeking = NO;
 }
-- (void)switchChapter:(NSInteger)delta
-{
-    NSInteger t = _idx + delta;
-    if (t < 0 || t >= (NSInteger)_chapters.count) {
-        [FYToast showInView:self.view text:(delta > 0 ? @"已经是最后一章" : @"已经是第一章")];
-        return;
-    }
-    [_player pause];
-    _idx = t;
-    [_iid release]; _iid = [[[_chapters objectAtIndex:_idx] objectForKey:@"item_id"] copy];
-    [self updateLabels];
-    [self playCurrent];
-}
+- (void)switchChapter:(NSInteger)delta { [[FYAudioManager shared] switchChapter:delta]; }
 - (void)prevChapter { [self switchChapter:-1]; }
 - (void)nextChapter { [self switchChapter:1]; }
 
 - (void)openChapters
 {
-    if (!_chapters.count) { [FYToast showInView:self.view text:@"目录尚未加载"]; return; }
+    NSArray *chs = [FYAudioManager shared].chapters;
+    if (!chs.count) { [FYToast showInView:self.view text:@"目录尚未加载"]; return; }
+    NSInteger idx = [FYAudioManager shared].index;
     FYActionSheet *s = [[FYActionSheet alloc] initWithTitle:@"选择章节（当前章前后各 8 章）"
         delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil otherButtonTitles:nil];
-    NSInteger lo = MAX(0, _idx - 8), hi = MIN((NSInteger)_chapters.count - 1, _idx + 8);
+    NSInteger lo = MAX(0, idx - 8), hi = MIN((NSInteger)chs.count - 1, idx + 8);
     for (NSInteger i = lo; i <= hi; i++) {
         [s addButtonWithTitle:[NSString stringWithFormat:@"%ld. %@", (long)(i + 1),
-                               [[_chapters objectAtIndex:i] objectForKey:@"title"] ?: @"正文"]];
+                               [[chs objectAtIndex:i] objectForKey:@"title"] ?: @"正文"]];
     }
     s.tag = 4; [s showInView:self.view]; [s release];
 }
@@ -471,86 +434,40 @@ static NSString *FYTimeStr(Float64 sec)
 
 - (void)actionSheet:(UIActionSheet *)s clickedButtonAtIndex:(NSInteger)b
 {
+    FYAudioManager *m = [FYAudioManager shared];
     if (s.tag == 4) {
-        NSInteger lo = MAX(0, _idx - 8);
+        NSInteger lo = MAX(0, m.index - 8);
         NSInteger pick = lo + b;
-        if (pick >= 0 && pick < (NSInteger)_chapters.count) {
-            [_player pause]; _idx = pick;
-            [_iid release]; _iid = [[[_chapters objectAtIndex:_idx] objectForKey:@"item_id"] copy];
-            [self updateLabels]; [self playCurrent];
-        }
+        if (pick >= 0 && pick < (NSInteger)m.chapters.count) [m selectChapter:pick];
         return;
     }
     if (s.tag == 1 && b < 5) {
         NSArray *rates = [NSArray arrayWithObjects:[NSNumber numberWithFloat:.75], [NSNumber numberWithFloat:1.0],
                           [NSNumber numberWithFloat:1.25], [NSNumber numberWithFloat:1.5], [NSNumber numberWithFloat:2.0], nil];
-        _rate = [[rates objectAtIndex:b] floatValue];
-        UIButton *rb = (UIButton *)[self.view viewWithTag:201];
-        [rb setTitle:[NSString stringWithFormat:@"%.2fx", _rate] forState:UIControlStateNormal];
-        _player.rate = _rate;
+        [m setRate:[[rates objectAtIndex:b] floatValue]];
     } else if (s.tag == 3 && b < 5) {
         NSArray *tids = [NSArray arrayWithObjects:@"1", @"4", @"5", @"2", @"3", nil];
         NSArray *names = [NSArray arrayWithObjects:@"甜美少女音", @"成熟大叔音", @"开朗青年音", @"温柔知性音", @"活力少年音", nil];
-        [_tone release]; _tone = [[tids objectAtIndex:b] copy];
-        [[NSUserDefaults standardUserDefaults] setObject:_tone forKey:@"fy_tone_id"];
-        [[NSUserDefaults standardUserDefaults] setObject:[names objectAtIndex:b] forKey:@"fy_tone_name"];
-        [[NSUserDefaults standardUserDefaults] synchronize];
+        _mode = (b == 0 ? 1 : 0);
+        [self refreshModeButtons];
+        [m setTone:[tids objectAtIndex:b] name:[names objectAtIndex:b]];
         [self updateVoiceLabel];
-        [_player pause]; [self playCurrent];
     } else if (s.tag == 2) {
-        [_sleepTimer invalidate]; _sleepTimer = nil; _sleepSec = 0;
-        if (b < 3) {
-            _sleepSec = (b == 0 ? 15 : (b == 1 ? 30 : 60)) * 60;
-            _sleepTimer = [NSTimer scheduledTimerWithTimeInterval:1 target:self selector:@selector(sleepTick:) userInfo:nil repeats:YES];
-        }
-        UIButton *sb = (UIButton *)[self.view viewWithTag:200];
-        [sb setTitle:(_sleepSec > 0 ? [NSString stringWithFormat:@"%ld分", (long)(_sleepSec / 60)] : @"定时") forState:UIControlStateNormal];
-    }
-}
-- (void)sleepTick:(NSTimer *)t
-{
-    _sleepSec--;
-    if (_sleepSec <= 0) {
-        [_sleepTimer invalidate]; _sleepTimer = nil;
-        [_player pause];
-        [self setPlayTitle:@"播放"];
-        [FYToast showInView:self.view text:@"定时已到 · 听书已停止"];
+        [m setSleepMinutes:(b < 3 ? (b == 0 ? 15 : (b == 1 ? 30 : 60)) : 0)];
     }
 }
 - (void)setPlayTitle:(NSString *)t
 {
     [_playB setTitle:t forState:UIControlStateNormal];
-    [_playIcon setKind:[t isEqualToString:@"暂停"] ? FYIconPause : ([t isEqualToString:@"重试"] ? FYIconAlert : FYIconPlay)];
-}
-- (void)tick:(NSTimer *)t
-{
-    AVPlayerItem *it = _player.currentItem;
-    if (!it || _player.rate <= 0) return;
-    Float64 d = CMTimeGetSeconds(it.duration);
-    Float64 c = CMTimeGetSeconds(it.currentTime);
-    if (d > 0 && c >= 0) {
-        if (!_seeking) _seek.value = (float)(c / d);
-        _timeL.text = [NSString stringWithFormat:@"%@ / %@", FYTimeStr(c), FYTimeStr(d)];
-        if (_subtitleOn && _intro.length) {
-            NSArray *lines = [_intro componentsSeparatedByString:@"\n"];
-            if (lines.count) {
-                NSUInteger li = MIN(lines.count - 1, (NSUInteger)(c / d * lines.count));
-                _subtitleL.text = [lines objectAtIndex:li];
-            }
-        }
-        if (c >= d - 0.5 && _idx + 1 < (NSInteger)_chapters.count) [self nextChapter];
-    }
+    [_playIcon setKind:[t isEqualToString:@"暂停"] ? FYIconPause : ([t isEqualToString:@"打开中"] ? FYIconAlert : FYIconPlay)];
 }
 - (void)dealloc
 {
-    [_timer invalidate]; [_sleepTimer invalidate];
-    [[UIApplication sharedApplication] endReceivingRemoteControlEvents];
-    [_player pause]; [_player release];
-    [_bid release]; [_iid release]; [_tone release]; [_chapters release];
+    [[NSNotificationCenter defaultCenter] removeObserver:self];
+    [_bid release]; [_iid release]; [_tone release];
     [_scroll release]; [_bookL release]; [_chapterL release]; [_subtitleL release]; [_statusL release];
-    [_timeL release]; [_voiceL release]; [_hintL release]; [_intro release]; [_related release];
+    [_timeL release]; [_voiceL release]; [_hintL release]; [_intro release];
     [_seek release]; [_cover release]; [_playIcon release];
     [super dealloc];
 }
-- (void)viewWillDisappear:(BOOL)a { [super viewWillDisappear:a]; [_player pause]; }
 @end

@@ -6,6 +6,8 @@
 #import "FYNetwork.h"
 #import "FYShellVC.h"
 #import "FYTopBarView.h"
+#import "FYAudioCapsule.h"
+#import "FYAudioManager.h"
 
 @implementation FYAppDelegate
 
@@ -42,7 +44,14 @@
     }
     self.window.rootViewController = self.shell;
     [self.window makeKeyAndVisible];
+    [FYAudioCapsule installInWindow:self.window];
     return YES;
+}
+
+// 锁屏 / 耳机线控：转发给常驻听书引擎，后台播放时可继续切章与暂停
+- (void)remoteControlReceivedWithEvent:(UIEvent *)event
+{
+    [[FYAudioManager shared] handleRemoteEvent:event];
 }
 
 - (void)applicationDidBecomeActive:(UIApplication *)application

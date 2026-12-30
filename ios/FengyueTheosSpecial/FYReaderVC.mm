@@ -226,6 +226,8 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
     _bottomChrome.alpha = _chromeShown ? 1 : 0;
     [UIView commitAnimations];
     if (!_chromeShown) _exitArmed = NO;
+    [[NSNotificationCenter defaultCenter] postNotificationName:@"FYReaderChromeChanged"
+                                                    object:[NSNumber numberWithBool:_chromeShown]];
 }
 - (void)loadTick
 {

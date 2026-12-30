@@ -2,6 +2,7 @@
 #import "FYDialog.h"
 #import "FYAIVC.h"
 #import "FYMorePages.h"
+#import "FYAuthorVC.h"
 #import <QuartzCore/QuartzCore.h>
 #import <objc/runtime.h>
 // iOS6 SDK 兼容：SelectionStyleDefault 是 iOS7 才引入，iOS6 用 Blue 代替
@@ -2055,144 +2056,42 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
         return ic;
     }
     static NSString *idn = @"icell";
-    UITableViewCell *c = [tv dequeueReusableCellWithIdentifier:idn];
+    FYBaseCell *c = [tv dequeueReusableCellWithIdentifier:idn];
     if (!c) c = [[[FYBaseCell alloc] initWithStyle:UITableViewCellStyleValue1 reuseIdentifier:idn] autorelease];
-    c.accessoryType = UITableViewCellAccessoryNone;
-    c.selectionStyle = UITableViewCellSelectionStyleNone;
-    c.textLabel.font = [UIFont systemFontOfSize:14];
-    c.detailTextLabel.font = [UIFont systemFontOfSize:13];
+    [c fySetTitleFont:[UIFont systemFontOfSize:14] color:[FYTheme ink]];
+    [c fySetSubtitleFont:[UIFont systemFontOfSize:13] color:[FYTheme inkSub]];
     NSDictionary *info = [self bookInfo];
-    c.textLabel.textColor = [FYTheme ink];
-    c.detailTextLabel.textColor = [FYTheme inkSub];
     c.backgroundColor = [FYTheme surface];
+    NSString *title = @"", *sub = @"";
+    BOOL arrow = NO;
     if (row == 1) {
         NSString *score = [info objectForKey:@"score"] ?: @"";
         NSString *cat = [info objectForKey:@"category"] ?: @"";
         NSString *status = [[info objectForKey:@"creation_status"] integerValue] == 4 ? @"完结" : @"连载";
-        c.textLabel.text = @"评分/分类";
-        c.detailTextLabel.text = [NSString stringWithFormat:@"%@%@ · %@ · %@",
-                                  score.length ? [NSString stringWithFormat:@"%@分 ", score] : @"", cat, status,
-                                  [info objectForKey:@"word_number"] ?: @""];
+        title = @"评分/分类";
+        sub = [NSString stringWithFormat:@"%@%@ · %@ · %@",
+               score.length ? [NSString stringWithFormat:@"%@分 ", score] : @"", cat, status,
+               [info objectForKey:@"word_number"] ?: @""];
     } else if (row == 2) {
-        c.textLabel.text = @"标签";
-        c.detailTextLabel.text = [info objectForKey:@"tags"] ?: [info objectForKey:@"category"] ?: @"";
+        title = @"标签";
+        sub = [info objectForKey:@"tags"] ?: [info objectForKey:@"category"] ?: @"";
     } else if (row == 3) {
         NSString *au = FYStr([info objectForKey:@"author"], @"");
-        c.textLabel.text = @"作者";
-        c.detailTextLabel.text = au.length ? [NSString stringWithFormat:@"%@ · 查看作品 ›", au] : @"暂无作者信息";
-        c.selectionStyle = au.length ? UITableViewCellSelectionStyleDefault : UITableViewCellSelectionStyleNone;
-        c.accessoryType = au.length ? UITableViewCellAccessoryDisclosureIndicator : UITableViewCellAccessoryNone;
+        title = @"作者";
+        sub = au.length ? [NSString stringWithFormat:@"%@ · 查看作品 ›", au] : @"暂无作者信息";
+        arrow = au.length > 0;
     } else if (row == 4) {
         BOOL fav = [FYOfflineStore isFavorite:_bid];
-        c.textLabel.text = fav ? @"[已收藏] 点击移除" : @"+ 加入书架";
-        c.textLabel.textColor = FYAccent();
-        c.selectionStyle = UITableViewCellSelectionStyleDefault;
+        title = fav ? @"[已收藏] 点击移除" : @"+ 加入书架";
+        sub = fav ? @"已同步到书架" : @"加入书架后可在本地与云端阅读";
+        [c fySetTitleFont:[UIFont boldSystemFontOfSize:14] color:[FYTheme accent]];
     } else {
-        c.textLabel.text = @"听书 / 缓存全书";
-        c.textLabel.textColor = FYAccent();
-        c.selectionStyle = UITableViewCellSelectionStyleDefault;
+        title = @"听书 / 缓存全书";
+        sub = @"真人讲书 · 离线缓存 · 下载 EPUB";
+        [c fySetTitleFont:[UIFont boldSystemFontOfSize:14] color:[FYTheme accent]];
     }
+    [c fySetTitle:title subtitle:sub accessory:arrow];
     return c;
-}
-- (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip
-{
-    if (ip.section == 0) return [self infoCell:tv row:ip.row];
-    if (ip.section == 1) {
-        static NSString *idn = @"chcell";
-        UITableViewCell *c = [tv dequeueReusableCellWithIdentifier:idn];
-        if (!c) c = [[[FYBaseCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:idn] autorelease];
-        c.selectionStyle = UITableViewCellSelectionStyleDefault;
-        c.accessoryType = UITableViewCellAccessoryNone;
-        c.textLabel.font = [FYTheme fontBody];
-        c.textLabel.textColor = [FYTheme ink];
-        c.backgroundColor = [FYTheme surface];
-        if (_dirLoading) {
-            NSMutableString *bar = [NSMutableString stringWithString:@"["];
-            int filled = (int)(_dirProgress / 5);
-            for (int i = 0; i < 20; i++) [bar appendString:(i < filled ? @"█" : @"░")];
-            [bar appendFormat:@"] %ld%%  正在加载目录…", (long)_dirProgress];
-            c.textLabel.text = bar;
-            c.textLabel.font = [FYTheme fontSub];
-            c.textLabel.textColor = [FYTheme accent];
-            c.selectionStyle = UITableViewCellSelectionStyleNone;
-            return c;
-        }
-        if (_dirFailed) {
-            c.textLabel.text = @"目录加载失败，点此重试";
-            c.textLabel.textColor = [FYTheme accent];
-            return c;
-        }
-        if (!_epsExpanded && ip.row == 50 && _items.count > 50) {
-            c.textLabel.text = [NSString stringWithFormat:@"展开剩余 %ld 章 ›", (long)(_items.count - 50)];
-            c.textLabel.textColor = [FYTheme accent];
-            c.textLabel.font = [FYTheme fontBody];
-            return c;
-        }
-        NSDictionary *it = [_items objectAtIndex:ip.row];
-        NSString *last = [FYOfflineStore lastChapterOfBook:_bid];
-        NSString *iid = [NSString stringWithFormat:@"%@", [it objectForKey:@"item_id"] ?: @""];
-        // 章节标题为空/等于书名时用「第N章」兜底，避免显示"未命名"
-        NSString *ct = FYStr([it objectForKey:@"title"], @"");
-        NSString *bookTitle = _name ?: @"";
-        if (!ct.length || (bookTitle.length && [ct isEqualToString:bookTitle])) {
-            ct = [NSString stringWithFormat:@"第%ld章", (long)(ip.row + 1)];
-        }
-        c.textLabel.text = ct;
-        c.textLabel.font = [UIFont systemFontOfSize:14];
-        if ([iid isEqual:last]) { c.textLabel.textColor = FYAccent(); c.accessoryType = UITableViewCellAccessoryCheckmark; }
-        else { c.textLabel.textColor = [FYTheme ink]; c.accessoryType = UITableViewCellAccessoryDisclosureIndicator; }
-        c.backgroundColor = [FYTheme surface];
-        return c;
-    }
-    static NSString *idn = @"cmcell";
-    UITableViewCell *c = [tv dequeueReusableCellWithIdentifier:idn];
-    if (!c) c = [[[FYBaseCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:idn] autorelease];
-    NSDictionary *cm = [_comments objectAtIndex:ip.row];
-    c.textLabel.text = [NSString stringWithFormat:@"%@：%@", [cm objectForKey:@"user"] ?: @"读者", [cm objectForKey:@"text"] ?: @""];
-    c.textLabel.font = [UIFont systemFontOfSize:13];
-    c.textLabel.numberOfLines = 2;
-    c.textLabel.textColor = [FYTheme ink];
-    c.selectionStyle = UITableViewCellSelectionStyleNone;
-    c.backgroundColor = [FYTheme surface];
-    return c;
-}
-- (void)openChapter:(NSInteger)row
-{
-    // 秒开：用已加载的目录元数据立即进阅读页，正文章节由阅读器按需单章拉取。
-    // 旧实现 fetchAllChapters 会串行拉整本书正文（千章=上千次请求），点一章要等几十秒。
-    if (!_items.count) { [self openChapterFallback:row]; return; }
-    NSMutableArray *chs = [NSMutableArray arrayWithCapacity:_items.count];
-    for (NSDictionary *it in _items) {
-        [chs addObject:@{@"iid": FYStr([it objectForKey:@"item_id"], @""),
-                         @"title": FYStr([it objectForKey:@"title"], @"正文")}];
-    }
-    NSInteger target = row < (NSInteger)chs.count ? row : 0;
-    FYReaderVC *r = [[FYReaderVC alloc] initWithBookId:_bid chapters:chs index:target offline:NO];
-    [self.navigationController pushViewController:r animated:YES];
-    [r release];
-}
-
-// 拉全书失败时的回退：只拉当前一章（保证仍能阅读）
-- (void)openChapterFallback:(NSInteger)row
-{
-    NSDictionary *it = row < (NSInteger)_items.count ? [_items objectAtIndex:row] : nil;
-    NSString *iid = [NSString stringWithFormat:@"%@", [it objectForKey:@"item_id"] ?: @""];
-    NSString *ctitle = [it objectForKey:@"title"] ?: @"正文";
-    [FYNetwork getData:@"/api/v1/chapters/full" params:@{@"book_id": _bid, @"item_ids": iid}
-               success:^(id d) {
-        NSDictionary *body = [d isKindOfClass:[NSDictionary class]] ? d : @{};
-        NSDictionary *wrapped = [body objectForKey:@"data"];
-        if ([wrapped isKindOfClass:[NSDictionary class]]) body = wrapped;
-        NSDictionary *infos = [body objectForKey:@"item_infos"] ?: @{};
-        NSDictionary *ch = [infos objectForKey:iid] ?: @{};
-        NSString *cv = [ch objectForKey:@"content"] ?: @"";
-        NSArray *chs = [NSArray arrayWithObject:@{@"iid": iid,
-                          @"title": [ch objectForKey:@"title"] ?: ctitle,
-                          @"content": cv.length ? cv : @"（本章暂时没有内容）"}];
-        FYReaderVC *r = [[FYReaderVC alloc] initWithBookId:_bid chapters:chs index:0 offline:NO];
-        [self.navigationController pushViewController:r animated:YES];
-        [r release];
-    } failure:^(NSError *e) { }];
 }
 - (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip
 {
@@ -2200,8 +2099,14 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
     if (ip.section == 0) {
         if (ip.row == 0) { _descExpanded = !_descExpanded; [tv reloadRowsAtIndexPaths:@[ip] withRowAnimation:UITableViewRowAnimationAutomatic]; }
         else if (ip.row == 3) {
-            NSString *au = FYStr([[self bookInfo] objectForKey:@"author"], @"");
-            if (au.length) {
+            NSDictionary *info = [self bookInfo];
+            NSString *au = FYStr([info objectForKey:@"author"], @"");
+            NSString *aid = FYStr([info objectForKey:@"author_id"], @"");
+            if (aid.length) {
+                FYAuthorVC *a = [[FYAuthorVC alloc] initWithAuthorId:aid name:au];
+                [self.navigationController pushViewController:a animated:YES];
+                [a release];
+            } else if (au.length) {
                 FYCategoryVC *a = [[FYCategoryVC alloc] initWithAuthor:au];
                 [self.navigationController pushViewController:a animated:YES];
                 [a release];
