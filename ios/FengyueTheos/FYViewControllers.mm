@@ -1573,7 +1573,7 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
                 toggle:YES on:[FYTheme powerSaveEnabled] chevron:NO target:nil action:NULL];
             tg.tag = 777;
             [tg addTarget:self action:@selector(togglePowerSave:) forControlEvents:UIControlEventValueChanged];
-        } else {
+        } else if (ip.row == 1) {
             [c setIcon:@"优" tint:[FYTheme accent] title:@"体验优化"
                    sub:([FYOfflineStore optimizationEnabled] ? @"已开启 · 体验可能改善" : @"开启后 · 体验可能改善")
                 toggle:YES on:[FYOfflineStore optimizationEnabled] chevron:NO target:nil action:NULL];
