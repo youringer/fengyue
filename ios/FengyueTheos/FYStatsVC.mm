@@ -4,6 +4,52 @@
 #import "FYTheme.h"
 #import "FYViewControllers.h"
 
+
+// fqapp mine_heatmap：最近 21 天阅读热力图（自绘方格，深色表示阅读时长更长）
+@interface FYHeatmapView : UIView
+@end
+@implementation FYHeatmapView
+- (void)drawRect:(CGRect)r
+{
+    CGFloat w = r.size.width;
+    CGContextRef c = UIGraphicsGetCurrentContext();
+    [[FYTheme surface] setFill];
+    CGContextFillRect(c, r);
+    [[FYTheme ink] setFill];
+    [@"阅读热力图" drawAtPoint:CGPointMake(12, 10) withFont:[UIFont boldSystemFontOfSize:14]];
+    NSDateFormatter *f = [[[NSDateFormatter alloc] init] autorelease];
+    [f setDateFormat:@"yyyy-MM-dd"];
+    NSInteger activeDays = 0, streak = 0;
+    CGFloat cw = 24, ch = 14, gap = 6;
+    CGFloat x0 = 12, y0 = 36;
+    for (int i = 0; i < 21; i++) {
+        NSDate *d = [NSDate dateWithTimeIntervalSinceNow:-(20 - i) * 86400];
+        NSInteger mins = [FYOfflineStore readSecondsForDay:[f stringFromDate:d]] / 60;
+        if (mins > 0) activeDays++;
+        UIColor *col;
+        if (mins <= 0) col = [FYTheme line];
+        else if (mins < 10) col = [[FYTheme accent] colorWithAlphaComponent:0.28];
+        else if (mins < 30) col = [[FYTheme accent] colorWithAlphaComponent:0.55];
+        else col = [FYTheme accent];
+        [col setFill];
+        int row = i / 7, colIdx = i % 7;
+        CGFloat xx = x0 + colIdx * (cw + gap), yy = y0 + row * (ch + gap);
+        CGContextFillRect(c, CGRectMake(xx, yy, cw, ch));
+    }
+    // 从今天往前算连续阅读天数
+    for (int i = 20; i >= 0; i--) {
+        NSDate *d = [NSDate dateWithTimeIntervalSinceNow:-(20 - i) * 86400];
+        NSInteger mins = [FYOfflineStore readSecondsForDay:[f stringFromDate:d]] / 60;
+        if (mins > 0) streak++;
+        else break;
+    }
+    [[FYTheme inkSub] setFill];
+    NSString *sum = [NSString stringWithFormat:@"近 21 天阅读 %ld 天 · 连续 %ld 天", (long)activeDays, (long)streak];
+    [sum drawAtPoint:CGPointMake(12, 88) withFont:[UIFont systemFontOfSize:11]];
+    (void)w;
+}
+@end
+
 @implementation FYStatsVC
 {
     NSArray *_rows;
@@ -23,6 +69,9 @@
     self.view.backgroundColor = [FYTheme canvas];
     self.tableView.backgroundColor = [FYTheme canvas];
     self.tableView.separatorStyle = UITableViewCellSeparatorStyleSingleLine;
+    FYHeatmapView *hm = [[[FYHeatmapView alloc] initWithFrame:CGRectMake(0, 0, self.view.bounds.size.width, 108)] autorelease];
+    hm.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    self.tableView.tableHeaderView = hm;
 }
 
 - (void)viewWillAppear:(BOOL)a

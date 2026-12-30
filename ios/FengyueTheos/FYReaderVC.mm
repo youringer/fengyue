@@ -7,6 +7,7 @@
 #import "FYTheme.h"
 #import "FYIconView.h"
 #import "FYMorePages.h"
+#import "FYAudioPlayerVC.h"
 #import "FYAIReaderVC.h"
 
 static NSString *kPageModeKey = @"fy_page_mode_v1";
@@ -382,16 +383,16 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
     topLine.backgroundColor = [FYTheme line];
     topLine.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     [_bottomChrome addSubview:topLine];
-    NSArray *titles = [NSArray arrayWithObjects:@"返回", @"目录", @"上一章", @"下一章", @"设置", nil];
-    FYIconKind bKinds[] = {FYIconBack, FYIconList, FYIconSkipBack, FYIconSkipForward, FYIconSettings};
-    SEL sels[] = {@selector(back), @selector(openTOC), @selector(prevChapter), @selector(nextChapter), @selector(showSettings)};
-    CGFloat bw = _bottomChrome.bounds.size.width / 5;
-    for (int i = 0; i < 5; i++) {
+    NSArray *titles = [NSArray arrayWithObjects:@"返回", @"目录", @"听书", @"上一章", @"下一章", @"设置", nil];
+    FYIconKind bKinds[] = {FYIconBack, FYIconList, FYIconHeadphones, FYIconSkipBack, FYIconSkipForward, FYIconSettings};
+    SEL sels[] = {@selector(back), @selector(openTOC), @selector(openListen), @selector(prevChapter), @selector(nextChapter), @selector(showSettings)};
+    CGFloat bw = _bottomChrome.bounds.size.width / 6;
+    for (int i = 0; i < 6; i++) {
         UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
         b.frame = CGRectMake(i * bw, 1, bw, barH - 1);
         b.backgroundColor = [UIColor clearColor];
         b.autoresizingMask = UIViewAutoresizingFlexibleWidth;
-        UIColor *bc = (i == 4 || i == 0) ? [FYTheme accent] : [FYTheme ink];
+        UIColor *bc = (i == 5 || i == 2 || i == 0) ? [FYTheme accent] : [FYTheme ink];
         [b setTitle:[titles objectAtIndex:i] forState:UIControlStateNormal];
         b.titleLabel.font = [UIFont systemFontOfSize:10];
         [b setTitleColor:bc forState:UIControlStateNormal];
@@ -937,6 +938,16 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
     self.view.backgroundColor = [self pageBackground];
     [self applyPageModeLayout];
     [self renderPage];
+}
+- (void)openListen
+{
+    NSString *iid = _idx < (NSInteger)_chapters.count
+        ? ([[_chapters objectAtIndex:_idx] objectForKey:@"iid"] ?: @"") : @"";
+    FYAudioPlayerVC *v = [[FYAudioPlayerVC alloc] initWithBookId:_bid
+                                                         chapter:iid
+                                                            tone:[FYOfflineStore toneId]];
+    [self.navigationController pushViewController:v animated:YES];
+    [v release];
 }
 - (void)showMore
 {

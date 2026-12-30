@@ -443,7 +443,7 @@ static UIImage *FYDownsample(NSData *data, CGSize targetSize)
 + (NSString *)siteURL { return @"http://novel.148368.xyz"; }
 // 现代 TLS 媒体流（Range 透传，供 iOS6 本地代理边下边播）
 + (id)mediaStreamForURL:(NSString *)url range:(NSString *)range
-             onResponse:(void (^)(id resp))onResponse
+             onResponse:(FYMediaResponseBlock)onResponse
                  onData:(void (^)(NSData *chunk))onData
              onComplete:(void (^)(NSError *error))onComplete
 {

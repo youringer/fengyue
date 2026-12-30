@@ -2,6 +2,8 @@
 #import <CoreGraphics/CoreGraphics.h>
 
 @class UIImage;
+@class LNKMediaResponse;
+typedef void (^FYMediaResponseBlock)(LNKMediaResponse *resp);
 
 @interface FYNetwork : NSObject
 
@@ -10,7 +12,7 @@
 + (NSString *)siteURL;
 // 现代 TLS 媒体流（Range 透传，供 iOS6 本地流式代理边下边播）
 + (id)mediaStreamForURL:(NSString *)url range:(NSString *)range
-             onResponse:(void (^)(id resp))onResponse
+             onResponse:(FYMediaResponseBlock)onResponse
                  onData:(void (^)(NSData *chunk))onData
              onComplete:(void (^)(NSError *error))onComplete;
 + (void)clearRedirectCache;

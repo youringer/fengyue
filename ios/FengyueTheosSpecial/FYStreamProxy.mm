@@ -1,5 +1,6 @@
 #import "FYStreamProxy.h"
 #import "FYNetwork.h"
+#import "LNKMediaStream.h"
 #import "FYTheme.h"
 #import <sys/socket.h>
 #import <netinet/in.h>
@@ -133,27 +134,11 @@ static NSString *FYHeaderValue(NSString *request, NSString *name)
     __block BOOL started = NO;
     __block id stream = nil;
     [FYNetwork mediaStreamForURL:remote range:range
-        onResponse:^(id resp) {
-            NSInteger status = 200;
-            if ([resp respondsToSelector:@selector(statusCode)]) {
-                id v = [resp statusCode];
-                if ([v respondsToSelector:@selector(integerValue)]) status = [v integerValue];
-            }
-            NSString *ct = @"audio/mp4";
-            if ([resp respondsToSelector:@selector(contentType)]) {
-                id v = [resp contentType];
-                if ([v isKindOfClass:[NSString class]] && [v length]) ct = v;
-            }
-            NSString *cr = nil;
-            if ([resp respondsToSelector:@selector(contentRange)]) {
-                id v = [resp contentRange];
-                if ([v isKindOfClass:[NSString class]]) cr = v;
-            }
-            long long cl = -1;
-            if ([resp respondsToSelector:@selector(contentLength)]) {
-                id v = [resp contentLength];
-                if ([v respondsToSelector:@selector(longLongValue)]) cl = [v longLongValue];
-            }
+        onResponse:^(LNKMediaResponse *resp) {
+            NSInteger status = resp.statusCode;
+            NSString *ct = resp.contentType.length ? resp.contentType : @"audio/mp4";
+            NSString *cr = resp.contentRange.length ? resp.contentRange : nil;
+            long long cl = resp.contentLength;
             NSMutableString *hdr = [NSMutableString stringWithFormat:
                 @"HTTP/1.1 %ld %@\r\nContent-Type: %@\r\nAccept-Ranges: bytes\r\n",
                 (long)status, (status == 206 ? @"Partial Content" : @"OK"), ct];
