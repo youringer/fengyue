@@ -13,7 +13,7 @@
 }
 - (id)init
 {
-    self = [super initWithStyle:UITableViewStyleGrouped];
+    self = [super initWithStyle:UITableViewStylePlain];
     if (self) {
         self.title = @"QQ 好友";
         _friends = [[NSArray alloc] init];

@@ -14,7 +14,7 @@
 }
 - (id)init
 {
-    self = [super initWithStyle:UITableViewStyleGrouped];
+    self = [super initWithStyle:UITableViewStylePlain];
     if (self) {
         self.title = @"App 内建群";
         _groups = [[NSArray alloc] init];

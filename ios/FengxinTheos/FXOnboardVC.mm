@@ -10,7 +10,7 @@
 
 - (id)initWithDelegate:(id<FXOnboardDelegate>)delegate
 {
-    self = [super initWithStyle:UITableViewStyleGrouped];
+    self = [super initWithStyle:UITableViewStylePlain];
     if (self) {
         _delegate = delegate;
         self.title = @"注册枫信";

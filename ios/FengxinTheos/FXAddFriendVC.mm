@@ -13,7 +13,7 @@
 }
 - (id)init
 {
-    self = [super initWithStyle:UITableViewStyleGrouped];
+    self = [super initWithStyle:UITableViewStylePlain];
     if (self) self.title = @"请机器人加好友";
     return self;
 }

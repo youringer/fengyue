@@ -58,4 +58,9 @@
 
 // 统一风格的基础列表单元格：消除系统默认蓝字/白底/蓝色选中与自绘卡片的不协调
 @interface FYBaseCell : UITableViewCell
+// 全自绘文本与右箭头，彻底消除系统 textLabel / detailTextLabel / 蓝色 accessory 的原生观感
+- (void)fySetTitle:(NSString *)title subtitle:(NSString *)subtitle accessory:(BOOL)arrow;
+- (void)fySetTitleFont:(UIFont *)font color:(UIColor *)color;
+- (void)fySetSubtitleFont:(UIFont *)font color:(UIColor *)color;
+- (UILabel *)fyTitleLabel;
 @end

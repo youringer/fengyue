@@ -24,6 +24,7 @@ static UIView *FYHeaderView(NSString *title, CGFloat width);
 // 这样它绝对不会随列表上下滚动，也不会被 contentInset 顶穿；可点击区域完整。
 #define kFYStoreHeadTag 8895
 #define kFYSearchHeadTag 8896
+#define kFYShelfHeadTag 8894
 static void FYPinFixedHead(UIView *head, UITableViewController *vc, NSInteger tag)
 {
     if (!head) return;
@@ -43,6 +44,8 @@ static void FYHideFixedHeads(UINavigationController *nc)
     if (a) a.hidden = YES;
     UIView *b = [nc.view viewWithTag:kFYSearchHeadTag];
     if (b) b.hidden = YES;
+    UIView *c = [nc.view viewWithTag:kFYShelfHeadTag];
+    if (c) c.hidden = YES;
 }
 
 static UIColor *FYAccent(void) { return [FYTheme accent]; }
@@ -812,11 +815,67 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     }
     return self;
 }
+// 一体化书架头（对齐 fqapp library_shelf_chrome）：标题 + 搜索 / 本地缓存 / 云同步
+// 与书城固定头同构，挂在 nc.view 上，不依赖通用顶栏，彻底消除顶部空白
+- (void)installShelfHead
+{
+    UIView *head = [self.navigationController.view viewWithTag:kFYShelfHeadTag];
+    if (!head) {
+        CGFloat vw = self.view.bounds.size.width;
+        head = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, vw, 44)] autorelease];
+        head.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+        head.backgroundColor = [FYTheme surface];
+        head.opaque = YES;
+        UIView *line = [[[UIView alloc] initWithFrame:CGRectMake(0, 43, vw, 1)] autorelease];
+        line.backgroundColor = [FYTheme line];
+        line.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+        [head addSubview:line];
+        UILabel *title = [[[UILabel alloc] initWithFrame:CGRectMake(12, 8, 100, 28)] autorelease];
+        title.text = @"书架";
+        title.font = [FYTheme fontTitle];
+        title.textColor = [FYTheme ink];
+        title.backgroundColor = [UIColor clearColor];
+        [head addSubview:title];
+        NSArray *labels = [NSArray arrayWithObjects:@"搜索", @"本地", @"同步", nil];
+        SEL sels[] = {@selector(shelfSearch), @selector(shelfOffline), @selector(topRightAction)};
+        CGFloat bw = 54;
+        for (int i = 0; i < 3; i++) {
+            UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
+            b.frame = CGRectMake(vw - (3 - i) * bw, 0, bw, 44);
+            b.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin;
+            b.backgroundColor = [UIColor clearColor];
+            [b setTitle:[labels objectAtIndex:i] forState:UIControlStateNormal];
+            [b setTitleColor:[FYTheme accent] forState:UIControlStateNormal];
+            b.titleLabel.font = [FYTheme fontSub];
+            [b addTarget:self action:sels[i] forControlEvents:UIControlEventTouchUpInside];
+            b.tag = 300 + i;
+            [head addSubview:b];
+        }
+        [self.navigationController.view addSubview:head];
+    }
+    head.tag = kFYShelfHeadTag;
+    head.hidden = NO;
+    [self.navigationController.view bringSubviewToFront:head];
+    [(UIButton *)[head viewWithTag:302] setHidden:![FYOfflineStore accountEnabled]];
+}
+- (void)shelfSearch
+{
+    FYSearchVC *vc = [[FYSearchVC alloc] init];
+    [self.navigationController pushViewController:vc animated:YES];
+    [vc release];
+}
+- (void)shelfOffline
+{
+    FYOfflineBooksVC *vc = [[FYOfflineBooksVC alloc] init];
+    [self.navigationController pushViewController:vc animated:YES];
+    [vc release];
+}
 - (void)viewWillAppear:(BOOL)animated
 {
     [super viewWillAppear:animated];
     UIEdgeInsets in = self.tableView.contentInset;
     if (in.top < 44) { in.top = 44; self.tableView.contentInset = in; }
+    [self installShelfHead];
     [_favs release]; _favs = [[FYOfflineStore favorites] retain];
     [_offline release]; _offline = [[FYOfflineStore offlineBookIds] retain];
     [self applyGroupFilter];
@@ -952,6 +1011,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     if (ip.section == 0) return;
     NSDictionary *f = [_shown objectAtIndex:ip.row];
     NSString *bid = [f objectForKey:@"bid"];
+    FYHideFixedHeads(self.navigationController);
     if ([[f objectForKey:@"type"] isEqualToString:@"drama"]) {
         // 书架里的短剧条目直达沉浸短剧播放，不按小说目录打开
         [[NSUserDefaults standardUserDefaults] setObject:bid forKey:@"fy_drama_last_sid"];
@@ -1034,21 +1094,24 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 }
 
 // 左滑删除书架单本书（fqapp 风格）
-- (BOOL)tableView:(UITableView *)tv canEditRowAtIndexPath:(NSIndexPath *)ip { return YES; }
-- (UITableViewCellEditingStyle)tableView:(UITableView *)tv editingStyleForRowAtIndexPath:(NSIndexPath *)ip { return UITableViewCellEditingStyleDelete; }
+- (BOOL)tableView:(UITableView *)tv canEditRowAtIndexPath:(NSIndexPath *)ip { return ip.section == 1; }
+- (UITableViewCellEditingStyle)tableView:(UITableView *)tv editingStyleForRowAtIndexPath:(NSIndexPath *)ip
+{
+    return ip.section == 1 ? UITableViewCellEditingStyleDelete : UITableViewCellEditingStyleNone;
+}
 - (void)tableView:(UITableView *)tv commitEditingStyle:(UITableViewCellEditingStyle)style forRowAtIndexPath:(NSIndexPath *)ip
 {
-    if (style == UITableViewCellEditingStyleDelete) {
-        NSDictionary *f = [_favs objectAtIndex:ip.row];
-        NSString *bid = [f objectForKey:@"bid"];
-        [FYOfflineStore removeFavorite:bid];
-        [FYOfflineStore removeBook:bid];
-        [self syncShelfToCloud];
-        [_favs release]; _favs = [[FYOfflineStore favorites] retain];
-        [_offline release]; _offline = [[FYOfflineStore offlineBookIds] retain];
-        [tv deleteRowsAtIndexPaths:@[ip] withRowAnimation:UITableViewRowAnimationAutomatic];
-        [self.tableView reloadData];
-    }
+    if (style != UITableViewCellEditingStyleDelete || ip.section != 1 || ip.row >= (NSInteger)_shown.count) return;
+    NSDictionary *f = [_shown objectAtIndex:ip.row];
+    NSString *bid = FYStr([f objectForKey:@"bid"], @"");
+    if (!bid.length) return;
+    [FYOfflineStore removeFavorite:bid];
+    [FYOfflineStore removeBook:bid];
+    [self syncShelfToCloud];
+    [_favs release]; _favs = [[FYOfflineStore favorites] retain];
+    [_offline release]; _offline = [[FYOfflineStore offlineBookIds] retain];
+    [self applyGroupFilter];
+    [tv reloadData];
 }
 - (NSString *)tableView:(UITableView *)tv titleForDeleteConfirmationButtonForRowAtIndexPath:(NSIndexPath *)ip { return @"移除"; }
 - (void)syncShelfToCloud

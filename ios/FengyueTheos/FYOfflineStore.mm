@@ -190,7 +190,18 @@ static NSString *FYStoreStr(id v, NSString *def) {
 }
 
 #pragma mark - 书架
-+ (NSString *)favKey { return @"fy_favs_v1"; }
+// 书架按账号隔离（对齐 fqapp 多账号书架），并从旧全局键平滑迁移
++ (NSString *)favKey
+{
+    NSString *u = [self userName];
+    NSString *key = u.length ? [@"fy_favs_v2_" stringByAppendingString:u] : @"fy_favs_v2_guest";
+    NSUserDefaults *d = [NSUserDefaults standardUserDefaults];
+    if (![d objectForKey:key]) {
+        NSArray *legacy = [d arrayForKey:@"fy_favs_v1"];
+        if (legacy) { [d setObject:legacy forKey:key]; [d synchronize]; }
+    }
+    return key;
+}
 
 + (NSArray *)favorites
 {
@@ -199,11 +210,31 @@ static NSString *FYStoreStr(id v, NSString *def) {
 
 + (void)addFavorite:(NSString *)bid name:(NSString *)name
 {
+    [self addFavorite:bid name:name cover:nil finish:nil];
+}
++ (void)addFavorite:(NSString *)bid name:(NSString *)name cover:(NSString *)cover finish:(id)finish
+{
+    if (!bid.length) return;
     NSMutableArray *f = [NSMutableArray arrayWithArray:[self favorites]];
-    for (NSDictionary *d in f) {
-        if ([[d objectForKey:@"bid"] isEqualToString:bid]) return;
+    for (NSInteger i = 0; i < (NSInteger)f.count; i++) {
+        NSDictionary *d = [f objectAtIndex:i];
+        if ([FYStoreStr([d objectForKey:@"bid"], @"") isEqualToString:bid]) {
+            // 已有收藏：补齐缺失的封面与完结状态，避免书架封面空白
+            NSMutableDictionary *m = [NSMutableDictionary dictionaryWithDictionary:d];
+            if (!FYStoreStr([m objectForKey:@"name"], @"").length) [m setObject:(name ?: @"未知") forKey:@"name"];
+            if (cover.length && !FYStoreStr([m objectForKey:@"cover"], @"").length) [m setObject:cover forKey:@"cover"];
+            if (finish && ![m objectForKey:@"finish"]) [m setObject:finish forKey:@"finish"];
+            [f replaceObjectAtIndex:i withObject:m];
+            [[NSUserDefaults standardUserDefaults] setObject:f forKey:[self favKey]];
+            [[NSUserDefaults standardUserDefaults] synchronize];
+            return;
+        }
     }
-    [f addObject:@{@"bid": bid, @"name": name ?: @"未知"}];
+    NSMutableDictionary *e = [NSMutableDictionary dictionaryWithObjectsAndKeys:
+                              bid, @"bid", (name ?: @"未知"), @"name", nil];
+    if (cover.length) [e setObject:cover forKey:@"cover"];
+    if (finish) [e setObject:finish forKey:@"finish"];
+    [f addObject:e];
     [[NSUserDefaults standardUserDefaults] setObject:f forKey:[self favKey]];
     [[NSUserDefaults standardUserDefaults] synchronize];
 }
@@ -313,40 +344,40 @@ static id FYPlistSafe(id v)
 
 // 合并云端书架：云端项 {id,name,cover,finish} -> 本地 {bid,name,cover,finish}
 // 只补本地缺失的书（按 bid 去重），不覆盖本地已有项。返回是否有新增。
+// 云端书架为权威：同步名称/封面/完结状态，并移除云端已删除的条目；
+// 仅当云端返回非空列表时才执行，避免接口降级返回空数组把本地书架清空。
 + (BOOL)mergeCloudShelf:(NSArray *)cloudItems
 {
     if (![cloudItems isKindOfClass:[NSArray class]] || !cloudItems.count) return NO;
-    NSMutableArray *local = [NSMutableArray arrayWithArray:[self favorites]];
-    NSMutableSet *ids = [NSMutableSet set];
-    for (NSDictionary *d in local) {
-        id b = [d objectForKey:@"bid"];
-        if (b) [ids addObject:[NSString stringWithFormat:@"%@", b]];
-    }
-    BOOL added = NO;
+    NSMutableArray *ordered = [NSMutableArray array];
+    NSMutableDictionary *byId = [NSMutableDictionary dictionary];
     for (id raw in cloudItems) {
         if (![raw isKindOfClass:[NSDictionary class]]) continue;
         NSDictionary *it = (NSDictionary *)raw;
         id iid = [it objectForKey:@"id"] ?: [it objectForKey:@"bid"];
         if (!iid) continue;
         NSString *bid = [NSString stringWithFormat:@"%@", iid];
-        if ([ids containsObject:bid]) continue;
         NSMutableDictionary *e = [NSMutableDictionary dictionary];
         [e setObject:bid forKey:@"bid"];
-        NSString *nm = [it objectForKey:@"name"];
+        NSString *nm = FYStoreStr([it objectForKey:@"name"], @"");
         [e setObject:(nm.length ? nm : @"未知") forKey:@"name"];
         id cov = [it objectForKey:@"cover"];
         if (cov) [e setObject:cov forKey:@"cover"];
         id fin = [it objectForKey:@"finish"];
         if (fin) [e setObject:fin forKey:@"finish"];
-        [local addObject:e];
-        [ids addObject:bid];
-        added = YES;
+        [byId setObject:e forKey:bid];
+        [ordered addObject:bid];
     }
-    if (added) {
-        [[NSUserDefaults standardUserDefaults] setObject:local forKey:[self favKey]];
+    if (!ordered.count) return NO;
+    NSMutableArray *out = [NSMutableArray arrayWithCapacity:ordered.count];
+    for (NSString *bid in ordered) [out addObject:[byId objectForKey:bid]];
+    NSArray *old = [self favorites];
+    BOOL changed = ![out isEqualToArray:old];
+    if (changed) {
+        [[NSUserDefaults standardUserDefaults] setObject:out forKey:[self favKey]];
         [[NSUserDefaults standardUserDefaults] synchronize];
     }
-    return added;
+    return changed;
 }
 
 // 导出本地书架为云端格式 {id,name,cover,finish}

@@ -29,6 +29,7 @@
 + (NSArray *)favorites;
 + (void)repairFavoriteNames;
 + (void)addFavorite:(NSString *)bid name:(NSString *)name;
++ (void)addFavorite:(NSString *)bid name:(NSString *)name cover:(NSString *)cover finish:(id)finish;
 + (void)addFavorite:(NSString *)bid info:(NSDictionary *)info;
 + (void)removeFavorite:(NSString *)bid;
 + (BOOL)isFavorite:(NSString *)bid;
@@ -48,15 +49,11 @@
 + (void)addSearchHistory:(NSString *)keyword;
 + (void)clearSearchHistory;
 
-// 段评（纯本地，无云端）：按 bid+iid+para 存储评论列表
-+ (NSArray *)paraCommentsFor:(NSString *)bid iid:(NSString *)iid para:(NSInteger)para;
-+ (void)addParaComment:(NSString *)text forBook:(NSString *)bid iid:(NSString *)iid para:(NSInteger)para;
-
 // 听书音色（记住用户上次选的番茄音色 id）
 + (NSString *)toneId;
 + (void)setToneId:(NSString *)tid;
 
-// 特供版：API 写死官方直连，纯本机存储，无账号与云同步
+// API 写死官方直连；体验优化开关在官方限频时启用转发；账号与云同步默认禁用，开关开启需同意用户协议
 + (NSInteger)apiMode;
 + (BOOL)optimizationEnabled;
 + (void)setOptimizationEnabled:(BOOL)on;
@@ -64,7 +61,7 @@
 + (void)setAccountEnabled:(BOOL)on;
 + (void)setApiMode:(NSInteger)mode;
 
-// 纯本地存储（无账户体系，不连服务器、不云同步）
+// 账号（token + 用户名）
 + (NSString *)userName;
 + (NSString *)authToken;
 + (void)saveUser:(NSString *)uname token:(NSString *)token;

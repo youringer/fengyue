@@ -236,8 +236,42 @@ static NSString *kReadThemeKey = @"fy_read_theme_v1";
 
 #pragma mark - FYBaseCell
 
-@implementation FYBaseCell
+@interface FYChevronView : UIView
+{
+    BOOL _check;
+}
+- (void)setCheck:(BOOL)check;
+@end
+@implementation FYChevronView
+- (void)setCheck:(BOOL)check { _check = check; [self setNeedsDisplay]; }
+- (void)drawRect:(CGRect)r
+{
+    CGContextRef c = UIGraphicsGetCurrentContext();
+    CGContextSetLineWidth(c, 1.8);
+    CGContextSetLineCap(c, kCGLineCapRound);
+    CGContextSetLineJoin(c, kCGLineJoinRound);
+    CGContextSetStrokeColorWithColor(c, [[_check ? [FYTheme accent] : [FYTheme inkSub] CGColor]);
+    if (_check) {
+        CGContextMoveToPoint(c, 3, 8);
+        CGContextAddLineToPoint(c, 6.5, 11.5);
+        CGContextAddLineToPoint(c, 12, 4);
+        CGContextStrokePath(c);
+    } else {
+        CGContextMoveToPoint(c, 4, 3);
+        CGContextAddLineToPoint(c, 9, 8);
+        CGContextAddLineToPoint(c, 4, 13);
+        CGContextStrokePath(c);
+    }
+}
+@end
 
+@implementation FYBaseCell
+{
+    UILabel *_fyTitle;
+    UILabel *_fySub;
+    FYChevronView *_fyArrow;
+    BOOL _hasSub;
+}
 - (id)initWithStyle:(UITableViewCellStyle)style reuseIdentifier:(NSString *)reuseIdentifier
 {
     self = [super initWithStyle:style reuseIdentifier:reuseIdentifier];
@@ -245,12 +279,29 @@ static NSString *kReadThemeKey = @"fy_read_theme_v1";
         self.selectionStyle = UITableViewCellSelectionStyleNone;
         self.backgroundColor = [FYTheme canvas];
         self.contentView.backgroundColor = [UIColor clearColor];
-        self.textLabel.backgroundColor = [UIColor clearColor];
-        self.textLabel.font = [FYTheme fontBody];
-        self.textLabel.textColor = [FYTheme ink];
-        self.detailTextLabel.backgroundColor = [UIColor clearColor];
-        self.detailTextLabel.font = [FYTheme fontSub];
-        self.detailTextLabel.textColor = [FYTheme inkSub];
+        self.textLabel.hidden = YES;
+        self.detailTextLabel.hidden = YES;
+        self.accessoryType = UITableViewCellAccessoryNone;
+
+        _fyTitle = [[UILabel alloc] initWithFrame:CGRectZero];
+        _fyTitle.backgroundColor = [UIColor clearColor];
+        _fyTitle.font = [FYTheme fontBody];
+        _fyTitle.textColor = [FYTheme ink];
+        _fyTitle.lineBreakMode = NSLineBreakByTruncatingTail;
+        [self.contentView addSubview:_fyTitle];
+
+        _fySub = [[UILabel alloc] initWithFrame:CGRectZero];
+        _fySub.backgroundColor = [UIColor clearColor];
+        _fySub.font = [FYTheme fontSub];
+        _fySub.textColor = [FYTheme inkSub];
+        _fySub.lineBreakMode = NSLineBreakByTruncatingTail;
+        [self.contentView addSubview:_fySub];
+
+        _fyArrow = [[FYChevronView alloc] initWithFrame:CGRectZero];
+        _fyArrow.backgroundColor = [UIColor clearColor];
+        _fyArrow.hidden = YES;
+        [self.contentView addSubview:_fyArrow];
+
         UIView *line = [[[UIView alloc] initWithFrame:CGRectZero] autorelease];
         line.tag = 8896;
         line.backgroundColor = [FYTheme line];
@@ -258,28 +309,65 @@ static NSString *kReadThemeKey = @"fy_read_theme_v1";
     }
     return self;
 }
-
+- (UILabel *)fyTitleLabel { return _fyTitle; }
+- (void)fySetTitle:(NSString *)title subtitle:(NSString *)subtitle accessory:(BOOL)arrow
+{
+    // 统一写入系统 label 作为数据源，layoutSubviews 会同步到自绘视图
+    self.textLabel.text = title;
+    self.detailTextLabel.text = subtitle;
+    self.accessoryType = arrow ? UITableViewCellAccessoryDisclosureIndicator : UITableViewCellAccessoryNone;
+    [self setNeedsLayout];
+}
+- (void)fySetTitleFont:(UIFont *)font color:(UIColor *)color
+{
+    _fyTitle.font = font ?: [FYTheme fontBody];
+    _fyTitle.textColor = color ?: [FYTheme ink];
+}
+- (void)fySetSubtitleFont:(UIFont *)font color:(UIColor *)color
+{
+    _fySub.font = font ?: [FYTheme fontSub];
+    _fySub.textColor = color ?: [FYTheme inkSub];
+}
 - (void)layoutSubviews
 {
     [super layoutSubviews];
     self.backgroundColor = [FYTheme canvas];
     self.contentView.backgroundColor = [UIColor clearColor];
-    self.textLabel.backgroundColor = [UIColor clearColor];
-    self.textLabel.font = [FYTheme fontBody];
-    self.textLabel.textColor = [FYTheme ink];
-    self.detailTextLabel.backgroundColor = [UIColor clearColor];
-    self.detailTextLabel.font = [FYTheme fontSub];
-    self.detailTextLabel.textColor = [FYTheme inkSub];
-    UIView *line = [self.contentView viewWithTag:8896];
-    if (line) {
-        line.frame = CGRectMake(12, self.contentView.bounds.size.height - 1,
-                                self.contentView.bounds.size.width - 24, 1);
+    // 同步旧代码写入的系统 label 到自绘标签，避免全项目逐处改动
+    _fyTitle.text = self.textLabel.text;
+    _fyTitle.font = self.textLabel.font ?: [FYTheme fontBody];
+    _fyTitle.textColor = self.textLabel.textColor ?: [FYTheme ink];
+    _fyTitle.numberOfLines = self.textLabel.numberOfLines;
+    _fySub.text = self.detailTextLabel.text;
+    _fySub.font = self.detailTextLabel.font ?: [FYTheme fontSub];
+    _fySub.textColor = self.detailTextLabel.textColor ?: [FYTheme inkSub];
+    _hasSub = _fySub.text.length > 0 && _fyTitle.numberOfLines == 1;
+    _fyArrow.hidden = (self.accessoryType == UITableViewCellAccessoryNone);
+    [_fyArrow setCheck:(self.accessoryType == UITableViewCellAccessoryCheckmark)];
+    self.textLabel.hidden = YES;
+    self.detailTextLabel.hidden = YES;
+    CGFloat w = self.contentView.bounds.size.width;
+    CGFloat h = self.contentView.bounds.size.height;
+    CGFloat right = _fyArrow.hidden ? 12 : 28;
+    if (_hasSub) {
+        _fyTitle.frame = CGRectMake(12, 7, w - right - 12, 20);
+        _fySub.frame = CGRectMake(12, 27, w - right - 12, 16);
+    } else if (_fyTitle.numberOfLines != 1) {
+        _fyTitle.frame = CGRectMake(12, 6, w - right - 12, h - 12);
+    } else {
+        _fyTitle.frame = CGRectMake(12, 0, w - right - 12, h);
     }
+    _fyArrow.frame = CGRectMake(w - 20, (h - 16) / 2, 13, 16);
+    UIView *line = [self.contentView viewWithTag:8896];
+    if (line) line.frame = CGRectMake(12, h - 1, w - 24, 1);
 }
-
 - (void)setSelected:(BOOL)selected animated:(BOOL)animated
 {
     // 不显示系统蓝色选中态
 }
-
+- (void)dealloc
+{
+    [_fyTitle release]; [_fySub release]; [_fyArrow release];
+    [super dealloc];
+}
 @end

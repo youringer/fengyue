@@ -29,6 +29,7 @@
 + (NSArray *)favorites;
 + (void)repairFavoriteNames;
 + (void)addFavorite:(NSString *)bid name:(NSString *)name;
++ (void)addFavorite:(NSString *)bid name:(NSString *)name cover:(NSString *)cover finish:(id)finish;
 + (void)addFavorite:(NSString *)bid info:(NSDictionary *)info;
 + (void)removeFavorite:(NSString *)bid;
 + (BOOL)isFavorite:(NSString *)bid;

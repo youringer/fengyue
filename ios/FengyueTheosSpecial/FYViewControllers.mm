@@ -991,20 +991,24 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 }
 
 // 左滑删除书架单本书（fqapp 风格）
-- (BOOL)tableView:(UITableView *)tv canEditRowAtIndexPath:(NSIndexPath *)ip { return YES; }
-- (UITableViewCellEditingStyle)tableView:(UITableView *)tv editingStyleForRowAtIndexPath:(NSIndexPath *)ip { return UITableViewCellEditingStyleDelete; }
+- (BOOL)tableView:(UITableView *)tv canEditRowAtIndexPath:(NSIndexPath *)ip { return ip.section == 1; }
+- (UITableViewCellEditingStyle)tableView:(UITableView *)tv editingStyleForRowAtIndexPath:(NSIndexPath *)ip
+{
+    return ip.section == 1 ? UITableViewCellEditingStyleDelete : UITableViewCellEditingStyleNone;
+}
 - (void)tableView:(UITableView *)tv commitEditingStyle:(UITableViewCellEditingStyle)style forRowAtIndexPath:(NSIndexPath *)ip
 {
-    if (style == UITableViewCellEditingStyleDelete) {
-        NSDictionary *f = [_favs objectAtIndex:ip.row];
-        NSString *bid = [f objectForKey:@"bid"];
-        [FYOfflineStore removeFavorite:bid];
-        [FYOfflineStore removeBook:bid];
-        [_favs release]; _favs = [[FYOfflineStore favorites] retain];
-        [_offline release]; _offline = [[FYOfflineStore offlineBookIds] retain];
-        [tv deleteRowsAtIndexPaths:@[ip] withRowAnimation:UITableViewRowAnimationAutomatic];
-        [self.tableView reloadData];
-    }
+    if (style != UITableViewCellEditingStyleDelete || ip.section != 1 || ip.row >= (NSInteger)_shown.count) return;
+    NSDictionary *f = [_shown objectAtIndex:ip.row];
+    NSString *bid = FYStr([f objectForKey:@"bid"], @"");
+    if (!bid.length) return;
+    [FYOfflineStore removeFavorite:bid];
+    [FYOfflineStore removeBook:bid];
+    [self syncShelfToCloud];
+    [_favs release]; _favs = [[FYOfflineStore favorites] retain];
+    [_offline release]; _offline = [[FYOfflineStore offlineBookIds] retain];
+    [self applyGroupFilter];
+    [tv reloadData];
 }
 - (NSString *)tableView:(UITableView *)tv titleForDeleteConfirmationButtonForRowAtIndexPath:(NSIndexPath *)ip { return @"移除"; }
 - (void)dealloc { [_favs release]; [_shown release]; [_offline release]; [_updates release]; [_groupFilter release]; [super dealloc]; }
@@ -2058,7 +2062,7 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
 }
 - (id)initWithBookId:(NSString *)bid chapter:(NSString *)iid
 {
-    self = [super initWithStyle:UITableViewStyleGrouped];
+    self = [super initWithStyle:UITableViewStylePlain];
     if (self) { _bid = [bid copy]; _iid = [iid copy]; self.title = @"洋柿子音色听书"; }
     return self;
 }

@@ -26,7 +26,8 @@
 
 + (void)installOn:(UIViewController *)vc
 {
-    if (!vc || !vc.isViewLoaded) return;
+    if (!vc) return;
+    [vc view];  // 强制加载 root view，避免首次安装顶栏时 isViewLoaded=NO 直接返回导致顶部空白
     UIView *host = [self shellHostFor:vc];
     if (!host) host = vc.view;
     vc.navigationController.navigationBarHidden = YES;
@@ -66,7 +67,8 @@
                       [cn isEqualToString:@"FYBookStoreVC"] ||
                       [cn isEqualToString:@"FYSearchVC"] ||
                       [cn isEqualToString:@"FYComicVC"] ||
-                      [cn isEqualToString:@"FYProfileVC"];
+                      [cn isEqualToString:@"FYProfileVC"] ||
+                      [cn isEqualToString:@"FYShelfVC"];
     self.hidden = standalone;
     self.userInteractionEnabled = !standalone;
     for (UIView *v in [self.subviews copy]) [v removeFromSuperview];
