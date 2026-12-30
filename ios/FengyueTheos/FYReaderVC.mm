@@ -7,6 +7,7 @@
 #import "FYTheme.h"
 #import "FYIconView.h"
 #import "FYMorePages.h"
+#import "FYAIReaderVC.h"
 
 static NSString *kPageModeKey = @"fy_page_mode_v1";
 
@@ -942,7 +943,7 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
     FYActionSheet *s = [[FYActionSheet alloc] initWithTitle:@"更多"
                             delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
                             otherButtonTitles:@"书籍简介", @"阅读设置", @"自动滚动", @"跳转到指定章节",
-                            @"书签与想法", @"书内查找", @"更多偏好", nil];
+                            @"书签与想法", @"书内查找", @"更多偏好", @"AI 阅读", nil];
     s.tag = 5;
     [s showInView:self.view];
     [s release];
@@ -1140,6 +1141,12 @@ static UILabel *FYSettingLabel(CGRect r, NSString *t)
             [self.navigationController pushViewController:v animated:YES]; [v release];
         } else if (b == 6) {
             FYReaderPrefsVC *v = [[FYReaderPrefsVC alloc] init];
+            [self.navigationController pushViewController:v animated:YES]; [v release];
+        } else if (b == 7) {
+            NSString *all = [_paragraphs componentsJoinedByString:@"\n"] ?: @"";
+            NSString *ct = _idx < (NSInteger)_chapters.count
+                ? ([[_chapters objectAtIndex:_idx] objectForKey:@"title"] ?: @"正文") : @"正文";
+            FYAIReaderVC *v = [[FYAIReaderVC alloc] initWithBookId:_bid chapterTitle:ct content:all];
             [self.navigationController pushViewController:v animated:YES]; [v release];
         }
         return;

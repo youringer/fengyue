@@ -8,6 +8,11 @@
 + (NSString *)baseURL;
 // 枫阅自有服务固定入口（307 动态跟随，不写死落地域名）
 + (NSString *)siteURL;
+// 现代 TLS 媒体流（Range 透传，供 iOS6 本地流式代理边下边播）
++ (id)mediaStreamForURL:(NSString *)url range:(NSString *)range
+             onResponse:(void (^)(id resp))onResponse
+                 onData:(void (^)(NSData *chunk))onData
+             onComplete:(void (^)(NSError *error))onComplete;
 + (void)clearRedirectCache;
 + (NSDictionary *)redirectCacheSnapshot;
 + (void)setBaseURL:(NSString *)url;

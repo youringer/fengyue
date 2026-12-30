@@ -7,6 +7,7 @@
 #import "FYViewControllers.h"
 #import "FYCategoryVC.h"
 #import "FYStatsVC.h"
+#import "FYAIReaderVC.h"
 #import "FYOfflineBooksVC.h"
 #import <QuartzCore/QuartzCore.h>
 
@@ -60,7 +61,7 @@ static NSString *FYMoreStr(id v, NSString *def) { return [v isKindOfClass:[NSStr
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tv { return 3; }
 - (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s
 {
-    return s == 0 ? 4 : (s == 1 ? 3 : 2);
+    return s == 0 ? 5 : (s == 1 ? 3 : 2);
 }
 - (CGFloat)tableView:(UITableView *)tv heightForHeaderInSection:(NSInteger)s { return 28; }
 - (UIView *)tableView:(UITableView *)tv viewForHeaderInSection:(NSInteger)s
@@ -80,7 +81,8 @@ static NSString *FYMoreStr(id v, NSString *def) { return [v isKindOfClass:[NSStr
         else if (ip.row == 1) { t = @"外观主题"; sub = [NSString stringWithFormat:@"当前：%@",
             [[NSArray arrayWithObjects:@"纸白", @"夜间", @"护眼", @"绿色", nil] objectAtIndex:MIN(3, MAX(0, [FYTheme readTheme]))]]; }
         else if (ip.row == 2) { t = @"书架与分组"; sub = @"管理分组、筛选与视图"; }
-        else { t = @"文本替换"; sub = @"自定义敏感词/错字替换"; }
+        else if (ip.row == 3) { t = @"文本替换"; sub = @"自定义敏感词/错字替换"; }
+        else { t = @"AI 阅读设置"; sub = @"内置 Kilo 网关 · 提示词 / 用量 / 缓存"; }
     } else if (ip.section == 1) {
         if (ip.row == 0) { t = @"接口服务"; sub = @"307 落地缓存与连接测试"; }
         else if (ip.row == 1) { t = @"备份与导入"; sub = @"书架 / 进度 / 分组"; }
@@ -110,6 +112,9 @@ static NSString *FYMoreStr(id v, NSString *def) { return [v isKindOfClass:[NSStr
         [self.navigationController pushViewController:v animated:YES]; [v release];
     } else if (ip.section == 0 && ip.row == 3) {
         FYTextReplaceVC *v = [[FYTextReplaceVC alloc] init];
+        [self.navigationController pushViewController:v animated:YES]; [v release];
+    } else if (ip.section == 0 && ip.row == 4) {
+        FYAISettingsVC *v = [[FYAISettingsVC alloc] init];
         [self.navigationController pushViewController:v animated:YES]; [v release];
     } else if (ip.section == 1 && ip.row == 0) {
         FYServiceVC *v = [[FYServiceVC alloc] init];
