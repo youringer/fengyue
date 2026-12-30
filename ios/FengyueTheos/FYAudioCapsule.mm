@@ -5,8 +5,6 @@
 #import "FYIconView.h"
 #import <QuartzCore/QuartzCore.h>
 
-extern NSString * const FYReaderChromeChanged;
-
 static UIViewController *FYTopVC(UIViewController *vc)
 {
     if (!vc) return nil;
@@ -99,7 +97,7 @@ static UIViewController *FYTopVC(UIViewController *vc)
         [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(refresh)
                                                      name:FYAudioStateChanged object:nil];
         [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(onReaderChrome:)
-                                                     name:FYReaderChromeChanged object:nil];
+                                                     name:@"FYReaderChromeChanged" object:nil];
     }
     return self;
 }
