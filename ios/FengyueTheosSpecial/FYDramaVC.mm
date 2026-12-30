@@ -27,6 +27,9 @@
     NSTimer *_progTimer;
     NSString *_pendingVid;
     NSString *_lastVid;
+    NSString *_quality;
+    float _rate;
+    BOOL _danmakuOn;
 }
 - (void)saveDramaProgress;
 - (void)loadFeed:(NSInteger)offset;
@@ -43,6 +46,9 @@
         self.title = @"短剧";
         self.tabBarItem = [[[UITabBarItem alloc] initWithTitle:@"短剧" image:nil tag:1] autorelease];
         _items = [[NSMutableArray alloc] init];
+        _quality = [@"720" copy];
+        _rate = 1.0;
+        _danmakuOn = YES;
         _idx = 0;
     }
     return self;
@@ -140,18 +146,18 @@
     [self.view addSubview:_metaL];
 
     // 右侧操作栏：图标替代文字，fqapp 风格
-    NSArray *iconTitles = [NSArray arrayWithObjects:@"赞", @"收藏", @"分享", @"选集", @"书架", nil];
-    FYIconKind dKinds[] = {FYIconHeart, FYIconBookmark, FYIconShare, FYIconList, FYIconBookshelf};
+    NSArray *iconTitles = [NSArray arrayWithObjects:@"赞", @"收藏", @"分享", @"选集", @"书架", @"更多", nil];
+    FYIconKind dKinds[] = {FYIconHeart, FYIconBookmark, FYIconShare, FYIconList, FYIconBookshelf, FYIconSettings};
     // 4s（480高）空间紧张：按钮压到右上下方，避开左下文案区
-    CGFloat btnTop = vh - 232;
-    for (int i = 0; i < 5; i++) {
+    CGFloat btnTop = vh - 252;
+    for (int i = 0; i < 6; i++) {
         UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
-        b.frame = CGRectMake(vw - 48, btnTop + i * 43, 44, 40);
+        b.frame = CGRectMake(vw - 48, btnTop + i * 38, 44, 36);
         b.titleLabel.font = [UIFont systemFontOfSize:10];
         [b setTitle:[iconTitles objectAtIndex:i] forState:UIControlStateNormal];
         [b setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
         [b setTitleEdgeInsets:UIEdgeInsetsMake(22, 0, 0, 0)];
-        FYIconView *iv = [FYIconView icon:dKinds[i] tint:[UIColor whiteColor] frame:CGRectMake(12, 3, 20, 20)];
+        FYIconView *iv = [FYIconView icon:dKinds[i] tint:[UIColor whiteColor] frame:CGRectMake(12, 2, 20, 20)];
         iv.tag = 960 + i;
         [b addSubview:iv];
         b.backgroundColor = [UIColor colorWithWhite:0 alpha:0.35];
@@ -284,7 +290,7 @@
     _loadL.hidden = YES;
     FYLoadingView *lv = [FYLoadingView showInView:self.view text:@"正在加载视频…"];
     [lv setProgress:0.12];
-    [FYNetwork get:@"/api/drama/ready" params:@{@"vid": vid, @"q": @"720"} success:^(id j) {
+    [FYNetwork get:@"/api/drama/ready" params:@{@"vid": vid, @"q": (_quality ?: @"720")} success:^(id j) {
         if (![vid isEqualToString:_pendingVid]) return;
         NSDictionary *d = [j isKindOfClass:[NSDictionary class]] ? j : @{};
         NSString *h264 = [d objectForKey:@"h264"] ?: @"";
@@ -412,8 +418,23 @@
             [a show]; [a release];
         }
     }
+    } else if (k == 5) {
+        [self openPlayerMore];
+    }
 }
 
+- (void)openPlayerMore
+{
+    NSArray *ts = [NSArray arrayWithObjects:
+                   [NSString stringWithFormat:@"清晰度（当前 %@P）", _quality ?: @"720"],
+                   [NSString stringWithFormat:@"播放倍速（当前 %.2fx）", _rate],
+                   [NSString stringWithFormat:@"弹幕（%@）", _danmakuOn ? @"开" : @"关"],
+                   @"剧集选集", nil];
+    FYActionSheet *s = [[FYActionSheet alloc] initWithTitle:@"播放设置" delegate:self
+        cancelButtonTitle:@"取消" destructiveButtonTitle:nil otherButtonTitles:nil];
+    for (NSString *t in ts) [s addButtonWithTitle:t];
+    s.tag = 10; [s showInView:self.view]; [s release];
+}
 - (void)openEpisodes
 {
     if (!_sid.length) return;
@@ -441,6 +462,41 @@
 - (void)actionSheet:(UIActionSheet *)s clickedButtonAtIndex:(NSInteger)b
 {
     // FYActionSheet: otherButton 从 0 开始，cancel 在最后
+    if (s.tag == 10) {
+        if (b == 0) {
+            FYActionSheet *q = [[FYActionSheet alloc] initWithTitle:@"选择清晰度" delegate:self
+                cancelButtonTitle:@"取消" destructiveButtonTitle:nil
+                otherButtonTitles:@"480P 省流", @"720P 高清", @"1080P 超清", nil];
+            q.tag = 11; [q showInView:self.view]; [q release];
+        } else if (b == 1) {
+            FYActionSheet *r = [[FYActionSheet alloc] initWithTitle:@"播放倍速" delegate:self
+                cancelButtonTitle:@"取消" destructiveButtonTitle:nil
+                otherButtonTitles:@"0.75x", @"1.0x", @"1.25x", @"1.5x", @"2.0x", nil];
+            r.tag = 12; [r showInView:self.view]; [r release];
+        } else if (b == 2) {
+            _danmakuOn = !_danmakuOn;
+            [[NSUserDefaults standardUserDefaults] setBool:_danmakuOn forKey:@"fy_drama_danmaku"];
+            [FYToast showInView:self.view text:(_danmakuOn ? @"弹幕已开启" : @"弹幕已关闭")];
+        } else if (b == 3) {
+            [self openEpisodes];
+        }
+        return;
+    }
+    if (s.tag == 11 && b < 3) {
+        NSArray *qs = [NSArray arrayWithObjects:@"480", @"720", @"1080", nil];
+        [_quality release]; _quality = [[qs objectAtIndex:b] copy];
+        [FYToast showInView:self.view text:[NSString stringWithFormat:@"已切换 %@P", _quality]];
+        if (_lastVid.length) [self playVid:_lastVid];
+        return;
+    }
+    if (s.tag == 12 && b < 5) {
+        NSArray *rs = [NSArray arrayWithObjects:[NSNumber numberWithFloat:.75], [NSNumber numberWithFloat:1.0],
+                       [NSNumber numberWithFloat:1.25], [NSNumber numberWithFloat:1.5], [NSNumber numberWithFloat:2.0], nil];
+        _rate = [[rs objectAtIndex:b] floatValue];
+        _player.rate = _rate;
+        [FYToast showInView:self.view text:[NSString stringWithFormat:@"倍速 %.2fx", _rate]];
+        return;
+    }
     if (s.tag == 1 && b >= 0 && b < (NSInteger)_eps.count) {
         _epIdx = b;
         NSString *vid = [[_eps objectAtIndex:_epIdx] objectForKey:@"vid"] ?: @"";
@@ -460,7 +516,7 @@
     [_items release]; [_eps release];
     [_coverLayer release];
     [_titleL release]; [_descL release]; [_metaL release];
-    [_sid release];
+    [_sid release]; [_quality release];
     [super dealloc];
 }
 - (void)viewWillDisappear:(BOOL)a

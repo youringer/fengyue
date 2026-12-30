@@ -554,7 +554,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 - (void)actionSheet:(UIActionSheet *)s clickedButtonAtIndex:(NSInteger)b
 {
     if (s.tag == 55) {
-        NSArray *src = _booksBackup.length ? _booksBackup : _books;
+        NSArray *src = _booksBackup.count > 0 ? _booksBackup : _books;
         if (b == 0) { [_books release]; _books = [src copy]; }
         else if (b <= 2) {
             NSMutableArray *arr = [NSMutableArray array];
