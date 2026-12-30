@@ -589,7 +589,7 @@ static NSString *FYExtraStr(id v, NSString *def) { return [v isKindOfClass:[NSSt
     favB.layer.cornerRadius = 8;
     favB.layer.borderWidth = 1;
     favB.layer.borderColor = [[FYTheme line] CGColor];
-    [favB setTitle:(_fav ? @"已收藏" : "+ 收藏") forState:UIControlStateNormal];
+    [favB setTitle:(_fav ? @"已收藏" : @"+ 收藏") forState:UIControlStateNormal];
     [favB setTitleColor:[FYTheme ink] forState:UIControlStateNormal];
     favB.titleLabel.font = [FYTheme fontBody];
     [favB addTarget:self action:@selector(toggleFav:) forControlEvents:UIControlEventTouchUpInside];
@@ -617,7 +617,7 @@ static NSString *FYExtraStr(id v, NSString *def) { return [v isKindOfClass:[NSSt
     for (NSDictionary *f in favs) if (![[f objectForKey:@"sid"] isEqual:_sid]) [keep addObject:f];
     if (_fav) [keep addObject:[NSDictionary dictionaryWithObjectsAndKeys:_sid ?: @"", @"sid", _title ?: @"", @"title", nil]];
     [[NSUserDefaults standardUserDefaults] setObject:keep forKey:@"fy_drama_fav_v1"];
-    [b setTitle:(_fav ? @"已收藏" : "+ 收藏") forState:UIControlStateNormal];
+    [b setTitle:(_fav ? @"已收藏" : @"+ 收藏") forState:UIControlStateNormal];
     [self.tableView reloadData];
 }
 - (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s { return 3; }
