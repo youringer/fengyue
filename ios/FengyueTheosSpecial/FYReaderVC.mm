@@ -8,6 +8,7 @@
 #import "FYIconView.h"
 #import "FYMorePages.h"
 #import "FYAudioPlayerVC.h"
+#import "FYExtraPages.h"
 #import "FYAIReaderVC.h"
 
 static NSString *kPageModeKey = @"fy_page_mode_v1";
@@ -629,9 +630,13 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
     CGPoint p = [g locationInView:self.view];
     CGFloat w = self.view.bounds.size.width;
     if (_chromeShown) { [self toggleChrome]; return; }
-    if (p.x < w * 0.28) {
+    NSInteger zone = [[NSUserDefaults standardUserDefaults] integerForKey:@"fy_tap_zone_v1"];
+    CGFloat edge = (zone == 1) ? 0.38 : 0.28;
+    if (zone == 2) {
+        [self toggleChrome];
+    } else if (p.x < w * edge) {
         if (![_pageMode isEqualToString:@"scroll"]) [self prevPage];
-    } else if (p.x > w * 0.72) {
+    } else if (p.x > w * (1 - edge)) {
         if (![_pageMode isEqualToString:@"scroll"]) [self nextPage];
     } else {
         [self toggleChrome];
@@ -886,8 +891,8 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
 - (void)openTOC
 {
     if (!_chapters.count) return;
-    FYChapterListVC *l = [[FYChapterListVC alloc] initWithChapters:_chapters
-                                                           current:_idx delegate:self];
+    FYChapterPanelVC *l = [[FYChapterPanelVC alloc] initWithChapters:_chapters
+                                                             current:_idx delegate:self];
     [self.navigationController pushViewController:l animated:YES];
     [l release];
 }
@@ -929,7 +934,7 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
     FYActionSheet *s = [[FYActionSheet alloc] initWithTitle:@"更多"
                             delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
                             otherButtonTitles:@"书籍简介", @"阅读设置", @"自动滚动", @"跳转到指定章节",
-                            @"书签与想法", @"书内查找", @"更多偏好", @"AI 阅读", nil];
+                            @"书签与想法", @"书内查找", @"更多偏好", @"AI 阅读", @"读书笔记", nil];
     s.tag = 5;
     [s showInView:self.view];
     [s release];
@@ -1127,6 +1132,9 @@ static UILabel *FYSettingLabel(CGRect r, NSString *t)
             [self.navigationController pushViewController:v animated:YES]; [v release];
         } else if (b == 6) {
             FYReaderPrefsVC *v = [[FYReaderPrefsVC alloc] init];
+            [self.navigationController pushViewController:v animated:YES]; [v release];
+        } else if (b == 8) {
+            FYNotesVC *v = [[FYNotesVC alloc] initWithBookId:_bid chapterTitle:@""];
             [self.navigationController pushViewController:v animated:YES]; [v release];
         } else if (b == 7) {
             NSString *all = [_paragraphs componentsJoinedByString:@"\n"] ?: @"";

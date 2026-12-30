@@ -6,7 +6,7 @@
 #import "FYNetwork.h"
 #import "FYOfflineStore.h"
 
-// 洋柿子AI 内置 AI 页：DeepSeek 风格专业对话，与 ChatBox 共用同一套 Kilo 网关、共用账号
+// 洋柿子AI 内置 AI 页：专业对话，与 ChatBox 共用账号
 #define FYAI_SHARED_BASE [FYNetwork siteURL]
 
 // 仅列出明确免费（含 free）的模型，避免显示 no free / 付费模型

@@ -7,7 +7,7 @@
 #import <QuartzCore/QuartzCore.h>
 
 // 对齐 fqapp ai_reading/ai_reader_sheet.dart 与 settings/ai_settings_page.dart：
-// 复用 FYNetwork 内置 Kilo 网关密钥（streamChat），实现 AI 精排 / 总结 / 扩写 / 提问、
+// 复用 FYNetwork 流式对话接口，实现 AI 精排 / 总结 / 扩写 / 提问、
 // 显示模式切换、结果缓存、用量统计与反馈管理，全部自绘、无原生控件。
 static NSString *FYAIString(id v, NSString *def) { return [v isKindOfClass:[NSString class]] ? v : (def ?: @""); }
 
@@ -152,7 +152,7 @@ static NSString *FYAIPromptBody(NSInteger kind)
         _tv.text = cached;
         _statusL.text = @"已显示缓存结果 · 点「生成 / 刷新」重新生成";
     } else {
-        _tv.text = @"尚未生成，点「生成 / 刷新」用内置 Kilo 网关处理本章。";
+        _tv.text = @"尚未生成，点「生成 / 刷新」处理本章。";
         _statusL.text = @"AI 阅读 · 支持精排 / 总结 / 扩写 / 自定义提问";
     }
 }
@@ -214,7 +214,7 @@ static NSString *FYAIPromptBody(NSInteger kind)
     _streaming = YES;
     _bar.hidden = NO;
     [_bar setProgress:-1];
-    _statusL.text = @"正在通过内置 Kilo 网关生成…";
+    _statusL.text = @"正在生成…";
     _tv.text = @"";
     [_buf release]; _buf = [[NSMutableString alloc] init];
     NSString *chapter = _chapter.length ? _chapter : @"正文";
@@ -276,7 +276,7 @@ static NSString *FYAIPromptBody(NSInteger kind)
     self.tableView.rowHeight = 46;
 }
 - (void)viewWillAppear:(BOOL)a { [super viewWillAppear:a]; [FYTopBarView installOn:self]; [self.tableView reloadData]; }
-- (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s { return 6; }
+- (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s { return 4; }
 - (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip
 {
     static NSString *idn = @"fyaiset";
@@ -284,19 +284,17 @@ static NSString *FYAIPromptBody(NSInteger kind)
     if (!c) c = [[[FYBaseCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:idn] autorelease];
     NSString *t = @"", *sub = @"";
     NSUserDefaults *d = [NSUserDefaults standardUserDefaults];
-    if (ip.row == 0) { t = @"提供商"; sub = @"Kilo 网关 · 内置密钥已配置"; }
-    else if (ip.row == 1) { t = @"模型"; sub = @"kilo-auto/free"; }
-    else if (ip.row == 2) { t = @"提示词"; sub = @"精排润色 / 章节总结 / 扩写细节 / 人物关系"; }
-    else if (ip.row == 3) {
+    if (ip.row == 0) { t = @"提示词"; sub = @"精排润色 / 章节总结 / 扩写细节 / 人物关系"; }
+    else if (ip.row == 1) {
         t = @"用量统计";
         sub = [NSString stringWithFormat:@"累计 %ld 次 · %ld 字", (long)[d integerForKey:@"fy_ai_usage_count"],
                (long)[d integerForKey:@"fy_ai_usage_chars"]];
-    } else if (ip.row == 4) {
+    } else if (ip.row == 2) {
         NSInteger n = 0;
         for (NSString *k in [d dictionaryRepresentation]) if ([k hasPrefix:@"fy_ai_cache_"]) n++;
         t = @"缓存管理"; sub = [NSString stringWithFormat:@"%ld 条 AI 结果 · 点击清除", (long)n];
     } else { t = @"反馈管理"; sub = [NSString stringWithFormat:@"%ld 条本地反馈", (long)[[d arrayForKey:@"fy_ai_feedback_v1"] count]]; }
-    [c fySetTitle:t subtitle:sub accessory:(ip.row >= 4)];
+    [c fySetTitle:t subtitle:sub accessory:(ip.row >= 2)];
     c.backgroundColor = [FYTheme surface];
     return c;
 }
@@ -304,14 +302,14 @@ static NSString *FYAIPromptBody(NSInteger kind)
 {
     [tv deselectRowAtIndexPath:ip animated:NO];
     NSUserDefaults *d = [NSUserDefaults standardUserDefaults];
-    if (ip.row == 4) {
+    if (ip.row == 2) {
         NSMutableArray *del = [NSMutableArray array];
         for (NSString *k in [d dictionaryRepresentation]) if ([k hasPrefix:@"fy_ai_cache_"]) [del addObject:k];
         for (NSString *k in del) [d removeObjectForKey:k];
         [d synchronize];
         [FYToast showInView:self.view text:[NSString stringWithFormat:@"已清除 %lu 条 AI 缓存", (unsigned long)del.count]];
         [self.tableView reloadData];
-    } else if (ip.row == 5) {
+    } else if (ip.row == 3) {
         FYActionSheet *s = [[FYActionSheet alloc] initWithTitle:@"AI 阅读反馈" delegate:self
             cancelButtonTitle:@"取消" destructiveButtonTitle:nil
             otherButtonTitles:@"很满意", @"需要改进", @"清空反馈记录", nil];

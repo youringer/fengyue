@@ -116,7 +116,7 @@ typedef void (^FYMediaResponseBlock)(LNKMediaResponse *resp);
                  success:(void (^)(NSArray *chapters, NSString *title))success
                  failure:(void (^)(NSError *error))failure;
 
-// Kilo 网关流式对话（用于枫灵Ai 内置页）：深度思考、智能搜索、流式增量、证书信任绕过（iOS6）
+// 流式对话（用于内置 AI 页）：深度思考、智能搜索、流式增量（iOS6）
 + (void)streamChat:(NSArray *)apiMessages
              model:(NSString *)model
       deepThinking:(BOOL)deep

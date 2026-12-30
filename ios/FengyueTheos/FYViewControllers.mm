@@ -77,6 +77,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 {
     NSArray *_rank;
     NSArray *_books;
+    NSArray *_booksBackup;
     NSArray *_cats;
     NSInteger _selCat;
     BOOL _loaded;
@@ -208,6 +209,19 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     [all addTarget:self action:@selector(openCategory) forControlEvents:UIControlEventTouchUpInside];
     [bar addSubview:all];
     x += 90;
+    // fqapp home_sheet：筛选（全部 / 完结 / 连载）
+    UIButton *flt = [UIButton buttonWithType:UIButtonTypeCustom];
+    flt.frame = CGRectMake(x, 4, 62, 32);
+    [flt setTitle:@"筛选 ›" forState:UIControlStateNormal];
+    flt.titleLabel.font = [UIFont systemFontOfSize:12];
+    [flt setTitleColor:[FYTheme inkSub] forState:UIControlStateNormal];
+    flt.backgroundColor = [FYTheme canvas];
+    flt.layer.borderWidth = 1;
+    flt.layer.borderColor = [[FYTheme line] CGColor];
+    flt.layer.cornerRadius = 16;
+    [flt addTarget:self action:@selector(openStoreFilter) forControlEvents:UIControlEventTouchUpInside];
+    [bar addSubview:flt];
+    x += 70;
     bar.contentSize = CGSizeMake(x, 40);
 }
 - (void)gotoSearch
@@ -305,6 +319,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 {
     [_rank release]; _rank = [[s objectForKey:@"rank"] retain];
     [_books release]; _books = [[s objectForKey:@"recommend"] retain];
+    [_booksBackup release]; _booksBackup = [_books copy];
     _catOffset = (NSInteger)_books.count;
     _loaded = YES;
     [self.tableView reloadData];
@@ -535,8 +550,30 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     [s showInView:self.view];
     [s release];
 }
+- (void)openStoreFilter
+{
+    FYActionSheet *s = [[FYActionSheet alloc] initWithTitle:@"书城筛选" delegate:self
+        cancelButtonTitle:@"取消" destructiveButtonTitle:nil
+        otherButtonTitles:@"全部", @"完结", @"连载", nil];
+    s.tag = 55; [s showInView:self.view]; [s release];
+}
 - (void)actionSheet:(UIActionSheet *)s clickedButtonAtIndex:(NSInteger)b
 {
+    if (s.tag == 55) {
+        NSArray *src = _booksBackup.length ? _booksBackup : _books;
+        if (b == 0) { [_books release]; _books = [src copy]; }
+        else if (b <= 2) {
+            NSMutableArray *arr = [NSMutableArray array];
+            for (NSDictionary *bk in src) {
+                NSInteger st = [[bk objectForKey:@"creation_status"] integerValue];
+                BOOL finished = (st == 4) || [[bk objectForKey:@"finish"] integerValue] == 1;
+                if ((b == 1 && finished) || (b == 2 && !finished)) [arr addObject:bk];
+            }
+            [_books release]; _books = [arr copy];
+        }
+        [self.tableView reloadData];
+        return;
+    }
     if (!_menuBook) return;
     NSString *bid = [NSString stringWithFormat:@"%@", [_menuBook objectForKey:@"book_id"] ?: @""];
     NSString *name = [_menuBook objectForKey:@"book_name"] ?: @"未知";
@@ -618,7 +655,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     CGFloat ch = (w - 16) * 4.0 / 3.0;
     return 6 + ch + 12 + 18 + 4 + 15 + 8 + 2;
 }
-- (void)dealloc { [_books release]; [_rank release]; [_cats release]; [_menuBook release]; [_topHead release]; [super dealloc]; }
+- (void)dealloc { [_books release]; [_booksBackup release]; [_rank release]; [_cats release]; [_menuBook release]; [_topHead release]; [super dealloc]; }
 @end
 
 // ===== 搜索 =====

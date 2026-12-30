@@ -8,6 +8,7 @@
 #import "FYCategoryVC.h"
 #import "FYStatsVC.h"
 #import "FYAIReaderVC.h"
+#import "FYExtraPages.h"
 #import "FYOfflineBooksVC.h"
 #import <QuartzCore/QuartzCore.h>
 
@@ -82,7 +83,7 @@ static NSString *FYMoreStr(id v, NSString *def) { return [v isKindOfClass:[NSStr
             [[NSArray arrayWithObjects:@"纸白", @"夜间", @"护眼", @"绿色", nil] objectAtIndex:MIN(3, MAX(0, [FYTheme readTheme]))]]; }
         else if (ip.row == 2) { t = @"书架与分组"; sub = @"管理分组、筛选与视图"; }
         else if (ip.row == 3) { t = @"文本替换"; sub = @"自定义敏感词/错字替换"; }
-        else { t = @"AI 阅读设置"; sub = @"内置 Kilo 网关 · 提示词 / 用量 / 缓存"; }
+        else { t = @"AI 阅读设置"; sub = @"提示词 / 用量 / 缓存 / 反馈"; }
     } else if (ip.section == 1) {
         if (ip.row == 0) { t = @"接口服务"; sub = @"307 落地缓存与连接测试"; }
         else if (ip.row == 1) { t = @"备份与导入"; sub = @"书架 / 进度 / 分组"; }
@@ -164,7 +165,7 @@ static NSString *FYMoreStr(id v, NSString *def) { return [v isKindOfClass:[NSStr
 }
 - (void)viewDidLoad { [super viewDidLoad]; FYMoreStyle(self); }
 - (void)viewWillAppear:(BOOL)a { [super viewWillAppear:a]; [FYTopBarView installOn:self]; [self.tableView reloadData]; }
-- (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s { return 5; }
+- (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s { return 6; }
 - (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip
 {
     static NSString *idn = @"fyreaderpref";
@@ -178,7 +179,8 @@ static NSString *FYMoreStr(id v, NSString *def) { return [v isKindOfClass:[NSStr
         NSInteger mode = [[NSUserDefaults standardUserDefaults] integerForKey:@"fy_page_mode_v1_num"];
         sub = mode == 1 ? @"滚动" : (mode == 2 ? @"平移" : @"仿真翻页（iOS6 原生）");
         t = @"翻页方式";
-    } else { t = @"省电模式"; sub = [FYTheme powerSaveEnabled] ? @"已开启" : @"关闭"; }
+    } else if (ip.row == 4) { t = @"省电模式"; sub = [FYTheme powerSaveEnabled] ? @"已开启" : @"关闭"; }
+    else { t = @"点击区域"; sub = [[NSArray arrayWithObjects:@"默认（左右28%）", @"扩大翻页区（38%）", @"仅中央唤出菜单", nil] objectAtIndex:MIN(2, MAX(0, [[NSUserDefaults standardUserDefaults] integerForKey:@"fy_tap_zone_v1"]))]; }
     [c fySetTitle:t subtitle:sub accessory:YES];
     c.backgroundColor = [FYTheme surface];
     return c;
@@ -203,10 +205,14 @@ static NSString *FYMoreStr(id v, NSString *def) { return [v isKindOfClass:[NSStr
         s = [[FYActionSheet alloc] initWithTitle:@"翻页方式" delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
             otherButtonTitles:@"仿真翻页（原生 PageCurl）", @"平移（原生 Scroll）", @"上下滚动（无缝接章）", nil];
         s.tag = 13;
-    } else {
+    } else if (ip.row == 4) {
         s = [[FYActionSheet alloc] initWithTitle:@"省电模式" delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
             otherButtonTitles:([FYTheme powerSaveEnabled] ? @"关闭省电模式" : @"开启省电模式"), nil];
         s.tag = 14;
+    } else {
+        FYReaderTapZoneVC *v = [[FYReaderTapZoneVC alloc] init];
+        [self.navigationController pushViewController:v animated:YES]; [v release];
+        return;
     }
     [s showInView:self.view]; [s release];
 }
