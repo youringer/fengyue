@@ -117,8 +117,7 @@ static NSString *FYGridStr(id v, NSString *def) { return [v isKindOfClass:[NSStr
 
 @implementation FYGridCell
 {
-    FYGridSlot *_left;
-    FYGridSlot *_right;
+    NSMutableArray *_slots;
 }
 - (id)initWithStyle:(UITableViewCellStyle)style reuseIdentifier:(NSString *)rid
 {
@@ -126,19 +125,7 @@ static NSString *FYGridStr(id v, NSString *def) { return [v isKindOfClass:[NSStr
     if (self) {
         self.backgroundColor = [FYTheme canvas];
         self.autoresizingMask = UIViewAutoresizingFlexibleWidth;
-        CGFloat gap = 8, margin = 8;
-        CGFloat vw = [[UIScreen mainScreen] bounds].size.width;
-        CGFloat w = (vw - margin * 2 - gap) / 2.0;
-        CGFloat ch = (w - 16) * 4.0 / 3.0;
-        CGFloat cellH = 8 + ch + 12 + 18 + 4 + 15 + 8;
-        _left = [[FYGridSlot alloc] initWithFrame:CGRectMake(margin, 6, w, cellH)];
-        _right = [[FYGridSlot alloc] initWithFrame:CGRectMake(margin + w + gap, 6, w, cellH)];
-        _left.autoresizingMask = UIViewAutoresizingFlexibleWidth;
-        _right.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleWidth;
-        _left.owner = self;
-        _right.owner = self;
-        [self.contentView addSubview:_left];
-        [self.contentView addSubview:_right];
+        _slots = [[NSMutableArray alloc] init];
     }
     return self;
 }
@@ -147,21 +134,40 @@ static NSString *FYGridStr(id v, NSString *def) { return [v isKindOfClass:[NSStr
     [super layoutSubviews];
     CGFloat vw = self.contentView.bounds.size.width;
     if (vw < 10) return;
+    NSInteger n = MAX(2, (NSInteger)_slots.count);
     CGFloat gap = 8, margin = 8;
-    CGFloat w = (vw - margin * 2 - gap) / 2.0;
+    CGFloat w = (vw - margin * 2 + gap) / n - gap;
     CGFloat ch = (w - 16) * 4.0 / 3.0;
     CGFloat cellH = 8 + ch + 12 + 18 + 4 + 15 + 8;
-    _left.frame = CGRectMake(margin, 6, w, cellH);
-    _right.frame = CGRectMake(margin + w + gap, 6, w, cellH);
+    for (int i = 0; i < (int)_slots.count; i++) {
+        FYGridSlot *sl = [_slots objectAtIndex:i];
+        sl.frame = CGRectMake(margin + i * (w + gap), 6, w, cellH);
+    }
+}
+- (void)setBooks:(NSArray *)books
+{
+    NSInteger n = MAX(2, (NSInteger)books.count);
+    while ((NSInteger)_slots.count < n) {
+        FYGridSlot *sl = [[FYGridSlot alloc] initWithFrame:CGRectZero];
+        sl.owner = self;
+        [self.contentView addSubview:sl];
+        [_slots addObject:sl];
+        [sl release];
+    }
+    for (int i = 0; i < (int)_slots.count; i++) {
+        FYGridSlot *sl = [_slots objectAtIndex:i];
+        NSDictionary *bk = i < (NSInteger)books.count ? [books objectAtIndex:i] : nil;
+        [sl setBook:bk slot:i];
+    }
+    [self setNeedsLayout];
 }
 - (void)setLeft:(NSDictionary *)left right:(NSDictionary *)right
 {
-    [_left setBook:left slot:0];
-    [_right setBook:right slot:1];
+    [self setBooks:[NSArray arrayWithObjects:left ?: [NSDictionary dictionary], right ?: [NSDictionary dictionary], nil]];
 }
 - (void)dealloc
 {
-    [_left release]; [_right release];
+    [_slots release];
     [super dealloc];
 }
 @end

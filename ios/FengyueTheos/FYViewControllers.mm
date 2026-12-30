@@ -471,8 +471,9 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 - (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s
 {
     if (_selCat == 0 && s == 0) return (NSInteger)_rank.count;
-    // 推荐/分类区用两列网格，每 2 本一行（分类条已固定在顶栏）
-    return ((NSInteger)_books.count + 1) / 2;
+    // 推荐/分类区：手机两列、iPad 三列
+    NSInteger cols = (UI_USER_INTERFACE_IDIOM() == UIUserInterfaceIdiomPad) ? 3 : 2;
+    return ((NSInteger)_books.count + cols - 1) / cols;
 }
 - (UIImage *)solidImage:(UIColor *)color
 {
@@ -511,10 +512,14 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     FYGridCell *g = (FYGridCell *)[tv dequeueReusableCellWithIdentifier:gid];
     if (!g) g = [[[FYGridCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:gid] autorelease];
     g.delegate = self;
-    NSInteger gi = ip.row * 2;
-    NSDictionary *left = gi < (NSInteger)_books.count ? [_books objectAtIndex:gi] : nil;
-    NSDictionary *right = gi + 1 < (NSInteger)_books.count ? [_books objectAtIndex:gi + 1] : nil;
-    [g setLeft:left right:right];
+    NSInteger cols = (UI_USER_INTERFACE_IDIOM() == UIUserInterfaceIdiomPad) ? 3 : 2;
+    NSInteger gi = ip.row * cols;
+    NSMutableArray *rowBooks = [NSMutableArray arrayWithCapacity:cols];
+    for (int k = 0; k < cols; k++) {
+        NSInteger idx = gi + k;
+        [rowBooks addObject:(idx < (NSInteger)_books.count ? [_books objectAtIndex:idx] : [NSDictionary dictionary])];
+    }
+    [g setBooks:rowBooks];
     return g;
 }
 // 网格点击：slot 0=左(gi), 1=右(gi+1)。由 didSelectRow 的 indexPath 换算行首索引
@@ -522,7 +527,8 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 {
     NSIndexPath *ip = [self.tableView indexPathForCell:cell];
     if (!ip) return;
-    NSInteger gi = ip.row * 2 + slotIndex;
+    NSInteger cols = (UI_USER_INTERFACE_IDIOM() == UIUserInterfaceIdiomPad) ? 3 : 2;
+    NSInteger gi = ip.row * cols + slotIndex;
     if (gi >= 0 && gi < (NSInteger)_books.count) [self openBook:[_books objectAtIndex:gi]];
 }
 // 书籍二级菜单（长按封面）：加入书架 / 缓存 / 听书 / 分享 / 查看详情
@@ -530,7 +536,8 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 {
     NSIndexPath *ip = [self.tableView indexPathForCell:cell];
     if (!ip) return;
-    NSInteger gi = ip.row * 2 + slotIndex;
+    NSInteger cols = (UI_USER_INTERFACE_IDIOM() == UIUserInterfaceIdiomPad) ? 3 : 2;
+    NSInteger gi = ip.row * cols + slotIndex;
     if (gi < 0 || gi >= (NSInteger)_books.count) return;
     NSDictionary *b = [_books objectAtIndex:gi];
     _menuBook = [b retain];
@@ -652,7 +659,8 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
                         // 分类条
     // 网格行高：与 FYGridCell 动态布局一致
     CGFloat vw = tv.bounds.size.width;
-    CGFloat w = (vw - 8 * 2 - 8) / 2.0;
+    NSInteger cols = (UI_USER_INTERFACE_IDIOM() == UIUserInterfaceIdiomPad) ? 3 : 2;
+    CGFloat w = (vw - 16 - 8 * (cols - 1)) / cols;
     CGFloat ch = (w - 16) * 4.0 / 3.0;
     return 6 + ch + 12 + 18 + 4 + 15 + 8 + 2;
 }

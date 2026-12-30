@@ -105,6 +105,12 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
 - (NSInteger)index;
 @end
 
+// iPad 宽屏正文列：限制最大 580pt 并居中，与分页测量严格一致
+static CGFloat FYReaderRailWidth(void) { return (UI_USER_INTERFACE_IDIOM() == UIUserInterfaceIdiomPad) ? 248 : 0; }
+static CGFloat FYReaderAreaWidth(CGFloat vw) { return MAX(240, vw - FYReaderRailWidth()); }
+static CGFloat FYReaderColumnWidth(CGFloat vw) { return MIN(vw, 580); }
+static CGFloat FYReaderColumnX(CGFloat vw) { return (vw - FYReaderColumnWidth(vw)) / 2; }
+
 @implementation FYReaderPageVC
 - (id)initWithIndex:(NSInteger)idx owner:(id)owner
 {
@@ -121,7 +127,8 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
     CGRect r = self.view.bounds;
     UIColor *sub = [_fgColor colorWithAlphaComponent:0.48];
 
-    _headerL = [[UILabel alloc] initWithFrame:CGRectMake(14, 6, r.size.width - 28, 18)];
+    CGFloat cw = FYReaderColumnWidth(r.size.width), cx = FYReaderColumnX(r.size.width);
+    _headerL = [[UILabel alloc] initWithFrame:CGRectMake(cx + 14, 6, cw - 28, 18)];
     _headerL.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     _headerL.font = [UIFont systemFontOfSize:11];
     _headerL.textColor = sub;
@@ -130,7 +137,7 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
     [self.view addSubview:_headerL];
 
     // 正文区与 pageStartsForAll 的测量区域严格一致（页眉 28pt + 页脚 26pt）
-    _tv = [[UITextView alloc] initWithFrame:CGRectMake(0, 28, r.size.width, r.size.height - 54)];
+    _tv = [[UITextView alloc] initWithFrame:CGRectMake(cx, 28, cw, r.size.height - 54)];
     _tv.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     _tv.backgroundColor = [UIColor clearColor];
     _tv.editable = NO;
@@ -143,7 +150,7 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
     [_tv addGestureRecognizer:lp];
     [self.view addSubview:_tv];
 
-    _footerL = [[UILabel alloc] initWithFrame:CGRectMake(14, r.size.height - 24, r.size.width - 28, 18)];
+    _footerL = [[UILabel alloc] initWithFrame:CGRectMake(cx + 14, r.size.height - 24, cw - 28, 18)];
     _footerL.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleTopMargin;
     _footerL.font = [UIFont systemFontOfSize:11];
     _footerL.textColor = sub;
@@ -151,6 +158,15 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
     _footerL.textAlignment = NSTextAlignmentCenter;
     _footerL.text = _footerText;
     [self.view addSubview:_footerL];
+}
+- (void)viewDidLayoutSubviews
+{
+    [super viewDidLayoutSubviews];
+    CGRect r = self.view.bounds;
+    CGFloat cw = FYReaderColumnWidth(r.size.width), cx = FYReaderColumnX(r.size.width);
+    _headerL.frame = CGRectMake(cx + 14, 6, cw - 28, 18);
+    _tv.frame = CGRectMake(cx, 28, cw, r.size.height - 54);
+    _footerL.frame = CGRectMake(cx + 14, r.size.height - 24, cw - 28, 18);
 }
 - (void)setAttributedText:(NSAttributedString *)s fontSize:(CGFloat)fs
                   background:(UIColor *)bg foreground:(UIColor *)fg
@@ -211,6 +227,7 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
     UIView *_bottomChrome;
     BOOL _chromeShown;
     BOOL _exitArmed;
+    UITableView *_chapterRail; // iPad 常驻目录侧栏（对齐 fqapp DesktopChapterSidebar）
 }
 - (void)toggleChrome
 {
@@ -304,7 +321,9 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
     CGFloat vw = self.view.bounds.size.width;
 
     // 正文全屏：无顶栏、无底栏占位（fqapp 沉浸阅读）
-    _text = [[UITextView alloc] initWithFrame:CGRectMake(12, top + 6, vw - 24, vh - top - 18)];
+    CGFloat areaW = FYReaderAreaWidth(vw), railW = FYReaderRailWidth();
+    CGFloat colW = FYReaderColumnWidth(areaW), colX = railW + (areaW - colW) / 2;
+    _text = [[UITextView alloc] initWithFrame:CGRectMake(colX, top + 6, colW, vh - top - 18)];
     _text.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     _text.delegate = self;
     _text.backgroundColor = [UIColor clearColor];
@@ -359,6 +378,7 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
 
     // 应用翻页模式布局
     [self applyPageModeLayout];
+    [self installChapterRail];
 
     // 左右翻页点击（仅分页模式下生效；滚动模式由滚动条滚动）
     UITapGestureRecognizer *tap = [[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(tap:)] autorelease];
@@ -498,6 +518,73 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
     }
 }
 
+// iPad 阅读页常驻目录侧栏（参考 fqapp DesktopChapterSidebar：248pt）
+- (void)installChapterRail
+{
+    if (FYReaderRailWidth() <= 0) return;
+    CGFloat vh = self.view.bounds.size.height;
+    CGFloat rw = FYReaderRailWidth();
+    _chapterRail = [[UITableView alloc] initWithFrame:CGRectMake(0, 44, rw, MAX(100, vh - 96))
+                                               style:UITableViewStylePlain];
+    _chapterRail.autoresizingMask = UIViewAutoresizingFlexibleHeight;
+    _chapterRail.backgroundColor = [FYTheme surface];
+    _chapterRail.separatorStyle = UITableViewCellSeparatorStyleNone;
+    _chapterRail.dataSource = self;
+    _chapterRail.delegate = self;
+    UIView *hd = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, rw, 40)] autorelease];
+    hd.backgroundColor = [FYTheme surface];
+    UILabel *hl = [[[UILabel alloc] initWithFrame:CGRectMake(12, 10, rw - 24, 20)] autorelease];
+    hl.text = @"目录";
+    hl.font = [FYTheme fontBody];
+    hl.textColor = [FYTheme ink];
+    hl.backgroundColor = [UIColor clearColor];
+    [hd addSubview:hl];
+    UIView *ln = [[[UIView alloc] initWithFrame:CGRectMake(0, 39, rw, 1)] autorelease];
+    ln.backgroundColor = [FYTheme line];
+    [hd addSubview:ln];
+    _chapterRail.tableHeaderView = hd;
+    [self.view insertSubview:_chapterRail atIndex:0];
+    [self layoutReaderArea];
+}
+- (void)layoutReaderArea
+{
+    CGFloat vw = self.view.bounds.size.width, vh = self.view.bounds.size.height;
+    CGFloat rw = FYReaderRailWidth(), areaW = FYReaderAreaWidth(vw);
+    CGFloat colW = FYReaderColumnWidth(areaW), colX = rw + (areaW - colW) / 2;
+    CGFloat top = ([[[UIDevice currentDevice] systemVersion] floatValue] >= 7.0) ? 20 : 0;
+    _text.frame = CGRectMake(colX, top + 6, colW, MAX(100, vh - top - 18));
+    _pager.view.frame = CGRectMake(rw, 0, areaW, vh);
+    _chapterRail.frame = CGRectMake(0, 44, rw, MAX(100, vh - 96));
+}
+- (void)viewDidLayoutSubviews
+{
+    [super viewDidLayoutSubviews];
+    if (_chapterRail) [self layoutReaderArea];
+}
+- (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s
+{
+    return (NSInteger)_chapters.count;
+}
+- (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip
+{
+    static NSString *idn = @"fypadchapcell";
+    FYBaseCell *c = [tv dequeueReusableCellWithIdentifier:idn];
+    if (!c) c = [[[FYBaseCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:idn] autorelease];
+    NSDictionary *ch = [_chapters objectAtIndex:ip.row];
+    [c fySetTitle:[NSString stringWithFormat:@"%ld. %@", (long)(ip.row + 1),
+                   [ch objectForKey:@"title"] ?: @"正文"]
+         subtitle:nil accessory:NO];
+    [c fySetTitleFont:[UIFont systemFontOfSize:13]
+                color:(ip.row == _idx ? [FYTheme accent] : [FYTheme ink])];
+    c.backgroundColor = [FYTheme surface];
+    return c;
+}
+- (CGFloat)tableView:(UITableView *)tv heightForRowAtIndexPath:(NSIndexPath *)ip { return 38; }
+- (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip
+{
+    [tv deselectRowAtIndexPath:ip animated:NO];
+    if (ip.row < (NSInteger)_chapters.count) [self loadChapterAtIndex:ip.row];
+}
 - (void)applyPageModeLayout
 {
     // 滚动模式：全文可滚动，不分页
@@ -520,7 +607,7 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
 {
     NSMutableArray *starts = [NSMutableArray array];
     if (!all.length) { [starts addObject:[NSNumber numberWithInteger:0]]; return starts; }
-    CGFloat w = MAX(80, self.view.bounds.size.width - 16); // iOS6 UITextView 左右各 8pt 内边距
+    CGFloat w = MAX(80, FYReaderColumnWidth(FYReaderAreaWidth(self.view.bounds.size.width)) - 16); // iOS6 UITextView 左右各 8pt 内边距
     CGFloat h = MAX(120, self.view.bounds.size.height - 28 - 26 - 16); // 与每页 _tv 区域严格一致
     UIFont *font = [UIFont systemFontOfSize:_fontSize];
     CGFloat extra = (_lineSpacing - 1.0) * _fontSize;
@@ -591,6 +678,7 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
     }
     [_pageStrings release];
     _pageStrings = [pages copy];
+    [_chapterRail reloadData];
     _text.font = [UIFont systemFontOfSize:_fontSize];
     [_text setAttributedText:[_pageStrings objectAtIndex:_page]];
     _text.hidden = YES;
@@ -611,11 +699,14 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
         _pager.doubleSided = NO;
         _pager.view.backgroundColor = [self pageBackground];
         _pager.view.opaque = YES;
-        _pager.view.frame = self.view.bounds;
+        _pager.view.frame = CGRectMake(FYReaderRailWidth(), 0,
+                                       FYReaderAreaWidth(self.view.bounds.size.width),
+                                       self.view.bounds.size.height);
         _pager.view.autoresizingMask = _text.autoresizingMask;
         [self.view insertSubview:_pager.view belowSubview:_bottomChrome];
         [self.view insertSubview:_pager.view belowSubview:_topChrome];
     }
+    [self layoutReaderArea];
     [_pager setViewControllers:[NSArray arrayWithObject:[self pageVCAtIndex:_page]]
                      direction:UIPageViewControllerNavigationDirectionForward
                       animated:NO completion:nil];
@@ -655,15 +746,16 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
 - (void)tap:(UITapGestureRecognizer *)g
 {
     CGPoint p = [g locationInView:self.view];
+    if (p.x < FYReaderRailWidth()) return; // 侧栏点击不触发翻页
     CGFloat w = self.view.bounds.size.width;
     if (_chromeShown) { [self toggleChrome]; return; }
     NSInteger zone = [[NSUserDefaults standardUserDefaults] integerForKey:@"fy_tap_zone_v1"];
     CGFloat edge = (zone == 1) ? 0.38 : 0.28;
     if (zone == 2) {
         [self toggleChrome];
-    } else if (p.x < w * edge) {
+    } else if (p.x < FYReaderRailWidth() + FYReaderAreaWidth(w) * edge) {
         if (![_pageMode isEqualToString:@"scroll"]) [self prevPage];
-    } else if (p.x > w * (1 - edge)) {
+    } else if (p.x > FYReaderRailWidth() + FYReaderAreaWidth(w) * (1 - edge)) {
         if (![_pageMode isEqualToString:@"scroll"]) [self nextPage];
     } else {
         [self toggleChrome];
@@ -1316,7 +1408,7 @@ static UILabel *FYSettingLabel(CGRect r, NSString *t)
     [_autoTimer invalidate];
     [_loadTimer invalidate];
     [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(disarmExit) object:nil];
-    [_topChrome release]; [_bottomChrome release]; [_pager release]; [_pageStrings release];
+    [_topChrome release]; [_bottomChrome release]; [_pager release]; [_pageStrings release]; [_chapterRail release];
     [_bid release]; [_chapters release]; [_paragraphs release]; [_text release]; [_settingsPanel release]; [_cacheBar release];
     [_bookIntro release];
     [super dealloc];

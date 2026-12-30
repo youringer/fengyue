@@ -2,8 +2,12 @@
 #import <QuartzCore/QuartzCore.h>
 #import "FYTheme.h"
 #import "FYTopBarView.h"
+#import "FYMorePages.h"
 
-// 手绘 Lucide 风格线框图标（对齐 fqapp minimal dock：house / clapperboard / library / user）
+#define FY_RAIL_W 88.0
+#define FY_CONTENT_MAX_W 720.0
+
+// 手绘 Lucide 风格线框图标（对齐 fqapp minimal dock / desktop NavigationRail）
 @interface FYDockIconView : UIView
 {
     NSInteger _kind;
@@ -29,7 +33,7 @@
     CGContextRef c = UIGraphicsGetCurrentContext();
     CGContextSetLineWidth(c, 1.7);
     CGContextSetLineCap(c, kCGLineCapRound);
-    CGContextSetLineJoin(c, kCGLineJoinRound);
+    CGContextSetLineJoin(c, kCGLineCapRound);
     UIColor *col = _on ? [FYTheme accent] : [FYTheme inkSub];
     CGContextSetStrokeColorWithColor(c, [col CGColor]);
     if (_kind == 0) {
@@ -37,26 +41,26 @@
         CGContextStrokePath(c);
         CGContextMoveToPoint(c, 5.5, 9.5); CGContextAddLineToPoint(c, 5.5, 18.5);
         CGContextAddLineToPoint(c, 16.5, 18.5); CGContextAddLineToPoint(c, 16.5, 9.5);
-        CGContextStrokePath(c);
         CGContextStrokeRect(c, CGRectMake(9, 13, 4, 5.5));
     } else if (_kind == 1) {
         CGContextStrokeRect(c, CGRectMake(3, 8, 16, 12));
         CGContextMoveToPoint(c, 3, 8); CGContextAddLineToPoint(c, 19, 5.5); CGContextAddLineToPoint(c, 18, 3); CGContextAddLineToPoint(c, 2, 5.5); CGContextClosePath(c);
         CGContextStrokePath(c);
-        CGContextMoveToPoint(c, 7, 7); CGContextAddLineToPoint(c, 9, 3.5);
-        CGContextMoveToPoint(c, 12, 6.5); CGContextAddLineToPoint(c, 14, 3);
+        CGContextMoveToPoint(c, 7, 20); CGContextAddLineToPoint(c, 7, 21.5);
+        CGContextMoveToPoint(c, 15, 20); CGContextAddLineToPoint(c, 15, 21.5);
         CGContextStrokePath(c);
     } else if (_kind == 2) {
-        CGContextStrokeRect(c, CGRectMake(3, 4, 4.5, 15));
-        CGContextStrokeRect(c, CGRectMake(8.8, 4, 4.5, 15));
-        CGContextMoveToPoint(c, 16, 5); CGContextAddLineToPoint(c, 19, 5.5); CGContextAddLineToPoint(c, 18, 19); CGContextAddLineToPoint(c, 15, 18.5);
-        CGContextClosePath(c); CGContextStrokePath(c);
+        CGContextMoveToPoint(c, 4, 4); CGContextAddLineToPoint(c, 18, 4);
+        CGContextMoveToPoint(c, 4, 11); CGContextAddLineToPoint(c, 18, 11);
+        CGContextMoveToPoint(c, 4, 18); CGContextAddLineToPoint(c, 13, 18);
+        CGContextStrokePath(c);
+        CGContextFillRect(c, CGRectMake(15, 16, 4, 4));
     } else {
-        CGContextStrokeEllipseInRect(c, CGRectMake(3, 3, 16, 16));
-        CGContextStrokeEllipseInRect(c, CGRectMake(8, 6.5, 6, 6));
-        CGContextMoveToPoint(c, 6.5, 18); CGContextAddArc(c, 11, 18, 4.5, M_PI, 0, 0);
+        CGContextStrokeEllipseInRect(c, CGRectMake(5, 3.5, 12, 12));
+        CGContextMoveToPoint(c, 3, 20); CGContextAddCurveToPoint(c, 3, 16, 19, 16, 19, 20);
         CGContextStrokePath(c);
     }
+    (void)r;
 }
 @end
 
@@ -65,11 +69,19 @@
     NSArray *_vcs;          // 4 个 UINavigationController
     NSArray *_titles;
     NSInteger _sel;
-    UIView *_dock;          // 悬浮圆角底栏（手绘）
-    UIView *_pill;          // 滑动高亮胶囊
+    UIView *_dock;          // 手机端底部 dock
+    UIView *_pill;
     NSMutableArray *_items; // 4 个自定义 tab 按钮
     NSInteger _lastTapTab;
     NSDate *_lastTapTime;
+    UIView *_rail;          // iPad 桌面版左侧 NavigationRail（参考 fqapp DesktopAppFrame）
+    NSMutableArray *_railItems;
+    UIView *_railPill;
+}
+
++ (BOOL)isPadLayout
+{
+    return UI_USER_INTERFACE_IDIOM() == UIUserInterfaceIdiomPad;
 }
 
 - (id)initWithControllers:(NSArray *)controllers titles:(NSArray *)titles
@@ -80,6 +92,7 @@
         _titles = [titles copy];
         _sel = -1;
         _items = [[NSMutableArray alloc] init];
+        _railItems = [[NSMutableArray alloc] init];
     }
     return self;
 }
@@ -92,7 +105,7 @@
     CGFloat vw = self.view.bounds.size.width;
     CGFloat vh = self.view.bounds.size.height;
 
-    // 贴底手绘 dock（对齐 fqapp MinimalShellDock：顶部细线 + 图标/文字上下排，不浮空）
+    // 贴底手绘 dock（手机端：对齐 fqapp MinimalShellDock）
     CGFloat dockH = 52;
     _dock = [[UIView alloc] initWithFrame:CGRectMake(0, vh - dockH, vw, dockH)];
     _dock.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleTopMargin;
@@ -103,7 +116,7 @@
     [_dock addSubview:topLine];
 
     NSInteger n = _vcs.count;
-    CGFloat iw = _dock.bounds.size.width / n;
+    CGFloat iw = vw / n;
     _pill = [[UIView alloc] initWithFrame:CGRectMake(0, dockH - 2, iw, 2)];
     _pill.backgroundColor = [FYTheme accent];
     [_dock addSubview:_pill];
@@ -117,7 +130,6 @@
         [b setTitleColor:[FYTheme inkSub] forState:UIControlStateNormal];
         [b setTitleColor:[FYTheme accent] forState:UIControlStateSelected];
         b.titleLabel.font = [UIFont systemFontOfSize:11];
-        // 整块矩形热区 + 手绘线框图标不拦截触摸（图标在上、文字在下）
         b.backgroundColor = [UIColor clearColor];
         FYDockIconView *ico = [[[FYDockIconView alloc] initWithKind:i] autorelease];
         ico.frame = CGRectMake(iw / 2 - 11, 5, 22, 22);
@@ -129,11 +141,133 @@
         [_dock addSubview:b];
         [_items addObject:b];
     }
-
     [self.view addSubview:_dock];
+
+    // iPad：左侧 NavigationRail（logo + 四个导航项 + 底部设置，对齐 fqapp desktop_app_frame）
+    _rail = [[UIView alloc] initWithFrame:CGRectMake(0, 0, FY_RAIL_W, vh)];
+    _rail.autoresizingMask = UIViewAutoresizingFlexibleHeight;
+    _rail.backgroundColor = [FYTheme surface];
+    UIView *railLine = [[[UIView alloc] initWithFrame:CGRectMake(FY_RAIL_W - 1, 0, 1, vh)] autorelease];
+    railLine.autoresizingMask = UIViewAutoresizingFlexibleHeight;
+    railLine.backgroundColor = [FYTheme line];
+    [_rail addSubview:railLine];
+
+    UIView *logoPlate = [[[UIView alloc] initWithFrame:CGRectMake((FY_RAIL_W - 44) / 2, 16, 44, 44)] autorelease];
+    logoPlate.backgroundColor = [FYTheme accent];
+    logoPlate.layer.cornerRadius = 8;
+    UILabel *logoL = [[[UILabel alloc] initWithFrame:logoPlate.bounds] autorelease];
+    logoL.text = @"枫";
+    logoL.font = [UIFont boldSystemFontOfSize:22];
+    logoL.textColor = [UIColor whiteColor];
+    logoL.textAlignment = NSTextAlignmentCenter;
+    logoL.backgroundColor = [UIColor clearColor];
+    [logoPlate addSubview:logoL];
+    [_rail addSubview:logoPlate];
+
+    _railPill = [[UIView alloc] initWithFrame:CGRectMake(0, 90, 3, 44)];
+    _railPill.backgroundColor = [FYTheme accent];
+    _railPill.hidden = YES;
+    [_rail addSubview:_railPill];
+
+    for (int i = 0; i < (int)n; i++) {
+        UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
+        b.frame = CGRectMake(0, 90 + i * 72, FY_RAIL_W, 72);
+        b.autoresizingMask = UIViewAutoresizingFlexibleTopMargin;
+        b.tag = i;
+        [b setTitle:[_titles objectAtIndex:i] forState:UIControlStateNormal];
+        [b setTitleColor:[FYTheme inkSub] forState:UIControlStateNormal];
+        [b setTitleColor:[FYTheme accent] forState:UIControlStateSelected];
+        b.titleLabel.font = [UIFont systemFontOfSize:11];
+        FYDockIconView *ico = [[[FYDockIconView alloc] initWithKind:i] autorelease];
+        ico.frame = CGRectMake((FY_RAIL_W - 22) / 2, 12, 22, 22);
+        ico.tag = 99;
+        ico.userInteractionEnabled = NO;
+        [b addSubview:ico];
+        [b setTitleEdgeInsets:UIEdgeInsetsMake(34, 0, 0, 0)];
+        [b addTarget:self action:@selector(tapTab:) forControlEvents:UIControlEventTouchUpInside];
+        [_rail addSubview:b];
+        [_railItems addObject:b];
+    }
+
+    UIButton *settingB = [UIButton buttonWithType:UIButtonTypeCustom];
+    settingB.frame = CGRectMake(0, vh - 72, FY_RAIL_W, 60);
+    settingB.autoresizingMask = UIViewAutoresizingFlexibleTopMargin;
+    [settingB setTitle:@"设置" forState:UIControlStateNormal];
+    [settingB setTitleColor:[FYTheme inkSub] forState:UIControlStateNormal];
+    settingB.titleLabel.font = [UIFont systemFontOfSize:11];
+    FYDockIconView *setIco = [[[FYDockIconView alloc] initWithKind:3] autorelease];
+    setIco.frame = CGRectMake((FY_RAIL_W - 22) / 2, 4, 22, 22);
+    setIco.userInteractionEnabled = NO;
+    [settingB addSubview:setIco];
+    [settingB setTitleEdgeInsets:UIEdgeInsetsMake(30, 0, 0, 0)];
+    [settingB addTarget:self action:@selector(openPadSettings) forControlEvents:UIControlEventTouchUpInside];
+    [_rail addSubview:settingB];
+
+    _rail.hidden = ![FYShellVC isPadLayout];
+    [self.view addSubview:_rail];
     [self selectTab:0];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(goHomeTab)
                                                  name:@"FYGoHomeTab" object:nil];
+}
+
+// iPad：内容区居中最大宽度，避免 768/1024 宽屏把手机排版拉伸
+- (CGRect)contentFrameForImmersive:(BOOL)full
+{
+    BOOL pad = [FYShellVC isPadLayout];
+    CGFloat vw = self.view.bounds.size.width;
+    CGFloat vh = self.view.bounds.size.height;
+    CGFloat rail = pad ? FY_RAIL_W : 0;
+    CGFloat avail = vw - rail;
+    CGFloat cw = pad ? MIN(avail - 48, FY_CONTENT_MAX_W) : avail;
+    if (cw < 240) cw = avail;
+    CGFloat cx = rail + (avail - cw) / 2;
+    CGFloat ch = (pad || full) ? vh : vh - 52;
+    return CGRectMake(cx, 0, cw, ch);
+}
+
+- (void)viewDidLayoutSubviews
+{
+    [super viewDidLayoutSubviews];
+    BOOL pad = [FYShellVC isPadLayout];
+    CGFloat vw = self.view.bounds.size.width, vh = self.view.bounds.size.height;
+    _dock.frame = CGRectMake(0, vh - 52, vw, 52);
+    _rail.frame = CGRectMake(0, 0, FY_RAIL_W, vh);
+    _rail.hidden = !pad;
+    _dock.hidden = pad || [self immersiveFor:[(UINavigationController *)[_vcs objectAtIndex:MAX(0, _sel)] topViewController]];
+    if (_sel >= 0 && _sel < (NSInteger)_vcs.count) {
+        UINavigationController *nc = [_vcs objectAtIndex:_sel];
+        nc.view.frame = [self contentFrameForImmersive:[self immersiveFor:[nc topViewController]]];
+    }
+    [self layoutTabIndicators];
+}
+
+- (void)layoutTabIndicators
+{
+    BOOL pad = [FYShellVC isPadLayout];
+    NSInteger n = MAX(1, _vcs.count);
+    CGFloat iw = _dock.bounds.size.width / n;
+    _pill.frame = CGRectMake(_sel * iw, _dock.bounds.size.height - 2, iw, 2);
+    _railPill.hidden = !pad;
+    _railPill.frame = CGRectMake(0, 90 + _sel * 72 + 14, 3, 44);
+    for (int i = 0; i < (int)_items.count; i++) {
+        UIButton *b = [_items objectAtIndex:i];
+        b.frame = CGRectMake(i * iw, 0, iw, 52);
+        FYDockIconView *ico = (FYDockIconView *)[b viewWithTag:99];
+        ico.frame = CGRectMake(iw / 2 - 11, 5, 22, 22);
+    }
+    for (int i = 0; i < (int)_railItems.count; i++) {
+        UIButton *b = [_railItems objectAtIndex:i];
+        b.frame = CGRectMake(0, 90 + i * 72, FY_RAIL_W, 72);
+    }
+}
+
+- (void)openPadSettings
+{
+    UINavigationController *nc = _sel >= 0 && _sel < (NSInteger)_vcs.count ? [_vcs objectAtIndex:_sel] : nil;
+    if (!nc) return;
+    FYSettingsVC *sv = [[FYSettingsVC alloc] init];
+    [nc pushViewController:sv animated:YES];
+    [sv release];
 }
 
 - (void)tapTab:(UIButton *)b
@@ -162,24 +296,22 @@
 {
     if (index < 0 || index >= (NSInteger)_vcs.count) return;
     _sel = index;
-    UIViewController *vc = [_vcs objectAtIndex:index];
-    // 只挂载当前 tab，避免 4 个页面同时占内存
+    BOOL pad = [FYShellVC isPadLayout];
     for (int i = 0; i < (int)_vcs.count; i++) {
         UINavigationController *v = [_vcs objectAtIndex:i];
         if (i == index) {
+            BOOL full = [self immersiveFor:[v topViewController]];
             if (v.view.superview != self.view) {
-                v.view.frame = CGRectMake(0, 0, self.view.bounds.size.width,
-                                          self.view.bounds.size.height - 52);
+                v.view.frame = [self contentFrameForImmersive:full];
                 v.view.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-                [self.view insertSubview:v.view belowSubview:_dock];
+                [self.view insertSubview:v.view belowSubview:_rail];
             }
             v.view.hidden = NO;
-            v.view.frame = CGRectMake(0, 0, self.view.bounds.size.width,
-                                      self.view.bounds.size.height - ([self immersiveFor:[v topViewController]] ? 0 : 52));
-            _dock.hidden = [self immersiveFor:[v topViewController]];
+            v.view.frame = [self contentFrameForImmersive:full];
+            _dock.hidden = pad || full;
+            _rail.hidden = !pad;
             [v.view setNeedsLayout];
             [FYTopBarView installOn:[v topViewController]];
-            // Tab 切换淡入过渡（对齐 fqapp，省电模式关闭动画）
             if ([FYTheme animationsEnabled]) {
                 v.view.alpha = 0.25;
                 [UIView beginAnimations:nil context:nil];
@@ -194,19 +326,20 @@
             v.view.hidden = YES;
         }
     }
-    // 胶囊滑动（弹簧观感）
-    CGFloat iw = _dock.bounds.size.width / _vcs.count;
-    [UIView beginAnimations:nil context:nil];
-    [UIView setAnimationDuration:0.22];
-    [UIView setAnimationCurve:UIViewAnimationCurveEaseOut];
-    _pill.frame = CGRectMake(index * iw, _dock.bounds.size.height - 2, iw, 2);
-    [UIView commitAnimations];
+    [self layoutTabIndicators];
     for (int i = 0; i < (int)_items.count; i++) {
         UIButton *b = [_items objectAtIndex:i];
         [b setSelected:(i == index)];
         b.backgroundColor = (i == index) ? [UIColor colorWithRed:1 green:.404 blue:.145 alpha:.07] : [UIColor clearColor];
         FYDockIconView *ico = (FYDockIconView *)[b viewWithTag:99];
         if ([ico isKindOfClass:[FYDockIconView class]]) [ico setSelectedIcon:(i == index)];
+        if (i < (int)_railItems.count) {
+            UIButton *rb = [_railItems objectAtIndex:i];
+            [rb setSelected:(i == index)];
+            rb.backgroundColor = (i == index) ? [UIColor colorWithRed:1 green:.404 blue:.145 alpha:.09] : [UIColor clearColor];
+            FYDockIconView *rico = (FYDockIconView *)[rb viewWithTag:99];
+            if ([rico isKindOfClass:[FYDockIconView class]]) [rico setSelectedIcon:(i == index)];
+        }
     }
 }
 
@@ -222,9 +355,10 @@
 {
     [FYTopBarView installOn:vc];
     BOOL full = [self immersiveFor:vc];
-    _dock.hidden = full;
-    nc.view.frame = CGRectMake(0, 0, self.view.bounds.size.width,
-                               self.view.bounds.size.height - (full ? 0 : 52));
+    BOOL pad = [FYShellVC isPadLayout];
+    _dock.hidden = pad || full;
+    _rail.hidden = !pad;
+    nc.view.frame = [self contentFrameForImmersive:full];
 }
 - (void)navigationController:(UINavigationController *)nc willShowViewController:(UIViewController *)vc animated:(BOOL)animated
 {
@@ -240,6 +374,7 @@
 {
     [[NSNotificationCenter defaultCenter] removeObserver:self];
     [_vcs release]; [_titles release]; [_dock release]; [_pill release]; [_items release];
+    [_rail release]; [_railItems release]; [_railPill release];
     [_lastTapTime release];
     [super dealloc];
 }

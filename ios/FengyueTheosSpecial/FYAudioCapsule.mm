@@ -142,8 +142,11 @@ static UIViewController *FYTopVC(UIViewController *vc)
     [_playB setTitle:pt forState:UIControlStateNormal];
     [_playB.titleLabel setFont:[UIFont systemFontOfSize:12]];
     // 阅读页菜单显示时胶囊上移，不压底栏；其余页面在 dock 上方
+    BOOL pad = UI_USER_INTERFACE_IDIOM() == UIUserInterfaceIdiomPad;
     CGFloat bottom = onReader ? 102 : 108;
     CGRect f = self.frame;
+    f.origin.x = pad ? 100 : 12;
+    f.size.width = self.superview.bounds.size.width - (pad ? 112 : 24);
     f.origin.y = self.superview.bounds.size.height - bottom - f.size.height;
     self.frame = f;
 }
