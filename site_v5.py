@@ -3211,7 +3211,7 @@ def settings_page(user='', pc=False):
              '</div></div>'
              '<div class="set-group"><div class="set-title">关于</div>'
              '<div class="readset"><div class="row"><span>版本</span><div class="btns">'
-             '<a class="sel">枫阅 v0.8.49</a></div></div></div></div>'
+             '<a class="sel">枫阅 v0.8.50</a></div></div></div></div>'
              '<script>'
              'function togglePowerSave(){var b=document.getElementById("psbtn");'
              'var on=b.textContent==="开启";b.textContent=on?"关闭":"开启";'
@@ -3403,10 +3403,10 @@ def messages_page(user='', pc=False):
 def linkstar_qq_page(user='', pc=False, base=''):
     """QQ 客户端在线安装页：itms-services 一键安装 IPA，安装后在应用内填 neronet 地址登录。
     适配 iOS 6.1.3 / iPhone 4s，ES5 兼容。"""
-    ipa_url = '/ipa/QQClient-v0.3.7.ipa'
+    ipa_url = '/ipa/QQClient-v0.3.8.ipa'
     plist_url = base + '/manifestqq.plist?url=' + urllib.parse.quote(base + ipa_url, safe='')
     install_link = f'itms-services://?action=download-manifest&url={urllib.parse.quote(plist_url, safe="")}'
-    direct_link = '/ipa/QQClient-v0.3.7.ipa'
+    direct_link = '/ipa/QQClient-v0.3.8.ipa'
 
     steps = ('<b>应用内登录步骤：</b>'
              '<ol style="text-align:left;display:inline-block;text-align:left;">'
@@ -3419,7 +3419,7 @@ def linkstar_qq_page(user='', pc=False, base=''):
     if pc:
         body = (f'<h2 class="pc-head">QQ 第三方客户端安装</h2>'
                 f'<div class="pc-art">'
-                f'<div class="meta">Fengyue QQ · v0.3.7 · armv7 · iOS 6.0+</div>'
+                f'<div class="meta">Fengyue QQ · v0.3.8 · armv7 · iOS 6.0+</div>'
                 f'<a class="pc-btn red" href="{install_link}" style="display:block;width:300px;margin:16px auto;text-align:center;">一键安装 QQ 客户端 IPA（iPhone/iPad）</a>'
                 f'<a class="pc-btn gray" href="{direct_link}" style="display:block;width:300px;margin:0 auto;text-align:center;">⬇️ 直接下载 IPA 文件</a>'
                 f'<div class="tip" style="margin-top:14px;">{steps}</div>'
@@ -3429,7 +3429,7 @@ def linkstar_qq_page(user='', pc=False, base=''):
 
     body = ('<div class="art">'
             '<h2>QQ 第三方客户端安装</h2>'
-            '<div class="meta">Fengyue QQ · v0.3.7 · armv7 · iOS 6.0+</div>'
+            '<div class="meta">Fengyue QQ · v0.3.8 · armv7 · iOS 6.0+</div>'
             f'<a class="nav pc-btn red" href="{install_link}" style="display:block;width:220px;margin:16px auto;text-align:center;">一键安装 QQ 客户端 IPA（iPhone/iPad）</a>'
             f'<a class="nav pc-btn gray" href="{direct_link}" style="display:block;width:220px;margin:0 auto;text-align:center;">⬇️ 直接下载 IPA 文件</a>'
             f'<div class="tip" style="margin-top:14px;">{steps}</div>'
@@ -4102,37 +4102,37 @@ class Handler(BaseHTTPRequestHandler):
                         self.resp(json.dumps({'code': -2, 'msg': '语音生成失败'}), ctype='application/json; charset=utf-8')
             elif path == '/api/update':
                 # 原生 App / 网页 追更更新检测：客户端传 ?current=&app= 版本号，低于最新则提示升级
-                # app: 'reader' (枫阅 v0.8.49) / 'ai' (枫灵Ai v0.3.6) / 'special' (特供版独立渠道)
-                LATEST_READER = '0.8.49'
-                LATEST_AI = '0.3.6'
-                LATEST_SPECIAL = '1.0.37'
-                LATEST_FENGXIN = '0.1.24'
+                # app: 'reader' (枫阅 v0.8.50) / 'ai' (枫灵Ai v0.3.7) / 'special' (特供版独立渠道)
+                LATEST_READER = '0.8.50'
+                LATEST_AI = '0.3.7'
+                LATEST_SPECIAL = '1.0.38'
+                LATEST_FENGXIN = '0.1.25'
                 app = qs.get('app', ['reader'])[0].strip()
                 cur = qs.get('current', [''])[0].strip()
                 if app == 'ai':
                     LATEST = LATEST_AI
                     cur = cur or LATEST_AI
-                    ipa_name = 'ChatBox-v0.3.6.ipa'
-                    release_tag = 'chatbox-v0.3.6'
+                    ipa_name = 'ChatBox-v0.3.7.ipa'
+                    release_tag = 'chatbox-v0.3.7'
                     app_name = '枫灵Ai'
                 elif app == 'special':
                     # 特供版独立更新渠道，不与主版本混用
                     LATEST = LATEST_SPECIAL
                     cur = cur or LATEST_SPECIAL
-                    ipa_name = 'FengyueSpecial-v1.0.37.ipa'
-                    release_tag = 'fengyue-special-v1.0.37'
+                    ipa_name = 'FengyueSpecial-v1.0.38.ipa'
+                    release_tag = 'fengyue-special-v1.0.38'
                     app_name = '洋柿子小说'
                 elif app == 'fengxin':
                     LATEST = LATEST_FENGXIN
                     cur = cur or LATEST_FENGXIN
-                    ipa_name = 'Fengxin-v0.1.24.ipa'
-                    release_tag = 'fengxin-v0.1.24'
+                    ipa_name = 'Fengxin-v0.1.25.ipa'
+                    release_tag = 'fengxin-v0.1.25'
                     app_name = '枫信'
                 else:
                     LATEST = LATEST_READER
                     cur = cur or LATEST_READER
-                    ipa_name = 'Fengyue-v0.8.49.ipa'
-                    release_tag = 'v0.8.49'
+                    ipa_name = 'Fengyue-v0.8.50.ipa'
+                    release_tag = 'v0.8.50'
                     app_name = '枫阅'
                 def _vt(s):
                     try:
@@ -4651,45 +4651,45 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     self.send_error(404)
             elif path == '/manifest.plist':
-                ipa_url = qs.get('url', ['/ipa/Fengyue-v0.8.49.ipa'])[0]
+                ipa_url = qs.get('url', ['/ipa/Fengyue-v0.8.50.ipa'])[0]
                 if ipa_url.startswith('/'):
                     ipa_url = base + ipa_url
                 fname = urllib.parse.unquote(ipa_url.split('?')[0].rsplit('/', 1)[-1])
                 mv = re.search(r'v?(\d+\.\d+\.\d+(?:\.\d+)?)', fname)
-                bver = qs.get('version', [mv.group(1) if mv else '0.8.49'])[0]
+                bver = qs.get('version', [mv.group(1) if mv else '0.8.50'])[0]
                 bid = qs.get('bid', ['com.yl.com.fengyue.special' if 'Special' in fname
                                      else 'com.yl.com.fengyue.reader'])[0]
                 ttl = qs.get('title', ['洋柿子小说' if 'Special' in fname else '枫阅'])[0]
                 self.resp(manifest_plist(ipa_url, bundle_id=bid, bundle_version=bver, title=ttl),
                           ctype='application/xml; charset=utf-8')
             elif path == '/manifest-fengxin.plist':
-                ipa_url = qs.get('url', ['/ipa/Fengxin-v0.1.24.ipa'])[0]
+                ipa_url = qs.get('url', ['/ipa/Fengxin-v0.1.25.ipa'])[0]
                 if ipa_url.startswith('/'):
                     ipa_url = base + ipa_url
                 self.resp(manifest_plist(ipa_url, bundle_id='com.yl.com.fengxin.messenger',
-                                         bundle_version='0.1.24', title='枫信'),
+                                         bundle_version='0.1.25', title='枫信'),
                           ctype='application/xml; charset=utf-8')
             elif path == '/manifest-special.plist':
-                ipa_url = qs.get('url', ['/ipa/FengyueSpecial-v1.0.37.ipa'])[0]
+                ipa_url = qs.get('url', ['/ipa/FengyueSpecial-v1.0.38.ipa'])[0]
                 if ipa_url.startswith('/'):
                     ipa_url = base + ipa_url
                 self.resp(manifest_plist(ipa_url, bundle_id='com.yl.com.fengyue.special',
-                                         bundle_version='1.0.37', title='洋柿子小说'),
+                                         bundle_version='1.0.38', title='洋柿子小说'),
                           ctype='application/xml; charset=utf-8')
             elif path == '/manifestchatbox.plist':
-                ipa_url = qs.get('url', ['/ipa/ChatBox-v0.3.6.ipa'])[0]
+                ipa_url = qs.get('url', ['/ipa/ChatBox-v0.3.7.ipa'])[0]
                 if ipa_url.startswith('/'):
                     ipa_url = base + ipa_url
                 self.resp(manifest_plist(ipa_url, bundle_id='com.yl.fengling.ai',
-                                         bundle_version='0.3.6', title='枫灵Ai'),
+                                         bundle_version='0.3.7', title='枫灵Ai'),
                           ctype='application/xml; charset=utf-8')
             elif path == '/manifestqq.plist':
-                ipa_url = qs.get('url', ['/ipa/QQClient-v0.3.7.ipa'])[0]
+                ipa_url = qs.get('url', ['/ipa/QQClient-v0.3.8.ipa'])[0]
                 if ipa_url.startswith('/'):
                     ipa_url = base + ipa_url
                 self.resp(manifest_plist(ipa_url,
                     bundle_id='com.fengyue.qqclient',
-                    bundle_version='0.3.7',
+                    bundle_version='0.3.8',
                     title='Fengyue QQ'),
                     ctype='application/xml; charset=utf-8')
             elif path == '/favicon.ico':
@@ -4773,13 +4773,13 @@ def lan_links(path):
 
 def install_fengxin_page(user='', pc=False, base=''):
     """枫信安装页：QQ 机器人转达 + 原生聊天双模式。"""
-    ipa_url = '/ipa/Fengxin-v0.1.24.ipa'
+    ipa_url = '/ipa/Fengxin-v0.1.25.ipa'
     inst_base = base or OTA_BASE
     plist_url = inst_base + '/manifest-fengxin.plist?url=' + urllib.parse.quote(inst_base + ipa_url, safe='')
     install_link = f'itms-services://?action=download-manifest&url={urllib.parse.quote(plist_url, safe="")}'
     body = ('<div class="art">'
-            '<h2>枫信 v0.1.24</h2>'
-            '<div class="meta">v0.1.24 · iPhone / iPad 通用 · armv7 · iOS 6.1.3 - 9.3.6</div>'
+            '<h2>枫信 v0.1.25</h2>'
+            '<div class="meta">v0.1.25 · iPhone / iPad 通用 · armv7 · iOS 6.1.3 - 9.3.6</div>'
             '<div class="tip" style="margin-top:12px;">'
             '加 QQ / 群后向机器人注册 · 机器人代为加好友与转达消息 · 好友也用枫信即可原生聊天'
             '</div>'
@@ -4833,12 +4833,12 @@ def fengxin_intro_page(user='', pc=False, base=''):
 
 def install_page(user='', pc=False, base=''):
     """IPA 安装页：类 88ipa 一键安装，iOS 通过 itms-services 协议下载安装。"""
-    ipa_url = '/ipa/Fengyue-v0.8.49.ipa'
+    ipa_url = '/ipa/Fengyue-v0.8.50.ipa'
     # iOS itms-services 要求 plist 与 IPA 均为绝对 URL
     inst_base = base or OTA_BASE
-    plist_url = inst_base + '/manifest.plist?v=0.8.49&url=' + urllib.parse.quote(inst_base + ipa_url, safe='')
+    plist_url = inst_base + '/manifest.plist?v=0.8.50&url=' + urllib.parse.quote(inst_base + ipa_url, safe='')
     install_link = f'itms-services://?action=download-manifest&url={urllib.parse.quote(plist_url, safe="")}'
-    direct_link = '/ipa/Fengyue-v0.8.49.ipa'
+    direct_link = '/ipa/Fengyue-v0.8.50.ipa'
     desktop_link = '/dl/FinkReader-1.0.4-x64.Setup.exe'
     desktop_block = (
         '<div style="margin-top:16px;padding:14px;background:#f4f1ee;border-radius:8px;">'
@@ -4846,20 +4846,20 @@ def install_page(user='', pc=False, base=''):
         '<div class="meta">无需 .NET，Rust + GPUI 原生窗口，Win7 Aero / Win10 Fluent 双主题</div>'
         f'<a class="nav pc-btn red" href="{desktop_link}" style="display:block;width:220px;margin:10px auto 0;text-align:center;">下载桌面版 v1.0.4</a>'
         '</div>')
-    cb_plist = base + '/manifestchatbox.plist?v=0.3.6'
+    cb_plist = base + '/manifestchatbox.plist?v=0.3.7'
     cb_link = f'itms-services://?action=download-manifest&url={urllib.parse.quote(cb_plist, safe="")}'
     chatbox_block = (
         '<div style="margin-top:16px;padding:14px;background:#eef1ff;border-radius:8px;">'
         '<h3 style="font-size:15px;margin-bottom:8px;">枫灵Ai · 类 DeepSeek 对话应用</h3>'
-        '<div class="meta">v0.3.6 · Kilo 免费模型 · 流式输出 / 视觉输入 / 多会话</div>'
+        '<div class="meta">v0.3.7 · Kilo 免费模型 · 流式输出 / 视觉输入 / 多会话</div>'
         '<div style="font-size:13px;line-height:1.7;margin:8px 0;">'+'枫灵Ai 是一款面向移动端对话场景的 AI 助手客户端，定位为轻量概念验证，整体设计简洁清爽，方便用户在手机上随时进行问答、写作与资料查询。应用支持多款免费模型切换、深度思考、智能搜索与图片输入，对话以流式方式逐字呈现，并可按会话分类保存；登录后可与枫阅共用账号，实现对话记录云端同步。它不作复杂扩展，重点放在基础对话体验上，适合希望随时体验轻量 AI 助手的用户。'+'</div>'
         f'<a class="nav pc-btn red" href="{cb_link}" style="display:block;width:220px;margin:10px auto 0;text-align:center;">一键安装 枫灵Ai</a>'
-        '<a class="nav pc-btn gray" href="/ipa/ChatBox-v0.3.6.ipa" style="display:block;width:220px;margin:8px auto 0;text-align:center;">直接下载 枫灵Ai IPA</a>'
+        '<a class="nav pc-btn gray" href="/ipa/ChatBox-v0.3.7.ipa" style="display:block;width:220px;margin:8px auto 0;text-align:center;">直接下载 枫灵Ai IPA</a>'
         '</div>')
     special_block = (
         '<div style="margin-top:16px;padding:14px;background:#FFF1EE;border-radius:8px;">'
         '<h3 style="font-size:15px;margin-bottom:8px;">洋柿子小说 · 原生版</h3>'
-        '<div class="meta">v1.0.37 · 本地阅读 · iPhone / iPad 通用 · armv7 · iOS 6.0 - 9.3.6</div>'
+        '<div class="meta">v1.0.38 · 本地阅读 · iPhone / iPad 通用 · armv7 · iOS 6.0 - 9.3.6</div>'
         + (f'<a class="nav pc-btn red" href="/install-special" style="display:block;width:220px;margin:10px auto 0;text-align:center;">前往安装 洋柿子小说</a>'
            if not pc else f'<a class="nav pc-btn red" href="/install-special?pc=1" style="display:block;width:220px;margin:10px auto 0;text-align:center;">前往安装 洋柿子小说</a>')
         + '</div>')
@@ -4875,7 +4875,7 @@ def install_page(user='', pc=False, base=''):
         '</div>')
     body = ('<div class="art">'
             '<h2>枫阅 iOS 安装</h2>'
-            '<div class="meta">枫阅 · v0.8.49 · iPhone / iPad 通用 · armv7 · iOS 6.0+ · 竖屏</div>'
+            '<div class="meta">枫阅 · v0.8.50 · iPhone / iPad 通用 · armv7 · iOS 6.0+ · 竖屏</div>'
             '<div class="meta">兼容：iPhone 4s/5/5s/SE、iPad 2/3/4/mini/Air（32 位 ARMv7，iPad 为兼容布局）</div>'
             f'<a class="nav pc-btn red" href="{install_link}" style="display:block;width:220px;margin:16px auto;text-align:center;">一键安装 IPA（iPhone/iPad）</a>'
             f'<a class="nav pc-btn gray" href="{direct_link}" style="display:block;width:220px;margin:0 auto;text-align:center;">直接下载 IPA 文件</a>'
@@ -4902,13 +4902,13 @@ def install_page(user='', pc=False, base=''):
 
 def install_special_page(user='', pc=False, base=''):
     """特供版独立更新渠道安装页：无账号同步、无服务器转发、不留痕迹。"""
-    ipa_url = '/ipa/FengyueSpecial-v1.0.37.ipa'
+    ipa_url = '/ipa/FengyueSpecial-v1.0.38.ipa'
     inst_base = base or OTA_BASE
     plist_url = inst_base + '/manifest-special.plist?url=' + urllib.parse.quote(inst_base + ipa_url, safe='')
     install_link = f'itms-services://?action=download-manifest&url={urllib.parse.quote(plist_url, safe="")}'
     body = ('<div class="art">'
-            '<h2>洋柿子小说 v1.0.37</h2>'
-            '<div class="meta">v1.0.37 · iPhone / iPad 通用 · armv7 · iOS 6.0 - 9.3.6</div>'
+            '<h2>洋柿子小说 v1.0.38</h2>'
+            '<div class="meta">v1.0.38 · iPhone / iPad 通用 · armv7 · iOS 6.0 - 9.3.6</div>'
             '<div class="tip" style="margin-top:12px;">'
             'iPhone / iPad 原生版 · 本地阅读'
             '</div>'
@@ -4928,14 +4928,14 @@ def install_special_page(user='', pc=False, base=''):
 
 def install_qq_page(user='', pc=False, base=''):
     """QQ 第三方 IPA 客户端安装页：基于 OneBot / neronet，应用内账号密码登录。"""
-    ipa_url = '/ipa/QQClient-v0.3.7.ipa'
+    ipa_url = '/ipa/QQClient-v0.3.8.ipa'
     # iOS itms-services 要求 plist 与 IPA 均为绝对 URL
     plist_url = base + '/manifestqq.plist?url=' + urllib.parse.quote(base + ipa_url, safe='')
     install_link = f'itms-services://?action=download-manifest&url={urllib.parse.quote(plist_url, safe="")}'
-    direct_link = '/ipa/QQClient-v0.3.7.ipa'
+    direct_link = '/ipa/QQClient-v0.3.8.ipa'
     body = ('<div class="art">'
             '<h2>QQ 第三方客户端安装</h2>'
-            '<div class="meta">Fengyue QQ · v0.3.7 · armv7 · iOS 6.0+</div>'
+            '<div class="meta">Fengyue QQ · v0.3.8 · armv7 · iOS 6.0+</div>'
             f'<a class="nav pc-btn red" href="{install_link}" style="display:block;width:220px;margin:16px auto;text-align:center;">一键安装 QQ IPA（iPhone/iPad）</a>'
             f'<a class="nav pc-btn gray" href="{direct_link}" style="display:block;width:220px;margin:0 auto;text-align:center;">⬇️ 直接下载 IPA 文件</a>'
             '<div class="tip" style="margin-top:14px;">'
@@ -4956,7 +4956,7 @@ def install_qq_page(user='', pc=False, base=''):
     return page('安装 QQ 客户端 - 枫阅', body, tab='app', user=user, pc=pc)
 
 
-def manifest_plist(ipa_url, bundle_id='com.yl.com.fengyue.reader', bundle_version='0.8.49', title='枫阅'):
+def manifest_plist(ipa_url, bundle_id='com.yl.com.fengyue.reader', bundle_version='0.8.50', title='枫阅'):
     """itms-services manifest.plist，供 iOS 一键安装读取。"""
     return f'''<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -4993,7 +4993,7 @@ def install_remote_page(user='', pc=False, base=''):
             '<div class="readset" style="padding:14px;">'
             '<div class="row"><span>IPA 安装地址</span></div>'
             '<div class="row" style="-webkit-box-orient:vertical;-webkit-box-align:start;">'
-            '<input type="text" id="remoteUrl" placeholder="例如 https://你的域名/ipa/Fengyue-v0.8.49.ipa" '
+            '<input type="text" id="remoteUrl" placeholder="例如 https://你的域名/ipa/Fengyue-v0.8.50.ipa" '
             'style="width:92%;padding:10px;border:1px solid #d8cabc;border-radius:8px;font-size:15px;margin-bottom:10px;">'
             '<a class="nav pc-btn red" href="javascript:installRemote()" style="width:100%;margin-top:6px;">生成一键安装链接</a>'
             '</div></div>'
@@ -5004,7 +5004,7 @@ def install_remote_page(user='', pc=False, base=''):
             '2. 点「生成一键安装链接」，将出现 itms-services 安装地址。<br>'
             '3. 在 iPhone/iPad Safari 点击该地址，即可一键下载安装该 IPA。<br>'
             '<b>内置 IPA 地址：</b><br>'
-            f'<a class="nav pc-btn gray" href="https://v4.gh-proxy.org/https://github.com/youringer/fengyue/releases/download/v0.8.49/Fengyue.ipa" style="display:inline-block;margin:6px 6px 0 0;">枫阅 v0.8.49 IPA 直链</a>'
+            f'<a class="nav pc-btn gray" href="https://v4.gh-proxy.org/https://github.com/youringer/fengyue/releases/download/v0.8.50/Fengyue.ipa" style="display:inline-block;margin:6px 6px 0 0;">枫阅 v0.8.50 IPA 直链</a>'
             '</div>'
             '<script>'
             'function installRemote(){'

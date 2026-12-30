@@ -5,7 +5,7 @@ extern NSString * const FYAudioStateChanged;
 
 // 常驻听书引擎：离开听书页继续后台播放，支持锁屏/耳机线控与悬浮胶囊
 @interface FYAudioManager : NSObject
-+ (id)shared;
++ (FYAudioManager *)shared;
 
 @property (nonatomic, readonly) AVPlayer *player;
 @property (nonatomic, readonly) BOOL playing;
