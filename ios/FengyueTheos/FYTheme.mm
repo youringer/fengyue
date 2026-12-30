@@ -320,13 +320,17 @@ static NSString *kReadThemeKey = @"fy_read_theme_v1";
 }
 - (void)fySetTitleFont:(UIFont *)font color:(UIColor *)color
 {
-    _fyTitle.font = font ?: [FYTheme fontBody];
-    _fyTitle.textColor = color ?: [FYTheme ink];
+    UIFont *f = font ?: [FYTheme fontBody];
+    UIColor *c = color ?: [FYTheme ink];
+    _fyTitle.font = f; _fyTitle.textColor = c;
+    self.textLabel.font = f; self.textLabel.textColor = c;
 }
 - (void)fySetSubtitleFont:(UIFont *)font color:(UIColor *)color
 {
-    _fySub.font = font ?: [FYTheme fontSub];
-    _fySub.textColor = color ?: [FYTheme inkSub];
+    UIFont *f = font ?: [FYTheme fontSub];
+    UIColor *c = color ?: [FYTheme inkSub];
+    _fySub.font = f; _fySub.textColor = c;
+    self.detailTextLabel.font = f; self.detailTextLabel.textColor = c;
 }
 - (void)layoutSubviews
 {

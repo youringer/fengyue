@@ -13,6 +13,13 @@ static UIViewController *FYTopVC(UIViewController *vc)
         UINavigationController *nc = (UINavigationController *)vc;
         if (nc.topViewController) return FYTopVC(nc.topViewController);
     }
+    if ([NSStringFromClass([vc class]) isEqualToString:@"FYShellVC"]) {
+        NSArray *vcs = [vc valueForKey:@"_vcs"];
+        NSInteger sel = [[vc valueForKey:@"_sel"] integerValue];
+        if (sel >= 0 && sel < (NSInteger)vcs.count) return FYTopVC([vcs objectAtIndex:sel]);
+    }
+    NSArray *children = vc.childViewControllers;
+    if (children.count) return FYTopVC([children objectAtIndex:0]);
     return vc;
 }
 
@@ -155,6 +162,7 @@ static UIViewController *FYTopVC(UIViewController *vc)
     if (!nc) return;
     FYAudioManager *m = [FYAudioManager shared];
     FYAudioPlayerVC *vc = [[FYAudioPlayerVC alloc] initWithBookId:m.bid chapter:m.iid tone:m.tone];
+    self.hidden = YES;
     [nc pushViewController:vc animated:YES];
     [vc release];
 }

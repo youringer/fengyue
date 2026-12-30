@@ -443,8 +443,9 @@ form.search input[type=submit]:active{opacity:.85;}
  text-overflow:ellipsis;white-space:nowrap;-webkit-box-flex:1;}
 .feed .fscore{font-size:12px;color:#FA6725;font-weight:bold;margin-left:6px;-webkit-box-flex:0;}
 .feed .fauthor{font-size:12px;color:#A09589;margin-top:6px;}
-.feed .fabs{font-size:12px;color:#8D8276;line-height:1.45;margin-top:6px;
- display:block;height:36px;overflow:hidden;word-wrap:break-word;}
+.feed .fabs{font-size:12px;color:#8D8276;line-height:17px;margin-top:6px;
+ display:block;height:34px;max-height:34px;overflow:hidden;word-wrap:break-word;
+ white-space:normal;word-break:break-all;-webkit-line-clamp:2;}
 .feed .ftags{margin-top:8px;}
 .feed .ftag{display:inline-block;font-size:11px;color:#9A8E82;background:#F5F2ED;
  padding:2px 8px;border-radius:9px;margin:0 5px 0 0;}
@@ -581,8 +582,8 @@ ul.list li a.bookrow .ttl,ul.list li a.bookrow .meta{display:block;}
 .dy-ep{display:inline-block;margin-top:8px;padding:5px 12px;border:1px solid rgba(255,255,255,.7);
  border-radius:16px;color:#fff;text-decoration:none;font-size:12px;}
 .dy-actions{position:absolute;right:10px;bottom:110px;z-index:4;}
-.dy-act{display:block;width:48px;margin-bottom:16px;padding:0;border:0;background:none;color:#fff;
- text-align:center;font-size:13px;}
+.dy-act{display:block;width:56px;margin-bottom:16px;padding:0;border:0;background:none;color:#fff;
+ text-align:center;font-size:13px;white-space:nowrap;}
 .dy-act .ico{display:flex;align-items:center;justify-content:center;width:38px;height:38px;margin:0 auto;border:1px solid rgba(255,255,255,.75);
  border-radius:50%;font-size:16px;font-weight:bold;text-shadow:0 1px 3px rgba(0,0,0,.6);background:rgba(0,0,0,.22);}
 .dy-act small{display:block;font-size:11px;margin-top:2px;}
@@ -591,7 +592,7 @@ ul.list li a.bookrow .ttl,ul.list li a.bookrow .meta{display:block;}
 .dy-bar i{display:block;height:100%;width:0;background:#FA6725;}
 .dy-player-ctrl{position:absolute;left:10px;right:10px;bottom:16px;display:-webkit-box;-webkit-box-pack:justify;z-index:6;}
 .dy-pc{background:rgba(0,0,0,.42);color:#fff;border:1px solid rgba(255,255,255,.28);border-radius:14px;
- font-size:12px;padding:5px 10px;-webkit-appearance:none;}
+ font-size:12px;padding:5px 10px;-webkit-appearance:none;white-space:nowrap;}
 .dy-pc:active{background:#FA6725;}
 .dy-hint{position:absolute;left:0;right:0;bottom:8px;text-align:center;color:rgba(255,255,255,.6);font-size:11px;z-index:4;}
 .dy-tip{position:absolute;left:0;right:0;top:50%;margin-top:-22px;text-align:center;color:#fff;font-size:14px;
@@ -1121,9 +1122,10 @@ window.onload=function(){
   // 应用翻页模式
   try{applyPageMode();}catch(e){}
   // 非首页显示顶栏返回按钮（唯一一个）
-  if(location.pathname!=='/'){
+  if(location.pathname!=='/' && !b.getAttribute('data-tab')){
     var hb=document.getElementById('hdrBack');if(hb)hb.className='hdr-back show';
   }
+  if(typeof loadShelf==='function' && document.getElementById('shelf'))loadShelf();
   if(b.getAttribute('data-tab')){var el=document.getElementById('tab-'+b.getAttribute('data-tab'));if(el)el.className='on';}
   if(b.getAttribute('data-offline'))renderOffline();
   var psb=document.getElementById('psbtn');if(psb){psb.textContent=localStorage.getItem('fy_powersave')==='1'?'开启':'关闭';psb.className=localStorage.getItem('fy_powersave')==='1'?'sel':'';}
@@ -1152,6 +1154,7 @@ function showNotice(){
   t.style.cssText='position:fixed;left:12px;right:12px;bottom:64px;z-index:9999;padding:10px 12px;border-radius:10px;background:rgba(255,249,238,.97);border:1px solid #f0dcc0;color:#6b625a;font-size:12px;line-height:1.5;box-shadow:0 2px 10px rgba(0,0,0,.08);';
   t.innerHTML='<b>枫阅</b> · 老设备第三方小说客户端，默认直连官方接口，可在「我的」开启体验优化。 <a href="javascript:;" onclick="closeNotice()" style="color:#EF5038;margin-left:6px;">知道了</a>';
   document.body.appendChild(t);
+  setTimeout(closeNotice,4000);
 }
 // ===== 段评（点击段落浮层）=====
 var _pcBid='',_pcIid='',_pcPara=0;
@@ -1311,7 +1314,7 @@ ul.list li a .meta{font-size:12px;color:#A08E80;margin-top:4px;}
 .dy-bar i{display:block;height:100%;width:0;background:#FA6725;}
 .dy-player-ctrl{position:absolute;left:10px;right:10px;bottom:16px;display:-webkit-box;-webkit-box-pack:justify;z-index:6;}
 .dy-pc{background:rgba(0,0,0,.42);color:#fff;border:1px solid rgba(255,255,255,.28);border-radius:14px;
- font-size:12px;padding:5px 10px;-webkit-appearance:none;}
+ font-size:12px;padding:5px 10px;-webkit-appearance:none;white-space:nowrap;}
 .dy-pc:active{background:#FA6725;}
 .dy-hint{position:absolute;left:0;right:0;bottom:8px;text-align:center;color:rgba(255,255,255,.6);font-size:12px;z-index:4;}
 .dy-tip{position:absolute;left:50%;margin-left:-140px;top:50%;margin-top:-22px;width:280px;text-align:center;color:#fff;font-size:14px;background:rgba(0,0,0,.65);padding:10px 16px;z-index:6;}
@@ -2053,11 +2056,11 @@ def drama_page(user='', pc=False, offset=0):
         '<a class="dy-ep" id="dyEp" href="javascript:;" onclick="openDramaEps()">选集 ›</a>'
         '</div>'
         '<div class="dy-actions">'
-        '<button class="dy-act" id="dyDigg" onclick="dyDigg()"><span class="ico">' + ico('heart', 20) + '</span><small>赞</small></button>'
-        '<button class="dy-act" id="dyFav" onclick="dyFav()"><span class="ico">' + ico('star', 20) + '</span><small>收</small></button>'
-        '<button class="dy-act" id="dyShelf" onclick="dyAddShelf()"><span class="ico">' + ico('book', 20) + '</span><small>架</small></button>'
-        '<button class="dy-act" onclick="dyShare()"><span class="ico">' + ico('share', 20) + '</span><small>分</small></button>'
-        '<button class="dy-act" onclick="openDramaEps()"><span class="ico">' + ico('list', 20) + '</span><small>集</small></button>'
+        '<button class="dy-act" id="dyDigg" onclick="dyDigg()"><span class="ico">' + ico('heart', 20) + '</span><small>点赞</small></button>'
+        '<button class="dy-act" id="dyFav" onclick="dyFav()"><span class="ico">' + ico('star', 20) + '</span><small>收藏</small></button>'
+        '<button class="dy-act" id="dyShelf" onclick="dyAddShelf()"><span class="ico">' + ico('book', 20) + '</span><small>书架</small></button>'
+        '<button class="dy-act" onclick="dyShare()"><span class="ico">' + ico('share', 20) + '</span><small>分享</small></button>'
+        '<button class="dy-act" onclick="openDramaEps()"><span class="ico">' + ico('list', 20) + '</span><small>选集</small></button>'
         '</div>'
         '<div class="dy-player-ctrl">'
         '<button class="dy-pc" id="dyPrev" onclick="dyStep(-1)">‹ 上一条</button>'
@@ -2879,7 +2882,7 @@ def read_chapter(bid, iid, user='', pc=False):
 def shelf_page(user='', pc=False):
     """书架：服务端直接渲染云端收藏（iOS6 无 JS 也能看到书），本地 JS 再补充。"""
     # 服务端渲染云端书架（登录用户），保证 iOS6 首屏就有内容
-    server_cards = ''
+    server_cards = '<div class="empty">书架还是空的<br>搜索小说后点「加入书架」即可收藏</div>'
     if user:
         cloud = load_shelf(user) or []
         if cloud:
@@ -4745,7 +4748,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def lan_urls():
-    """获取本机全部局域网 HTTP 前缀，供 iOS 6/7 老设备绕过外网 TLS/证书限制安装。"""
+    """获取本机手机最可能连上的局域网 HTTP 前缀（Wi-Fi 192.168.1.x 优先），供 iOS 6/7 免证书安装。"""
     ips = []
     try:
         for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
@@ -4757,14 +4760,15 @@ def lan_urls():
     try:
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         s.connect(('8.8.8.8', 80))
-        ip = s.getsockname()[0]
+        primary = s.getsockname()[0]
         s.close()
-        if not ip.startswith('127.') and ip not in ips:
-            ips.insert(0, ip)
+        if primary not in ips:
+            ips.append(primary)
     except Exception:
         pass
-    return [f'http://{ip}:{PORT}' for ip in ips]
-
+    # 192.168.1.x 是家用 Wi-Fi 最常见网段，也是本机手机实际所连网段；虚拟网卡 192.168.2.x 排后
+    ips.sort(key=lambda ip: (0 if ip.startswith('192.168.1.') else 1, ip))
+    return [f'http://{ips[0]}:8091'] if ips else []
 
 def lan_links(path):
     return '、'.join(f'<a href="{u}{path}" style="color:#EF5038;">{u}{path}</a>' for u in lan_urls())
