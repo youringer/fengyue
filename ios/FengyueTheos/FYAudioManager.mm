@@ -28,12 +28,14 @@ static NSString *FYMgrStr(id v, NSString *def) { return [v isKindOfClass:[NSStri
 @end
 
 @implementation FYAudioManager
-@synthesize player = _player, playing = _active, loading = _loading,
+@synthesize player = _player, loading = _loading,
             bid = _bid, bookName = _bookName, chapterTitle = _chapterTitle,
             iid = _iid, tone = _tone, status = _status, subtitle = _subtitle,
             chapters = _chapters, index = _index, rate = _rate, sleepSec = _sleepSec, active = _active;
 
-+ (id)shared
+- (BOOL)playing { return _active; }
+
++ (FYAudioManager *)shared
 {
     static FYAudioManager *m = nil;
     if (!m) m = [[FYAudioManager alloc] init];
