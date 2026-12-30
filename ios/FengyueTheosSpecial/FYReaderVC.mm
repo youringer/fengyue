@@ -1224,17 +1224,14 @@ static UILabel *FYSettingLabel(CGRect r, NSString *t)
 // ===== 段评（对齐网页版：读评论 + 发表） =====
 - (void)openParaComment
 {
-    NSInteger maxPara = (NSInteger)_paragraphs.count;
-    if (maxPara < 1) maxPara = 1;
-    NSString *iid = [[_chapters objectAtIndex:_idx] objectForKey:@"iid"] ?: @"";
-    FYAlertView *a = [[[FYAlertView alloc] initWithTitle:@"段评"
-        message:[NSString stringWithFormat:@"输入段落号（1~%ld），查看/发表该段评论", (long)maxPara]
-        delegate:self cancelButtonTitle:@"取消" otherButtonTitles:@"查看", nil] autorelease];
-    a.alertViewStyle = UIAlertViewStylePlainTextInput;
-    [[a textFieldAtIndex:0] setKeyboardType:UIKeyboardTypeNumberPad];
-    [[a textFieldAtIndex:0] setText:@"1"];
-    a.tag = 300;
-    [a show];
+    NSString *iid = _idx < (NSInteger)_chapters.count
+        ? ([[_chapters objectAtIndex:_idx] objectForKey:@"iid"] ?: @"") : @"";
+    NSString *para = (_paraNo >= 0 && _paraNo < (NSInteger)_paragraphs.count)
+        ? [_paragraphs objectAtIndex:_paraNo] : @"";
+    FYParaCommentsVC *v = [[FYParaCommentsVC alloc] initWithBookId:_bid chapterId:iid
+                                                        paragraphNo:_paraNo + 1 text:para];
+    [self.navigationController pushViewController:v animated:YES];
+    [v release];
 }
 - (void)loadParaComments
 {

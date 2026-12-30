@@ -4,6 +4,11 @@
 @interface FYReaderTapZoneVC : UITableViewController
 @end
 
+@interface FYParaCommentsVC : UITableViewController
+- (id)initWithBookId:(NSString *)bid chapterId:(NSString *)iid
+         paragraphNo:(NSInteger)paraNo text:(NSString *)text;
+@end
+
 @interface FYAIPromptVC : UITableViewController <UIAlertViewDelegate>
 @end
 
