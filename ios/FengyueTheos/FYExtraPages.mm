@@ -4,6 +4,8 @@
 #import "FYTopBarView.h"
 #import "FYOfflineStore.h"
 #import "FYNetwork.h"
+#import "FYAudioManager.h"
+#import "FYViewControllers.h"
 #import <QuartzCore/QuartzCore.h>
 
 static void FYExtraStyle(UITableViewController *vc)
@@ -518,4 +520,310 @@ static NSString *FYExtraStr(id v, NSString *def) { return [v isKindOfClass:[NSSt
     else if (b == 1) { [_comments removeObjectAtIndex:row]; [self saveComments]; [self.tableView reloadData]; }
 }
 - (void)dealloc { [_bid release]; [_iid release]; [_paraText release]; [_comments release]; [super dealloc]; }
+@end
+
+#pragma mark - 短剧系列详情（fqapp series_detail_page.dart）
+
+@interface FYSeriesDetailVC ()
+{
+    NSString *_sid, *_title, *_cover;
+    NSArray *_eps;
+    NSInteger _cur;
+    BOOL _fav;
+}
+@end
+@implementation FYSeriesDetailVC
+- (id)initWithSeriesId:(NSString *)sid title:(NSString *)title cover:(NSString *)cover
+              episodes:(NSArray *)eps current:(NSInteger)idx
+{
+    self = [super initWithStyle:UITableViewStylePlain];
+    if (self) {
+        _sid = [sid copy]; _title = [title copy]; _cover = [cover copy];
+        _eps = [eps copy]; _cur = idx;
+        self.title = @"短剧详情";
+        NSArray *favs = [[NSUserDefaults standardUserDefaults] arrayForKey:@"fy_drama_fav_v1"];
+        for (NSDictionary *f in favs) {
+            if ([[f objectForKey:@"sid"] isEqual:_sid]) { _fav = YES; break; }
+        }
+    }
+    return self;
+}
+- (void)viewDidLoad
+{
+    [super viewDidLoad];
+    FYExtraStyle(self);
+    CGFloat vw = self.view.bounds.size.width;
+    UIView *hd = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, vw, 178)] autorelease];
+    hd.backgroundColor = [FYTheme surface];
+    UIImageView *cv = [[[UIImageView alloc] initWithFrame:CGRectMake(12, 12, 88, 122)] autorelease];
+    cv.image = [FYTheme coverImageForName:_title ?: @"剧" index:0 size:CGSizeMake(88, 122)];
+    cv.layer.cornerRadius = 8;
+    cv.clipsToBounds = YES;
+    [hd addSubview:cv];
+    UILabel *tl = [[[UILabel alloc] initWithFrame:CGRectMake(112, 12, vw - 124, 44)] autorelease];
+    tl.text = _title.length ? _title : @"短剧";
+    tl.font = [UIFont boldSystemFontOfSize:17];
+    tl.textColor = [FYTheme ink];
+    tl.backgroundColor = [UIColor clearColor];
+    tl.numberOfLines = 2;
+    tl.lineBreakMode = NSLineBreakByTruncatingTail;
+    [hd addSubview:tl];
+    UILabel *ml = [[[UILabel alloc] initWithFrame:CGRectMake(112, 60, vw - 124, 18)] autorelease];
+    ml.text = [NSString stringWithFormat:@"共 %lu 集 · %@", (unsigned long)_eps.count, _fav ? @"已收藏" : @"未收藏"];
+    ml.font = [FYTheme fontCaption];
+    ml.textColor = [FYTheme inkSub];
+    ml.backgroundColor = [UIColor clearColor];
+    [hd addSubview:ml];
+    UIButton *playB = [UIButton buttonWithType:UIButtonTypeCustom];
+    playB.frame = CGRectMake(112, 86, (vw - 128) / 2, 32);
+    playB.backgroundColor = [FYTheme accent];
+    playB.layer.cornerRadius = 8;
+    [playB setTitle:@"立即播放" forState:UIControlStateNormal];
+    [playB setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+    playB.titleLabel.font = [FYTheme fontBody];
+    [playB addTarget:self action:@selector(playCurrent) forControlEvents:UIControlEventTouchUpInside];
+    [hd addSubview:playB];
+    UIButton *favB = [UIButton buttonWithType:UIButtonTypeCustom];
+    favB.frame = CGRectMake(116 + (vw - 128) / 2, 86, (vw - 128) / 2, 32);
+    favB.backgroundColor = [FYTheme surface];
+    favB.layer.cornerRadius = 8;
+    favB.layer.borderWidth = 1;
+    favB.layer.borderColor = [[FYTheme line] CGColor];
+    [favB setTitle:(_fav ? @"已收藏" : "+ 收藏") forState:UIControlStateNormal];
+    [favB setTitleColor:[FYTheme ink] forState:UIControlStateNormal];
+    favB.titleLabel.font = [FYTheme fontBody];
+    [favB addTarget:self action:@selector(toggleFav:) forControlEvents:UIControlEventTouchUpInside];
+    [hd addSubview:favB];
+    UIView *ln = [[[UIView alloc] initWithFrame:CGRectMake(0, 177, vw, 1)] autorelease];
+    ln.backgroundColor = [FYTheme line];
+    [hd addSubview:ln];
+    self.tableView.tableHeaderView = hd;
+}
+- (void)viewWillAppear:(BOOL)a { [super viewWillAppear:a]; [FYTopBarView installOn:self]; }
+- (void)playCurrent { [self pickEpisode:_cur]; }
+- (void)pickEpisode:(NSInteger)i
+{
+    if (i < 0 || i >= (NSInteger)_eps.count) return;
+    [[NSNotificationCenter defaultCenter] postNotificationName:@"FYDramaSelectEpisode"
+                                                    object:nil userInfo:[NSDictionary dictionaryWithObject:
+                                                                        [NSNumber numberWithInteger:i] forKey:@"index"]];
+    [self.navigationController popViewControllerAnimated:YES];
+}
+- (void)toggleFav:(UIButton *)b
+{
+    _fav = !_fav;
+    NSMutableArray *favs = [NSMutableArray arrayWithArray:[[NSUserDefaults standardUserDefaults] arrayForKey:@"fy_drama_fav_v1"] ?: @[]];
+    NSMutableArray *keep = [NSMutableArray array];
+    for (NSDictionary *f in favs) if (![[f objectForKey:@"sid"] isEqual:_sid]) [keep addObject:f];
+    if (_fav) [keep addObject:[NSDictionary dictionaryWithObjectsAndKeys:_sid ?: @"", @"sid", _title ?: @"", @"title", nil]];
+    [[NSUserDefaults standardUserDefaults] setObject:keep forKey:@"fy_drama_fav_v1"];
+    [b setTitle:(_fav ? @"已收藏" : "+ 收藏") forState:UIControlStateNormal];
+    [self.tableView reloadData];
+}
+- (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s { return 3; }
+- (NSString *)tableView:(UITableView *)tv titleForHeaderInSection:(NSInteger)s
+{
+    return @"选集 · 简介 · 原著";
+}
+- (CGFloat)tableView:(UITableView *)tv heightForRowAtIndexPath:(NSIndexPath *)ip
+{
+    if (ip.row == 0) {
+        NSInteger cols = 5, rows = (_eps.count + cols - 1) / cols;
+        return 14 + rows * 40;
+    }
+    if (ip.row == 1) {
+        NSString *ab = [[NSUserDefaults standardUserDefaults] stringForKey:[NSString stringWithFormat:@"fy_drama_desc_%@", _sid ?: @""]] ?: @"短剧简介暂未加载，可在播放页查看当前剧集信息。";
+        return MAX(60, [ab sizeWithFont:[FYTheme fontSub] constrainedToSize:CGSizeMake(tv.bounds.size.width - 28, 300)
+                          lineBreakMode:NSLineBreakByWordWrapping].height + 24);
+    }
+    return 50;
+}
+- (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip
+{
+    static NSString *idn = @"fyseriedetail";
+    FYBaseCell *c = [tv dequeueReusableCellWithIdentifier:idn];
+    if (!c) c = [[[FYBaseCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:idn] autorelease];
+    if (ip.row == 0) {
+        CGFloat vw = tv.bounds.size.width;
+        NSInteger cols = 5;
+        CGFloat gap = 8, margin = 12;
+        CGFloat bw = (vw - margin * 2 - gap * (cols - 1)) / cols;
+        for (UIView *v in [c.contentView.subviews copy]) [v removeFromSuperview];
+        for (int i = 0; i < (int)_eps.count; i++) {
+            NSInteger row = i / cols, col = i % cols;
+            UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
+            b.frame = CGRectMake(margin + col * (bw + gap), 8 + row * 40, bw, 32);
+            b.backgroundColor = (i == _cur) ? [FYTheme accent] : [FYTheme canvas];
+            b.layer.cornerRadius = 6;
+            b.layer.borderWidth = 1;
+            b.layer.borderColor = [[FYTheme line] CGColor];
+            b.tag = 500 + i;
+            [b setTitle:[NSString stringWithFormat:@"%d", i + 1] forState:UIControlStateNormal];
+            [b setTitleColor:(i == _cur ? [UIColor whiteColor] : [FYTheme ink]) forState:UIControlStateNormal];
+            b.titleLabel.font = [FYTheme fontSub];
+            [b addTarget:self action:@selector(tapEp:) forControlEvents:UIControlEventTouchUpInside];
+            [c.contentView addSubview:b];
+        }
+        c.selectionStyle = UITableViewCellSelectionStyleNone;
+    } else if (ip.row == 1) {
+        NSString *ab = [[NSUserDefaults standardUserDefaults] stringForKey:[NSString stringWithFormat:@"fy_drama_desc_%@", _sid ?: @""]] ?: @"短剧简介暂未加载，可在播放页查看当前剧集信息。";
+        [c fySetTitle:ab subtitle:nil accessory:NO];
+        [c fyTitleLabel].numberOfLines = 0;
+        [c fySetTitleFont:[FYTheme fontSub] color:[FYTheme inkSub]];
+    } else {
+        [c fySetTitle:@"查看原著小说" subtitle:@"按剧名搜索原著并打开详情" accessory:YES];
+    }
+    c.backgroundColor = [FYTheme surface];
+    return c;
+}
+- (void)tapEp:(UIButton *)b { [self pickEpisode:b.tag - 500]; }
+- (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip
+{
+    [tv deselectRowAtIndexPath:ip animated:NO];
+    if (ip.row != 2) return;
+    [FYNetwork search:_title ?: @"" success:^(NSArray *books) {
+        if (!books.count) { [FYToast showInView:self.view text:@"未找到原著小说"]; return; }
+        NSDictionary *b = [books objectAtIndex:0];
+        FYBookDetailVC *d = [[FYBookDetailVC alloc] initWithBookId:
+                             [NSString stringWithFormat:@"%@", [b objectForKey:@"book_id"] ?: @""]
+                                                            name:FYExtraStr([b objectForKey:@"book_name"], @"")
+                                                            info:b];
+        [self.navigationController pushViewController:d animated:YES];
+        [d release];
+    } failure:^(NSError *e) { [FYToast showInView:self.view text:@"搜索失败"]; }];
+}
+- (void)dealloc { [_sid release]; [_title release]; [_cover release]; [_eps release]; [super dealloc]; }
+@end
+
+#pragma mark - 听书同步字幕独立页（fqapp audio_subtitle_lines.dart）
+
+@interface FYSubtitleVC () <UIActionSheetDelegate>
+{
+    NSString *_bid, *_ct, *_intro;
+    NSArray *_lines;
+    NSInteger _fontIdx;
+    BOOL _follow;
+    NSTimer *_timer;
+}
+@end
+@implementation FYSubtitleVC
+- (id)initWithBookId:(NSString *)bid chapterTitle:(NSString *)ct intro:(NSString *)intro
+{
+    self = [super initWithStyle:UITableViewStylePlain];
+    if (self) {
+        _bid = [bid copy]; _ct = [ct copy]; _intro = [intro copy];
+        self.title = @"同步字幕";
+        _follow = [[NSUserDefaults standardUserDefaults] boolForKey:@"fy_sub_follow"];
+        _fontIdx = [[NSUserDefaults standardUserDefaults] integerForKey:@"fy_sub_font"];
+        NSMutableArray *ls = [NSMutableArray array];
+        for (NSString *raw in [_intro componentsSeparatedByCharactersInSet:[NSCharacterSet newlineCharacterSet]]) {
+            NSString *s = [raw stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+            if (s.length) [ls addObject:s];
+        }
+        if (!ls.count) [ls addObject:@"暂无字幕内容，可在听书页查看当前章节"];
+        _lines = [ls copy];
+    }
+    return self;
+}
+- (void)viewDidLoad
+{
+    [super viewDidLoad];
+    FYExtraStyle(self);
+    CGFloat vw = self.view.bounds.size.width;
+    UIView *hd = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, vw, 66)] autorelease];
+    hd.backgroundColor = [FYTheme surface];
+    UIButton *fontB = [UIButton buttonWithType:UIButtonTypeCustom];
+    fontB.frame = CGRectMake(12, 10, 96, 30);
+    fontB.backgroundColor = [FYTheme canvas];
+    fontB.layer.cornerRadius = 8;
+    [fontB setTitle:[NSString stringWithFormat:@"字号 %ld ›", (long)_fontIdx] forState:UIControlStateNormal];
+    [fontB setTitleColor:[FYTheme ink] forState:UIControlStateNormal];
+    fontB.titleLabel.font = [FYTheme fontSub];
+    fontB.tag = 1;
+    [fontB addTarget:self action:@selector(tool:) forControlEvents:UIControlEventTouchUpInside];
+    [hd addSubview:fontB];
+    UIButton *followB = [UIButton buttonWithType:UIButtonTypeCustom];
+    followB.frame = CGRectMake(116, 10, 116, 30);
+    followB.backgroundColor = [FYTheme canvas];
+    followB.layer.cornerRadius = 8;
+    [followB setTitle:(_follow ? @"自动跟随：开" : @"自动跟随：关") forState:UIControlStateNormal];
+    [followB setTitleColor:[FYTheme ink] forState:UIControlStateNormal];
+    followB.titleLabel.font = [FYTheme fontSub];
+    followB.tag = 2;
+    [followB addTarget:self action:@selector(tool:) forControlEvents:UIControlEventTouchUpInside];
+    [hd addSubview:followB];
+    UILabel *hint = [[[UILabel alloc] initWithFrame:CGRectMake(12, 44, vw - 24, 16)] autorelease];
+    hint.text = @"字幕为本地估算，点任一句可跳转对应进度";
+    hint.font = [FYTheme fontCaption];
+    hint.textColor = [FYTheme inkSub];
+    hint.backgroundColor = [UIColor clearColor];
+    [hd addSubview:hint];
+    self.tableView.tableHeaderView = hd;
+    _timer = [NSTimer scheduledTimerWithTimeInterval:1 target:self selector:@selector(followTick) userInfo:nil repeats:YES];
+}
+- (void)viewWillAppear:(BOOL)a { [super viewWillAppear:a]; [FYTopBarView installOn:self]; }
+- (void)tool:(UIButton *)b
+{
+    if (b.tag == 1) {
+        FYActionSheet *s = [[FYActionSheet alloc] initWithTitle:@"字幕字号" delegate:self
+            cancelButtonTitle:@"取消" destructiveButtonTitle:nil
+            otherButtonTitles:@"小", @"中", @"大", @"特大", nil];
+        s.tag = 20; [s showInView:self.view]; [s release];
+    } else {
+        _follow = !_follow;
+        [[NSUserDefaults standardUserDefaults] setBool:_follow forKey:@"fy_sub_follow"];
+        [b setTitle:(_follow ? @"自动跟随：开" : @"自动跟随：关") forState:UIControlStateNormal];
+    }
+}
+- (void)actionSheet:(UIActionSheet *)s clickedButtonAtIndex:(NSInteger)b
+{
+    if (s.tag == 20 && b < 4) {
+        _fontIdx = b;
+        [[NSUserDefaults standardUserDefaults] setInteger:_fontIdx forKey:@"fy_sub_font"];
+        UIButton *fb = (UIButton *)[self.view viewWithTag:1];
+        [fb setTitle:[NSString stringWithFormat:@"字号 %ld ›", (long)_fontIdx] forState:UIControlStateNormal];
+        [self.tableView reloadData];
+    }
+}
+- (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s { return (NSInteger)_lines.count; }
+- (CGFloat)tableView:(UITableView *)tv heightForRowAtIndexPath:(NSIndexPath *)ip
+{
+    CGFloat fs = 14 + _fontIdx * 2;
+    NSString *t = [_lines objectAtIndex:ip.row];
+    return MAX(44, [t sizeWithFont:[UIFont systemFontOfSize:fs]
+                  constrainedToSize:CGSizeMake(tv.bounds.size.width - 28, 300)
+                      lineBreakMode:NSLineBreakByWordWrapping].height + 18);
+}
+- (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip
+{
+    static NSString *idn = @"fysubcell";
+    FYBaseCell *c = [tv dequeueReusableCellWithIdentifier:idn];
+    if (!c) c = [[[FYBaseCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:idn] autorelease];
+    CGFloat fs = 14 + _fontIdx * 2;
+    [c fySetTitle:[_lines objectAtIndex:ip.row] subtitle:nil accessory:NO];
+    [c fyTitleLabel].numberOfLines = 0;
+    [c fySetTitleFont:[UIFont systemFontOfSize:fs] color:[FYTheme ink]];
+    c.backgroundColor = [FYTheme surface];
+    return c;
+}
+- (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip
+{
+    [tv deselectRowAtIndexPath:ip animated:NO];
+    if (!_lines.count) return;
+    [[FYAudioManager shared] setProgress:(float)ip.row / (float)_lines.count];
+    [FYToast showInView:self.view text:[NSString stringWithFormat:@"已跳转至第 %ld 句", (long)(ip.row + 1)]];
+}
+- (void)followTick
+{
+    if (!_follow) return;
+    FYAudioManager *m = [FYAudioManager shared];
+    Float64 d = [m duration], c = [m currentTime];
+    if (d <= 0 || !m.active) return;
+    NSInteger row = MIN((NSInteger)_lines.count - 1, (NSInteger)(c / d * _lines.count));
+    NSIndexPath *ip = [NSIndexPath indexPathForRow:row inSection:0];
+    if (row >= 0 && [self.tableView numberOfRowsInSection:0] > row) {
+        [self.tableView scrollToRowAtIndexPath:ip atScrollPosition:UITableViewScrollPositionMiddle animated:NO];
+    }
+}
+- (void)dealloc { [_timer invalidate]; [_bid release]; [_ct release]; [_intro release]; [_lines release]; [super dealloc]; }
 @end

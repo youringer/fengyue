@@ -4,6 +4,7 @@
 #import "FYDialog.h"
 #import "FYNetwork.h"
 #import "FYTheme.h"
+#import "FYExtraPages.h"
 #import "FYIconView.h"
 #import "FYOfflineStore.h"
 
@@ -30,6 +31,7 @@
     NSString *_quality;
     float _rate;
     BOOL _danmakuOn;
+    NSInteger _pendingEpIdx;
 }
 - (void)saveDramaProgress;
 - (void)loadFeed:(NSInteger)offset;
@@ -50,6 +52,7 @@
         _rate = 1.0;
         _danmakuOn = YES;
         _idx = 0;
+        _pendingEpIdx = -1;
     }
     return self;
 }
@@ -89,6 +92,8 @@
     [self.view addSubview:_pauseL];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(playDidEnd:)
                                                  name:AVPlayerItemDidPlayToEndTimeNotification object:nil];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(onSeriesEpisode:)
+                                                 name:@"FYDramaSelectEpisode" object:nil];
 
     // 渐变遮罩（上下黑，中间透明）
     _coverLayer = [[UIView alloc] initWithFrame:CGRectMake(0, 0, vw, vh)];
@@ -451,7 +456,7 @@
         }
         FYActionSheet *s = [[FYActionSheet alloc] initWithTitle:[d objectForKey:@"title"] ?: @"选集"
                                           delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
-                                          otherButtonTitles:nil];
+                                          otherButtonTitles:@"剧集详情 ›", nil];
         for (NSString *t in titles) [s addButtonWithTitle:t];
         s.tag = 1;
         [s showInView:self.view];
@@ -496,8 +501,19 @@
         [FYToast showInView:self.view text:[NSString stringWithFormat:@"倍速 %.2fx", _rate]];
         return;
     }
-    if (s.tag == 1 && b >= 0 && b < (NSInteger)_eps.count) {
-        _epIdx = b;
+    if (s.tag == 1 && b == 0) {
+        NSDictionary *d = (_idx >= 0 && _idx < (NSInteger)_items.count) ? [_items objectAtIndex:_idx] : nil;
+        FYSeriesDetailVC *vc = [[FYSeriesDetailVC alloc] initWithSeriesId:_sid
+                                                                   title:[d objectForKey:@"title"] ?: @""
+                                                                   cover:[d objectForKey:@"cover"] ?: @""
+                                                                episodes:_eps ?: [NSArray array]
+                                                                 current:MAX(0, _epIdx)];
+        [self.navigationController pushViewController:vc animated:YES];
+        [vc release];
+        return;
+    }
+    if (s.tag == 1 && b > 0 && b - 1 < (NSInteger)_eps.count) {
+        _epIdx = b - 1;
         NSString *vid = [[_eps objectAtIndex:_epIdx] objectForKey:@"vid"] ?: @"";
         [self playVid:vid];
     }
@@ -517,6 +533,19 @@
     [_titleL release]; [_descL release]; [_metaL release];
     [_sid release]; [_quality release];
     [super dealloc];
+}
+- (void)onSeriesEpisode:(NSNotification *)n
+{
+    NSInteger i = [[[n userInfo] objectForKey:@"index"] integerValue];
+    if (i >= 0 && i < (NSInteger)_eps.count) _pendingEpIdx = i;
+}
+- (void)viewWillAppear:(BOOL)a
+{
+    [super viewWillAppear:a];
+    if (_pendingEpIdx >= 0 && _pendingEpIdx < (NSInteger)_eps.count) {
+        _epIdx = _pendingEpIdx; _pendingEpIdx = -1;
+        [self playVid:[[_eps objectAtIndex:_epIdx] objectForKey:@"vid"] ?: @""];
+    }
 }
 - (void)viewWillDisappear:(BOOL)a
 {

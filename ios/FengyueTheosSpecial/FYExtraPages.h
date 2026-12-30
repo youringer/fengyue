@@ -26,3 +26,14 @@
 @interface FYNotesVC : UITableViewController
 - (id)initWithBookId:(NSString *)bid chapterTitle:(NSString *)title;
 @end
+
+// 对齐 fqapp series_detail_page.dart：短剧系列详情（头部/播放/收藏/选集/简介/原著）
+@interface FYSeriesDetailVC : UITableViewController
+- (id)initWithSeriesId:(NSString *)sid title:(NSString *)title cover:(NSString *)cover
+              episodes:(NSArray *)eps current:(NSInteger)idx;
+@end
+
+// 对齐 fqapp audio_subtitle_lines.dart：听书同步字幕独立页（逐句跳转/字号/自动跟随）
+@interface FYSubtitleVC : UITableViewController
+- (id)initWithBookId:(NSString *)bid chapterTitle:(NSString *)ct intro:(NSString *)intro;
+@end

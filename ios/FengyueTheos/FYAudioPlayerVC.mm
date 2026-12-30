@@ -5,6 +5,7 @@
 #import "FYOfflineStore.h"
 #import "FYIconView.h"
 #import "FYAudioManager.h"
+#import "FYExtraPages.h"
 #import "FYStreamProxy.h"
 #import <AVFoundation/AVFoundation.h>
 #import <QuartzCore/QuartzCore.h>
@@ -162,7 +163,7 @@ static NSString *FYTimeStr(Float64 sec)
     y += 84;
     NSArray *qLabels = [NSArray arrayWithObjects:@"定时", @"倍速", @"音色", @"目录", @"字幕", @"简介", nil];
     SEL qSels[] = {@selector(action:), @selector(action:), @selector(action:),
-                   @selector(openChapters), @selector(toggleSubtitle), @selector(showIntro)};
+                   @selector(openChapters), @selector(openSubtitlePage), @selector(showIntro)};
     CGFloat qw = (vw - 24 - 25) / 6;
     for (int i = 0; i < 6; i++) {
         UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
@@ -408,6 +409,14 @@ static NSString *FYTimeStr(Float64 sec)
     FYAlertView *a = [[FYAlertView alloc] initWithTitle:[FYOfflineStore titleOfBook:_bid] ?: @"书籍简介"
         message:(_intro.length ? _intro : @"暂无简介") delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
     [a show]; [a release];
+}
+- (void)openSubtitlePage
+{
+    FYSubtitleVC *vc = [[FYSubtitleVC alloc] initWithBookId:_bid
+                                                chapterTitle:[FYAudioManager shared].chapterTitle
+                                                      intro:_intro];
+    [self.navigationController pushViewController:vc animated:YES];
+    [vc release];
 }
 - (void)toggleSubtitle
 {
