@@ -6,6 +6,7 @@
 #import "FYNetwork.h"
 #import "FYTheme.h"
 #import "FYIconView.h"
+#import "FYMorePages.h"
 
 static NSString *kPageModeKey = @"fy_page_mode_v1";
 
@@ -305,6 +306,9 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
     _text.editable = NO;
     _text.font = [UIFont systemFontOfSize:_fontSize];
     [self.view addSubview:_text];
+
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(prefsChanged)
+                                                 name:@"FYReaderPrefsChanged" object:nil];
 
     // 点屏幕中央唤出的顶部浮层
     _topChrome = [[UIView alloc] initWithFrame:CGRectMake(0, top, vw, 44)];
@@ -920,11 +924,25 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
 {
     [self.navigationController popViewControllerAnimated:YES];
 }
+- (void)prefsChanged
+{
+    _fontSize = MAX(14, MIN(40, [FYTheme fontSize]));
+    _lineSpacing = [FYTheme lineSpacing];
+    NSString *m = [[NSUserDefaults standardUserDefaults] stringForKey:kPageModeKey];
+    if (m.length) {
+        [_pageMode release];
+        _pageMode = [m copy];
+    }
+    self.view.backgroundColor = [self pageBackground];
+    [self applyPageModeLayout];
+    [self renderPage];
+}
 - (void)showMore
 {
     FYActionSheet *s = [[FYActionSheet alloc] initWithTitle:@"更多"
                             delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
-                            otherButtonTitles:@"书籍简介", @"阅读设置", @"自动滚动", @"跳转到指定章节", nil];
+                            otherButtonTitles:@"书籍简介", @"阅读设置", @"自动滚动", @"跳转到指定章节",
+                            @"书签与想法", @"书内查找", @"更多偏好", nil];
     s.tag = 5;
     [s showInView:self.view];
     [s release];
@@ -1113,6 +1131,16 @@ static UILabel *FYSettingLabel(CGRect r, NSString *t)
             a.alertViewStyle = UIAlertViewStylePlainTextInput;
             a.tag = 303;
             [a show]; [a release];
+        } else if (b == 4) {
+            FYBookmarksVC *v = [[FYBookmarksVC alloc] initWithBookId:_bid chapterTitle:@""];
+            [self.navigationController pushViewController:v animated:YES]; [v release];
+        } else if (b == 5) {
+            NSString *all = [_paragraphs componentsJoinedByString:@"\n"] ?: @"";
+            FYFindVC *v = [[FYFindVC alloc] initWithBookId:_bid chapterTitle:@"" content:all];
+            [self.navigationController pushViewController:v animated:YES]; [v release];
+        } else if (b == 6) {
+            FYReaderPrefsVC *v = [[FYReaderPrefsVC alloc] init];
+            [self.navigationController pushViewController:v animated:YES]; [v release];
         }
         return;
     }
@@ -1259,6 +1287,7 @@ static UILabel *FYSettingLabel(CGRect r, NSString *t)
 
 - (void)dealloc
 {
+    [[NSNotificationCenter defaultCenter] removeObserver:self];
     [_autoTimer invalidate];
     [_loadTimer invalidate];
     [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(disarmExit) object:nil];

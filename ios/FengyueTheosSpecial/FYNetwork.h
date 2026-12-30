@@ -8,6 +8,8 @@
 + (NSString *)baseURL;
 // 枫阅自有服务固定入口（307 动态跟随，不写死落地域名）
 + (NSString *)siteURL;
++ (void)clearRedirectCache;
++ (NSDictionary *)redirectCacheSnapshot;
 + (void)setBaseURL:(NSString *)url;
 
 // GET JSON。成功回调 dict/array，失败回调 NSError。

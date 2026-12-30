@@ -57,7 +57,7 @@ jobs:
           OUT="$RUNNER_TEMP/fybuild"; rm -rf "$OUT"; mkdir -p "$OUT"
           LNK="$GITHUB_WORKSPACE/ios/legacy-network-kit"
           cd ios/FengyueTheos
-          for f in main FYAppDelegate FYDialog FYNetwork FYOfflineStore FYViewControllers FYReaderVC FYTheme FYBookCell FYGridCell FYDramaVC FYAudioPlayerVC FYShellVC FYTopBarView FYStatsVC FYOfflineBooksVC FYCategoryVC FYComicVC FYComicReaderVC FYAIVC FYIconView FYAuthVC; do
+          for f in main FYAppDelegate FYDialog FYNetwork FYOfflineStore FYViewControllers FYReaderVC FYTheme FYBookCell FYGridCell FYDramaVC FYAudioPlayerVC FYShellVC FYTopBarView FYStatsVC FYOfflineBooksVC FYCategoryVC FYComicVC FYComicReaderVC FYAIVC FYIconView FYAuthVC FYMorePages; do
             echo "CC $f.mm"
             clang++-18 -target armv7-apple-ios6.0 -miphoneos-version-min=6.0 -arch armv7 \
               -isysroot "$SDK" -I. -I"$LNK/include" -O2 -fobjc-abi-version=2 \

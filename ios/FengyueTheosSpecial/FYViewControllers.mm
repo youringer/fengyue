@@ -1,6 +1,7 @@
 #import "FYViewControllers.h"
 #import "FYDialog.h"
 #import "FYAIVC.h"
+#import "FYMorePages.h"
 #import <QuartzCore/QuartzCore.h>
 // iOS6 SDK 兼容：SelectionStyleDefault 是 iOS7 才引入，iOS6 用 Blue 代替
 #ifndef UITableViewCellSelectionStyleDefault
@@ -1367,7 +1368,7 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tv { return 3; }
 - (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s
 {
-    if (s == 0) return 2;   // 省电 + 体验优化
+    if (s == 0) return 3;   // 省电 + 体验优化 + 更多设置
     if (s == 1) return 3;   // 听书音色 + 离线书籍 + 清除
     return 1;               // 清除本地数据
 }
@@ -1411,6 +1412,10 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
             tg.tag = 779;
             tg.enabled = YES;
             [tg addTarget:self action:@selector(toggleOptimization:) forControlEvents:UIControlEventValueChanged];
+        } else {
+            [c setIcon:@"设" tint:[FYTheme accent] title:@"更多设置"
+                   sub:@"阅读偏好 · 主题 · 分组 · 接口 · 关于"
+                toggle:NO on:NO chevron:YES target:nil action:NULL];
         }
     } else if (ip.section == 1) {
         if (ip.row == 0) {
@@ -1464,6 +1469,10 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
                 message:@"开启或关闭后，体验可能改善；书城、搜索、听书与 AI 通常可直接使用。"
                 delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
             [a show]; [a release];
+        } else if (ip.row == 2) {
+            FYSettingsVC *sv = [[FYSettingsVC alloc] init];
+            [self.navigationController pushViewController:sv animated:YES];
+            [sv release];
         }
         return;
     }

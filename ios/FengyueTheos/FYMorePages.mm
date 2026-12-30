@@ -1,0 +1,621 @@
+#import "FYMorePages.h"
+#import "FYTheme.h"
+#import "FYDialog.h"
+#import "FYTopBarView.h"
+#import "FYNetwork.h"
+#import "FYOfflineStore.h"
+#import "FYViewControllers.h"
+#import "FYCategoryVC.h"
+#import "FYStatsVC.h"
+#import "FYOfflineBooksVC.h"
+#import <QuartzCore/QuartzCore.h>
+
+@class FYShelfGroupsVC;
+
+// 对齐 fqapp 二三四五级页面与菜单：全自绘、统一顶栏返回、无系统原生控件
+static UIView *FYMoreHeader(NSString *title, CGFloat width)
+{
+    UIView *v = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, width, 28)] autorelease];
+    v.backgroundColor = [FYTheme canvas];
+    UIView *bar = [[[UIView alloc] initWithFrame:CGRectMake(12, 8, 3, 12)] autorelease];
+    bar.backgroundColor = [FYTheme accent];
+    bar.layer.cornerRadius = 1.5;
+    [v addSubview:bar];
+    UILabel *l = [[[UILabel alloc] initWithFrame:CGRectMake(22, 4, width - 34, 20)] autorelease];
+    l.text = title;
+    l.font = [UIFont boldSystemFontOfSize:13];
+    l.textColor = [FYTheme inkSub];
+    l.backgroundColor = [UIColor clearColor];
+    [v addSubview:l];
+    return v;
+}
+static void FYMoreStyle(UITableViewController *vc)
+{
+    vc.view.backgroundColor = [FYTheme canvas];
+    vc.tableView.backgroundColor = [FYTheme canvas];
+    vc.tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
+    vc.tableView.rowHeight = 46;
+}
+static NSString *FYMoreStr(id v, NSString *def) { return [v isKindOfClass:[NSString class]] ? v : (def ?: @""); }
+
+#pragma mark - 设置总页（fqapp settings_page / settings_category_page）
+
+@implementation FYSettingsVC
+- (id)init
+{
+    self = [super initWithStyle:UITableViewStylePlain];
+    if (self) self.title = @"设置";
+    return self;
+}
+- (void)viewDidLoad
+{
+    [super viewDidLoad];
+    FYMoreStyle(self);
+}
+- (void)viewWillAppear:(BOOL)a
+{
+    [super viewWillAppear:a];
+    [FYTopBarView installOn:self];
+    [self.tableView reloadData];
+}
+- (NSInteger)numberOfSectionsInTableView:(UITableView *)tv { return 3; }
+- (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s
+{
+    return s == 0 ? 4 : (s == 1 ? 3 : 2);
+}
+- (CGFloat)tableView:(UITableView *)tv heightForHeaderInSection:(NSInteger)s { return 28; }
+- (UIView *)tableView:(UITableView *)tv viewForHeaderInSection:(NSInteger)s
+{
+    NSArray *ts = [NSArray arrayWithObjects:@"阅读与界面", @"服务与数据", @"关于", nil];
+    return FYMoreHeader([ts objectAtIndex:s], tv.bounds.size.width);
+}
+- (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip
+{
+    static NSString *idn = @"fysettingcell";
+    FYBaseCell *c = [tv dequeueReusableCellWithIdentifier:idn];
+    if (!c) c = [[[FYBaseCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:idn] autorelease];
+    NSString *t = @"", *sub = @"";
+    if (ip.section == 0) {
+        if (ip.row == 0) { t = @"阅读偏好"; sub = [NSString stringWithFormat:@"字号 %ld · 行距 %.1f",
+            (long)[FYTheme fontSize], [FYTheme lineSpacing]]; }
+        else if (ip.row == 1) { t = @"外观主题"; sub = [NSString stringWithFormat:@"当前：%@",
+            [[NSArray arrayWithObjects:@"纸白", @"夜间", @"护眼", @"绿色", nil] objectAtIndex:MIN(3, MAX(0, [FYTheme readTheme]))]]; }
+        else if (ip.row == 2) { t = @"书架与分组"; sub = @"管理分组、筛选与视图"; }
+        else { t = @"文本替换"; sub = @"自定义敏感词/错字替换"; }
+    } else if (ip.section == 1) {
+        if (ip.row == 0) { t = @"接口服务"; sub = @"307 落地缓存与连接测试"; }
+        else if (ip.row == 1) { t = @"备份与导入"; sub = @"书架 / 进度 / 分组"; }
+        else { t = @"离线缓存"; sub = [NSString stringWithFormat:@"%lu 本已缓存",
+            (unsigned long)[FYOfflineStore offlineBookIds].count]; }
+    } else {
+        if (ip.row == 0) { t = @"关于枫阅"; sub = [[[NSBundle mainBundle] infoDictionary] objectForKey:@"CFBundleShortVersionString"]; }
+        else { t = @"检查更新"; sub = @"获取最新版本"; }
+    }
+    [c fySetTitle:t subtitle:sub accessory:YES];
+    c.backgroundColor = [FYTheme surface];
+    return c;
+}
+- (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip
+{
+    [tv deselectRowAtIndexPath:ip animated:NO];
+    if (ip.section == 0 && ip.row == 0) {
+        FYReaderPrefsVC *v = [[FYReaderPrefsVC alloc] init];
+        [self.navigationController pushViewController:v animated:YES]; [v release];
+    } else if (ip.section == 0 && ip.row == 1) {
+        FYActionSheet *s = [[FYActionSheet alloc] initWithTitle:@"阅读背景主题" delegate:self
+            cancelButtonTitle:@"取消" destructiveButtonTitle:nil
+            otherButtonTitles:@"纸白", @"夜间", @"护眼", @"绿色", nil];
+        s.tag = 1; [s showInView:self.view]; [s release];
+    } else if (ip.section == 0 && ip.row == 2) {
+        FYShelfGroupsVC *v = [[FYShelfGroupsVC alloc] init];
+        [self.navigationController pushViewController:v animated:YES]; [v release];
+    } else if (ip.section == 0 && ip.row == 3) {
+        FYTextReplaceVC *v = [[FYTextReplaceVC alloc] init];
+        [self.navigationController pushViewController:v animated:YES]; [v release];
+    } else if (ip.section == 1 && ip.row == 0) {
+        FYServiceVC *v = [[FYServiceVC alloc] init];
+        [self.navigationController pushViewController:v animated:YES]; [v release];
+    } else if (ip.section == 1 && ip.row == 1) {
+        [self performSelector:@selector(openBackup)];
+    } else if (ip.section == 1 && ip.row == 2) {
+        FYOfflineBooksVC *v = [[FYOfflineBooksVC alloc] init];
+        [self.navigationController pushViewController:v animated:YES]; [v release];
+    } else if (ip.section == 2 && ip.row == 0) {
+        FYAboutVC *v = [[FYAboutVC alloc] init];
+        [self.navigationController pushViewController:v animated:YES]; [v release];
+    } else {
+        [FYNetwork checkUpdate:^(NSString *newV, NSString *ipaURL, NSString *msg) {
+            [FYToast showInView:self.view text:(newV.length ? [NSString stringWithFormat:@"发现新版本 %@", newV] : @"已是最新版本")];
+        } failure:^(NSError *e) { [FYToast showInView:self.view text:@"检查失败，请稍后重试"]; }];
+    }
+}
+- (void)openBackup
+{
+    // 复用「我的」页的备份与导入逻辑（触发 FYProfileVC 的同名入口）
+    for (UIViewController *vc in self.navigationController.viewControllers) {
+        if ([vc isKindOfClass:[FYProfileVC class]]) {
+            if ([vc respondsToSelector:@selector(backupShelf)]) [vc performSelector:@selector(backupShelf)];
+            break;
+        }
+    }
+}
+- (void)actionSheet:(UIActionSheet *)s clickedButtonAtIndex:(NSInteger)b
+{
+    if (s.tag == 1 && b < 4) {
+        [FYTheme setReadTheme:b];
+        [[NSNotificationCenter defaultCenter] postNotificationName:@"FYReaderPrefsChanged" object:nil];
+        [self.tableView reloadData];
+    }
+}
+@end
+
+#pragma mark - 阅读偏好二级页（fqapp reader_page_preferences / reader/settings/*）
+
+@implementation FYReaderPrefsVC
+- (id)init
+{
+    self = [super initWithStyle:UITableViewStylePlain];
+    if (self) self.title = @"阅读偏好";
+    return self;
+}
+- (void)viewDidLoad { [super viewDidLoad]; FYMoreStyle(self); }
+- (void)viewWillAppear:(BOOL)a { [super viewWillAppear:a]; [FYTopBarView installOn:self]; [self.tableView reloadData]; }
+- (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s { return 5; }
+- (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip
+{
+    static NSString *idn = @"fyreaderpref";
+    FYBaseCell *c = [tv dequeueReusableCellWithIdentifier:idn];
+    if (!c) c = [[[FYBaseCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:idn] autorelease];
+    NSString *t = @"", *sub = @"";
+    if (ip.row == 0) { t = @"正文字号"; sub = [NSString stringWithFormat:@"%ld pt", (long)[FYTheme fontSize]]; }
+    else if (ip.row == 1) { t = @"行间距"; sub = [NSString stringWithFormat:@"%.1f 倍", [FYTheme lineSpacing]]; }
+    else if (ip.row == 2) { t = @"段首缩进"; sub = [FYTheme textAlignment] == 1 ? @"首行缩进两字" : @"左对齐"; }
+    else if (ip.row == 3) {
+        NSInteger mode = [[NSUserDefaults standardUserDefaults] integerForKey:@"fy_page_mode_v1_num"];
+        sub = mode == 1 ? @"滚动" : (mode == 2 ? @"平移" : @"仿真翻页（iOS6 原生）");
+        t = @"翻页方式";
+    } else { t = @"省电模式"; sub = [FYTheme powerSaveEnabled] ? @"已开启" : @"关闭"; }
+    [c fySetTitle:t subtitle:sub accessory:YES];
+    c.backgroundColor = [FYTheme surface];
+    return c;
+}
+- (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip
+{
+    [tv deselectRowAtIndexPath:ip animated:NO];
+    FYActionSheet *s = nil;
+    if (ip.row == 0) {
+        s = [[FYActionSheet alloc] initWithTitle:@"正文字号" delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
+            otherButtonTitles:@"12", @"14", @"16", @"18", @"20", @"22", @"24", nil];
+        s.tag = 10;
+    } else if (ip.row == 1) {
+        s = [[FYActionSheet alloc] initWithTitle:@"行间距" delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
+            otherButtonTitles:@"1.0", @"1.2", @"1.4", @"1.6", @"1.8", @"2.0", nil];
+        s.tag = 11;
+    } else if (ip.row == 2) {
+        s = [[FYActionSheet alloc] initWithTitle:@"段落排版" delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
+            otherButtonTitles:@"左对齐", @"首行缩进两字", nil];
+        s.tag = 12;
+    } else if (ip.row == 3) {
+        s = [[FYActionSheet alloc] initWithTitle:@"翻页方式" delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
+            otherButtonTitles:@"仿真翻页（原生 PageCurl）", @"平移（原生 Scroll）", @"上下滚动（无缝接章）", nil];
+        s.tag = 13;
+    } else {
+        s = [[FYActionSheet alloc] initWithTitle:@"省电模式" delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
+            otherButtonTitles:([FYTheme powerSaveEnabled] ? @"关闭省电模式" : @"开启省电模式"), nil];
+        s.tag = 14;
+    }
+    [s showInView:self.view]; [s release];
+}
+- (void)actionSheet:(UIActionSheet *)s clickedButtonAtIndex:(NSInteger)b
+{
+    if (s.tag == 10 && b < 7) [FYTheme setFontSize:12 + b * 2];
+    else if (s.tag == 11 && b < 6) [FYTheme setLineSpacing:1.0 + b * 0.2];
+    else if (s.tag == 12 && b < 2) [FYTheme setTextAlignment:b];
+    else if (s.tag == 13 && b < 3) {
+        NSUserDefaults *d = [NSUserDefaults standardUserDefaults];
+        [d setInteger:b forKey:@"fy_page_mode_v1_num"];
+        [d setObject:(b == 0 ? @"book" : (b == 1 ? @"page" : @"scroll")) forKey:@"fy_page_mode_v1"];
+        [d synchronize];
+    } else if (s.tag == 14 && b == 0) [FYTheme setPowerSave:![FYTheme powerSaveEnabled]];
+    [[NSNotificationCenter defaultCenter] postNotificationName:@"FYReaderPrefsChanged" object:nil];
+    [self.tableView reloadData];
+}
+@end
+
+#pragma mark - 书架与分组（fqapp shelf_groups_sheet / shelf_toolbar）
+
+@interface FYShelfGroupsVC ()
+{
+    NSMutableArray *_groups;
+}
+@end
+@implementation FYShelfGroupsVC
+- (id)init
+{
+    self = [super initWithStyle:UITableViewStylePlain];
+    if (self) {
+        self.title = @"书架与分组";
+        _groups = [[NSMutableArray alloc] initWithObjects:@"全部", @"默认", @"正在读", @"想读", @"已读完", nil];
+        NSArray *saved = [[NSUserDefaults standardUserDefaults] arrayForKey:@"fy_grp_defs_v1"];
+        if ([saved isKindOfClass:[NSArray class]] && saved.count) [_groups setArray:saved];
+    }
+    return self;
+}
+- (void)viewDidLoad
+{
+    [super viewDidLoad];
+    FYMoreStyle(self);
+    self.navigationItem.rightBarButtonItem = nil;
+    UIButton *add = [UIButton buttonWithType:UIButtonTypeCustom];
+    add.frame = CGRectMake(self.view.bounds.size.width - 64, 0, 64, 44);
+    [add setTitle:@"+ 分组" forState:UIControlStateNormal];
+    [add setTitleColor:[FYTheme accent] forState:UIControlStateNormal];
+    add.titleLabel.font = [FYTheme fontSub];
+    [add addTarget:self action:@selector(addGroup) forControlEvents:UIControlEventTouchUpInside];
+    [self.view addSubview:add];
+}
+- (void)viewWillAppear:(BOOL)a { [super viewWillAppear:a]; [FYTopBarView installOn:self]; }
+- (void)saveGroups { [[NSUserDefaults standardUserDefaults] setObject:_groups forKey:@"fy_grp_defs_v1"]; }
+- (void)addGroup
+{
+    FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"新增分组" message:@"输入分组名称"
+        delegate:self cancelButtonTitle:@"取消" otherButtonTitles:@"添加", nil];
+    a.alertViewStyle = 1;
+    a.tag = 31;
+    [a show]; [a release];
+}
+- (void)alertView:(UIAlertView *)a clickedButtonAtIndex:(NSInteger)b
+{
+    if (a.tag == 31 && b == 1) {
+        NSString *name = [[(FYAlertView *)a textFieldAtIndex:0] text];
+        name = [name stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+        if (name.length && ![_groups containsObject:name]) {
+            [_groups addObject:name]; [self saveGroups]; [self.tableView reloadData];
+        }
+    } else if (a.tag >= 200 && a.tag < 300) {
+        NSInteger row = a.tag - 200;
+        if (b == 1 && row >= 0 && row < (NSInteger)_groups.count) {
+            NSString *name = [[(FYAlertView *)a textFieldAtIndex:0] text];
+            name = [name stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+            if (name.length && ![_groups containsObject:name]) {
+                [_groups replaceObjectAtIndex:row withObject:name];
+                [self saveGroups]; [self.tableView reloadData];
+            }
+        }
+    }
+}
+- (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s { return (NSInteger)_groups.count; }
+- (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip
+{
+    static NSString *idn = @"fygrpcell";
+    FYBaseCell *c = [tv dequeueReusableCellWithIdentifier:idn];
+    if (!c) c = [[[FYBaseCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:idn] autorelease];
+    NSString *g = [_groups objectAtIndex:ip.row];
+    [c fySetTitle:g subtitle:[NSString stringWithFormat:@"分组 %ld", (long)ip.row] accessory:YES];
+    c.backgroundColor = [FYTheme surface];
+    return c;
+}
+- (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip
+{
+    [tv deselectRowAtIndexPath:ip animated:NO];
+    NSString *g = [_groups objectAtIndex:ip.row];
+    if ([g isEqualToString:@"全部"]) return;
+    FYActionSheet *s = [[FYActionSheet alloc] initWithTitle:g delegate:self cancelButtonTitle:@"取消"
+        destructiveButtonTitle:nil otherButtonTitles:@"设为书架筛选", @"重命名", @"删除分组", nil];
+    s.tag = 40 + ip.row;
+    [s showInView:self.view]; [s release];
+}
+- (void)actionSheet:(UIActionSheet *)s clickedButtonAtIndex:(NSInteger)b
+{
+    NSInteger row = s.tag - 40;
+    if (row < 0 || row >= (NSInteger)_groups.count) return;
+    NSString *g = [_groups objectAtIndex:row];
+    if (b == 0) {
+        [[NSUserDefaults standardUserDefaults] setObject:g forKey:@"fy_grp_selected"];
+        [FYToast showInView:self.view text:[NSString stringWithFormat:@"已筛选：%@", g]];
+    } else if (b == 1) {
+        FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"重命名分组" message:g
+            delegate:self cancelButtonTitle:@"取消" otherButtonTitles:@"保存", nil];
+        a.alertViewStyle = 1; a.tag = 200 + row;
+        [(FYAlertView *)a textFieldAtIndex:0].text = g;
+        [a show]; [a release];
+    } else if (b == 2 && ![g isEqualToString:@"全部"]) {
+        [_groups removeObjectAtIndex:row]; [self saveGroups]; [self.tableView reloadData];
+    }
+}
+- (void)dealloc { [_groups release]; [super dealloc]; }
+@end
+
+#pragma mark - 文本替换（fqapp text_replacement_page）
+
+@interface FYTextReplaceVC () { NSMutableArray *_rules; }
+@end
+@implementation FYTextReplaceVC
+- (id)init
+{
+    self = [super initWithStyle:UITableViewStylePlain];
+    if (self) {
+        self.title = @"文本替换";
+        NSArray *saved = [[NSUserDefaults standardUserDefaults] arrayForKey:@"fy_text_replace_v1"];
+        _rules = saved ? [[NSMutableArray alloc] initWithArray:saved] : [[NSMutableArray alloc] init];
+    }
+    return self;
+}
+- (void)viewDidLoad
+{
+    [super viewDidLoad];
+    FYMoreStyle(self);
+    UIButton *add = [UIButton buttonWithType:UIButtonTypeCustom];
+    add.frame = CGRectMake(self.view.bounds.size.width - 64, 0, 64, 44);
+    [add setTitle:@"+ 新增" forState:UIControlStateNormal];
+    [add setTitleColor:[FYTheme accent] forState:UIControlStateNormal];
+    add.titleLabel.font = [FYTheme fontSub];
+    [add addTarget:self action:@selector(addRule) forControlEvents:UIControlEventTouchUpInside];
+    [self.view addSubview:add];
+}
+- (void)viewWillAppear:(BOOL)a { [super viewWillAppear:a]; [FYTopBarView installOn:self]; }
+- (void)saveRules { [[NSUserDefaults standardUserDefaults] setObject:_rules forKey:@"fy_text_replace_v1"]; }
+- (void)addRule
+{
+    FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"新增替换规则" message:@"第一行：原词\n第二行：替换为"
+        delegate:self cancelButtonTitle:@"取消" otherButtonTitles:@"添加", nil];
+    a.alertViewStyle = 2; a.tag = 51; [a show]; [a release];
+}
+- (void)alertView:(UIAlertView *)a clickedButtonAtIndex:(NSInteger)b
+{
+    if (b != 1) return;
+    if (a.tag == 51) {
+        NSString *from = [[(FYAlertView *)a textFieldAtIndex:0] text];
+        NSString *to = [[(FYAlertView *)a textFieldAtIndex:1] text];
+        if (from.length) {
+            [_rules addObject:@{@"from": from, @"to": to ?: @""}];
+            [self saveRules]; [self.tableView reloadData];
+        }
+    } else if (a.tag >= 200 && a.tag < 300) {
+        NSInteger row = a.tag - 200;
+        if (row >= 0 && row < (NSInteger)_rules.count) {
+            if (b == 1) {
+                NSMutableDictionary *m = [NSMutableDictionary dictionaryWithDictionary:[_rules objectAtIndex:row]];
+                [m setObject:[[(FYAlertView *)a textFieldAtIndex:0] text] ?: @"" forKey:@"from"];
+                [m setObject:[[(FYAlertView *)a textFieldAtIndex:1] text] ?: @"" forKey:@"to"];
+                [_rules replaceObjectAtIndex:row withObject:m];
+                [self saveRules]; [self.tableView reloadData];
+            } else if (b == 2) {
+                [_rules removeObjectAtIndex:row];
+                [self saveRules]; [self.tableView reloadData];
+            }
+        }
+    }
+}
+- (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s { return (NSInteger)_rules.count; }
+- (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip
+{
+    static NSString *idn = @"fyreplacecell";
+    FYBaseCell *c = [tv dequeueReusableCellWithIdentifier:idn];
+    if (!c) c = [[[FYBaseCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:idn] autorelease];
+    NSDictionary *r = [_rules objectAtIndex:ip.row];
+    [c fySetTitle:FYMoreStr([r objectForKey:@"from"], @"") subtitle:[NSString stringWithFormat:@"→ %@", FYMoreStr([r objectForKey:@"to"], @"")]
+        accessory:YES];
+    c.backgroundColor = [FYTheme surface];
+    return c;
+}
+- (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip
+{
+    [tv deselectRowAtIndexPath:ip animated:NO];
+    NSDictionary *r = [_rules objectAtIndex:ip.row];
+    FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"编辑替换规则" message:nil
+        delegate:self cancelButtonTitle:@"取消" otherButtonTitles:@"保存", @"删除", nil];
+    a.alertViewStyle = 2; a.tag = 200 + ip.row;
+    [(FYAlertView *)a textFieldAtIndex:0].text = FYMoreStr([r objectForKey:@"from"], @"");
+    [(FYAlertView *)a textFieldAtIndex:1].text = FYMoreStr([r objectForKey:@"to"], @"");
+    [a show]; [a release];
+}
+- (void)dealloc { [_rules release]; [super dealloc]; }
+@end
+
+#pragma mark - 接口服务（fqapp api_service_page）
+
+@implementation FYServiceVC
+- (id)init
+{
+    self = [super initWithStyle:UITableViewStylePlain];
+    if (self) self.title = @"接口服务";
+    return self;
+}
+- (void)viewDidLoad { [super viewDidLoad]; FYMoreStyle(self); }
+- (void)viewWillAppear:(BOOL)a { [super viewWillAppear:a]; [FYTopBarView installOn:self]; [self.tableView reloadData]; }
+- (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s { return 4; }
+- (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip
+{
+    static NSString *idn = @"fyservicecell";
+    FYBaseCell *c = [tv dequeueReusableCellWithIdentifier:idn];
+    if (!c) c = [[[FYBaseCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:idn] autorelease];
+    NSString *t = @"", *sub = @"";
+    if (ip.row == 0) { t = @"入口地址"; sub = [FYNetwork siteURL]; }
+    else if (ip.row == 1) {
+        NSDictionary *cache = [FYNetwork redirectCacheSnapshot];
+        t = @"307 落地缓存"; sub = [NSString stringWithFormat:@"%lu 条 · 失败自动刷新", (unsigned long)cache.count];
+    } else if (ip.row == 2) { t = @"体验优化"; sub = [FYOfflineStore optimizationEnabled] ? @"已开启（采用落地直连缓存）" : @"关闭"; }
+    else { t = @"清除落地缓存"; sub = @"下次请求重新走 307 获取新端口"; }
+    [c fySetTitle:t subtitle:sub accessory:(ip.row == 3)];
+    c.backgroundColor = [FYTheme surface];
+    return c;
+}
+- (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip
+{
+    [tv deselectRowAtIndexPath:ip animated:NO];
+    if (ip.row == 3) {
+        [FYNetwork clearRedirectCache];
+        [FYToast showInView:self.view text:@"落地缓存已清除，将重新 307 跳转"];
+        [self.tableView reloadData];
+    }
+}
+@end
+
+#pragma mark - 关于（fqapp about_page）
+
+@implementation FYAboutVC
+- (id)init
+{
+    self = [super initWithStyle:UITableViewStylePlain];
+    if (self) self.title = @"关于枫阅";
+    return self;
+}
+- (void)viewDidLoad { [super viewDidLoad]; FYMoreStyle(self); }
+- (void)viewWillAppear:(BOOL)a { [super viewWillAppear:a]; [FYTopBarView installOn:self]; [self.tableView reloadData]; }
+- (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s { return 4; }
+- (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip
+{
+    static NSString *idn = @"fyaboutcell";
+    FYBaseCell *c = [tv dequeueReusableCellWithIdentifier:idn];
+    if (!c) c = [[[FYBaseCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:idn] autorelease];
+    NSString *t = @"", *sub = @"";
+    if (ip.row == 0) { t = @"版本"; sub = [[[NSBundle mainBundle] infoDictionary] objectForKey:@"CFBundleShortVersionString"] ?: @"0.0.0"; }
+    else if (ip.row == 1) { t = @"支持系统"; sub = @"iOS 6.0 - 9.3.6 · armv7"; }
+    else if (ip.row == 2) { t = @"现代 TLS 通道"; sub = @"静态 OpenSSL + libcurl · 随包 CA 校验"; }
+    else { t = @"开源参考"; sub = @"fqapp / iOS6-Revival"; }
+    [c fySetTitle:t subtitle:sub accessory:NO];
+    c.backgroundColor = [FYTheme surface];
+    return c;
+}
+@end
+
+#pragma mark - 书签与想法（fqapp reader_bookmarks_panel / reader_ideas_sheet）
+
+@interface FYBookmarksVC () { NSString *_bid; NSString *_chapter; NSMutableArray *_items; }
+@end
+@implementation FYBookmarksVC
+- (id)initWithBookId:(NSString *)bid chapterTitle:(NSString *)title
+{
+    self = [super initWithStyle:UITableViewStylePlain];
+    if (self) {
+        self.title = @"书签与想法";
+        _bid = [bid copy]; _chapter = [title copy];
+        // 读取阅读页真实写入的书签 fy_bm_<bid>_<paraNo> -> iid
+        NSMutableArray *arr = [NSMutableArray array];
+        NSDictionary *prefs = [[NSUserDefaults standardUserDefaults] dictionaryRepresentation];
+        NSString *prefix = [NSString stringWithFormat:@"fy_bm_%@_", bid ?: @""];
+        for (NSString *k in prefs) {
+            if (![k isKindOfClass:[NSString class]] || ![k hasPrefix:prefix]) continue;
+            NSString *para = [k substringFromIndex:prefix.length];
+            [arr addObject:@{@"key": k, @"text": [NSString stringWithFormat:@"第%@段 · 书签", para],
+                             @"book": title ?: @"", @"date": FYMoreStr([prefs objectForKey:k], @"")}];
+        }
+        _items = [arr retain];
+    }
+    return self;
+}
+- (void)viewDidLoad { [super viewDidLoad]; FYMoreStyle(self); }
+- (void)viewWillAppear:(BOOL)a { [super viewWillAppear:a]; [FYTopBarView installOn:self]; [self.tableView reloadData]; }
+- (void)save { [[NSUserDefaults standardUserDefaults] setObject:_items forKey:@"fy_bookmarks_v1"]; }
+- (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s { return (NSInteger)_items.count; }
+- (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip
+{
+    static NSString *idn = @"fybmcell";
+    FYBaseCell *c = [tv dequeueReusableCellWithIdentifier:idn];
+    if (!c) c = [[[FYBaseCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:idn] autorelease];
+    NSDictionary *d = [_items objectAtIndex:ip.row];
+    [c fySetTitle:FYMoreStr([d objectForKey:@"text"], @"书签")
+        subtitle:[NSString stringWithFormat:@"%@ · %@", FYMoreStr([d objectForKey:@"book"], @""), FYMoreStr([d objectForKey:@"date"], @"")]
+        accessory:YES];
+    c.backgroundColor = [FYTheme surface];
+    return c;
+}
+- (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip
+{
+    [tv deselectRowAtIndexPath:ip animated:NO];
+    NSDictionary *d = [_items objectAtIndex:ip.row];
+    FYActionSheet *s = [[FYActionSheet alloc] initWithTitle:FYMoreStr([d objectForKey:@"text"], @"书签")
+        delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
+        otherButtonTitles:@"复制内容", @"删除书签", nil];
+    s.tag = 60 + ip.row; [s showInView:self.view]; [s release];
+}
+- (void)actionSheet:(UIActionSheet *)s clickedButtonAtIndex:(NSInteger)b
+{
+    NSInteger row = s.tag - 60;
+    if (row < 0 || row >= (NSInteger)_items.count) return;
+    NSDictionary *d = [_items objectAtIndex:row];
+    if (b == 0) [[UIPasteboard generalPasteboard] setString:FYMoreStr([d objectForKey:@"text"], @"")];
+    else if (b == 1) {
+        NSDictionary *d = [_items objectAtIndex:row];
+        NSString *key = FYMoreStr([d objectForKey:@"key"], @"");
+        if (key.length) [[NSUserDefaults standardUserDefaults] removeObjectForKey:key];
+        [_items removeObjectAtIndex:row]; [self save]; [self.tableView reloadData];
+    }
+}
+- (void)dealloc { [_bid release]; [_chapter release]; [_items release]; [super dealloc]; }
+@end
+
+#pragma mark - 书内查找（fqapp reader_find_panel）
+
+@interface FYFindVC () { NSString *_content; NSArray *_matches; }
+@end
+@implementation FYFindVC
+- (id)initWithBookId:(NSString *)bid chapterTitle:(NSString *)title content:(NSString *)content
+{
+    self = [super initWithStyle:UITableViewStylePlain];
+    if (self) {
+        self.title = @"书内查找";
+        _content = [content copy];
+        _matches = [[NSArray alloc] init];
+    }
+    return self;
+}
+- (void)viewDidLoad
+{
+    [super viewDidLoad];
+    FYMoreStyle(self);
+    UIView *bar = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, self.view.bounds.size.width, 52)] autorelease];
+    bar.backgroundColor = [FYTheme surface];
+    UITextField *tf = [[[UITextField alloc] initWithFrame:CGRectMake(12, 8, self.view.bounds.size.width - 24, 36)] autorelease];
+    tf.placeholder = @"输入要查找的文字";
+    tf.borderStyle = UITextBorderStyleRoundedRect;
+    tf.returnKeyType = UIReturnKeySearch;
+    tf.tag = 91;
+    [bar addSubview:tf];
+    self.tableView.tableHeaderView = bar;
+}
+- (void)viewWillAppear:(BOOL)a { [super viewWillAppear:a]; [FYTopBarView installOn:self]; }
+- (BOOL)textFieldShouldReturn:(UITextField *)tf
+{
+    [tf resignFirstResponder];
+    NSString *q = [tf.text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    NSMutableArray *res = [NSMutableArray array];
+    if (q.length) {
+        NSArray *lines = [_content componentsSeparatedByString:@"\n"];
+        for (NSString *line in lines) {
+            if ([line rangeOfString:q].location != NSNotFound) [res addObject:line];
+            if (res.count >= 80) break;
+        }
+    }
+    [_matches release]; _matches = [res copy];
+    [self.tableView reloadData];
+    return YES;
+}
+- (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s { return (NSInteger)_matches.count; }
+- (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip
+{
+    static NSString *idn = @"fyfindcell";
+    FYBaseCell *c = [tv dequeueReusableCellWithIdentifier:idn];
+    if (!c) c = [[[FYBaseCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:idn] autorelease];
+    [c fySetTitle:[_matches objectAtIndex:ip.row] subtitle:nil accessory:NO];
+    [c fyTitleLabel].numberOfLines = 3;
+    [c fySetTitleFont:[FYTheme fontSub] color:[FYTheme ink]];
+    c.backgroundColor = [FYTheme surface];
+    return c;
+}
+- (CGFloat)tableView:(UITableView *)tv heightForRowAtIndexPath:(NSIndexPath *)ip
+{
+    NSString *t = [_matches objectAtIndex:ip.row];
+    CGFloat h = [t sizeWithFont:[FYTheme fontSub] constrainedToSize:CGSizeMake(tv.bounds.size.width - 24, 200)
+                  lineBreakMode:NSLineBreakByWordWrapping].height + 16;
+    return MAX(44, h);
+}
+- (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip
+{
+    [tv deselectRowAtIndexPath:ip animated:NO];
+    [[UIPasteboard generalPasteboard] setString:[_matches objectAtIndex:ip.row]];
+    [FYToast showInView:self.view text:@"已复制该段内容"];
+}
+- (void)dealloc { [_content release]; [_matches release]; [super dealloc]; }
+@end

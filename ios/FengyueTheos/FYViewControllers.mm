@@ -1,6 +1,7 @@
 #import "FYViewControllers.h"
 #import "FYDialog.h"
 #import "FYAuthVC.h"
+#import "FYMorePages.h"
 #import "FYAIVC.h"
 #import <QuartzCore/QuartzCore.h>
 // iOS6 SDK 兼容：SelectionStyleDefault 是 iOS7 才引入，iOS6 用 Blue 代替
@@ -1517,7 +1518,7 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
 - (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s
 {
     if (s == 0) return [FYOfflineStore accountEnabled] ? 2 : 1;   // 开关 + 登录/账号入口
-    if (s == 1) return 2;   // 省电 + 体验优化
+    if (s == 1) return 3;   // 省电 + 体验优化 + 更多设置
     if (s == 2) return [FYOfflineStore accountEnabled] ? 4 : 3;   // 无账号时隐藏消息中心
     if (s == 3) return 3;   // 听书音色 + 离线书籍 + 清除
     return 3;               // 网站版 + 检查更新 + 应用介绍（标准版恢复全部功能）
@@ -1578,6 +1579,10 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
                 toggle:YES on:[FYOfflineStore optimizationEnabled] chevron:NO target:nil action:NULL];
             tg.tag = 779;
             [tg addTarget:self action:@selector(toggleOptimization:) forControlEvents:UIControlEventValueChanged];
+        } else {
+            [c setIcon:@"设" tint:[FYTheme accent] title:@"更多设置"
+                   sub:@"阅读偏好 · 主题 · 分组 · 接口 · 关于"
+                toggle:NO on:NO chevron:YES target:nil action:NULL];
         }
     } else if (ip.section == 2) {
         if (ip.row == 0) {
@@ -1679,7 +1684,14 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
         }
         return;
     }
-    if (ip.section == 1) return;
+    if (ip.section == 1) {
+        if (ip.row == 2) {
+            FYSettingsVC *sv = [[FYSettingsVC alloc] init];
+            [self.navigationController pushViewController:sv animated:YES];
+            [sv release];
+        }
+        return;
+    }
     if (ip.section == 2) {
         if (ip.row == 0) {
             FYHistoryVC *h = [[FYHistoryVC alloc] init];
@@ -1690,10 +1702,7 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
             [self.navigationController pushViewController:st animated:YES];
             [st release];
         } else if (ip.row == 2) {
-            FYActionSheet *s = [[FYActionSheet alloc] initWithTitle:@"备份与导入（本机数据）"
-                delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
-                otherButtonTitles:@"导出备份到剪贴板", @"从剪贴板导入", nil];
-            s.tag = 31; [s showInView:self.view]; [s release];
+            [self backupShelf];
         } else {
             [self openMessages];
         }
@@ -2636,6 +2645,13 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
        author:[NSString stringWithFormat:@"No.%ld · %@%@", (long)ip.row + 1, FYStr([b objectForKey:@"author"], @""), score.length ? [NSString stringWithFormat:@" · %@分", score] : @""]
        index:ip.row progress:@"点击进入 →" coverURL:[FYNetwork coverURLFromBook:b]];
     return c;
+}
+- (void)backupShelf
+{
+    FYActionSheet *s = [[FYActionSheet alloc] initWithTitle:@"备份与导入（本机数据）"
+        delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
+        otherButtonTitles:@"导出备份到剪贴板", @"从剪贴板导入", nil];
+    s.tag = 31; [s showInView:self.view]; [s release];
 }
 - (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip
 {

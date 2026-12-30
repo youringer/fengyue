@@ -22,7 +22,7 @@ static NSString *FYAudioStr(id v, NSString *def) { return [v isKindOfClass:[NSSt
     AVPlayer *_player;
     NSArray *_chapters;
     NSInteger _idx;
-    UILabel *_titleL, *_chapterL, *_timeL, *_statusL;
+    UILabel *_titleL, *_chapterL, *_timeL, *_statusL, *_sleepL;
     UIButton *_playB;
     UIView *_progTrack, *_progFill;
     UIImageView *_cover;

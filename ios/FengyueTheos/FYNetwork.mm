@@ -11,8 +11,18 @@ static NSMutableDictionary *gRedirectCacheDict = nil;
 
 static NSMutableDictionary *RedirectCache(void)
 {
-    if (!gRedirectCacheDict) gRedirectCacheDict = [[NSMutableDictionary alloc] init];
+    if (!gRedirectCacheDict) {
+        NSDictionary *saved = [[NSUserDefaults standardUserDefaults] dictionaryForKey:@"fy_redirect_cache_v1"];
+        gRedirectCacheDict = [saved isKindOfClass:[NSDictionary class]]
+            ? [[NSMutableDictionary alloc] initWithDictionary:saved]
+            : [[NSMutableDictionary alloc] init];
+    }
     return gRedirectCacheDict;
+}
+static void RedirectCacheSave(void)
+{
+    [[NSUserDefaults standardUserDefaults] setObject:RedirectCache() forKey:@"fy_redirect_cache_v1"];
+    [[NSUserDefaults standardUserDefaults] synchronize];
 }
 
 // 从落地 URL 中提取主机前缀（scheme://host:port），用于后续同 path 请求直连
@@ -431,6 +441,15 @@ static UIImage *FYDownsample(NSData *data, CGSize targetSize)
 
 + (NSString *)baseURL { return gBaseURL; }
 + (NSString *)siteURL { return @"http://novel.148368.xyz"; }
++ (void)clearRedirectCache
+{
+    [RedirectCache() removeAllObjects];
+    RedirectCacheSave();
+}
++ (NSDictionary *)redirectCacheSnapshot
+{
+    return [NSDictionary dictionaryWithDictionary:RedirectCache()];
+}
 + (void)setBaseURL:(NSString *)url
 {
     [gBaseURL release];
@@ -476,7 +495,7 @@ static UIImage *FYDownsample(NSData *data, CGSize targetSize)
     FYGetConn *conn = [[FYGetConn alloc] initWithRequest:req success:^(id json) {
         if (success) success(json);
     } failure:^(NSError *e) {
-        if (canCache) [RedirectCache() removeObjectForKey:path];
+        if (canCache) { [RedirectCache() removeObjectForKey:path]; RedirectCacheSave(); }
         if (failure) failure(e);
     }];
     [conn start];
@@ -863,7 +882,7 @@ static void FYGetConnDone(FYGetConn *c)
             // 缓存 307/302 跳转后的落地主机前缀（scheme://host:port），下次同路径直连
             if (resp.finalURL.length && keep->_cacheKey.length) {
                 NSString *prefix = FYURLBasePrefix([NSURL URLWithString:resp.finalURL]);
-                if (prefix.length) [RedirectCache() setObject:prefix forKey:keep->_cacheKey];
+                if (prefix.length) { [RedirectCache() setObject:prefix forKey:keep->_cacheKey]; RedirectCacheSave(); }
             }
             id json = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
             if (json) {
