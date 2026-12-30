@@ -1178,6 +1178,8 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
     FYToggle *_toggle;
     UILabel *_chev;
     UIView *_card;
+    BOOL _showToggle;
+    BOOL _showChev;
 }
 - (void)setIcon:(NSString *)icon tint:(UIColor *)col title:(NSString *)t sub:(NSString *)s
          toggle:(BOOL)showToggle on:(BOOL)on chevron:(BOOL)chev target:(id)tg action:(SEL)sel;
@@ -1223,24 +1225,33 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
 - (void)setIcon:(NSString *)icon tint:(UIColor *)col title:(NSString *)t sub:(NSString *)s
          toggle:(BOOL)showToggle on:(BOOL)on chevron:(BOOL)chev target:(id)tg action:(SEL)sel
 {
-    CGFloat w = self.contentView.bounds.size.width;
-    // 卡片与行高 46 精确匹配，避免相邻设置项重叠
-    _card.frame = CGRectMake(12, 3, w - 24, 40);
+    _showToggle = showToggle;
+    _showChev = chev && !showToggle;
     [_icon removeFromSuperview];
     [_icon release];
     _icon = [[FYProfileIconView alloc] initWithKind:FYProfileIconKind(icon, t) tint:col];
     _icon.frame = CGRectMake(10, 6, 28, 28);
     [_card addSubview:_icon];
-    _title.frame = CGRectMake(46, 3, w - 24 - 56 - (showToggle ? 52 : 20), 19);
     _title.text = t;
-    _sub.frame = CGRectMake(46, 22, _title.frame.size.width, 15);
     _sub.text = s;
     _toggle.hidden = !showToggle;
-    _toggle.frame = CGRectMake(_card.frame.size.width - 56, 7, 46, 26);
     [_toggle setOn:on animated:NO];
     [_toggle removeTarget:nil action:NULL forControlEvents:UIControlEventValueChanged];
     if (showToggle) [_toggle addTarget:tg action:sel forControlEvents:UIControlEventValueChanged];
-    _chev.hidden = showToggle || !chev;
+    _chev.hidden = _showChev;
+    [self setNeedsLayout];
+}
+// 在 cell 真正拿到宽度后再布局，避免 cellForRow 阶段 contentView.bounds 为 0 导致卡片宽度错乱
+- (void)layoutSubviews
+{
+    [super layoutSubviews];
+    CGFloat w = self.contentView.bounds.size.width;
+    if (w < 40) return;
+    _card.frame = CGRectMake(12, 3, w - 24, 40);
+    _icon.frame = CGRectMake(10, 6, 28, 28);
+    _title.frame = CGRectMake(46, 3, _card.frame.size.width - 56 - (_showToggle ? 52 : 20), 19);
+    _sub.frame = CGRectMake(46, 22, _title.frame.size.width, 15);
+    _toggle.frame = CGRectMake(_card.frame.size.width - 56, 7, 46, 26);
     _chev.frame = CGRectMake(_card.frame.size.width - 26, 5, 20, 28);
 }
 - (FYToggle *)toggleView { return _toggle; }

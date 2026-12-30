@@ -250,7 +250,7 @@ static NSString *kReadThemeKey = @"fy_read_theme_v1";
     CGContextSetLineWidth(c, 1.8);
     CGContextSetLineCap(c, kCGLineCapRound);
     CGContextSetLineJoin(c, kCGLineJoinRound);
-    CGContextSetStrokeColorWithColor(c, [[_check ? [FYTheme accent] : [FYTheme inkSub] CGColor]);
+    CGContextSetStrokeColorWithColor(c, [_check ? [FYTheme accent] : [FYTheme inkSub] CGColor]);
     if (_check) {
         CGContextMoveToPoint(c, 3, 8);
         CGContextAddLineToPoint(c, 6.5, 11.5);
