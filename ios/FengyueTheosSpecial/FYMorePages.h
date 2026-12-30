@@ -19,6 +19,9 @@
 @interface FYAboutVC : UITableViewController
 @end
 
+@interface FYShelfGroupsVC : UITableViewController
+@end
+
 @interface FYBookmarksVC : UITableViewController
 - (id)initWithBookId:(NSString *)bid chapterTitle:(NSString *)title;
 @end

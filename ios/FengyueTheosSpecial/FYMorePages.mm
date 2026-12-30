@@ -10,7 +10,6 @@
 #import "FYOfflineBooksVC.h"
 #import <QuartzCore/QuartzCore.h>
 
-@class FYShelfGroupsVC;
 
 // 对齐 fqapp 二三四五级页面与菜单：全自绘、统一顶栏返回、无系统原生控件
 static UIView *FYMoreHeader(NSString *title, CGFloat width)
