@@ -79,7 +79,7 @@
             UIEdgeInsets in = tv.contentInset;
             if (standalone) {
                 // 独立固定头的页面各自精确设置 inset；iOS 6 下顶栏从 y=0 起排，不额外加状态栏 20pt
-                CGFloat minTop = [cn isEqualToString:@"FYBookStoreVC"] ? 84 :
+                CGFloat minTop = ([cn isEqualToString:@"FYBookStoreVC"] || [cn isEqualToString:@"FYShelfVC"]) ? 84 :
                                  ([cn isEqualToString:@"FYComicVC"] ? 52 :
                                   ([cn isEqualToString:@"FYSearchVC"] ? 44 : 0));
                 if (in.top < minTop) {

@@ -4,6 +4,7 @@
 #import "FYMorePages.h"
 #import "FYAIVC.h"
 #import <QuartzCore/QuartzCore.h>
+#import <objc/runtime.h>
 // iOS6 SDK 兼容：SelectionStyleDefault 是 iOS7 才引入，iOS6 用 Blue 代替
 #ifndef UITableViewCellSelectionStyleDefault
 #define UITableViewCellSelectionStyleDefault UITableViewCellSelectionStyleBlue
@@ -47,6 +48,8 @@ static void FYHideFixedHeads(UINavigationController *nc)
     if (b) b.hidden = YES;
     UIView *c = [nc.view viewWithTag:kFYShelfHeadTag];
     if (c) c.hidden = YES;
+    UIView *d = [nc.view viewWithTag:8893];
+    if (d) d.hidden = YES;
 }
 
 static UIColor *FYAccent(void) { return [FYTheme accent]; }
@@ -213,10 +216,83 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     FYSearchVC *svc = [[[FYSearchVC alloc] init] autorelease];
     [self.navigationController pushViewController:svc animated:YES];
 }
+
+// fqapp home_reading_row：固定分类栏下方的「继续阅读」条，一键续读最近一本书
+- (void)installContinueRow
+{
+    NSArray *hist = [FYOfflineStore history];
+    UIView *old = [self.navigationController.view viewWithTag:8893];
+    if (old) [old removeFromSuperview];
+    if (!hist.count) {
+        self.tableView.contentInset = UIEdgeInsetsMake(84, 0, 0, 0);
+        return;
+    }
+    NSDictionary *last = [hist objectAtIndex:0];
+    NSString *bid = FYStr([last objectForKey:@"bid"], @"");
+    NSString *name = FYStr([last objectForKey:@"name"], @"未知");
+    NSString *chap = FYStr([last objectForKey:@"chapter"], @"正文");
+    CGFloat vw = self.view.bounds.size.width;
+    UIView *row = [[[UIView alloc] initWithFrame:CGRectMake(0, 84, vw, 62)] autorelease];
+    row.tag = 8893;
+    row.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    row.backgroundColor = [FYTheme surface];
+    UIView *ln = [[[UIView alloc] initWithFrame:CGRectMake(0, 61, vw, 1)] autorelease];
+    ln.backgroundColor = [FYTheme line];
+    [row addSubview:ln];
+    UIImageView *cv = [[[UIImageView alloc] initWithFrame:CGRectMake(12, 8, 34, 46)] autorelease];
+    cv.image = [FYTheme coverImageForName:name index:0 size:CGSizeMake(34, 46)];
+    cv.layer.cornerRadius = 4;
+    cv.clipsToBounds = YES;
+    [row addSubview:cv];
+    UILabel *tagL = [[[UILabel alloc] initWithFrame:CGRectMake(56, 8, 60, 16)] autorelease];
+    tagL.text = @"继续阅读";
+    tagL.font = [FYTheme fontCaption];
+    tagL.textColor = [FYTheme accent];
+    tagL.backgroundColor = [UIColor clearColor];
+    [row addSubview:tagL];
+    UILabel *nmL = [[[UILabel alloc] initWithFrame:CGRectMake(56, 24, vw - 96, 18)] autorelease];
+    nmL.text = name;
+    nmL.font = [FYTheme fontBody];
+    nmL.textColor = [FYTheme ink];
+    nmL.backgroundColor = [UIColor clearColor];
+    nmL.lineBreakMode = NSLineBreakByTruncatingTail;
+    [row addSubview:nmL];
+    UILabel *chL = [[[UILabel alloc] initWithFrame:CGRectMake(56, 42, vw - 96, 14)] autorelease];
+    chL.text = chap;
+    chL.font = [FYTheme fontCaption];
+    chL.textColor = [FYTheme inkSub];
+    chL.backgroundColor = [UIColor clearColor];
+    chL.lineBreakMode = NSLineBreakByTruncatingTail;
+    [row addSubview:chL];
+    UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
+    b.frame = row.bounds;
+    b.backgroundColor = [UIColor clearColor];
+    objc_setAssociatedObject(b, "fy_bid", bid, OBJC_ASSOCIATION_COPY_NONATOMIC);
+    [b addTarget:self action:@selector(openContinueReading:) forControlEvents:UIControlEventTouchUpInside];
+    [row addSubview:b];
+    [self.navigationController.view addSubview:row];
+    self.tableView.contentInset = UIEdgeInsetsMake(146, 0, 0, 0);
+}
+- (void)openContinueReading:(UIButton *)b
+{
+    NSString *bid = objc_getAssociatedObject(b, "fy_bid");
+    if (!bid.length) return;
+    NSArray *chs = [FYOfflineStore chapterIndexOfBook:bid];
+    NSString *last = [FYOfflineStore lastChapterOfBook:bid];
+    NSInteger idx = 0;
+    for (int i = 0; i < (int)chs.count; i++) {
+        if ([[[chs objectAtIndex:i] objectForKey:@"iid"] isEqual:last]) { idx = i; break; }
+    }
+    FYReaderVC *r = [[FYReaderVC alloc] initWithBookId:bid chapters:chs index:idx offline:NO forceIndex:YES];
+    [self.navigationController pushViewController:r animated:YES];
+    [r release];
+}
+
 - (void)viewWillAppear:(BOOL)animated
 {
     [super viewWillAppear:animated];
     FYPinFixedHead(_topHead, self, kFYStoreHeadTag);
+    [self installContinueRow];
     [FYOfflineStore repairFavoriteNames];
     [self.tableView reloadData];
 }
@@ -802,6 +878,81 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     NSArray *_offline;
     NSDictionary *_updates;   // bid -> {last_iid,last_title}，用于"已更新"提醒
     NSString *_groupFilter;   // 分组筛选：nil=全部
+    NSInteger _shelfTab;      // 0=书架 1=浏览历史 2=收藏
+}
+
+
+// fqapp library_page 一级 tab：书架 / 浏览历史 / 收藏
+- (NSArray *)shelfTabItems
+{
+    if (_shelfTab == 1) return [FYOfflineStore history] ?: @[];
+    if (_shelfTab == 2) {
+        NSMutableArray *arr = [NSMutableArray array];
+        for (NSDictionary *f in _favs) {
+            NSString *tp = FYStr([f objectForKey:@"type"], @"");
+            if ([tp isEqualToString:@"drama"] || [tp isEqualToString:@"comic"]) [arr addObject:f];
+        }
+        return arr;
+    }
+    return _shown ?: @[];
+}
+- (void)refreshShelfTabs
+{
+    UIView *head = [self.navigationController.view viewWithTag:kFYShelfHeadTag];
+    for (int i = 0; i < 3; i++) {
+        UIButton *b = (UIButton *)[head viewWithTag:310 + i];
+        if (!b) continue;
+        BOOL on = (_shelfTab == i);
+        b.backgroundColor = on ? [FYTheme accent] : [UIColor clearColor];
+        [b setTitleColor:(on ? [UIColor whiteColor] : [FYTheme inkSub]) forState:UIControlStateNormal];
+    }
+}
+- (void)tapShelfTab:(UIButton *)b
+{
+    NSInteger t = b.tag - 310;
+    if (t == _shelfTab) return;
+    _shelfTab = t;
+    [self refreshShelfTabs];
+    [self.tableView reloadData];
+}
+- (UITableViewCell *)shelfAltCellForRow:(NSInteger)row
+{
+    NSArray *items = [self shelfTabItems];
+    static NSString *aid = @"shelfaltcell";
+    FYBaseCell *c = [self.tableView dequeueReusableCellWithIdentifier:aid];
+    if (!c) c = [[[FYBaseCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:aid] autorelease];
+    if (!items.count) {
+        [c fySetTitle:@"暂无内容" subtitle:(_shelfTab == 1 ? @"阅读书籍后自动记录在这里" : @"在短剧/漫画页收藏后显示在这里") accessory:NO];
+        c.backgroundColor = [FYTheme surface];
+        return c;
+    }
+    NSDictionary *d = [items objectAtIndex:row];
+    if (_shelfTab == 1) {
+        [c fySetTitle:FYStr([d objectForKey:@"name"], @"未知")
+             subtitle:FYStr([d objectForKey:@"chapter"], @"正文") accessory:YES];
+    } else {
+        [c fySetTitle:FYStr([d objectForKey:@"name"], @"未知")
+             subtitle:([[d objectForKey:@"type"] isEqualToString:@"drama"] ? @"短剧收藏" : @"漫画收藏") accessory:YES];
+    }
+    c.backgroundColor = [FYTheme surface];
+    return c;
+}
+- (void)shelfAltSelectRow:(NSInteger)row
+{
+    NSArray *items = [self shelfTabItems];
+    if (row >= (NSInteger)items.count) return;
+    NSDictionary *d = [items objectAtIndex:row];
+    NSString *bid = FYStr([d objectForKey:@"bid"], @"");
+    if (!bid.length) return;
+    if (_shelfTab == 2) {
+        [[NSUserDefaults standardUserDefaults] setObject:bid forKey:@"fy_drama_last_sid"];
+        [[NSUserDefaults standardUserDefaults] synchronize];
+        FYDramaVC *vc = [[FYDramaVC alloc] init];
+        [self.navigationController pushViewController:vc animated:YES];
+        [vc release];
+        return;
+    }
+    [self openReaderForBook:bid name:FYStr([d objectForKey:@"name"], @"未知") info:d];
 }
 - (id)init
 {
@@ -812,7 +963,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
         self.tabBarItem = [[[UITabBarItem alloc] initWithTabBarSystemItem:UITabBarSystemItemBookmarks tag:2] autorelease];
         self.tableView.rowHeight = 98;
         self.tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
-        self.tableView.contentInset = UIEdgeInsetsMake(44, 0, 52, 0);
+        self.tableView.contentInset = UIEdgeInsetsMake(84, 0, 52, 0);
     }
     return self;
 }
@@ -823,7 +974,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     UIView *head = [self.navigationController.view viewWithTag:kFYShelfHeadTag];
     if (!head) {
         CGFloat vw = self.view.bounds.size.width;
-        head = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, vw, 44)] autorelease];
+        head = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, vw, 84)] autorelease];
         head.autoresizingMask = UIViewAutoresizingFlexibleWidth;
         head.backgroundColor = [FYTheme surface];
         head.opaque = YES;
@@ -856,6 +1007,29 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     }
     head.tag = kFYShelfHeadTag;
     head.hidden = NO;
+    if (![head viewWithTag:313]) {
+        CGFloat vw = head.bounds.size.width;
+        UIView *tbar = [[[UIView alloc] initWithFrame:CGRectMake(0, 44, vw, 40)] autorelease];
+        tbar.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+        tbar.backgroundColor = [FYTheme surface];
+        UIView *ln = [[[UIView alloc] initWithFrame:CGRectMake(0, 39, vw, 1)] autorelease];
+        ln.backgroundColor = [FYTheme line];
+        [tbar addSubview:ln];
+        NSArray *ts = [NSArray arrayWithObjects:@"书架", @"浏览历史", @"收藏", nil];
+        CGFloat tw = vw / 3;
+        for (int i = 0; i < 3; i++) {
+            UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
+            b.frame = CGRectMake(i * tw, 0, tw, 39);
+            b.tag = 310 + i;
+            [b setTitle:[ts objectAtIndex:i] forState:UIControlStateNormal];
+            b.titleLabel.font = [FYTheme fontBody];
+            [b addTarget:self action:@selector(tapShelfTab:) forControlEvents:UIControlEventTouchUpInside];
+            [tbar addSubview:b];
+        }
+        tbar.tag = 313;
+        [head addSubview:tbar];
+    }
+    [self refreshShelfTabs];
     [self.navigationController.view bringSubviewToFront:head];
     [(UIButton *)[head viewWithTag:302] setHidden:![FYOfflineStore accountEnabled]];
 }
@@ -875,7 +1049,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 {
     [super viewWillAppear:animated];
     UIEdgeInsets in = self.tableView.contentInset;
-    if (in.top < 44) { in.top = 44; self.tableView.contentInset = in; }
+    if (in.top < 84) { in.top = 84; self.tableView.contentInset = in; }
     [self installShelfHead];
     [_favs release]; _favs = [[FYOfflineStore favorites] retain];
     [_offline release]; _offline = [[FYOfflineStore offlineBookIds] retain];
@@ -935,7 +1109,9 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tv { return 2; }
 - (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s
 {
-    return s == 0 ? 1 : (NSInteger)_shown.count;
+    if (s == 0) return _shelfTab == 0 ? 1 : 0;
+    if (_shelfTab != 0) return MAX(1, (NSInteger)[self shelfTabItems].count);
+    return (NSInteger)_shown.count;
 }
 - (CGFloat)tableView:(UITableView *)tv heightForRowAtIndexPath:(NSIndexPath *)ip
 {
@@ -943,6 +1119,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 }
 - (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip
 {
+    if (ip.section == 1 && _shelfTab != 0) return [self shelfAltCellForRow:ip.row];
     if (ip.section == 0) {
         static NSString *gid = @"shelfgrp";
         UITableViewCell *c = [tv dequeueReusableCellWithIdentifier:gid];
@@ -1010,6 +1187,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 {
     [tv deselectRowAtIndexPath:ip animated:YES];
     if (ip.section == 0) return;
+    if (_shelfTab != 0) { [self shelfAltSelectRow:ip.row]; return; }
     NSDictionary *f = [_shown objectAtIndex:ip.row];
     NSString *bid = [f objectForKey:@"bid"];
     FYHideFixedHeads(self.navigationController);
@@ -1102,7 +1280,7 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
 }
 - (void)tableView:(UITableView *)tv commitEditingStyle:(UITableViewCellEditingStyle)style forRowAtIndexPath:(NSIndexPath *)ip
 {
-    if (style != UITableViewCellEditingStyleDelete || ip.section != 1 || ip.row >= (NSInteger)_shown.count) return;
+    if (style != UITableViewCellEditingStyleDelete || _shelfTab != 0 || ip.section != 1 || ip.row >= (NSInteger)_shown.count) return;
     NSDictionary *f = [_shown objectAtIndex:ip.row];
     NSString *bid = FYStr([f objectForKey:@"bid"], @"");
     if (!bid.length) return;

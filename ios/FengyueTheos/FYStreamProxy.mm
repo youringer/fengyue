@@ -134,12 +134,26 @@ static NSString *FYHeaderValue(NSString *request, NSString *name)
     __block id stream = nil;
     [FYNetwork mediaStreamForURL:remote range:range
         onResponse:^(id resp) {
-            NSInteger status = [resp respondsToSelector:@selector(statusCode)] ? [resp statusCode] : 200;
-            NSString *ct = ([resp respondsToSelector:@selector(contentType)] && [resp contentType])
-                ? [resp contentType] : @"audio/mp4";
-            NSString *cr = ([resp respondsToSelector:@selector(contentRange)] && [resp contentRange])
-                ? [resp contentRange] : nil;
-            long long cl = [resp respondsToSelector:@selector(contentLength)] ? [resp contentLength] : -1;
+            NSInteger status = 200;
+            if ([resp respondsToSelector:@selector(statusCode)]) {
+                id v = [resp statusCode];
+                if ([v respondsToSelector:@selector(integerValue)]) status = [v integerValue];
+            }
+            NSString *ct = @"audio/mp4";
+            if ([resp respondsToSelector:@selector(contentType)]) {
+                id v = [resp contentType];
+                if ([v isKindOfClass:[NSString class]] && [v length]) ct = v;
+            }
+            NSString *cr = nil;
+            if ([resp respondsToSelector:@selector(contentRange)]) {
+                id v = [resp contentRange];
+                if ([v isKindOfClass:[NSString class]]) cr = v;
+            }
+            long long cl = -1;
+            if ([resp respondsToSelector:@selector(contentLength)]) {
+                id v = [resp contentLength];
+                if ([v respondsToSelector:@selector(longLongValue)]) cl = [v longLongValue];
+            }
             NSMutableString *hdr = [NSMutableString stringWithFormat:
                 @"HTTP/1.1 %ld %@\r\nContent-Type: %@\r\nAccept-Ranges: bytes\r\n",
                 (long)status, (status == 206 ? @"Partial Content" : @"OK"), ct];
