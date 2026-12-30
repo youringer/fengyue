@@ -33,7 +33,7 @@
     CGContextRef c = UIGraphicsGetCurrentContext();
     CGContextSetLineWidth(c, 1.7);
     CGContextSetLineCap(c, kCGLineCapRound);
-    CGContextSetLineJoin(c, kCGLineCapRound);
+    CGContextSetLineJoin(c, kCGLineJoinRound);
     UIColor *col = _on ? [FYTheme accent] : [FYTheme inkSub];
     CGContextSetStrokeColorWithColor(c, [col CGColor]);
     if (_kind == 0) {
