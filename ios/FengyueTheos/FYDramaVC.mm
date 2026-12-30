@@ -417,7 +417,6 @@
                 message:@"可在「书架」中查看" delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
             [a show]; [a release];
         }
-    }
     } else if (k == 5) {
         [self openPlayerMore];
     }

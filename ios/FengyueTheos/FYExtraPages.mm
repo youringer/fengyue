@@ -3,6 +3,7 @@
 #import "FYDialog.h"
 #import "FYTopBarView.h"
 #import "FYOfflineStore.h"
+#import "FYNetwork.h"
 #import <QuartzCore/QuartzCore.h>
 
 static void FYExtraStyle(UITableViewController *vc)
@@ -243,4 +244,144 @@ static NSString *FYExtraStr(id v, NSString *def) { return [v isKindOfClass:[NSSt
     else if (b == 1) { [_notes removeObjectAtIndex:row]; [self saveNotes]; [self.tableView reloadData]; }
 }
 - (void)dealloc { [_bid release]; [_notes release]; [super dealloc]; }
+@end
+
+#pragma mark - 提示词管理（fqapp ai_prompt_candidate_page / ai_prompt_editor_page）
+
+@interface FYAIPromptVC () { NSMutableArray *_prompts; }
+@end
+@implementation FYAIPromptVC
+- (id)init
+{
+    self = [super initWithStyle:UITableViewStylePlain];
+    if (self) {
+        self.title = @"提示词";
+        NSArray *def = [NSArray arrayWithObjects:
+                        @"请保留原意与全部情节，修正错别字与标点，优化段落与对话排版，只输出整理后的正文，不要解释。",
+                        @"请用 3 到 5 句话总结本章主要情节、冲突与关键信息，语言简洁。",
+                        @"请在不改变剧情与人物设定的前提下，适当丰富环境、动作与心理描写，只输出改写后的正文。",
+                        @"请梳理本章出场人物及其关系，按人物列出简明条目。", nil];
+        NSArray *saved = [[NSUserDefaults standardUserDefaults] arrayForKey:@"fy_ai_prompts_v1"];
+        _prompts = [[NSMutableArray alloc] initWithArray:(saved.count == def.count ? saved : def)];
+    }
+    return self;
+}
+- (void)viewDidLoad { [super viewDidLoad]; FYExtraStyle(self); }
+- (void)viewWillAppear:(BOOL)a { [super viewWillAppear:a]; [FYTopBarView installOn:self]; [self.tableView reloadData]; }
+- (void)save { [[NSUserDefaults standardUserDefaults] setObject:_prompts forKey:@"fy_ai_prompts_v1"]; }
+- (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s { return (NSInteger)_prompts.count; }
+- (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip
+{
+    static NSString *idn = @"fyptcell";
+    FYBaseCell *c = [tv dequeueReusableCellWithIdentifier:idn];
+    if (!c) c = [[[FYBaseCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:idn] autorelease];
+    NSArray *names = [NSArray arrayWithObjects:@"精排润色", @"章节总结", @"扩写细节", @"人物关系", nil];
+    [c fySetTitle:[names objectAtIndex:MIN(ip.row, names.count - 1)]
+         subtitle:FYExtraStr([_prompts objectAtIndex:ip.row], @"") accessory:YES];
+    c.backgroundColor = [FYTheme surface];
+    return c;
+}
+- (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip
+{
+    [tv deselectRowAtIndexPath:ip animated:NO];
+    FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"编辑提示词" message:nil
+        delegate:self cancelButtonTitle:@"取消" otherButtonTitles:@"保存", nil];
+    a.alertViewStyle = 1; a.tag = 90 + ip.row;
+    [(FYAlertView *)a textFieldAtIndex:0].text = FYExtraStr([_prompts objectAtIndex:ip.row], @"");
+    [a show]; [a release];
+}
+- (void)alertView:(UIAlertView *)a clickedButtonAtIndex:(NSInteger)b
+{
+    if (b != 1 || a.tag < 90) return;
+    NSInteger row = a.tag - 90;
+    if (row >= (NSInteger)_prompts.count) return;
+    NSString *t = [[(FYAlertView *)a textFieldAtIndex:0] text];
+    if (t.length) { [_prompts replaceObjectAtIndex:row withObject:t]; [self save]; [self.tableView reloadData]; }
+}
+- (void)dealloc { [_prompts release]; [super dealloc]; }
+@end
+
+#pragma mark - 数据管理（fqapp library_backup_page / settings_archive_page / fanqie_history_import_page）
+
+@implementation FYDataManageVC
+- (id)init
+{
+    self = [super initWithStyle:UITableViewStylePlain];
+    if (self) self.title = @"数据管理";
+    return self;
+}
+- (void)viewDidLoad { [super viewDidLoad]; FYExtraStyle(self); }
+- (void)viewWillAppear:(BOOL)a { [super viewWillAppear:a]; [FYTopBarView installOn:self]; [self.tableView reloadData]; }
+- (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s { return 5; }
+- (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip
+{
+    static NSString *idn = @"fydatacell";
+    FYBaseCell *c = [tv dequeueReusableCellWithIdentifier:idn];
+    if (!c) c = [[[FYBaseCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:idn] autorelease];
+    NSString *t = @"", *sub = @"";
+    if (ip.row == 0) { t = @"导出备份"; sub = @"书架 / 阅读进度 / 分组 → 剪贴板"; }
+    else if (ip.row == 1) { t = @"导入备份"; sub = @"从剪贴板恢复书架与进度"; }
+    else if (ip.row == 2) { t = @"导入书籍 ID"; sub = @"从剪贴板批量导入书号到书架"; }
+    else if (ip.row == 3) {
+        t = @"本地数据";
+        sub = [NSString stringWithFormat:@"书架 %lu 本 · 历史 %lu 条 · 离线 %lu 本",
+               (unsigned long)[FYOfflineStore favorites].count,
+               (unsigned long)[FYOfflineStore history].count,
+               (unsigned long)[FYOfflineStore offlineBookIds].count];
+    } else { t = @"清除落地缓存"; sub = @"重新通过 307 获取服务地址"; }
+    [c fySetTitle:t subtitle:sub accessory:(ip.row < 3 || ip.row == 4)];
+    c.backgroundColor = [FYTheme surface];
+    return c;
+}
+- (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip
+{
+    [tv deselectRowAtIndexPath:ip animated:NO];
+    if (ip.row == 0) {
+        NSDictionary *bak = @{@"favs": [FYOfflineStore favoritesForCloud],
+                              @"progress": [FYOfflineStore allProgressForSync],
+                              @"history": [FYOfflineStore history]};
+        NSData *d = [NSJSONSerialization dataWithJSONObject:bak options:0 error:nil];
+        NSString *s = d ? [[[NSString alloc] initWithData:d encoding:NSUTF8StringEncoding] autorelease] : @"{}";
+        [[UIPasteboard generalPasteboard] setString:s];
+        [FYToast showInView:self.view text:@"备份已复制到剪贴板"];
+    } else if (ip.row == 1) {
+        FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"导入备份" message:@"从剪贴板读取备份 JSON"
+            delegate:self cancelButtonTitle:@"取消" otherButtonTitles:@"导入", nil];
+        a.tag = 95; [a show]; [a release];
+    } else if (ip.row == 2) {
+        FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"导入书籍 ID" message:@"每行或逗号分隔一个或多个书号"
+            delegate:self cancelButtonTitle:@"取消" otherButtonTitles:@"导入", nil];
+        a.alertViewStyle = 1; a.tag = 96; [a show]; [a release];
+    } else if (ip.row == 4) {
+        [FYNetwork clearRedirectCache];
+        [FYToast showInView:self.view text:@"落地缓存已清除"];
+    }
+}
+- (void)alertView:(UIAlertView *)a clickedButtonAtIndex:(NSInteger)b
+{
+    if (b != 1) return;
+    if (a.tag == 95) {
+        NSString *raw = [UIPasteboard generalPasteboard].string ?: @"";
+        NSData *d = [raw dataUsingEncoding:NSUTF8StringEncoding];
+        id j = d ? [NSJSONSerialization JSONObjectWithData:d options:0 error:nil] : nil;
+        if ([j isKindOfClass:[NSDictionary class]]) {
+            [FYOfflineStore mergeCloudShelf:[j objectForKey:@"favs"]];
+            [FYToast showInView:self.view text:@"备份已恢复"];
+        } else {
+            [FYToast showInView:self.view text:@"剪贴板中没有有效备份"];
+        }
+        [self.tableView reloadData];
+    } else if (a.tag == 96) {
+        NSString *raw = [[(FYAlertView *)a textFieldAtIndex:0] text] ?: @"";
+        NSCharacterSet *sep = [NSCharacterSet characterSetWithCharactersInString:@",\n，、 ;；"];
+        NSInteger n = 0;
+        for (NSString *part in [raw componentsSeparatedByCharactersInSet:sep]) {
+            NSString *bid = [part stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+            if (bid.length >= 6) { [FYOfflineStore addFavorite:bid name:@"导入书籍"]; n++; }
+        }
+        [FYToast showInView:self.view text:[NSString stringWithFormat:@"已导入 %ld 本书", (long)n]];
+        [self.tableView reloadData];
+    }
+}
+- (void)dealloc { [super dealloc]; }
 @end

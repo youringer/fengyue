@@ -4,6 +4,12 @@
 @interface FYReaderTapZoneVC : UITableViewController
 @end
 
+@interface FYAIPromptVC : UITableViewController <UIAlertViewDelegate>
+@end
+
+@interface FYDataManageVC : UITableViewController <UIAlertViewDelegate>
+@end
+
 @protocol FYChapterPanelDelegate <NSObject>
 - (void)chapterPanelDidPick:(NSInteger)index;
 @end

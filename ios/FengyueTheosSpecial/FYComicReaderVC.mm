@@ -3,6 +3,10 @@
 #import "FYIconView.h"
 #import "FYNetwork.h"
 #import "FYTheme.h"
+#import "FYExtraPages.h"
+
+@interface FYComicReaderVC () <FYChapterPanelDelegate>
+@end
 
 @implementation FYComicReaderVC
 {
@@ -13,6 +17,8 @@
     UIView *_bar;
     CGFloat _y;           // 下一张图排版 y
     BOOL _loading;
+    BOOL _fitWidth;
+    BOOL _night;
 }
 
 - (id)initWithBookId:(NSString *)bid chapters:(NSArray *)chapters index:(NSInteger)idx
@@ -22,6 +28,7 @@
         _bid = [bid copy];
         _chapters = [chapters copy];
         _idx = idx - 1;
+        _fitWidth = YES;
     }
     return self;
 }
@@ -43,15 +50,15 @@
     UIView *line = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, vw, 1)] autorelease];
     line.backgroundColor = [FYTheme line];
     [_bar addSubview:line];
-    NSArray *ts = [NSArray arrayWithObjects:@"返回", @"上一章", @"目录", @"下一章", nil];
-    FYIconKind cKinds[] = {FYIconBack, FYIconSkipBack, FYIconList, FYIconSkipForward};
-    SEL ss[] = {@selector(back), @selector(prevCh), @selector(openDir), @selector(nextCh)};
-    CGFloat bw = vw / 4;
-    for (int i = 0; i < 4; i++) {
+    NSArray *ts = [NSArray arrayWithObjects:@"返回", @"上一章", @"目录", @"下一章", @"设置", nil];
+    FYIconKind cKinds[] = {FYIconBack, FYIconSkipBack, FYIconList, FYIconSkipForward, FYIconSettings};
+    SEL ss[] = {@selector(back), @selector(prevCh), @selector(openDir), @selector(nextCh), @selector(openComicSettings)};
+    CGFloat bw = vw / 5;
+    for (int i = 0; i < 5; i++) {
         UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
         b.frame = CGRectMake(i * bw, 1, bw, 47);
         b.backgroundColor = [UIColor clearColor];
-        UIColor *cc = (i == 2 ? [FYTheme accent] : [FYTheme ink]);
+        UIColor *cc = (i == 2 || i == 4 ? [FYTheme accent] : [FYTheme ink]);
         [b setTitle:[ts objectAtIndex:i] forState:UIControlStateNormal];
         b.titleLabel.font = [UIFont systemFontOfSize:10];
         [b setTitleColor:cc forState:UIControlStateNormal];
@@ -81,8 +88,8 @@
         for (NSString *u in urls) {
             // 用异步加载的 UIImageView，避免同步下载阻塞 4s 主线程
             UIImageView *iv = [[[UIImageView alloc] initWithFrame:CGRectMake(0, _y, vw, 360)] autorelease];
-            iv.contentMode = UIViewContentModeScaleAspectFit;
-            iv.backgroundColor = [FYTheme canvas];
+            iv.contentMode = _fitWidth ? UIViewContentModeScaleAspectFit : UIViewContentModeCenter;
+            iv.backgroundColor = _night ? [UIColor blackColor] : [FYTheme canvas];
             iv.tag = 1;
             [_scroll addSubview:iv];
             [self loadImage:u into:iv width:vw];
@@ -95,12 +102,14 @@
 - (void)loadImage:(NSString *)url into:(UIImageView *)iv width:(CGFloat)vw
 {
     dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
-        NSData *data = [NSData dataWithContentsOfURL:[NSURL URLWithString:url]];
-        UIImage *img = data ? [UIImage imageWithData:data] : nil;
-        dispatch_async(dispatch_get_main_queue(), ^{
-            if (!img) return;
-            CGFloat h = vw * img.size.height / MAX(1, img.size.width);
-            if (h < 80) h = 80;
+        NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:url]
+                                                       cachePolicy:NSURLRequestReturnCacheDataElseLoad timeoutInterval:20];
+        [FYNetwork asyncRequest:req completion:^(NSData *data, NSError *err) {
+            UIImage *img = (err || !data) ? nil : [UIImage imageWithData:data];
+            dispatch_async(dispatch_get_main_queue(), ^{
+                if (!img) return;
+                CGFloat h = _fitWidth ? (vw * img.size.height / MAX(1, img.size.width)) : img.size.height;
+                if (h < 80) h = 80;
             CGRect f = iv.frame;
             CGFloat delta = h - f.size.height;
             f.size.height = h;
@@ -114,7 +123,8 @@
             }
             _y += delta;
             _scroll.contentSize = CGSizeMake(vw, _y + 48);
-        });
+            });
+        }];
     });
 }
 - (void)scrollViewDidScroll:(UIScrollView *)sv
@@ -144,20 +154,39 @@
 }
 - (void)openDir
 {
-    NSInteger n = MIN((NSInteger)_chapters.count, 24);
-    if (!n) return;
-    FYActionSheet *s = [[FYActionSheet alloc] initWithTitle:@"漫画目录（前24话）" delegate:self
-                                        cancelButtonTitle:@"取消" destructiveButtonTitle:nil otherButtonTitles:nil];
-    for (int i = 0; i < (int)n; i++) {
-        [s addButtonWithTitle:[NSString stringWithFormat:@"%d. %@", i + 1,
-                               [[_chapters objectAtIndex:i] objectForKey:@"title"] ?: @"漫画"]];
-    }
-    s.tag = 50;
-    [s showInView:self.view];
-    [s release];
+    if (!_chapters.count) return;
+    FYChapterPanelVC *vc = [[FYChapterPanelVC alloc] initWithChapters:_chapters
+                                                             current:MAX(0, _idx + 1) delegate:self];
+    [self.navigationController pushViewController:vc animated:YES];
+    [vc release];
+}
+- (void)chapterPanelDidPick:(NSInteger)index
+{
+    [self loadChapterAtIndex:index];
+}
+- (void)openComicSettings
+{
+    FYActionSheet *s = [[FYActionSheet alloc] initWithTitle:@"漫画阅读设置" delegate:self
+        cancelButtonTitle:@"取消" destructiveButtonTitle:nil
+        otherButtonTitles:(_fitWidth ? @"切换为原图比例" : @"切换为适应宽度"),
+                          (_night ? @"切换为纸白背景" : @"切换为夜间背景"), nil];
+    s.tag = 51; [s showInView:self.view]; [s release];
 }
 - (void)actionSheet:(UIActionSheet *)s clickedButtonAtIndex:(NSInteger)b
 {
+    if (s.tag == 51) {
+        if (b == 0) {
+            _fitWidth = !_fitWidth;
+            [FYToast showInView:self.view text:(_fitWidth ? @"适应宽度" : @"原图比例")];
+            [self loadChapterAtIndex:MAX(0, _idx + 1)];
+        } else if (b == 1) {
+            _night = !_night;
+            self.view.backgroundColor = _night ? [UIColor blackColor] : [FYTheme canvas];
+            _scroll.backgroundColor = self.view.backgroundColor;
+            [FYToast showInView:self.view text:(_night ? @"夜间背景" : @"纸白背景")];
+        }
+        return;
+    }
     if (s.tag == 50 && b < (NSInteger)_chapters.count) [self loadChapterAtIndex:b];
 }
 - (void)dealloc

@@ -62,7 +62,7 @@ static NSString *FYMoreStr(id v, NSString *def) { return [v isKindOfClass:[NSStr
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tv { return 3; }
 - (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s
 {
-    return s == 0 ? 5 : (s == 1 ? 3 : 2);
+    return s == 0 ? 5 : (s == 1 ? 4 : 2);
 }
 - (CGFloat)tableView:(UITableView *)tv heightForHeaderInSection:(NSInteger)s { return 28; }
 - (UIView *)tableView:(UITableView *)tv viewForHeaderInSection:(NSInteger)s
@@ -87,8 +87,9 @@ static NSString *FYMoreStr(id v, NSString *def) { return [v isKindOfClass:[NSStr
     } else if (ip.section == 1) {
         if (ip.row == 0) { t = @"接口服务"; sub = @"307 落地缓存与连接测试"; }
         else if (ip.row == 1) { t = @"备份与导入"; sub = @"书架 / 进度 / 分组"; }
-        else { t = @"离线缓存"; sub = [NSString stringWithFormat:@"%lu 本已缓存",
+        else if (ip.row == 2) { t = @"离线缓存"; sub = [NSString stringWithFormat:@"%lu 本已缓存",
             (unsigned long)[FYOfflineStore offlineBookIds].count]; }
+        else { t = @"数据管理"; sub = @"备份 / 导入 / 本地数据统计"; }
     } else {
         if (ip.row == 0) { t = @"关于枫阅"; sub = [[[NSBundle mainBundle] infoDictionary] objectForKey:@"CFBundleShortVersionString"]; }
         else { t = @"检查更新"; sub = @"获取最新版本"; }
@@ -124,6 +125,9 @@ static NSString *FYMoreStr(id v, NSString *def) { return [v isKindOfClass:[NSStr
         [self performSelector:@selector(openBackup)];
     } else if (ip.section == 1 && ip.row == 2) {
         FYOfflineBooksVC *v = [[FYOfflineBooksVC alloc] init];
+        [self.navigationController pushViewController:v animated:YES]; [v release];
+    } else if (ip.section == 1 && ip.row == 3) {
+        FYDataManageVC *v = [[FYDataManageVC alloc] init];
         [self.navigationController pushViewController:v animated:YES]; [v release];
     } else if (ip.section == 2 && ip.row == 0) {
         FYAboutVC *v = [[FYAboutVC alloc] init];

@@ -4,6 +4,7 @@
 #import "FYTopBarView.h"
 #import "FYNetwork.h"
 #import "FYMorePages.h"
+#import "FYExtraPages.h"
 #import <QuartzCore/QuartzCore.h>
 
 // 对齐 fqapp ai_reading/ai_reader_sheet.dart 与 settings/ai_settings_page.dart：
@@ -18,6 +19,8 @@ static NSArray *FYAIPrompts(void)
 }
 static NSString *FYAIPromptBody(NSInteger kind)
 {
+    NSArray *saved = [[NSUserDefaults standardUserDefaults] arrayForKey:@"fy_ai_prompts_v1"];
+    if (saved.count >= 4 && kind >= 0 && kind < 4) return FYAIString([saved objectAtIndex:kind], @"");
     if (kind == 0) return @"请保留原意与全部情节，修正错别字与标点，优化段落与对话排版，只输出整理后的正文，不要解释。";
     if (kind == 1) return @"请用 3 到 5 句话总结本章主要情节、冲突与关键信息，语言简洁。";
     if (kind == 2) return @"请在不改变剧情与人物设定的前提下，适当丰富环境、动作与心理描写，只输出改写后的正文。";
@@ -302,7 +305,10 @@ static NSString *FYAIPromptBody(NSInteger kind)
 {
     [tv deselectRowAtIndexPath:ip animated:NO];
     NSUserDefaults *d = [NSUserDefaults standardUserDefaults];
-    if (ip.row == 2) {
+    if (ip.row == 0) {
+        FYAIPromptVC *v = [[FYAIPromptVC alloc] init];
+        [self.navigationController pushViewController:v animated:YES]; [v release];
+    } else if (ip.row == 2) {
         NSMutableArray *del = [NSMutableArray array];
         for (NSString *k in [d dictionaryRepresentation]) if ([k hasPrefix:@"fy_ai_cache_"]) [del addObject:k];
         for (NSString *k in del) [d removeObjectForKey:k];
