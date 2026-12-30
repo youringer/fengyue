@@ -1464,7 +1464,7 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
     if (ip.section == 0) {
         if (ip.row == 0) {
             [self togglePowerSaveAction];
-        } else {
+        } else if (ip.row == 1) {
             FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"体验优化"
                 message:@"开启或关闭后，体验可能改善；书城、搜索、听书与 AI 通常可直接使用。"
                 delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
