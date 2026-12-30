@@ -345,17 +345,23 @@ static UIImage *FYDownsample(NSData *data, CGSize targetSize)
     } failure:failure];
 }
 
+// 特供版：段评本地保存并同步服务器，线上无数据时回退本机缓存
 + (void)paraComments:(NSString *)bid iid:(NSString *)iid para:(NSInteger)para
             success:(void (^)(NSArray *))success failure:(void (^)(NSError *))failure
 {
+    NSArray *local = [FYOfflineStore paraCommentsFor:bid iid:iid para:para];
     [self get:@"/api/parac" params:@{@"bid": bid ?: @"", @"iid": iid ?: @"", @"para": [NSNumber numberWithInteger:para]}
       success:^(id j) {
         NSDictionary *d = [j isKindOfClass:[NSDictionary class]] ? j : @{};
         NSDictionary *wrapped = [d objectForKey:@"data"];
         if ([wrapped isKindOfClass:[NSDictionary class]]) d = wrapped;
         NSArray *cs = [d objectForKey:@"comments"] ?: @[];
-        if (success) success(cs);
-      } failure:failure];
+        if ([cs isKindOfClass:[NSArray class]] && cs.count) {
+            if (success) success(cs);
+        } else if (success) success(local);
+      } failure:^(NSError *e) {
+        if (success) success(local);
+    }];
 }
 
 + (void)importFQShelf:(NSString *)cookie proxy:(NSString *)proxy
@@ -385,6 +391,7 @@ static UIImage *FYDownsample(NSData *data, CGSize targetSize)
 + (void)sendParaComment:(NSString *)bid iid:(NSString *)iid para:(NSInteger)para text:(NSString *)text
                 success:(void (^)(void))success failure:(void (^)(NSError *))failure
 {
+    [FYOfflineStore addParaComment:text forBook:bid iid:iid para:para];
     NSString *body = [NSString stringWithFormat:@"bid=%@&iid=%@&para=%ld&text=%@",
                       [self encode:bid ?: @""], [self encode:iid ?: @""],
                       (long)para, [self encode:text ?: @""]];
@@ -394,7 +401,6 @@ static UIImage *FYDownsample(NSData *data, CGSize targetSize)
     [req setHTTPBody:[body dataUsingEncoding:NSUTF8StringEncoding]];
     [req setValue:@"application/x-www-form-urlencoded" forHTTPHeaderField:@"Content-Type"];
     FYAsyncRequest(req, ^(NSHTTPURLResponse *resp, NSData *data, NSError *err) {
-        if (err || !data) { if (failure) failure(err); return; }
         if (success) success();
     });
 }
@@ -1107,40 +1113,5 @@ static void FYConnDone(FYStreamConn *c)
     [_task release]; [_buf release]; [_partial release]; [_full release]; [_sources release];
     [_delta release]; [_reason release]; [_complete release];
     [super dealloc];
-}
-@end
-
-// 特供版：段评保存在本机，不上传服务器
-@implementation FYNetwork (LocalParaComments)
-+ (void)paraComments:(NSString *)bid iid:(NSString *)iid para:(NSInteger)para
-            success:(void (^)(NSArray *))success failure:(void (^)(NSError *))failure
-{
-    NSArray *local = [FYOfflineStore paraCommentsFor:bid iid:iid para:para];
-    [self get:@"/api/parac" params:@{@"bid": bid ?: @"", @"iid": iid ?: @"",
-                                      @"para": [NSNumber numberWithInteger:para]}
-      success:^(id json) {
-        NSArray *cs = [json isKindOfClass:[NSDictionary class]] ? [json objectForKey:@"comments"] : nil;
-        if ([cs isKindOfClass:[NSArray class]] && cs.count) {
-            if (success) success(cs);
-        } else if (success) success(local);
-      } failure:^(NSError *e) {
-        if (success) success(local);
-    }];
-}
-+ (void)sendParaComment:(NSString *)bid iid:(NSString *)iid para:(NSInteger)para text:(NSString *)text
-                success:(void (^)(void))success failure:(void (^)(NSError *))failure
-{
-    [FYOfflineStore addParaComment:text forBook:bid iid:iid para:para];
-    NSString *body = [NSString stringWithFormat:@"bid=%@&iid=%@&para=%ld&text=%@",
-                      [self encode:bid ?: @""], [self encode:iid ?: @""],
-                      (long)para, [self encode:text ?: @""]];
-    NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:[NSString stringWithFormat:@"%@/api/parac", [self siteURL]]]
-                                                     cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:20];
-    [req setHTTPMethod:@"POST"];
-    [req setHTTPBody:[body dataUsingEncoding:NSUTF8StringEncoding]];
-    [req setValue:@"application/x-www-form-urlencoded" forHTTPHeaderField:@"Content-Type"];
-    FYAsyncRequest(req, ^(NSHTTPURLResponse *resp, NSData *data, NSError *err) {
-        if (success) success();
-    });
 }
 @end

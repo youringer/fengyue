@@ -17,8 +17,8 @@ static NSString *const FX_B64 = @"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrst
         [out appendFormat:@"%C%C%C%C",
          [FX_B64 characterAtIndex:(v >> 18) & 0x3F],
          [FX_B64 characterAtIndex:(v >> 12) & 0x3F],
-         (i + 1 < len) ? [FX_B64 characterAtIndex:(v >> 6) & 0x3F] : '=',
-         (i + 2 < len) ? [FX_B64 characterAtIndex:v & 0x3F] : '='];
+         (i + 1 < len) ? [FX_B64 characterAtIndex:(v >> 6) & 0x3F] : (unichar)'=',
+         (i + 2 < len) ? [FX_B64 characterAtIndex:v & 0x3F] : (unichar)'='];
     }
     return out;
 }

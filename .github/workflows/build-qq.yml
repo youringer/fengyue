@@ -98,6 +98,7 @@ jobs:
           rm -rf Payload; mkdir -p Payload/QQClient.app
           cp QQClient Payload/QQClient.app/QQClient
           cp "$SRC/Resources/Info.plist" Payload/QQClient.app/Info.plist
+          cp "$SRC/Resources"/Icon*.png Payload/QQClient.app/ 2>/dev/null || true
           cp "$GITHUB_WORKSPACE/ios/legacy-network-kit/resources/ca-bundle.crt" Payload/QQClient.app/
           chmod +x Payload/QQClient.app/QQClient
           zip -qr QQClient.ipa Payload

@@ -80,4 +80,8 @@
 // 清除所有本地数据（书架、进度、历史、离线缓存、统计等）
 + (void)clearAll;
 
+// 段评本地存储
++ (NSArray *)paraCommentsFor:(NSString *)bid iid:(NSString *)iid para:(NSInteger)para;
++ (void)addParaComment:(NSString *)text forBook:(NSString *)bid iid:(NSString *)iid para:(NSInteger)para;
+
 @end

@@ -996,6 +996,10 @@ static CGFloat FYReaderColumnX(CGFloat vw) { return (vw - FYReaderColumnWidth(vw
     _idx = idx; _page = 0;
     [self loadChapterAtIndex:_idx];
 }
+- (void)chapterPanelDidPick:(NSInteger)idx
+{
+    [self chapterListDidPick:idx];
+}
 - (void)backTap
 {
     [self.navigationController popViewControllerAnimated:YES];
@@ -1305,7 +1309,7 @@ static UILabel *FYSettingLabel(CGRect r, NSString *t)
 - (void)cacheBook
 {
     if (_offline) {
-        [FYToast showInView:self.view text:[NSString stringWithFormat:@"%@%@", @"已缓存", @"这本书已在离线缓存中" ?: @""]];
+        [FYToast showInView:self.view text:@"已缓存，这本书已在离线缓存中"];
         return;
     }
     FYActionSheet *s = [[[FYActionSheet alloc] initWithTitle:@"缓存整本书到本地？\n缓存后断网也能阅读"
@@ -1343,7 +1347,7 @@ static UILabel *FYSettingLabel(CGRect r, NSString *t)
         a.tag = 301;
         [a show];
     } failure:^(NSError *e) {
-        [FYToast showInView:self.view text:[NSString stringWithFormat:@"%@%@", @"段评", @"加载失败，请检查网络" ?: @""]];
+        [FYToast showInView:self.view text:@"段评加载失败，请检查网络"];
     }];
 }
 - (void)alertView:(UIAlertView *)a clickedButtonAtIndex:(NSInteger)b
@@ -1372,7 +1376,7 @@ static UILabel *FYSettingLabel(CGRect r, NSString *t)
         [FYNetwork sendParaComment:_bid iid:iid para:_paraNo text:text success:^{
             [self loadParaComments];  // 刷新列表
         } failure:^(NSError *e) {
-            [FYToast showInView:self.view text:[NSString stringWithFormat:@"%@%@", @"段评", @"发送失败，请检查网络" ?: @""]];
+            [FYToast showInView:self.view text:@"段评发送失败，请检查网络"];
         }];
     }
 }

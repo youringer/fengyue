@@ -70,7 +70,7 @@ static UIColor *FYPaper(void) { return [FYTheme canvas]; }
 static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString class]] ? v : (def ?: @""); }
 
 @interface FYBookDetailVC ()
-- (void)openChapterFallback:(NSInteger)row;
+- (void)openChapter:(NSInteger)row;
 @end
 
 // ===== 书城 =====
@@ -2152,6 +2152,13 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
         [self.tableView reloadData];
     }
 }
+- (void)backupShelf
+{
+    FYActionSheet *s = [[FYActionSheet alloc] initWithTitle:@"备份与导入（本机数据）"
+        delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
+        otherButtonTitles:@"导出备份到剪贴板", @"从剪贴板导入", nil];
+    s.tag = 31; [s showInView:self.view]; [s release];
+}
 - (void)dealloc { [super dealloc]; }
 @end
 
@@ -2471,6 +2478,19 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
         NSInteger n = [[[a textFieldAtIndex:0] text] integerValue];
         if (n >= 1 && n <= (NSInteger)_items.count) [self openChapter:n - 1];
     }
+}
+- (void)openChapter:(NSInteger)row
+{
+    if (row < 0 || row >= (NSInteger)_items.count) return;
+    NSMutableArray *chs = [NSMutableArray arrayWithCapacity:_items.count];
+    for (NSDictionary *it in _items) {
+        [chs addObject:@{@"iid": FYStr([it objectForKey:@"item_id"], @""),
+                         @"title": FYStr([it objectForKey:@"title"], @"正文")}];
+    }
+    FYReaderVC *r = [[FYReaderVC alloc] initWithBookId:_bid chapters:chs
+                                                index:row offline:NO forceIndex:YES];
+    [self.navigationController pushViewController:r animated:YES];
+    [r release];
 }
 - (void)dealloc { [_dirTimer invalidate]; [_bid release]; [_name release]; [_info release]; [_items release]; [_comments release]; [_related release]; [super dealloc]; }
 @end

@@ -1,4 +1,4 @@
-name: Build Fengxin IPA (iOS 6.1.3 / Ubuntu)
+name: Build Fengxin IPA (iOS 6.0 / Ubuntu)
 
 on:
   push:
@@ -60,7 +60,7 @@ jobs:
                    FXChatRoomVC FXAppGroupVC FXQqDmVC FXGroupManageVC FXQQFriendVC \
                    FYTheme FYDialog FYIconView; do
             echo "CC $f.mm"
-            clang++-18 -target armv7-apple-ios6.1 -miphoneos-version-min=6.1.3 -arch armv7 \
+            clang++-18 -target armv7-apple-ios6.0 -miphoneos-version-min=6.0 -arch armv7 \
               -isysroot "$SDK" -I. -I"$LNK/include" -O2 -fobjc-abi-version=2 \
               -c "$f.mm" -o "$OUT/$f.o"
           done
@@ -75,7 +75,7 @@ jobs:
           clang++-18 -target armv7-apple-ios6.0 -miphoneos-version-min=6.0 -arch armv7 \
             -isysroot "$SDK" -O2 -I"$LNK/src" -I"$LNK/prebuilt/include" -I"$LNK/prebuilt/include/curl" -x c -c "$LNK/src/lnk_tls.c" -o "$OUT/lnk_tls.o"
           cd "$OUT"
-          clang++-18 -target armv7-apple-ios6.1 -miphoneos-version-min=6.1.3 -arch armv7 \
+          clang++-18 -target armv7-apple-ios6.0 -miphoneos-version-min=6.0 -arch armv7 \
             -isysroot "$SDK" -F"$SDK/System/Library/Frameworks" -fuse-ld="$LD" \
             -framework UIKit -framework Foundation -framework CoreGraphics \
             -framework QuartzCore -framework CoreFoundation \
@@ -117,7 +117,7 @@ jobs:
           tag_name: fengxin-v${{ env.VERSION }}
           name: 枫信 v${{ env.VERSION }}
           body: |
-            枫信 v0.1.2：图片收发、App 内建群（仅 App 用户）、QQ 机器人好友加好友与私聊（username: message）。最低支持 iOS 6.1.3。
+            枫信 v0.1.2：图片收发、App 内建群（仅 App 用户）、QQ 机器人好友加好友与私聊（username: message）。最低支持 iOS 6.0。
           files: ios/out/*.ipa
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

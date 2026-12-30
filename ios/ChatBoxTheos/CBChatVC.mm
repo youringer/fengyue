@@ -23,6 +23,40 @@
     @"openrouter/auto", @"nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free", @"recursive/flint-v1.1:free"]
 
 static NSString *CBStr(id v, NSString *d) { return [v isKindOfClass:[NSString class]] ? v : (d ?: @""); }
+// iOS6 兼容的 base64 解码（NSData 的 base64 解码方法为 iOS7+，4s 上会 unrecognized selector 崩溃）
+static NSData *CBBase64Decode(NSString *s)
+{
+    if (!s.length) return [NSData data];
+    NSString *t = s;
+    NSRange comma = [t rangeOfString:@";base64,"];
+    if (comma.location != NSNotFound) t = [t substringFromIndex:comma.location + comma.length];
+    if ([t hasPrefix:@"base64://"]) t = [t substringFromIndex:9];
+    const char *str = [t UTF8String];
+    static const signed char inv[256] = {
+        -1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,
+        -1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,
+        -1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,62,-1,-1,-1,63,
+        52,53,54,55,56,57,58,59,60,61,-1,-1,-1,-2,-1,-1,
+        -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9,10,11,12,13,14,
+        15,16,17,18,19,20,21,22,23,24,25,-1,-1,-1,-1,-1,
+        -1,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,
+        41,42,43,44,45,46,47,48,49,50,51,-1,-1,-1,-1,-1
+    };
+    NSMutableData *out = [NSMutableData dataWithCapacity:([t length] * 3) / 4];
+    unsigned int acc = 0; int bits = 0;
+    for (const unsigned char *p = (const unsigned char *)str; *p; p++) {
+        signed char v = inv[*p];
+        if (v < 0) continue;
+        acc = (acc << 6) | (unsigned int)v;
+        bits += 6;
+        if (bits >= 8) {
+            bits -= 8;
+            unsigned char byte = (unsigned char)((acc >> bits) & 0xFF);
+            [out appendBytes:&byte length:1];
+        }
+    }
+    return out;
+}
 
 @interface CBBubbleCell : UITableViewCell
 {
@@ -130,7 +164,7 @@ static NSString *CBStr(id v, NSString *d) { return [v isKindOfClass:[NSString cl
         _reasonL.text = nil;
     }
     if (b64.length) {
-        NSData *d = [NSData dataFromBase64String:b64];
+        NSData *d = CBBase64Decode(b64);
         UIImage *im = [UIImage imageWithData:d];
         CGFloat ih = MIN(150, maxW * 0.75);
         CGFloat iw = MIN(maxW, ih * im.size.width / MAX(1, im.size.height));

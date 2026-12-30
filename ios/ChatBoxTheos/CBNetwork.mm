@@ -57,7 +57,27 @@ static void CBAsyncRequest(NSURLRequest *req, void (^done)(NSHTTPURLResponse *re
 }
 
 static NSMutableSet *gConns = nil;
-@class CBStreamConn;
+@class LNKTask;
+@interface CBStreamConn : NSObject
+{
+    LNKTask *_task;
+    NSMutableData *_buf;
+    NSMutableString *_partial;
+    NSMutableString *_full;
+    NSMutableString *_sources;
+    void (^_delta)(NSString *);
+    void (^_reason)(NSString *);
+    void (^_complete)(NSString *, NSString *, NSError *);
+    BOOL _done;
+}
+- (id)initWithMessages:(NSArray *)msgs model:(NSString *)model
+          deepThinking:(BOOL)deep smartSearch:(BOOL)search
+                 delta:(void (^)(NSString *))delta
+              reasoning:(void (^)(NSString *))reason
+              complete:(void (^)(NSString *, NSString *, NSError *))complete;
+- (void)cancel;
+@end
+
 static void CBConnDone(CBStreamConn *c);
 
 #define CB_KILO_BASE @"https://api.kilo.ai/api/gateway"
@@ -134,25 +154,6 @@ static void CBConnDone(CBStreamConn *c);
 
 static void CBConnDone(CBStreamConn *c) { [gConns removeObject:c]; }
 
-@interface CBStreamConn : NSObject
-{
-    LNKTask *_task;
-    NSMutableData *_buf;
-    NSMutableString *_partial;
-    NSMutableString *_full;
-    NSMutableString *_sources;
-    void (^_delta)(NSString *);
-    void (^_reason)(NSString *);
-    void (^_complete)(NSString *, NSString *, NSError *);
-    BOOL _done;
-}
-- (id)initWithMessages:(NSArray *)msgs model:(NSString *)model
-          deepThinking:(BOOL)deep smartSearch:(BOOL)search
-                 delta:(void (^)(NSString *))delta
-              reasoning:(void (^)(NSString *))reason
-              complete:(void (^)(NSString *, NSString *, NSError *))complete;
-- (void)cancel;
-@end
 
 @implementation CBStreamConn
 

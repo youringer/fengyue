@@ -276,6 +276,8 @@ static NSString *FYTimeStr(Float64 sec)
 {
     [super viewWillDisappear:animated];
     // 离开听书页不暂停，由 FYAudioManager 后台续听并显示悬浮胶囊
+    // 通知胶囊刷新，避免从播放器返回后胶囊一直保持隐藏
+    [[NSNotificationCenter defaultCenter] postNotificationName:FYAudioStateChanged object:[FYAudioManager shared]];
 }
 
 - (void)playCurrent
