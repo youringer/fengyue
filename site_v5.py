@@ -873,7 +873,7 @@ body.powersave .pagemode .pop a.close{background:#222!important;color:#888!impor
  header{padding:10px 18px;}
  .tabbar{left:50%;right:auto;width:720px;max-width:720px;-webkit-transform:translateX(-50%);border-radius:12px 12px 0 0;border-left:1px solid #EDE9E2;border-right:1px solid #EDE9E2;}
  #feedList:after{content:"";display:block;clear:both;}
- .feed{float:left;width:48%;margin:0 1% 10px;}
+ .feed{float:left;width:47.5%;margin:0 1.25% 10px;}
  .feed .fabs{height:34px;}
  .art{padding:16px 20px;}
  body.pm-night .tabbar,body.night .tabbar{border-left-color:#3a3631;border-right-color:#3a3631;}
