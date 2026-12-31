@@ -1112,7 +1112,7 @@ function applyTurnMode(){
   updateTurnInd();
 }
 function setPageMode(pm){localStorage.setItem('fy_pagemode',pm);applyPageMode();
-  var names=['normal','night','sepia','green'];for(var i=0;i<names.length;i++){var e=document.getElementById('pm-'+names[i]);if(e)e.className=(names[i]===pm?'sel':'');}}
+  var names=['normal','night','sepia','green'];for(var i=0;i<names.length;i++){var e=document.getElementById('pm-'+names[i]);if(e)e.className=(names[i]===pm?'sel':'');var e3=document.getElementById('pmm-'+names[i]);if(e3)e3.className=(names[i]===pm?'sel':'');}}
 // ===== 离线缓存：带 LRU 大小限制（防止 localStorage 溢出占用过多内存）=====
 var OFFLINE_MAX_BYTES = 3*1024*1024;   // localStorage 最多占用 3MB
 var OFFLINE_MAX_PER_BOOK = 120;         // 每本书最多缓存 120 章
@@ -1529,6 +1529,11 @@ ul.list li{-webkit-column-break-inside:avoid;page-break-inside:avoid;break-insid
 .pc-topbar .pc-more{margin-left:4px;}
 .pc-shell .wrap{max-width:1120px;margin:0 auto;padding:22px 28px 64px;}
 .pc-rail .pc-more-drop{left:0;right:auto;top:auto;bottom:100%;}
+.pm-grid{padding:8px 12px 12px;}
+.pm-grid a{display:inline-block;width:23%;text-align:center;font-size:12px;color:#8A7E72;text-decoration:none;vertical-align:top;}
+.pm-grid .pm-sw{display:block;width:44px;height:44px;border-radius:50%;border:2px solid #EDE9E2;margin:0 auto 5px;}
+.pm-grid a.sel{color:#FA6725;font-weight:bold;}
+.pm-grid a.sel .pm-sw{border-color:#FA6725;}
 .pc-settings{display:flex;background:#FFFFFF;border:1px solid #E5E2DC;border-radius:14px;overflow:hidden;}
 .pc-set-menu{width:248px;flex:0 0 248px;border-right:1px solid #E5E2DC;padding:12px;background:#FAF9F6;}
 .pc-set-item{display:block;padding:12px 14px;border-radius:10px;margin-bottom:6px;color:#5A544D;text-decoration:none;}
@@ -3437,10 +3442,10 @@ def settings_page(user='', pc=False):
              '<a id="ls1" href="javascript:setLine(0)">紧</a><a id="ls2" href="javascript:setLine(1)">适中</a>'
              '<a id="ls3" href="javascript:setLine(2)">宽</a></div></div>'
             '<div class="row"><span>模式</span><div class="btns">'
-            '<a id="pm-normal" href="javascript:setPageMode(\'normal\')">默认</a>'
-            '<a id="pm-night" href="javascript:setPageMode(\'night\')">夜间</a>'
-            '<a id="pm-sepia" href="javascript:setPageMode(\'sepia\')">护眼</a>'
-            '<a id="pm-green" href="javascript:setPageMode(\'green\')">绿色</a></div></div>'
+            '<a id="pmm-normal" href="javascript:setPageMode(\'normal\')">默认</a>'
+            '<a id="pmm-night" href="javascript:setPageMode(\'night\')">夜间</a>'
+            '<a id="pmm-sepia" href="javascript:setPageMode(\'sepia\')">护眼</a>'
+            '<a id="pmm-green" href="javascript:setPageMode(\'green\')">绿色</a></div></div>'
             '<div class="row"><span>省电</span><div class="btns">'
             '<a id="psbtn" href="javascript:togglePowerSave()">关闭</a></div></div>'
             '</div></div>'
@@ -3500,7 +3505,7 @@ def settings_page(user='', pc=False):
     panel = panel.replace('__ACCT__', acct_label)
     # 初始化高亮当前阅读背景模式
     panel += ('<script>(function(){var pm=localStorage.getItem("fy_pagemode")||"normal";'
-              'var e=document.getElementById("pm-"+pm);if(e)e.className="sel";})();</script>')
+              'var e=document.getElementById("pm-"+pm);if(e)e.className="sel";var e2=document.getElementById("pmm-"+pm);if(e2)e2.className="sel";})();</script>')
     if pc:
         cats = [('阅读偏好', '阅读偏好 / 背景 / 省电'), ('账号与设备', '登录 / 追更更新'),
                 ('关于', '版本与兼容说明')]

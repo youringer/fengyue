@@ -129,6 +129,28 @@
     }
 }
 
+// 坐标系归一（iOS7+）：壳层钉到状态栏下方 20pt 并占满其余高度，避免底部 dock 被裁
+- (void)pinBelowStatusBar
+{
+    if ([[[UIDevice currentDevice] systemVersion] floatValue] < 7.0) return;
+    UIView *sv = self.view.superview;
+    if (!sv) return;
+    CGRect b = sv.bounds;
+    if (b.size.height < 20) return;
+    CGRect f = self.view.frame;
+    if (fabs(f.origin.y - 20.0) > 0.5 || fabs(f.size.height - (b.size.height - 20.0)) > 0.5) {
+        f.origin.y = 20.0;
+        f.size.height = b.size.height - 20.0;
+        self.view.frame = f;
+    }
+}
+- (void)viewDidLayoutSubviews
+{
+    [super viewDidLayoutSubviews];
+    [self pinBelowStatusBar];
+    _dock.frame = CGRectMake(0, self.view.bounds.size.height - 52, self.view.bounds.size.width, 52);
+}
+
 - (void)navigationController:(UINavigationController *)nc willShowViewController:(UIViewController *)vc animated:(BOOL)animated
 {
     [FXTopBarView installOn:vc];

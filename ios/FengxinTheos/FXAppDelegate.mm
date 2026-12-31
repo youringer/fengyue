@@ -6,13 +6,16 @@
 #import "FXNetwork.h"
 #import "FXStore.h"
 #import "FXTopBarView.h"
+#import "FYTheme.h"
 
 @implementation FXAppDelegate
 @synthesize window = _window, shell = _shell;
 
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)launchOptions
 {
-    self.window = [[[UIWindow alloc] initWithFrame:[[UIScreen mainScreen] applicationFrame]] autorelease];
+    // 坐标系归一：窗口铺满全屏（iOS6 根视图自动位于状态栏下方，iOS7+ 由 FXShellVC 钉到状态栏下方 20pt）
+    self.window = [[[UIWindow alloc] initWithFrame:[[UIScreen mainScreen] bounds]] autorelease];
+    self.window.backgroundColor = [FYTheme canvas];
 
     UIViewController *root0 = [FXStore registered]
         ? (UIViewController *)[[[FXGroupVC alloc] init] autorelease]

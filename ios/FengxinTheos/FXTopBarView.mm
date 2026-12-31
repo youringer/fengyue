@@ -22,18 +22,26 @@
     if (!vc) return;
     [vc view];  // 强制加载根视图，避免启动/首次切页时顶栏未安装导致顶部空白
     UIView *host = [self shellHostFor:vc];
+    if (!host) host = vc.view;
     vc.navigationController.navigationBarHidden = YES;
-    UIView *ncv = vc.navigationController.view;
-    BOOL aboveNav = (ncv && ncv.superview == host);
 
-    // iOS 6 中 view 原点已在 20pt 状态栏下方，不能再画状态栏底色条或把顶栏下移 20pt
-    FXTopBarView *bar = (FXTopBarView *)[host viewWithTag:FX_BAR_TAG];
+    // 顶栏必须直接挂在壳层一级子视图上并置顶（push 早期 vc.view 还没挂进 nav 时，
+    // 旧实现会把顶栏插进 vc.view 的 index 0 被表格盖住，导致二级页顶部空白、没有返回与标题）
+    FXTopBarView *bar = nil;
+    for (UIView *v in host.subviews) {
+        if (v.tag == FX_BAR_TAG && [v isKindOfClass:[FXTopBarView class]]) { bar = (FXTopBarView *)v; break; }
+    }
     if (!bar) {
+        UIView *stale = [host viewWithTag:FX_BAR_TAG];
+        if (stale) [stale removeFromSuperview];
         bar = [[[FXTopBarView alloc] initWithFrame:CGRectMake(0, 0, host.bounds.size.width, 44)] autorelease];
         bar.tag = FX_BAR_TAG;
         bar.autoresizingMask = UIViewAutoresizingFlexibleWidth;
-        if (aboveNav) [host insertSubview:bar aboveSubview:ncv];
-        else [host insertSubview:bar atIndex:0];
+        [host addSubview:bar];
+    }
+    if (bar.superview != host) {
+        [bar removeFromSuperview];
+        [host addSubview:bar];
     }
     bar.frame = CGRectMake(0, 0, host.bounds.size.width, 44);
     [bar configureFor:vc];

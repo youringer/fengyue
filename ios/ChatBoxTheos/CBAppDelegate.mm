@@ -7,7 +7,9 @@
 
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)launchOptions
 {
-    self.window = [[[UIWindow alloc] initWithFrame:[[UIScreen mainScreen] applicationFrame]] autorelease];
+    // 坐标系归一：窗口铺满全屏，iOS6 根视图自动位于状态栏下方，iOS7+ 由页面自身 top=20 避让状态栏
+    self.window = [[[UIWindow alloc] initWithFrame:[[UIScreen mainScreen] bounds]] autorelease];
+    self.window.backgroundColor = [CBTheme bg];
     CBChatVC *vc = [[[CBChatVC alloc] init] autorelease];
     UINavigationController *nav = [[[UINavigationController alloc] initWithRootViewController:vc] autorelease];
     nav.navigationBarHidden = YES;

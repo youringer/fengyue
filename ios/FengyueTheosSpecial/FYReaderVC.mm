@@ -143,7 +143,6 @@ static CGFloat FYReaderColumnX(CGFloat vw) { return (vw - FYReaderColumnWidth(vw
     _tv.backgroundColor = [UIColor clearColor];
     _tv.editable = NO;
     _tv.scrollEnabled = NO;
-    _tv.textContainerInset = UIEdgeInsetsZero;   // iOS6 无效，iOS7+ 生效；iOS6 固定 8pt 已在测量里扣除
     _tv.font = [UIFont systemFontOfSize:_fontSize];
     if (_pendingText) [_tv setAttributedText:_pendingText];
     UILongPressGestureRecognizer *lp = [[[UILongPressGestureRecognizer alloc] initWithTarget:_owner
