@@ -136,17 +136,19 @@ def fx_release_ipa_url(app, ver):
         return base + ('fengxin-v%s/Fengxin-v%s.ipa' % (ver, ver))
     if app == 'ai':
         return base + ('chatbox-v%s/ChatBox.ipa' % ver)
+    if app == 'game':
+        return base + ('game-v%s/SoulDungeon.ipa' % ver)
     return ''
 
 
 def fx_mirror_ipa(name):
     """本地 downloads/ 缺少新版 IPA 时，按版本号从 Release 自动补齐，避免安装页 404。"""
-    m = re.match(r'^(Fengyue|FengyueSpecial|Fengxin|ChatBox)-v(\d+\.\d+\.\d+)\.ipa$', name)
+    m = re.match(r'^(Fengyue|FengyueSpecial|Fengxin|ChatBox|SoulDungeon)-v(\d+\.\d+\.\d+)\.ipa$', name)
     if not m:
         return False
     prefix, ver = m.group(1), m.group(2)
     app = {'Fengyue': 'reader', 'FengyueSpecial': 'special',
-           'Fengxin': 'fengxin', 'ChatBox': 'ai'}[prefix]
+           'Fengxin': 'fengxin', 'ChatBox': 'ai', 'SoulDungeon': 'game'}[prefix]
     url = fx_release_ipa_url(app, ver)
     if not url:
         return False
@@ -4483,6 +4485,7 @@ class Handler(BaseHTTPRequestHandler):
                 LATEST_AI = '0.3.20'
                 LATEST_SPECIAL = '1.0.51'
                 LATEST_FENGXIN = '0.1.38'
+                LATEST_GAME = '1.0.0'
                 app = qs.get('app', ['reader'])[0].strip()
                 cur = qs.get('current', [''])[0].strip()
                 if app == 'ai':
@@ -4498,6 +4501,12 @@ class Handler(BaseHTTPRequestHandler):
                     ipa_name = 'FengyueSpecial-v1.0.51.ipa'
                     release_tag = 'fengyue-special-v1.0.51'
                     app_name = '洋柿子小说'
+                elif app == 'game':
+                    LATEST = LATEST_GAME
+                    cur = cur or LATEST_GAME
+                    ipa_name = 'SoulDungeon-v1.0.0.ipa'
+                    release_tag = 'game-v1.0.0'
+                    app_name = '元气地牢'
                 elif app == 'fengxin':
                     LATEST = LATEST_FENGXIN
                     cur = cur or LATEST_FENGXIN
@@ -5077,6 +5086,13 @@ class Handler(BaseHTTPRequestHandler):
                 self.resp(manifest_plist(ipa_url, bundle_id='com.yl.fengling.ai',
                                          bundle_version='0.3.20', title='枫灵Ai'),
                           ctype='application/xml; charset=utf-8')
+            elif path == '/manifest-game.plist':
+                ipa_url = qs.get('url', ['/ipa/SoulDungeon-v1.0.0.ipa'])[0]
+                if ipa_url.startswith('/'):
+                    ipa_url = base + ipa_url
+                self.resp(manifest_plist(ipa_url, bundle_id='com.yl.souldungeon',
+                                         bundle_version='1.0.0', title='元气地牢'),
+                          ctype='application/xml; charset=utf-8')
             elif path == '/manifestqq.plist':
                 ipa_url = qs.get('url', ['/ipa/QQClient-v0.4.6.ipa'])[0]
                 if ipa_url.startswith('/'):
@@ -5258,6 +5274,17 @@ def install_page(user='', pc=False, base=''):
         + (f'<a class="nav pc-btn red" href="/install-special" style="display:block;width:220px;margin:10px auto 0;text-align:center;">前往安装 洋柿子小说</a>'
            if not pc else f'<a class="nav pc-btn red" href="/install-special?pc=1" style="display:block;width:220px;margin:10px auto 0;text-align:center;">前往安装 洋柿子小说</a>')
         + '</div>')
+    game_plist = base + '/manifest-game.plist?v=1.0.0'
+    game_link = f'itms-services://?action=download-manifest&url={urllib.parse.quote(game_plist, safe="")}'
+    game_block = (
+        '<div style="margin-top:16px;padding:14px;background:#EAF6F2;border-radius:8px;">'
+        '<h3 style="font-size:15px;margin-bottom:8px;">元气地牢 · 原生像素 Roguelike 游戏</h3>'
+        '<div class="meta">v1.0.0 · iPhone / iPad 通用 · armv7 · iOS 6.0 - 9.3.6</div>'
+        '<div style="font-size:13px;line-height:1.7;margin:8px 0;">元气地牢是一款原生像素风地牢射击游戏：5 名偏科英雄、18 把六档稀有度武器、12 项天赋、5×5 随机关卡、自动瞄准与双拇指操作、清房开门、宠物跟随、商店工匠与 Boss 弹幕，支持本地存档，也可在浏览器中直接游玩 /game。</div>'
+        f'<a class="nav pc-btn red" href="{game_link}" style="display:block;width:220px;margin:10px auto 0;text-align:center;">一键安装 元气地牢</a>'
+        '<a class="nav pc-btn gray" href="/ipa/SoulDungeon-v1.0.0.ipa" style="display:block;width:220px;margin:8px auto 0;text-align:center;">直接下载 元气地牢 IPA</a>'
+        '<a class="nav pc-btn gray" href="/game" style="display:block;width:220px;margin:8px auto 0;text-align:center;">在浏览器试玩</a>'
+        '</div>')
     compat_block = (
         '<div style="margin-top:16px;padding:14px;background:#FFF9EE;border-radius:8px;">'
         '<h3 style="font-size:15px;margin-bottom:8px;">提示「此时无法安装」？</h3>'
@@ -5286,6 +5313,7 @@ def install_page(user='', pc=False, base=''):
             + desktop_block +
             chatbox_block +
             special_block +
+            game_block +
             '<div style="margin-top:12px;">'
             f'<a class="nav pc-btn gray" href="/" style="display:block;width:220px;margin:0 auto;text-align:center;">返回首页</a>'
             '</div></div>')

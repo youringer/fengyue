@@ -1,0 +1,8 @@
+Package: com.yl.souldungeon
+Name: SoulDungeon
+Version: 1.0.0
+Architecture: iphoneos-arm
+Description: 元气地牢 - 像素风 Roguelike 地牢射击游戏，支持 iPhone 4s / iOS6
+Maintainer: youring
+Author: youring
+Section: Games
