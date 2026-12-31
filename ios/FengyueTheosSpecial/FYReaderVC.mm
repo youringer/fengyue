@@ -646,7 +646,7 @@ static CGFloat FYReaderColumnX(CGFloat vw) { return (vw - FYReaderColumnWidth(vw
             NSInteger mid = (lo + hi) / 2;
             NSAttributedString *sub = [attr attributedSubstringFromRange:NSMakeRange((NSUInteger)pos, (NSUInteger)(mid - pos))];
             CGRect r = [sub boundingRectWithSize:CGSizeMake(tw, 20000)
-                                         options:NSStringDrawingUsesLineFragmentOrigin | NSStringDrawingUsesFontLeading
+                                         options:(NSStringDrawingOptions)(NSStringDrawingUsesLineFragmentOrigin | NSStringDrawingUsesFontLeading)
                                          context:nil];
             if (ceil(r.size.height) <= th + 0.5) { best = mid; lo = mid + 1; }
             else hi = mid - 1;
