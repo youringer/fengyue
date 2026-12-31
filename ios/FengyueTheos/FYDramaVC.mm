@@ -75,12 +75,16 @@
     [_videoHost.layer addSublayer:_playerLayer];
     [self.view addSubview:_videoHost];
 
-    _loadL = [[UILabel alloc] initWithFrame:CGRectMake(vw/2 - 90, vh/2 - 16, 180, 32)];
-    _loadL.text = @"正在加载视频…";
-    _loadL.font = [UIFont systemFontOfSize:13];
+    // 转码/加载状态放在右上角小徽标，不遮挡视频画面
+    _loadL = [[UILabel alloc] initWithFrame:CGRectMake(vw - 122, 8, 114, 22)];
+    _loadL.text = @"加载中…";
+    _loadL.font = [UIFont systemFontOfSize:11];
     _loadL.textColor = [UIColor whiteColor];
     _loadL.textAlignment = NSTextAlignmentCenter;
-    _loadL.backgroundColor = [UIColor clearColor];
+    _loadL.backgroundColor = [UIColor colorWithWhite:0 alpha:.45];
+    _loadL.layer.cornerRadius = 8;
+    _loadL.layer.masksToBounds = YES;
+    _loadL.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin;
     _loadL.hidden = YES;
     [self.view addSubview:_loadL];
     _pauseL = [[UILabel alloc] initWithFrame:CGRectMake(vw/2 - 40, vh/2 - 40, 80, 80)];
@@ -292,9 +296,8 @@
     [_pendingVid release]; _pendingVid = [vid copy];
     [_lastVid release]; _lastVid = [vid copy];
     [[NSUserDefaults standardUserDefaults] setObject:vid forKey:@"fy_drama_last_vid"];
-    _loadL.hidden = YES;
-    FYLoadingView *lv = [FYLoadingView showInView:self.view text:@"正在加载视频…"];
-    [lv setProgress:0.12];
+    _loadL.hidden = NO;
+    _loadL.text = @"加载中…";
     [FYNetwork get:@"/api/drama/ready" params:@{@"vid": vid, @"q": (_quality ?: @"720")} success:^(id j) {
         if (![vid isEqualToString:_pendingVid]) return;
         NSDictionary *d = [j isKindOfClass:[NSDictionary class]] ? j : @{};
@@ -302,29 +305,41 @@
         NSString *st = [d objectForKey:@"state"] ?: @"";
         if (h264.length) {
             [_readyTimer invalidate]; _readyTimer = nil;
-            [FYLoadingView hideInView:self.view];
             _loadL.hidden = YES;
             NSString *u = [h264 hasPrefix:@"http"] ? h264
                           : [NSString stringWithFormat:@"%@%@", [FYNetwork siteURL], h264];
             [self playURL:u];
         } else if ([st isEqualToString:@"error"]) {
             [_readyTimer invalidate]; _readyTimer = nil;
-            [FYLoadingView hideInView:self.view];
             _loadL.hidden = NO;
-            _loadL.text = @"片源加载失败，上滑切换下一段";
+            _loadL.text = @"片源不可用";
         } else {
-            [lv setText:[NSString stringWithFormat:@"%@，请稍候\n首次播放需转码，可上滑切换下一段", [d objectForKey:@"msg"] ?: @"片源处理中"]];
-            [lv setProgress:0.55];
+            _loadL.hidden = NO;
+            _loadL.text = @"转码中…";
             if (!_readyTimer) _readyTimer = [NSTimer scheduledTimerWithTimeInterval:2.5 target:self
                                                     selector:@selector(retryReady) userInfo:nil repeats:NO];
         }
     } failure:^(NSError *e) {
         if (![vid isEqualToString:_pendingVid]) return;
-        [lv setText:@"网络异常，重试中…"];
-        [lv setProgress:0.3];
+        _loadL.hidden = NO;
+        _loadL.text = @"重试中…";
         if (!_readyTimer) _readyTimer = [NSTimer scheduledTimerWithTimeInterval:2.5 target:self
                                                 selector:@selector(retryReady) userInfo:nil repeats:NO];
     }];
+    // 播放当前集时后台预热下一集，避免上滑/选集再等转码
+    [self performSelector:@selector(prefetchNext) withObject:nil afterDelay:1.0];
+}
+- (void)prefetchNext
+{
+    NSString *next = @"";
+    if (_epIdx >= 0 && _epIdx + 1 < (NSInteger)_eps.count) {
+        next = [[_eps objectAtIndex:_epIdx + 1] objectForKey:@"vid"] ?: @"";
+    } else if (_idx >= 0 && _idx + 1 < (NSInteger)_items.count) {
+        next = [[_items objectAtIndex:_idx + 1] objectForKey:@"vid"] ?: @"";
+    }
+    if (!next.length || [next isEqualToString:_pendingVid]) return;
+    [FYNetwork get:@"/api/drama/ready" params:@{@"vid": next, @"q": (_quality ?: @"720")}
+           success:^(id j) {} failure:^(NSError *e) {}];
 }
 - (void)playURL:(NSString *)u
 {

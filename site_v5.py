@@ -684,8 +684,8 @@ ul.list li a.bookrow .ttl,ul.list li a.bookrow .meta{display:block;}
  font-size:12px;padding:5px 10px;-webkit-appearance:none;white-space:nowrap;}
 .dy-pc:active{background:#FA6725;}
 .dy-hint{position:absolute;left:0;right:0;bottom:8px;text-align:center;color:rgba(255,255,255,.6);font-size:11px;z-index:4;}
-.dy-tip{position:absolute;left:0;right:0;top:50%;margin-top:-22px;text-align:center;color:#fff;font-size:14px;
- background:rgba(0,0,0,.65);padding:10px 16px;z-index:6;}
+.dy-tip{position:absolute;right:8px;top:8px;max-width:62%;text-align:right;color:rgba(255,255,255,.9);font-size:11px;
+ background:rgba(0,0,0,.48);padding:4px 8px;border-radius:10px;z-index:6;line-height:1.35;}
 .dy-sheet{position:fixed;left:0;right:0;bottom:0;max-height:65%;background:#fff;z-index:130;
  border-radius:14px 14px 0 0;display:none;color:#262522;}
 .dy-sheet.show{display:block;}
@@ -1462,7 +1462,7 @@ ul.list li a .meta{font-size:12px;color:#A08E80;margin-top:4px;}
  font-size:12px;padding:5px 10px;-webkit-appearance:none;white-space:nowrap;}
 .dy-pc:active{background:#FA6725;}
 .dy-hint{position:absolute;left:0;right:0;bottom:8px;text-align:center;color:rgba(255,255,255,.6);font-size:12px;z-index:4;}
-.dy-tip{position:absolute;left:50%;margin-left:-140px;top:50%;margin-top:-22px;width:280px;text-align:center;color:#fff;font-size:14px;background:rgba(0,0,0,.65);padding:10px 16px;z-index:6;}
+.dy-tip{position:absolute;right:10px;top:10px;max-width:50%;text-align:right;color:rgba(255,255,255,.9);font-size:11px;background:rgba(0,0,0,.48);padding:4px 8px;border-radius:10px;z-index:6;line-height:1.35;}
 .dy-sheet{position:fixed;left:50%;margin-left:-320px;bottom:0;width:640px;max-height:65%;background:#fff;z-index:130;border-radius:14px 14px 0 0;display:none;color:#262522;}
 .dy-sheet.show{display:block;}
 .dy-sheet-hd{padding:16px;font-size:16px;font-weight:bold;border-bottom:1px solid #EDE9E2;}
@@ -2250,7 +2250,7 @@ def drama_page(user='', pc=False, offset=0):
         '<button class="dy-pc" id="dyNext" onclick="dyNext()">下一条 ›</button>'
         '</div>'
         '<div class="dy-bar" id="dyBarBox" onclick="dySeek(event)"><i id="dyBar"></i></div>'
-        '<div class="dy-tip" id="dyTip" style="display:none">首次播放需转码，请稍候…</div>'
+        '<div class="dy-tip" id="dyTip" style="display:none">转码中…</div>'
         '<div class="dy-hint">↑ 上一条 · ↓ 下一条 · 点屏暂停 · 拖进度条快进</div>'
         '</div>'
         '<div class="dy-sheet" id="dySheet"><div class="dy-sheet-hd" id="dySheetTitle">选集</div>'
@@ -2268,24 +2268,25 @@ def drama_page(user='', pc=False, offset=0):
         'v.poster=d.cover||"";'
         'v.src="/src/"+vid+".mp4";v.load();try{v.play();}catch(e){}'
         'dySyncBtn();'
-        'var x=new XMLHttpRequest();x.open("GET","/api/drama/ready?vid="+vid,true);'
+        'var nx=(DY_EPS.length&&DY_EP_IDX>=0&&DY_EP_IDX+1<DY_EPS.length)?(DY_EPS[DY_EP_IDX+1].vid||""):((DY_IDX+1<DY_ITEMS.length)?(DY_ITEMS[DY_IDX+1].vid||""):"");'
+        'var x=new XMLHttpRequest();x.open("GET","/api/drama/ready?vid="+vid+(nx&&nx!=vid?"&next="+nx:""),true);'
         'x.onreadystatechange=function(){if(x.readyState!=4||vid!=DY_CUR_VID)return;'
         'try{var j=JSON.parse(x.responseText);'
         'if(j.h264&&!DY_H264){DY_H264=true;if(tip)tip.style.display="none";v.src=j.h264;v.load();try{v.play();}catch(e){}}'
-        'else if(!j.h264){if(tip){tip.style.display="block";tip.textContent="首次播放需转码，请稍候…";}dyFallbackH264(vid);}}catch(e){}};'
+        'else if(!j.h264){if(tip){tip.style.display="block";tip.textContent="转码中…";}dyFallbackH264(vid);}}catch(e){}};'
         'x.send();'
         'setTimeout(function(){if(vid==DY_CUR_VID&&v.readyState<2)dyFallbackH264(vid);},1500);'
         '}'
         'function dyFallbackH264(vid){'
         'if(DY_H264||vid!=DY_CUR_VID)return;'
         'var v=document.getElementById("dyVideo"),tip=document.getElementById("dyTip");'
-        'if(tip){tip.style.display="block";tip.textContent="转码中，请稍候…";}'
+        'if(tip){tip.style.display="block";tip.textContent="转码中…";}'
         'var x=new XMLHttpRequest();x.open("GET","/api/drama/ready?vid="+vid,true);'
         'x.onreadystatechange=function(){if(x.readyState!=4||vid!=DY_CUR_VID)return;'
         'try{var j=JSON.parse(x.responseText);'
         'if(j.h264){DY_H264=true;if(tip)tip.style.display="none";'
         'v.src=j.h264;v.load();try{v.play();}catch(e){}}'
-        'else if(j.state=="error"){if(tip)tip.style.display="block";tip.textContent="片源不可用，点「下一条」切换";}'
+        'else if(j.state=="error"){if(tip)tip.style.display="block";tip.textContent="片源不可用";}'
         'else{setTimeout(function(){dyFallbackH264(vid);},1500);}}catch(e){}};x.send();'
         '}'
         'function dySyncBtn(){var v=document.getElementById("dyVideo"),b=document.getElementById("dyPlayPause");'
@@ -2409,7 +2410,7 @@ def drama_detail(sid, user='', pc=False):
     player = (f'<div class="dd-stage" id="ddStage"><video id="dramaVideo" controls playsinline '
               f'poster="{html.escape(cover)}" '
               f'src="/src/{html.escape(first_vid)}.mp4" style="width:100%;max-height:70vh;background:#000"></video>'
-              f'<div class="dd-tip" id="ddTip" style="display:none">转码兼容中…</div>'
+              f'<div class="dd-tip" id="ddTip" style="display:none">转码中…</div>'
               f'<div class="dd-ctrl">'
               f'<button class="dy-pc" onclick="ddPrev()">‹ 上一集</button>'
               f'<button class="dy-pc" id="ddPP" onclick="ddToggle()">暂停</button>'
@@ -2422,8 +2423,8 @@ def drama_detail(sid, user='', pc=False):
     ep_html = ''.join(ep_links) or '<div class="empty">暂无选集</div>'
     script = (
         '<style>.dd-stage{position:relative;background:#000;}'
-        '.dd-tip{position:absolute;top:10px;left:10px;background:rgba(0,0,0,.65);color:#fff;'
-        'padding:6px 12px;border-radius:12px;font-size:12px;}'
+        '.dd-tip{position:absolute;top:8px;right:8px;background:rgba(0,0,0,.48);color:rgba(255,255,255,.9);'
+        'padding:4px 8px;border-radius:10px;font-size:11px;max-width:62%;text-align:right;}'
         '.dd-ctrl{display:-webkit-box;background:#FFFFFF;border:1px solid #E5E2DC;border-radius:0 0 10px 10px;}'
         '.dd-ctrl button{-webkit-box-flex:1;background:none;border:0;padding:10px 4px;'
         'font-size:13px;color:#292724;cursor:pointer;}</style>'
@@ -2446,7 +2447,7 @@ def drama_detail(sid, user='', pc=False):
         'x.onreadystatechange=function(){if(x.readyState!=4||DD_CUR!=cur)return;'
         'try{var j=JSON.parse(x.responseText);'
         'if(j.h264&&!DD_H264){DD_H264=true;if(tip)tip.style.display="none";v.src=j.h264;v.load();try{v.play();}catch(e){}}'
-        'else if(!canHEVC&&!j.h264&&tip){tip.style.display="block";tip.textContent="首次播放需转码，请稍候…";ddFallback(cur);}}catch(e){}};'
+        'else if(!canHEVC&&!j.h264&&tip){tip.style.display="block";tip.textContent="转码中…";ddFallback(cur);}}catch(e){}};'
         'x.send();}'
         'function ddFallback(vid){'
         'if(DD_H264||vid!=DD_CUR)return;'
@@ -3421,7 +3422,7 @@ def settings_page(user='', pc=False):
              '</div></div>'
              '<div class="set-group"><div class="set-title">关于</div>'
              '<div class="readset"><div class="row"><span>版本</span><div class="btns">'
-             '<a class="sel">枫阅 v0.8.60</a></div></div></div></div>'
+             '<a class="sel">枫阅 v0.8.61</a></div></div></div></div>'
              '<script>'
              'function togglePowerSave(){var b=document.getElementById("psbtn");'
              'var on=b.textContent==="开启";b.textContent=on?"关闭":"开启";'
@@ -4429,37 +4430,37 @@ class Handler(BaseHTTPRequestHandler):
                         self.resp(json.dumps({'code': -2, 'msg': '语音生成失败'}), ctype='application/json; charset=utf-8')
             elif path == '/api/update':
                 # 原生 App / 网页 追更更新检测：客户端传 ?current=&app= 版本号，低于最新则提示升级
-                # app: 'reader' (枫阅 v0.8.60) / 'ai' (枫灵Ai v0.3.17) / 'special' (特供版独立渠道)
-                LATEST_READER = '0.8.60'
-                LATEST_AI = '0.3.17'
-                LATEST_SPECIAL = '1.0.48'
-                LATEST_FENGXIN = '0.1.35'
+                # app: 'reader' (枫阅 v0.8.61) / 'ai' (枫灵Ai v0.3.18) / 'special' (特供版独立渠道)
+                LATEST_READER = '0.8.61'
+                LATEST_AI = '0.3.18'
+                LATEST_SPECIAL = '1.0.49'
+                LATEST_FENGXIN = '0.1.36'
                 app = qs.get('app', ['reader'])[0].strip()
                 cur = qs.get('current', [''])[0].strip()
                 if app == 'ai':
                     LATEST = LATEST_AI
                     cur = cur or LATEST_AI
-                    ipa_name = 'ChatBox-v0.3.17.ipa'
-                    release_tag = 'chatbox-v0.3.17'
+                    ipa_name = 'ChatBox-v0.3.18.ipa'
+                    release_tag = 'chatbox-v0.3.18'
                     app_name = '枫灵Ai'
                 elif app == 'special':
                     # 特供版独立更新渠道，不与主版本混用
                     LATEST = LATEST_SPECIAL
                     cur = cur or LATEST_SPECIAL
-                    ipa_name = 'FengyueSpecial-v1.0.48.ipa'
-                    release_tag = 'fengyue-special-v1.0.48'
+                    ipa_name = 'FengyueSpecial-v1.0.49.ipa'
+                    release_tag = 'fengyue-special-v1.0.49'
                     app_name = '洋柿子小说'
                 elif app == 'fengxin':
                     LATEST = LATEST_FENGXIN
                     cur = cur or LATEST_FENGXIN
-                    ipa_name = 'Fengxin-v0.1.35.ipa'
-                    release_tag = 'fengxin-v0.1.35'
+                    ipa_name = 'Fengxin-v0.1.36.ipa'
+                    release_tag = 'fengxin-v0.1.36'
                     app_name = '枫信'
                 else:
                     LATEST = LATEST_READER
                     cur = cur or LATEST_READER
-                    ipa_name = 'Fengyue-v0.8.60.ipa'
-                    release_tag = 'v0.8.60'
+                    ipa_name = 'Fengyue-v0.8.61.ipa'
+                    release_tag = 'v0.8.61'
                     app_name = '枫阅'
                 def _vt(s):
                     try:
@@ -4593,6 +4594,10 @@ class Handler(BaseHTTPRequestHandler):
                     st = drama_transcode.status(vid, q)
                     if st.get('state') == 'idle':
                         st = drama_transcode.ensure(vid, q)
+                # 预热下一集：后台转码，避免用户点「下一条」或选集时等待
+                nxt = qs.get('next', [''])[0]
+                if nxt and nxt != vid and drama_transcode._vid_ok(nxt):
+                    threading.Thread(target=drama_transcode.ensure, args=(nxt, q), daemon=True).start()
                 # stream 为网关实时 CENC 解密流（秒开，HEVC）；h264 为兼容缓存
                 st['q'] = ready_q or q
                 st['stream'] = '/src/' + vid + '.mp4'
@@ -4980,37 +4985,37 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     self.send_error(404)
             elif path == '/manifest.plist':
-                ipa_url = qs.get('url', ['/ipa/Fengyue-v0.8.60.ipa'])[0]
+                ipa_url = qs.get('url', ['/ipa/Fengyue-v0.8.61.ipa'])[0]
                 if ipa_url.startswith('/'):
                     ipa_url = base + ipa_url
                 fname = urllib.parse.unquote(ipa_url.split('?')[0].rsplit('/', 1)[-1])
                 mv = re.search(r'v?(\d+\.\d+\.\d+(?:\.\d+)?)', fname)
-                bver = qs.get('version', [mv.group(1) if mv else '0.8.60'])[0]
+                bver = qs.get('version', [mv.group(1) if mv else '0.8.61'])[0]
                 bid = qs.get('bid', ['com.yl.com.fengyue.special' if 'Special' in fname
                                      else 'com.yl.com.fengyue.reader'])[0]
                 ttl = qs.get('title', ['洋柿子小说' if 'Special' in fname else '枫阅'])[0]
                 self.resp(manifest_plist(ipa_url, bundle_id=bid, bundle_version=bver, title=ttl),
                           ctype='application/xml; charset=utf-8')
             elif path == '/manifest-fengxin.plist':
-                ipa_url = qs.get('url', ['/ipa/Fengxin-v0.1.35.ipa'])[0]
+                ipa_url = qs.get('url', ['/ipa/Fengxin-v0.1.36.ipa'])[0]
                 if ipa_url.startswith('/'):
                     ipa_url = base + ipa_url
                 self.resp(manifest_plist(ipa_url, bundle_id='com.yl.com.fengxin.messenger',
-                                         bundle_version='0.1.35', title='枫信'),
+                                         bundle_version='0.1.36', title='枫信'),
                           ctype='application/xml; charset=utf-8')
             elif path == '/manifest-special.plist':
-                ipa_url = qs.get('url', ['/ipa/FengyueSpecial-v1.0.48.ipa'])[0]
+                ipa_url = qs.get('url', ['/ipa/FengyueSpecial-v1.0.49.ipa'])[0]
                 if ipa_url.startswith('/'):
                     ipa_url = base + ipa_url
                 self.resp(manifest_plist(ipa_url, bundle_id='com.yl.com.fengyue.special',
-                                         bundle_version='1.0.48', title='洋柿子小说'),
+                                         bundle_version='1.0.49', title='洋柿子小说'),
                           ctype='application/xml; charset=utf-8')
             elif path == '/manifestchatbox.plist':
-                ipa_url = qs.get('url', ['/ipa/ChatBox-v0.3.17.ipa'])[0]
+                ipa_url = qs.get('url', ['/ipa/ChatBox-v0.3.18.ipa'])[0]
                 if ipa_url.startswith('/'):
                     ipa_url = base + ipa_url
                 self.resp(manifest_plist(ipa_url, bundle_id='com.yl.fengling.ai',
-                                         bundle_version='0.3.17', title='枫灵Ai'),
+                                         bundle_version='0.3.18', title='枫灵Ai'),
                           ctype='application/xml; charset=utf-8')
             elif path == '/manifestqq.plist':
                 ipa_url = qs.get('url', ['/ipa/QQClient-v0.4.6.ipa'])[0]
@@ -5103,13 +5108,13 @@ def lan_links(path):
 
 def install_fengxin_page(user='', pc=False, base=''):
     """枫信安装页：QQ 机器人转达 + 原生聊天双模式。"""
-    ipa_url = '/ipa/Fengxin-v0.1.35.ipa'
+    ipa_url = '/ipa/Fengxin-v0.1.36.ipa'
     inst_base = base or OTA_BASE
     plist_url = inst_base + '/manifest-fengxin.plist?url=' + urllib.parse.quote(inst_base + ipa_url, safe='')
     install_link = f'itms-services://?action=download-manifest&url={urllib.parse.quote(plist_url, safe="")}'
     body = ('<div class="art">'
-            '<h2>枫信 v0.1.35</h2>'
-            '<div class="meta">v0.1.35 · iPhone / iPad 通用 · armv7 · iOS 6.0 - 9.3.6</div>'
+            '<h2>枫信 v0.1.36</h2>'
+            '<div class="meta">v0.1.36 · iPhone / iPad 通用 · armv7 · iOS 6.0 - 9.3.6</div>'
             '<div class="tip" style="margin-top:12px;">'
             '加 QQ / 群后向机器人注册 · 机器人代为加好友与转达消息 · 好友也用枫信即可原生聊天'
             '</div>'
@@ -5163,12 +5168,12 @@ def fengxin_intro_page(user='', pc=False, base=''):
 
 def install_page(user='', pc=False, base=''):
     """IPA 安装页：类 88ipa 一键安装，iOS 通过 itms-services 协议下载安装。"""
-    ipa_url = '/ipa/Fengyue-v0.8.60.ipa'
+    ipa_url = '/ipa/Fengyue-v0.8.61.ipa'
     # iOS itms-services 要求 plist 与 IPA 均为绝对 URL
     inst_base = base or OTA_BASE
-    plist_url = inst_base + '/manifest.plist?v=0.8.60&url=' + urllib.parse.quote(inst_base + ipa_url, safe='')
+    plist_url = inst_base + '/manifest.plist?v=0.8.61&url=' + urllib.parse.quote(inst_base + ipa_url, safe='')
     install_link = f'itms-services://?action=download-manifest&url={urllib.parse.quote(plist_url, safe="")}'
-    direct_link = '/ipa/Fengyue-v0.8.60.ipa'
+    direct_link = '/ipa/Fengyue-v0.8.61.ipa'
     desktop_link = '/dl/FinkReader-1.0.4-x64.Setup.exe'
     desktop_block = (
         '<div style="margin-top:16px;padding:14px;background:#f4f1ee;border-radius:8px;">'
@@ -5176,20 +5181,20 @@ def install_page(user='', pc=False, base=''):
         '<div class="meta">无需 .NET，Rust + GPUI 原生窗口，Win7 Aero / Win10 Fluent 双主题</div>'
         f'<a class="nav pc-btn red" href="{desktop_link}" style="display:block;width:220px;margin:10px auto 0;text-align:center;">下载桌面版 v1.0.4</a>'
         '</div>')
-    cb_plist = base + '/manifestchatbox.plist?v=0.3.17'
+    cb_plist = base + '/manifestchatbox.plist?v=0.3.18'
     cb_link = f'itms-services://?action=download-manifest&url={urllib.parse.quote(cb_plist, safe="")}'
     chatbox_block = (
         '<div style="margin-top:16px;padding:14px;background:#eef1ff;border-radius:8px;">'
         '<h3 style="font-size:15px;margin-bottom:8px;">枫灵Ai · 类 DeepSeek 对话应用</h3>'
-        '<div class="meta">v0.3.17 · Kilo 免费模型 · 流式输出 / 视觉输入 / 多会话</div>'
+        '<div class="meta">v0.3.18 · Kilo 免费模型 · 流式输出 / 视觉输入 / 多会话</div>'
         '<div style="font-size:13px;line-height:1.7;margin:8px 0;">'+'枫灵Ai 是一款面向移动端对话场景的 AI 助手客户端，定位为轻量概念验证，整体设计简洁清爽，方便用户在手机上随时进行问答、写作与资料查询。应用支持多款免费模型切换、深度思考、智能搜索与图片输入，对话以流式方式逐字呈现，并可按会话分类保存；登录后可与枫阅共用账号，实现对话记录云端同步。它不作复杂扩展，重点放在基础对话体验上，适合希望随时体验轻量 AI 助手的用户。'+'</div>'
         f'<a class="nav pc-btn red" href="{cb_link}" style="display:block;width:220px;margin:10px auto 0;text-align:center;">一键安装 枫灵Ai</a>'
-        '<a class="nav pc-btn gray" href="/ipa/ChatBox-v0.3.17.ipa" style="display:block;width:220px;margin:8px auto 0;text-align:center;">直接下载 枫灵Ai IPA</a>'
+        '<a class="nav pc-btn gray" href="/ipa/ChatBox-v0.3.18.ipa" style="display:block;width:220px;margin:8px auto 0;text-align:center;">直接下载 枫灵Ai IPA</a>'
         '</div>')
     special_block = (
         '<div style="margin-top:16px;padding:14px;background:#FFF1EE;border-radius:8px;">'
         '<h3 style="font-size:15px;margin-bottom:8px;">洋柿子小说 · 原生版</h3>'
-        '<div class="meta">v1.0.48 · 本地阅读 · iPhone / iPad 通用 · armv7 · iOS 6.0 - 9.3.6</div>'
+        '<div class="meta">v1.0.49 · 本地阅读 · iPhone / iPad 通用 · armv7 · iOS 6.0 - 9.3.6</div>'
         + (f'<a class="nav pc-btn red" href="/install-special" style="display:block;width:220px;margin:10px auto 0;text-align:center;">前往安装 洋柿子小说</a>'
            if not pc else f'<a class="nav pc-btn red" href="/install-special?pc=1" style="display:block;width:220px;margin:10px auto 0;text-align:center;">前往安装 洋柿子小说</a>')
         + '</div>')
@@ -5205,7 +5210,7 @@ def install_page(user='', pc=False, base=''):
         '</div>')
     body = ('<div class="art">'
             '<h2>枫阅 iOS 安装</h2>'
-            '<div class="meta">枫阅 · v0.8.60 · iPhone / iPad 通用 · armv7 · iOS 6.0+ · 竖屏</div>'
+            '<div class="meta">枫阅 · v0.8.61 · iPhone / iPad 通用 · armv7 · iOS 6.0+ · 竖屏</div>'
             '<div class="meta">兼容：iPhone 4s/5/5s/SE、iPad 2/3/4/mini/Air（32 位 ARMv7，iPad 为兼容布局）</div>'
             f'<a class="nav pc-btn red" href="{install_link}" style="display:block;width:220px;margin:16px auto;text-align:center;">一键安装 IPA（iPhone/iPad）</a>'
             f'<a class="nav pc-btn gray" href="{direct_link}" style="display:block;width:220px;margin:0 auto;text-align:center;">直接下载 IPA 文件</a>'
@@ -5232,13 +5237,13 @@ def install_page(user='', pc=False, base=''):
 
 def install_special_page(user='', pc=False, base=''):
     """特供版独立更新渠道安装页：无账号同步、无服务器转发、不留痕迹。"""
-    ipa_url = '/ipa/FengyueSpecial-v1.0.48.ipa'
+    ipa_url = '/ipa/FengyueSpecial-v1.0.49.ipa'
     inst_base = base or OTA_BASE
     plist_url = inst_base + '/manifest-special.plist?url=' + urllib.parse.quote(inst_base + ipa_url, safe='')
     install_link = f'itms-services://?action=download-manifest&url={urllib.parse.quote(plist_url, safe="")}'
     body = ('<div class="art">'
-            '<h2>洋柿子小说 v1.0.48</h2>'
-            '<div class="meta">v1.0.48 · iPhone / iPad 通用 · armv7 · iOS 6.0 - 9.3.6</div>'
+            '<h2>洋柿子小说 v1.0.49</h2>'
+            '<div class="meta">v1.0.49 · iPhone / iPad 通用 · armv7 · iOS 6.0 - 9.3.6</div>'
             '<div class="tip" style="margin-top:12px;">'
             'iPhone / iPad 原生版 · 本地阅读'
             '</div>'
@@ -5286,7 +5291,7 @@ def install_qq_page(user='', pc=False, base=''):
     return page('安装 QQ 客户端 - 枫阅', body, tab='app', user=user, pc=pc)
 
 
-def manifest_plist(ipa_url, bundle_id='com.yl.com.fengyue.reader', bundle_version='0.8.60', title='枫阅'):
+def manifest_plist(ipa_url, bundle_id='com.yl.com.fengyue.reader', bundle_version='0.8.61', title='枫阅'):
     """itms-services manifest.plist，供 iOS 一键安装读取。"""
     return f'''<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -5323,7 +5328,7 @@ def install_remote_page(user='', pc=False, base=''):
             '<div class="readset" style="padding:14px;">'
             '<div class="row"><span>IPA 安装地址</span></div>'
             '<div class="row" style="-webkit-box-orient:vertical;-webkit-box-align:start;">'
-            '<input type="text" id="remoteUrl" placeholder="例如 https://你的域名/ipa/Fengyue-v0.8.60.ipa" '
+            '<input type="text" id="remoteUrl" placeholder="例如 https://你的域名/ipa/Fengyue-v0.8.61.ipa" '
             'style="width:92%;padding:10px;border:1px solid #d8cabc;border-radius:8px;font-size:15px;margin-bottom:10px;">'
             '<a class="nav pc-btn red" href="javascript:installRemote()" style="width:100%;margin-top:6px;">生成一键安装链接</a>'
             '</div></div>'
@@ -5334,7 +5339,7 @@ def install_remote_page(user='', pc=False, base=''):
             '2. 点「生成一键安装链接」，将出现 itms-services 安装地址。<br>'
             '3. 在 iPhone/iPad Safari 点击该地址，即可一键下载安装该 IPA。<br>'
             '<b>内置 IPA 地址：</b><br>'
-            f'<a class="nav pc-btn gray" href="https://v4.gh-proxy.org/https://github.com/youringer/fengyue/releases/download/v0.8.60/Fengyue.ipa" style="display:inline-block;margin:6px 6px 0 0;">枫阅 v0.8.60 IPA 直链</a>'
+            f'<a class="nav pc-btn gray" href="https://v4.gh-proxy.org/https://github.com/youringer/fengyue/releases/download/v0.8.61/Fengyue.ipa" style="display:inline-block;margin:6px 6px 0 0;">枫阅 v0.8.61 IPA 直链</a>'
             '</div>'
             '<script>'
             'function installRemote(){'

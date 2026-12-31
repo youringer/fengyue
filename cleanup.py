@@ -16,8 +16,8 @@ AUDIO_DIR = os.path.join(BASE, 'audio')
 TMP_DIR = os.path.join(BASE, 'tmp')
 LOG = os.path.join(BASE, 'cleanup.log')
 
-DRAMA_TTL = 12 * 3600
-DRAMA_MAX = 200 * 1024 * 1024
+DRAMA_TTL = 72 * 3600
+DRAMA_MAX = 800 * 1024 * 1024
 AUDIO_TTL = 12 * 3600
 AUDIO_MAX = 100 * 1024 * 1024
 TMP_TTL = 3600
@@ -86,7 +86,8 @@ def clean_once():
             if name.endswith('.src.mp4') or name.endswith('.part'):
                 if _rm(os.path.join(DRAMA_DIR, name)):
                     total += 1
-    total += _sweep(DRAMA_DIR, ('.h264.mp4',), DRAMA_TTL, DRAMA_MAX)
+    # 实际缓存名为 {vid}.h264.{720|1080}.mp4，必须匹配带清晰度后缀的文件，否则每次清理都会误删
+    total += _sweep(DRAMA_DIR, ('.h264.mp4', '.h264.720.mp4', '.h264.1080.mp4'), DRAMA_TTL, DRAMA_MAX)
     total += _sweep(AUDIO_DIR, ('.mp3', '.m4a', '.wav'), AUDIO_TTL, AUDIO_MAX)
     total += _sweep(TMP_DIR, ('.zip', '.whl', '.mp4', '.js', '.html'), TMP_TTL,
                     50 * 1024 * 1024, keep_names=('ffmpeg.exe',))

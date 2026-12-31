@@ -23,6 +23,7 @@ _API = None
 _TOKEN = ''
 _lock = threading.Lock()
 _jobs = {}  # (vid, q) -> state dict
+_active = 0  # 正在下载/转码的任务数（限制并发，避免选集时多个 ffmpeg 抢 CPU）
 
 
 def norm_q(q):
@@ -102,12 +103,15 @@ def _download(vid, src):
 def _convert(vid, q=720):
     """后台转码单个 vid（带进程锁，避免重复转码）。"""
     q = norm_q(q)
+    global _active
     key = (vid, q)
     with _lock:
         if is_ready(vid, q):
             _jobs[key] = {'state': 'ready'}
+            _active = max(0, _active - 1)
             return
         if _jobs.get(key, {}).get('state') in ('downloading', 'converting'):
+            _active = max(0, _active - 1)
             return
         _jobs[key] = {'state': 'downloading', 'msg': '下载片源中'}
 
@@ -142,6 +146,8 @@ def _convert(vid, q=720):
         except OSError:
             pass
     finally:
+        with _lock:
+            _active = max(0, _active - 1)
         try:
             if os.path.exists(src):
                 os.remove(src)
@@ -158,6 +164,13 @@ def ensure(vid, q=720):
         return {'state': 'ready', 'src': '/src/%s.h264.%d.mp4' % (vid, q)}
     if not os.path.isfile(FFMPEG):
         return {'state': 'error', 'msg': '转码器未就绪'}
+    global _active
+    with _lock:
+        if _active >= 2:
+            return {'state': 'queued', 'msg': '转码排队中'}
+        if _jobs.get((vid, q), {}).get('state') in ('downloading', 'converting'):
+            return {'state': 'converting', 'msg': '转码中'}
+        _active += 1
     t = threading.Thread(target=_convert, args=(vid, q), daemon=True)
     t.start()
-    return {'state': 'converting', 'msg': '首次播放需转码，请稍候…'}
+    return {'state': 'converting', 'msg': '转码中'}
