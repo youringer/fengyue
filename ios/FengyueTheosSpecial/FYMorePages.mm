@@ -38,6 +38,7 @@ static void FYMoreStyle(UITableViewController *vc)
     vc.tableView.rowHeight = 46;
 }
 static NSString *FYMoreStr(id v, NSString *def) { return [v isKindOfClass:[NSString class]] ? v : (def ?: @""); }
+@class FYThemeVC;
 
 #pragma mark - 设置总页（fqapp settings_page / settings_category_page）
 
@@ -106,10 +107,8 @@ static NSString *FYMoreStr(id v, NSString *def) { return [v isKindOfClass:[NSStr
         FYReaderPrefsVC *v = [[FYReaderPrefsVC alloc] init];
         [self.navigationController pushViewController:v animated:NO]; [v release];
     } else if (ip.section == 0 && ip.row == 1) {
-        FYActionSheet *s = [[FYActionSheet alloc] initWithTitle:@"阅读背景主题" delegate:self
-            cancelButtonTitle:@"取消" destructiveButtonTitle:nil
-            otherButtonTitles:@"纸白", @"夜间", @"护眼", @"绿色", nil];
-        s.tag = 1; [s showInView:self.view]; [s release];
+        FYThemeVC *v = [[FYThemeVC alloc] init];
+        [self.navigationController pushViewController:v animated:NO]; [v release];
     } else if (ip.section == 0 && ip.row == 2) {
         FYShelfGroupsVC *v = [[FYShelfGroupsVC alloc] init];
         [self.navigationController pushViewController:v animated:NO]; [v release];
@@ -179,6 +178,8 @@ static NSString *FYMoreStr(id v, NSString *def) { return [v isKindOfClass:[NSStr
     } else if (s.tag == 7) {
         NSString *base = [FYNetwork siteURL] ?: @"http://novel.148368.xyz";
         if ([base hasSuffix:@"/"]) base = [base substringToIndex:base.length - 1];
+        // iOS7+ 的 itms-services 要求 manifest 走 https，统一升级（novel 会 307 到落地域名）
+        if ([base hasPrefix:@"http://"]) base = [@"https://" stringByAppendingString:[base substringFromIndex:7]];
         if (b == 0) {
             NSString *man = [NSString stringWithFormat:@"%@/manifest-game.plist?v=1.0.1", base];
             NSString *enc = (NSString *)CFURLCreateStringByAddingPercentEscapes(
@@ -191,6 +192,136 @@ static NSString *FYMoreStr(id v, NSString *def) { return [v isKindOfClass:[NSStr
             [self openGameURL:[NSString stringWithFormat:@"%@/game", base]];
         }
     }
+}
+@end
+
+
+#pragma mark - 外观主题（fqapp theme_page）：4 套阅读主题卡片，点击即生效并全局广播
+
+@implementation FYThemeVC
+- (id)init
+{
+    self = [super init];
+    if (self) self.title = @"外观主题";
+    return self;
+}
+- (void)viewDidLoad
+{
+    [super viewDidLoad];
+    self.view.backgroundColor = [FYTheme canvas];
+    [self buildUI];
+}
+- (void)buildUI
+{
+    for (UIView *v in [self.view.subviews]) [v removeFromSuperview];
+    CGFloat vw = self.view.bounds.size.width, vh = self.view.bounds.size.height;
+    UIScrollView *sv = [[[UIScrollView alloc] initWithFrame:CGRectMake(0, 44, vw, vh - 44)] autorelease];
+    sv.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    sv.backgroundColor = [FYTheme canvas];
+    sv.alwaysBounceVertical = YES;
+    [self.view addSubview:sv];
+
+    NSArray *names = [NSArray arrayWithObjects:@"纸白", @"夜间", @"羊皮", @"护眼", nil];
+    NSArray *descs = [NSArray arrayWithObjects:@"柔和米白，日间默认", @"深色护眼，弱光阅读", @"暖黄纸张，长时间读", @"淡绿背景，缓解疲劳", nil];
+    UIColor *bgs[4] = {
+        [UIColor colorWithRed:0xF4/255.0 green:0xF3/255.0 blue:0xEF/255.0 alpha:1],
+        [UIColor colorWithRed:0x17/255.0 green:0x19/255.0 blue:0x1A/255.0 alpha:1],
+        [UIColor colorWithRed:0xF3/255.0 green:0xE4/255.0 blue:0xC2/255.0 alpha:1],
+        [UIColor colorWithRed:0xE8/255.0 green:0xF1/255.0 blue:0xDF/255.0 alpha:1]
+    };
+    UIColor *fgs[4] = {
+        [UIColor colorWithRed:0x2B/255.0 green:0x2A/255.0 blue:0x27/255.0 alpha:1],
+        [UIColor colorWithRed:0xF4/255.0 green:0xF4/255.0 blue:0xF5/255.0 alpha:1],
+        [UIColor colorWithRed:0.32 green:0.26 blue:0.18 alpha:1],
+        [UIColor colorWithRed:0.15 green:0.28 blue:0.15 alpha:1]
+    };
+    CGFloat pad = 12, gap = 10;
+    CGFloat cw = (vw - pad * 2 - gap) / 2, ch = 132;
+    for (int i = 0; i < 4; i++) {
+        CGFloat x = pad + (i % 2) * (cw + gap);
+        CGFloat y = 8 + (i / 2) * (ch + gap);
+        UIButton *card = [UIButton buttonWithType:UIButtonTypeCustom];
+        card.frame = CGRectMake(x, y, cw, ch);
+        card.tag = 700 + i;
+        card.backgroundColor = [FYTheme surface];
+        card.layer.cornerRadius = 12;
+        card.layer.masksToBounds = YES;
+        card.layer.borderWidth = ([FYTheme readTheme] == i) ? 2 : 1;
+        card.layer.borderColor = [([FYTheme readTheme] == i ? [FYTheme accent] : [FYTheme line]) CGColor];
+        // 预览块
+        UIView *pv = [[[UIView alloc] initWithFrame:CGRectMake(8, 8, cw - 16, 78)] autorelease];
+        pv.backgroundColor = bgs[i];
+        pv.layer.cornerRadius = 8;
+        pv.layer.masksToBounds = YES;
+        pv.userInteractionEnabled = NO;
+        UILabel *aa = [[[UILabel alloc] initWithFrame:CGRectMake(8, 6, cw - 32, 26)] autorelease];
+        aa.text = @"Aa 正文示例";
+        aa.font = [UIFont boldSystemFontOfSize:15];
+        aa.textColor = fgs[i];
+        aa.backgroundColor = [UIColor clearColor];
+        [pv addSubview:aa];
+        UILabel *ln1 = [[[UILabel alloc] initWithFrame:CGRectMake(8, 34, cw - 44, 10)] autorelease];
+        ln1.backgroundColor = [fgs[i] colorWithAlphaComponent:0.35];
+        [pv addSubview:ln1];
+        UILabel *ln2 = [[[UILabel alloc] initWithFrame:CGRectMake(8, 50, cw - 64, 10)] autorelease];
+        ln2.backgroundColor = [fgs[i] colorWithAlphaComponent:0.22];
+        [pv addSubview:ln2];
+        [card addSubview:pv];
+        UILabel *nm = [[[UILabel alloc] initWithFrame:CGRectMake(10, 90, cw - 40, 18)] autorelease];
+        nm.text = [names objectAtIndex:i];
+        nm.font = [UIFont boldSystemFontOfSize:13];
+        nm.textColor = [FYTheme ink];
+        nm.backgroundColor = [UIColor clearColor];
+        nm.userInteractionEnabled = NO;
+        [card addSubview:nm];
+        UILabel *ds = [[[UILabel alloc] initWithFrame:CGRectMake(10, 108, cw - 20, 14)] autorelease];
+        ds.text = [descs objectAtIndex:i];
+        ds.font = [UIFont systemFontOfSize:10];
+        ds.textColor = [FYTheme inkSub];
+        ds.backgroundColor = [UIColor clearColor];
+        ds.userInteractionEnabled = NO;
+        [card addSubview:ds];
+        if ([FYTheme readTheme] == i) {
+            UILabel *ck = [[[UILabel alloc] initWithFrame:CGRectMake(cw - 28, 88, 20, 18)] autorelease];
+            ck.text = @"✓";
+            ck.font = [UIFont boldSystemFontOfSize:14];
+            ck.textColor = [FYTheme accent];
+            ck.textAlignment = NSTextAlignmentRight;
+            ck.backgroundColor = [UIColor clearColor];
+            ck.userInteractionEnabled = NO;
+            [card addSubview:ck];
+        }
+        [card addTarget:self action:@selector(pickTheme:) forControlEvents:UIControlEventTouchUpInside];
+        [sv addSubview:card];
+    }
+    UILabel *tip = [[[UILabel alloc] initWithFrame:CGRectMake(pad, 8 + 2 * (ch + gap) + 6, vw - pad * 2, 18)] autorelease];
+    tip.text = [NSString stringWithFormat:@"当前：%@ · 省电模式%@", [names objectAtIndex:MIN(3, MAX(0, [FYTheme readTheme]))],
+                [FYTheme powerSaveEnabled] ? @"已开启（主题切换暂停）" : @"关闭"];
+    tip.font = [FYTheme fontCaption];
+    tip.textColor = [FYTheme inkSub];
+    tip.backgroundColor = [UIColor clearColor];
+    tip.tag = 711;
+    [sv addSubview:tip];
+    sv.contentSize = CGSizeMake(vw, 8 + 2 * (ch + gap) + 40);
+}
+- (void)viewWillAppear:(BOOL)a
+{
+    [super viewWillAppear:a];
+    [FYTopBarView installOn:self];
+}
+- (void)pickTheme:(UIButton *)b
+{
+    NSInteger idx = b.tag - 700;
+    if (idx < 0 || idx > 3) return;
+    if ([FYTheme powerSaveEnabled]) {
+        [FYToast showInView:self.view text:@"省电模式已开启，主题切换暂停（可在「我的 → 省电模式」关闭）"];
+        return;
+    }
+    [FYTheme setReadTheme:idx];
+    [[NSNotificationCenter defaultCenter] postNotificationName:@"FYReaderPrefsChanged" object:nil];
+    // 重建卡片刷新选中描边与说明
+    [self buildUI];
+    [FYTopBarView installOn:self];
 }
 @end
 

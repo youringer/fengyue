@@ -2455,14 +2455,14 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
 }
 - (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s
 {
-    if (s == 0) return 6; // 简介/评分/标签/作者/加入书架/听书+缓存
+    if (s == 0) return 6; // 头卡/简介/标签/作者/加入书架/听书+缓存
     if (s == 1) {
         if (_dirLoading || _dirFailed) return 1;
         NSInteger n = (NSInteger)_items.count;
         if (!_epsExpanded && n > 50) return 51;
         return n;
     }
-    return _comments.count;
+    return _comments.count ? (NSInteger)_comments.count : 1;   // 空评也占一行显示空态
 }
 - (CGFloat)tableView:(UITableView *)tv heightForRowAtIndexPath:(NSIndexPath *)ip
 {
@@ -2555,6 +2555,12 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
     c.backgroundColor = [FYTheme surface];
     [c fySetTitleFont:[UIFont systemFontOfSize:13] color:[FYTheme ink]];
     [c fySetSubtitleFont:[UIFont systemFontOfSize:11] color:[FYTheme inkSub]];
+    if (_comments.count == 0) {
+        [c fySetTitle:@"还没有书评" subtitle:@"成为第一个点评这本书的人" accessory:NO];
+        [c fySetTitleFont:[UIFont systemFontOfSize:13] color:[FYTheme inkSub]];
+        [c fySetSubtitleFont:[UIFont systemFontOfSize:11] color:[FYTheme inkSub]];
+        return c;
+    }
     if (ip.row < (NSInteger)_comments.count) {
         NSDictionary *cm = [_comments objectAtIndex:ip.row];
         [c fySetTitle:FYStr([cm objectForKey:@"user"], @"读者")
