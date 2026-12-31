@@ -12,6 +12,7 @@ import json
 import os
 import socket
 import struct
+import threading
 import time
 import urllib.parse
 import urllib.request
@@ -185,8 +186,21 @@ def handle_event(ev):
     log('FORWARD', mt, uid, name, text[:60], '->', str(res)[:120])
 
 
+def _heartbeat():
+    """定时写存活时间戳，供 watchdog.py 检测桥接进程是否仍在运行。"""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fengxin_bot_alive.txt')
+    while True:
+        try:
+            with open(path, 'w', encoding='utf-8') as f:
+                f.write(str(int(time.time())))
+        except Exception:
+            pass
+        time.sleep(20)
+
+
 def main():
-    log('枫信 OneBot 桥接启动', WS_HOST, WS_PORT, 'target_group=', DEFAULT_GROUP)
+    threading.Thread(target=_heartbeat, daemon=True).start()
+    log('枫信 OneBot 桥接启动', WS_HOST, WS_PORT, '已导入全部机器人群聊（默认置顶', DEFAULT_GROUP, '与 930643297）')
     while True:
         ws = MiniWS(WS_HOST, WS_PORT, WS_PATH, TOKEN)
         try:
