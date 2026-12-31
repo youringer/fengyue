@@ -893,11 +893,11 @@ function hud(){
   }
   txt(G.floor+'-'+(G.map.cur==='2,2'?1:2),W-24,my+5*ms+4,13,'#fff','center');
   // 底部武器栏
-  var wy=H-22;
+  var wy=66;
   for(var wi=0;wi<2;wi++){
     var wp=G.wep[wi];if(!wp)continue;
-    var bx=W/2+(wi===0?-104:6);
-    if(wi===G.wi)wood(bx,wy-2,98,20,true);else wood(bx,wy-2,98,20,false);
+    var bx=8+wi*100;
+    if(wi===G.wi)wood(bx,wy-2,96,20,true);else wood(bx,wy-2,96,20,false);
     rect(bx+4,wy+2,4,12,P.rare[wp.r]);
     txt(wp.n,bx+12,wy+1,10,wi===G.wi?'#fff':'#b0b0b0','left');
   }
@@ -1016,6 +1016,7 @@ function renderResult(){
 }
 function render(){
   btnRects=[];
+  rect(0,0,W,H,'#0a0d10');
   var sx=shake?rnd(-shake,shake):0,sy=shake?rnd(-shake,shake):0;
   ctx.save();ctx.translate(sx,sy);
   if(ST==='MENU')renderMenu();

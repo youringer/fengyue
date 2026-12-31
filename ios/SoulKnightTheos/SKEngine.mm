@@ -912,8 +912,8 @@ static NSString *SKDirName[]={@"N",@"E",@"S",@"W"};
     for(int wi=0;wi<2&&wi<(int)wep.count;wi++){
         if([wep objectAtIndex:wi]==[NSNull null])continue;
         NSDictionary *w=[wep objectAtIndex:wi];
-        CGFloat bx=W/2+(wi==0?-104:6),wy=H-22;
-        woodPanel(c,bx,wy-2,98,20,wi==I([G objectForKey:@"wi"]));
+        CGFloat bx=8+wi*100,wy=66;
+        woodPanel(c,bx,wy-2,96,20,wi==I([G objectForKey:@"wi"]));
         fillRect(c,bx+4,wy+2,4,12,SKC(SKRare[I([w objectForKey:@"r"])]));
         drawText(c,[w objectForKey:@"name"],bx+12,wy+1,10,wi==I([G objectForKey:@"wi"])?[UIColor whiteColor]:SKC(0xb0b0b0),NSTextAlignmentLeft,YES);
     }
@@ -1062,6 +1062,7 @@ static NSString *SKDirName[]={@"N",@"E",@"S",@"W"};
     CGContextSaveGState(c);
     CGContextScaleCTM(c,ZL,ZL);
     [btnRects removeAllObjects];
+    fillRect(c,0,0,W,H,SKC(0x0a0d10));
     if(shake>0)CGContextTranslateCTM(c,RND(-shake,shake),RND(-shake,shake));
     if([ST isEqualToString:@"MENU"])[self renderMenu:c];
     else if([ST isEqualToString:@"HERO"])[self renderHero:c];
