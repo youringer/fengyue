@@ -2,9 +2,10 @@
 #import <objc/runtime.h>
 #include <ctype.h>
 
-// iOS6 兼容：NSAttributedString 属性键（iOS7 的 NSFontAttributeName 在 iOS6 SDK 中不存在）
-static NSString *FYAttrFont(void) { return @"NSFontAttributeName"; }
-static NSString *FYAttrColor(void) { return @"NSForegroundColorAttributeName"; }
+// iOS6 UIKit 已声明 NSFontAttributeName / NSForegroundColorAttributeName（实际键值为 NSFont / NSColor）
+// 必须使用 SDK 常量而非同名字符串字面量，否则 iOS6 的 UILabel 无法识别字体与颜色属性
+static NSString *FYAttrFont(void) { return NSFontAttributeName; }
+static NSString *FYAttrColor(void) { return NSForegroundColorAttributeName; }
 static NSString *FYAttrLink(void) { return @"NSLinkAttributeName"; }
 
 static NSString *FYUnescapeHTML(NSString *s)
