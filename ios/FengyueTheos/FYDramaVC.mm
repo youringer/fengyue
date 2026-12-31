@@ -418,9 +418,8 @@
         [b setTitleColor:!on ? [UIColor colorWithRed:1 green:.8 blue:.3 alpha:1] : [UIColor whiteColor] forState:UIControlStateNormal];
     } else if (k == 2) {
         NSString *u = [NSString stringWithFormat:@"%@/drama/%@", [FYNetwork siteURL], _sid];
-        FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"分享短剧" message:u
-                                        delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
-        [a show]; [a release];
+        [[UIPasteboard generalPasteboard] setString:u];
+        [FYToast showInView:self.view text:@"短剧链接已复制，可粘贴分享"];
     } else if (k == 3) {
         [self openEpisodes];
     } else if (k == 4) {
@@ -433,9 +432,7 @@
                                       @"author": @"",
                                       @"finish": @"1",
                                       @"type": @"drama"}];
-            FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"已加入书架"
-                message:@"可在「书架」中查看" delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
-            [a show]; [a release];
+            [FYToast showInView:self.view text:@"已加入书架，可在「书架」中查看"];
         }
     } else if (k == 5) {
         [self openPlayerMore];

@@ -2538,7 +2538,8 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
         if (_dirLoading) {
             [c fySetTitle:@"正在加载目录…" subtitle:nil accessory:NO];
         } else if (_dirFailed) {
-            [c fySetTitle:@"目录加载失败，点击重试" subtitle:nil accessory:NO];
+            BOOL hasCache = [FYOfflineStore hasOfflineBook:_bid] && [FYOfflineStore chapterIndexOfBook:_bid].count > 0;
+            [c fySetTitle:(hasCache ? @"目录加载失败 · 点此从本地缓存阅读" : @"目录加载失败，点击重试") subtitle:nil accessory:hasCache];
         } else if (!_epsExpanded && ip.row == 50 && _items.count > 50) {
             [c fySetTitle:@"展开全部章节" subtitle:[NSString stringWithFormat:@"共 %lu 章", (unsigned long)_items.count] accessory:NO];
         } else if (ip.row < (NSInteger)_items.count) {
@@ -2603,7 +2604,18 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
         return;
     }
     if (ip.section == 1) {
-        if (_dirFailed) { [self reloadDirectory]; return; }
+        if (_dirFailed) {
+            // fqapp detail_page：目录联网失败时用本地整本缓存兜底进入阅读
+            NSArray *cached = [FYOfflineStore hasOfflineBook:_bid] ? [FYOfflineStore chapterIndexOfBook:_bid] : nil;
+            if (cached.count) {
+                FYReaderVC *r = [[FYReaderVC alloc] initWithBookId:_bid chapters:cached index:0 offline:YES];
+                [self.navigationController pushViewController:r animated:NO];
+                [r release];
+                return;
+            }
+            [self reloadDirectory];
+            return;
+        }
         if (_dirLoading) return;
         if (!_epsExpanded && ip.row == 50 && _items.count > 50) {
             _epsExpanded = YES;
