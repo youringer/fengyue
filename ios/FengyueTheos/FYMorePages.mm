@@ -38,7 +38,8 @@ static void FYMoreStyle(UITableViewController *vc)
     vc.tableView.rowHeight = 46;
 }
 static NSString *FYMoreStr(id v, NSString *def) { return [v isKindOfClass:[NSString class]] ? v : (def ?: @""); }
-@class FYThemeVC;
+@interface FYThemeVC : UIViewController
+@end
 
 #pragma mark - 设置总页（fqapp settings_page / settings_category_page）
 
