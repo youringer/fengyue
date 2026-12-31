@@ -2048,7 +2048,7 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
 - (CGFloat)tableView:(UITableView *)tv heightForRowAtIndexPath:(NSIndexPath *)ip
 {
     if (ip.section == 0 && ip.row == 0) {
-        NSString *ab = FYStr([[self bookInfo] objectForKey:@"abstract"], "");
+        NSString *ab = FYStr([[self bookInfo] objectForKey:@"abstract"], @"");
         if (!ab.length) ab = FYStr([[self bookInfo] objectForKey:@"book_abstract_v2"], @"");
         if (!ab.length) ab = @"暂无简介";
         return [FYBookIntroCell heightForIntro:ab expanded:_descExpanded width:tv.bounds.size.width];
@@ -2060,7 +2060,7 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
     if (row == 0) {
         FYBookIntroCell *ic = [tv dequeueReusableCellWithIdentifier:@"introcell"];
         if (!ic) ic = [[[FYBookIntroCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"introcell"] autorelease];
-        NSString *ab = FYStr([[self bookInfo] objectForKey:@"abstract"], "");
+        NSString *ab = FYStr([[self bookInfo] objectForKey:@"abstract"], @"");
         if (!ab.length) ab = FYStr([[self bookInfo] objectForKey:@"book_abstract_v2"], @"");
         if (!ab.length) ab = @"暂无简介";
         [ic setIntro:ab expanded:_descExpanded width:tv.bounds.size.width];

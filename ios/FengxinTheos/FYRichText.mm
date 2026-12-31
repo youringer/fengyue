@@ -44,9 +44,9 @@ static NSString *FYStripHTML(NSString *s)
     [m replaceOccurrencesOfString:@"</h3>" withString:@"\n" options:NSCaseInsensitiveSearch range:NSMakeRange(0, m.length)];
     r = NSMakeRange(0, m.length);
     while (1) {
-        NSRange a = [m rangeOfString:@"<" range:r];
+        NSRange a = [m rangeOfString:@"<" options:0 range:r];
         if (a.location == NSNotFound) break;
-        NSRange b = [m rangeOfString:@">" range:NSMakeRange(a.location, m.length - a.location)];
+        NSRange b = [m rangeOfString:@">" options:0 range:NSMakeRange(a.location, m.length - a.location)];
         if (b.location == NSNotFound) break;
         [m deleteCharactersInRange:NSMakeRange(a.location, NSMaxRange(b) - a.location)];
         r = NSMakeRange(a.location, m.length - a.location);
@@ -68,7 +68,7 @@ static NSString *FYMathUnicode(NSString *tex)
     // \frac{a}{b} -> a/b，支持一层嵌套
     NSRange r = NSMakeRange(0, s.length);
     while (1) {
-        NSRange a = [s rangeOfString:@"\\frac{" range:NSMakeRange(r.location, s.length - r.location)];
+        NSRange a = [s rangeOfString:@"\\frac{" options:0 range:NSMakeRange(r.location, s.length - r.location)];
         if (a.location == NSNotFound) break;
         NSInteger p = NSMaxRange(a);
         NSInteger depth = 1, q = -1;
@@ -101,13 +101,13 @@ static NSString *FYMathUnicode(NSString *tex)
         @"⁵", @"5", @"⁶", @"6", @"⁷", @"7", @"⁸", @"8", @"⁹", @"9", nil];
     r = NSMakeRange(0, s.length);
     while (1) {
-        NSRange a = [s rangeOfString:@"^" range:r];
+        NSRange a = [s rangeOfString:@"^" options:0 range:r];
         if (a.location == NSNotFound) break;
         NSInteger p = a.location + 1;
         if (p >= (NSInteger)s.length) break;
         NSString *rep = nil; NSInteger len = 1;
         if ([s characterAtIndex:p] == '{') {
-            NSRange b = [s rangeOfString:@"}" range:NSMakeRange(p + 1, s.length - p - 1)];
+            NSRange b = [s rangeOfString:@"}" options:0 range:NSMakeRange(p + 1, s.length - p - 1)];
             if (b.location == NSNotFound) break;
             NSString *inner = [s substringWithRange:NSMakeRange(p + 1, b.location - p - 1)];
             NSMutableString *out = [NSMutableString string];
@@ -154,9 +154,9 @@ static NSString *FYMathToPlain(NSString *s)
     [m replaceOccurrencesOfString:@"$$" withString:@"\n" options:0 range:NSMakeRange(0, m.length)];
     NSRange r = NSMakeRange(0, m.length);
     while (1) {
-        NSRange a = [m rangeOfString:@"$" range:r];
+        NSRange a = [m rangeOfString:@"$" options:0 range:r];
         if (a.location == NSNotFound) break;
-        NSRange b = [m rangeOfString:@"$" range:NSMakeRange(a.location + 1, m.length - a.location - 1)];
+        NSRange b = [m rangeOfString:@"$" options:0 range:NSMakeRange(a.location + 1, m.length - a.location - 1)];
         if (b.location == NSNotFound) break;
         NSString *tex = [m substringWithRange:NSMakeRange(a.location + 1, b.location - a.location - 1)];
         NSString *plain = [NSString stringWithFormat:@" %@ ", FYMathUnicode(tex)];
@@ -174,11 +174,11 @@ static NSString *FYMarkdownToPlain(NSString *s)
     [m replaceOccurrencesOfString:@"`" withString:@"" options:0 range:NSMakeRange(0, m.length)];
     NSRange r = NSMakeRange(0, m.length);
     while (1) {
-        NSRange a = [m rangeOfString:@"[" range:r];
+        NSRange a = [m rangeOfString:@"[" options:0 range:r];
         if (a.location == NSNotFound) break;
-        NSRange mid = [m rangeOfString:@"](" range:NSMakeRange(a.location + 1, m.length - a.location - 1)];
+        NSRange mid = [m rangeOfString:@"](" options:0 range:NSMakeRange(a.location + 1, m.length - a.location - 1)];
         if (mid.location == NSNotFound) break;
-        NSRange end = [m rangeOfString:@")" range:NSMakeRange(mid.location + 2, m.length - mid.location - 2)];
+        NSRange end = [m rangeOfString:@")" options:0 range:NSMakeRange(mid.location + 2, m.length - mid.location - 2)];
         if (end.location == NSNotFound) break;
         NSString *label = [m substringWithRange:NSMakeRange(a.location + 1, mid.location - a.location - 1)];
         [m replaceCharactersInRange:NSMakeRange(a.location, NSMaxRange(end) - a.location) withString:label];
@@ -234,9 +234,9 @@ static NSString *FYMarkdownToPlain(NSString *s)
     // 行内等宽代码与数学公式着色
     NSRange r = NSMakeRange(0, plain.length);
     while (1) {
-        NSRange a = [plain rangeOfString:@"`" range:r];
+        NSRange a = [plain rangeOfString:@"`" options:0 range:r];
         if (a.location == NSNotFound) break;
-        NSRange b = [plain rangeOfString:@"`" range:NSMakeRange(a.location + 1, plain.length - a.location - 1)];
+        NSRange b = [plain rangeOfString:@"`" options:0 range:NSMakeRange(a.location + 1, plain.length - a.location - 1)];
         if (b.location == NSNotFound) break;
         [as addAttribute:FYAttrFont() value:code range:NSMakeRange(a.location + 1, b.location - a.location - 1)];
         [as addAttribute:FYAttrColor() value:lc range:NSMakeRange(a.location + 1, b.location - a.location - 1)];
@@ -245,11 +245,11 @@ static NSString *FYMarkdownToPlain(NSString *s)
     // 链接着色
     r = NSMakeRange(0, plain.length);
     while (1) {
-        NSRange a = [plain rangeOfString:@"http" range:r];
+        NSRange a = [plain rangeOfString:@"http" options:0 range:r];
         if (a.location == NSNotFound) break;
         NSInteger j = a.location;
-        while (j < (int)plain.length && !isspace([plain characterAtIndex:j]) && [plain characterAtIndex:j] != '，'
-               && [plain characterAtIndex:j] != '。' && [plain characterAtIndex:j] != ')' && [plain characterAtIndex:j] != ']') j++;
+        while (j < (int)plain.length && !isspace([plain characterAtIndex:j]) && [plain characterAtIndex:j] != 0xFF0C
+               && [plain characterAtIndex:j] != 0x3002 && [plain characterAtIndex:j] != ')' && [plain characterAtIndex:j] != ']') j++;
         if (j > a.location + 4) {
             [as addAttribute:FYAttrColor() value:lc range:NSMakeRange(a.location, j - a.location)];
             [as addAttribute:FYAttrLink() value:[plain substringWithRange:NSMakeRange(a.location, j - a.location)]
