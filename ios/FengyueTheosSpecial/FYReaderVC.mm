@@ -944,19 +944,36 @@ static CGFloat FYReaderColumnX(CGFloat vw) { return (vw - FYReaderColumnWidth(vw
             NSDictionary *ch = [infos objectForKey:iid] ?: @{};
             NSString *cv = [ch objectForKey:@"content"] ?: @"";
             if (me && i == me->_idx) {
-                NSMutableDictionary *m = [NSMutableDictionary dictionaryWithDictionary:[me->_chapters objectAtIndex:i]];
-                [m setObject:(cv.length ? cv : @"（本章暂时没有内容）") forKey:@"content"];
-                [me->_chapters replaceObjectAtIndex:i withObject:m];
-                [me loadChapterAtIndex:i];
+                if (cv.length) {
+                    NSMutableDictionary *m = [NSMutableDictionary dictionaryWithDictionary:[me->_chapters objectAtIndex:i]];
+                    [m setObject:cv forKey:@"content"];
+                    [me->_chapters replaceObjectAtIndex:i withObject:m];
+                    [me loadChapterAtIndex:i];
+                } else {
+                    // /chapters/full 空正文：回落单章 novel/toutiao 接口
+                    [FYNetwork chapterContent:iid completion:^(NSString *fc, NSString *ft) {
+                        if (!me || i != me->_idx) return;
+                        NSMutableDictionary *m = [NSMutableDictionary dictionaryWithDictionary:[me->_chapters objectAtIndex:i]];
+                        [m setObject:(fc.length ? fc : @"本章暂时没有内容") forKey:@"content"];
+                        if (ft.length) [m setObject:ft forKey:@"title"];
+                        [me->_chapters replaceObjectAtIndex:i withObject:m];
+                        [me loadChapterAtIndex:i];
+                    }];
+                }
             }
         } failure:^(NSError *e) {
             [me->_loadTimer invalidate]; me->_loadTimer = nil;
             [FYLoadingView hideInView:me.view];
             if (me && i == me->_idx) {
-                NSMutableDictionary *m = [NSMutableDictionary dictionaryWithDictionary:[me->_chapters objectAtIndex:i]];
-                [m setObject:@"本章加载失败，请点「下一章」后返回重试" forKey:@"content"];
-                [me->_chapters replaceObjectAtIndex:i withObject:m];
-                [me loadChapterAtIndex:i];
+                // /chapters/full 500 时回落单章 novel/toutiao 接口
+                [FYNetwork chapterContent:iid completion:^(NSString *fc, NSString *ft) {
+                    if (!me || i != me->_idx) return;
+                    NSMutableDictionary *m = [NSMutableDictionary dictionaryWithDictionary:[me->_chapters objectAtIndex:i]];
+                    [m setObject:(fc.length ? fc : @"本章加载失败，请点「下一章」后返回重试") forKey:@"content"];
+                    if (ft.length) [m setObject:ft forKey:@"title"];
+                    [me->_chapters replaceObjectAtIndex:i withObject:m];
+                    [me loadChapterAtIndex:i];
+                }];
             }
         }];
         content = @"";

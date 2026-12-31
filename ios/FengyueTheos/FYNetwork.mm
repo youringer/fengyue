@@ -547,6 +547,80 @@ static UIImage *FYDownsample(NSData *data, CGSize targetSize)
     return nil;
 }
 
+
++ (NSString *)plainTextFromChapterHTML:(NSString *)html
+{
+    NSMutableString *s = [NSMutableString stringWithString:html ?: @""];
+    NSRange ha = [s rangeOfString:@"<header" options:NSCaseInsensitiveSearch];
+    if (ha.location != NSNotFound) {
+        NSRange hb = [s rangeOfString:@"</header>" options:NSCaseInsensitiveSearch
+                               range:NSMakeRange(ha.location, s.length - ha.location)];
+        if (hb.location != NSNotFound) [s deleteCharactersInRange:NSMakeRange(ha.location, NSMaxRange(hb) - ha.location)];
+    }
+    [s replaceOccurrencesOfString:@"<br/>" withString:@"\n" options:NSCaseInsensitiveSearch range:NSMakeRange(0, s.length)];
+    [s replaceOccurrencesOfString:@"<br>" withString:@"\n" options:NSCaseInsensitiveSearch range:NSMakeRange(0, s.length)];
+    [s replaceOccurrencesOfString:@"</p>" withString:@"\n" options:NSCaseInsensitiveSearch range:NSMakeRange(0, s.length)];
+    [s replaceOccurrencesOfString:@"</div>" withString:@"\n" options:NSCaseInsensitiveSearch range:NSMakeRange(0, s.length)];
+    [s replaceOccurrencesOfString:@"</article>" withString:@"\n" options:NSCaseInsensitiveSearch range:NSMakeRange(0, s.length)];
+    NSRange r = NSMakeRange(0, s.length);
+    while (1) {
+        NSRange a = [s rangeOfString:@"<" options:0 range:r];
+        if (a.location == NSNotFound) break;
+        NSRange b = [s rangeOfString:@">" options:0 range:NSMakeRange(a.location, s.length - a.location)];
+        if (b.location == NSNotFound) break;
+        [s deleteCharactersInRange:NSMakeRange(a.location, NSMaxRange(b) - a.location)];
+        r = NSMakeRange(a.location, s.length - a.location);
+    }
+    [s replaceOccurrencesOfString:@"&nbsp;" withString:@" " options:0 range:NSMakeRange(0, s.length)];
+    [s replaceOccurrencesOfString:@"&lt;" withString:@"<" options:0 range:NSMakeRange(0, s.length)];
+    [s replaceOccurrencesOfString:@"&gt;" withString:@">" options:0 range:NSMakeRange(0, s.length)];
+    [s replaceOccurrencesOfString:@"&quot;" withString:@"\"" options:0 range:NSMakeRange(0, s.length)];
+    [s replaceOccurrencesOfString:@"&#39;" withString:@"'" options:0 range:NSMakeRange(0, s.length)];
+    [s replaceOccurrencesOfString:@"&amp;" withString:@"&" options:0 range:NSMakeRange(0, s.length)];
+    return s;
+}
+
++ (void)chapterContent:(NSString *)iid
+            completion:(void (^)(NSString *content, NSString *title))completion
+{
+    if (!iid.length) { if (completion) completion(@"", @""); return; }
+    NSArray *paths = [NSArray arrayWithObjects:
+                      [NSString stringWithFormat:@"/api/v1/chapters/%@/novel", iid],
+                      [NSString stringWithFormat:@"/api/v1/chapters/%@/toutiao", iid], nil];
+    __block NSInteger idx = 0;
+    __block void (^tryNext)(void);
+    tryNext = [^{
+        if (idx >= (NSInteger)paths.count) {
+            if (completion) completion(@"", @"");
+            return;
+        }
+        NSString *path = [paths objectAtIndex:idx++];
+        [self getData:path params:nil success:^(id json) {
+            NSDictionary *d = [json isKindOfClass:[NSDictionary class]] ? json : @{};
+            NSDictionary *data = [d objectForKey:@"data"];
+            if (![data isKindOfClass:[NSDictionary class]]) data = d;
+            NSString *html = [data objectForKey:@"content"] ?: @"";
+            NSString *title = [data objectForKey:@"title"] ?: @"";
+            if (!html.length) { tryNext(); return; }
+            // 从 <div class="tt-title"> 提取章节标题
+            NSRange ta = [html rangeOfString:@"tt-title\""];
+            if (ta.location != NSNotFound) {
+                NSRange tb = [html rangeOfString:@">" options:0 range:NSMakeRange(ta.location, html.length - ta.location)];
+                NSRange tc = [html rangeOfString:@"</div>" options:0 range:NSMakeRange(tb.location + 1, html.length - tb.location - 1)];
+                if (tb.location != NSNotFound && tc.location != NSNotFound) {
+                    NSString *t = [self plainTextFromChapterHTML:[html substringWithRange:NSMakeRange(tb.location + 1, tc.location - tb.location - 1)]];
+                    if (t.length) title = t;
+                }
+            }
+            NSString *plain = [self plainTextFromChapterHTML:html];
+            if (completion) completion(plain, title ?: @"");
+        } failure:^(NSError *e) {
+            tryNext();
+        }];
+    } copy];
+    tryNext();
+}
+
 + (void)search:(NSString *)keyword success:(void (^)(NSArray *))success failure:(void (^)(NSError *))failure
 {
     [self search:keyword offset:0 success:success failure:failure];
@@ -837,19 +911,54 @@ static UIImage *FYDownsample(NSData *data, CGSize targetSize)
                     NSDictionary *wrapped = [body objectForKey:@"data"];
                     if ([wrapped isKindOfClass:[NSDictionary class]]) body = wrapped;
                     NSDictionary *infos = [body objectForKey:@"item_infos"] ?: @{};
-                    for (NSString *cid in batch) {
+                    // 逐章补齐空正文（/chapters/full 偶发返回空时回落 novel/toutiao）
+                    __block NSUInteger ci = 0;
+                    __block void (^fillMissing)(void);
+                    fillMissing = [^{
+                        if (ci >= batch.count) {
+                            idx = end;
+                            if (progress) progress((NSInteger)idx, (NSInteger)ids.count);
+                            nextBatch();
+                            return;
+                        }
+                        NSString *cid = [batch objectAtIndex:ci++];
                         NSDictionary *c = [infos objectForKey:cid] ?: @{};
                         NSString *ct = [c objectForKey:@"title"] ?: @"";
                         NSString *cv = [c objectForKey:@"content"] ?: @"";
-                        [all addObject:@{@"iid": cid,
-                                         @"title": ct.length ? ct : @"正文",
-                                         @"content": cv.length ? cv : @"（本章暂时没有内容）"}];
-                    }
-                    idx = end;
-                    if (progress) progress((NSInteger)idx, (NSInteger)ids.count);
-                    nextBatch();
+                        if (cv.length) {
+                            [all addObject:@{@"iid": cid, @"title": ct.length ? ct : @"正文", @"content": cv}];
+                            fillMissing();
+                        } else {
+                            [self chapterContent:cid completion:^(NSString *fc, NSString *ft) {
+                                [all addObject:@{@"iid": cid,
+                                                 @"title": (ct.length ? ct : (ft.length ? ft : @"正文")),
+                                                 @"content": (fc.length ? fc : @"（本章暂时没有内容）")}];
+                                fillMissing();
+                            }];
+                        }
+                    } copy];
+                    fillMissing();
                   }
-                  failure:^(NSError *e) { if (failure) failure(e); }];
+                  failure:^(NSError *e) {
+                    // 整批失败时逐章回落 novel/toutiao，避免整本缓存失败
+                    __block NSUInteger ci = 0;
+                    __block void (^fillAll)(void);
+                    fillAll = [^{
+                        if (ci >= batch.count) {
+                            idx = end;
+                            if (progress) progress((NSInteger)idx, (NSInteger)ids.count);
+                            nextBatch();
+                            return;
+                        }
+                        NSString *cid = [batch objectAtIndex:ci++];
+                        [self chapterContent:cid completion:^(NSString *fc, NSString *ft) {
+                            [all addObject:@{@"iid": cid, @"title": (ft.length ? ft : @"正文"),
+                                             @"content": (fc.length ? fc : @"（本章暂时没有内容）")}];
+                            fillAll();
+                        }];
+                    } copy];
+                    fillAll();
+                  }];
             } copy];
             nextBatch();
           }

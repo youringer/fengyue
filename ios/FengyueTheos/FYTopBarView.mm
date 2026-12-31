@@ -50,8 +50,16 @@
         if (aboveNav) [host insertSubview:bar aboveSubview:ncv];
         else [host insertSubview:bar atIndex:0];
     }
-    // iPad 横竖屏切换或首次布局后 host 宽度变化，同步顶栏宽度，避免右侧留白/截断
-    bar.frame = CGRectMake(0, 0, host.bounds.size.width, 44);
+    // 对齐 FYShellVC 内容列：iPad 为 88pt 侧栏 + 720pt 居中，手机为全宽
+    CGFloat hw = host.bounds.size.width;
+    BOOL pad = (UI_USER_INTERFACE_IDIOM() == UIUserInterfaceIdiomPad);
+    CGFloat rail = pad ? 88 : 0;
+    CGFloat avail = hw - rail;
+    CGFloat cw = pad ? MIN(avail - 48, 720) : avail;
+    if (cw < 240) cw = avail;
+    CGFloat cx = rail + (avail - cw) / 2;
+    bar.frame = CGRectMake(cx, 0, cw, 44);
+    bar.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleRightMargin;
     [bar configureFor:vc];
     [host bringSubviewToFront:bar];
 }

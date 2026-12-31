@@ -13,7 +13,7 @@
 
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)launchOptions
 {
-    self.window = [[[UIWindow alloc] initWithFrame:[[UIScreen mainScreen] bounds]] autorelease];
+    self.window = [[[UIWindow alloc] initWithFrame:[[UIScreen mainScreen] applicationFrame]] autorelease];
     // 特供版：书架与阅读记录仅存本机；默认直连番茄免费小说官方 API
     // 开启体验优化后切换到代理 API（307 落地域名动态跟随，不写死）
     [FYOfflineStore setAccountEnabled:NO];

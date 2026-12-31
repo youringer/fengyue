@@ -105,6 +105,10 @@ typedef void (^FYMediaResponseBlock)(LNKMediaResponse *resp);
 
 // 把 search/recommend 里的条目统一抽成 book_data 字典
 + (NSDictionary *)bookDataFromItem:(id)item;
+// 单章正文回落链：/chapters/{iid}/novel -> /toutiao，返回纯文本与标题
++ (NSString *)plainTextFromChapterHTML:(NSString *)html;
++ (void)chapterContent:(NSString *)iid
+            completion:(void (^)(NSString *content, NSString *title))completion;
 
 // 从目录接口返回中容错提取章节列表（兼容 item_data_list / items / chapters / list / data）
 + (NSArray *)extractDirectoryItems:(id)dirJson;

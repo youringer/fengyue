@@ -237,6 +237,7 @@
     if (_sel >= 0 && _sel < (NSInteger)_vcs.count) {
         UINavigationController *nc = [_vcs objectAtIndex:_sel];
         nc.view.frame = [self contentFrameForImmersive:[self immersiveFor:[nc topViewController]]];
+        [FYTopBarView installOn:[nc topViewController]];
     }
     [self layoutTabIndicators];
 }
