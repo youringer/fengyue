@@ -2,6 +2,7 @@
 #import <CoreGraphics/CoreGraphics.h>
 
 @class UIImage;
+@class UIImageView;
 @class LNKMediaResponse;
 typedef void (^FYMediaResponseBlock)(LNKMediaResponse *resp);
 
