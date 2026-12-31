@@ -44,7 +44,8 @@ static void drawText(CGContextRef c,NSString *s,CGFloat x,CGFloat y,CGFloat size
         [s drawAtPoint:CGPointMake(roundf(tx),roundf(y)) withFont:f];
     }
     CGContextSetTextDrawingMode(c,kCGTextFill);
-    [s drawAtPoint:CGPointMake(roundf(tx),roundf(y)) withFont:col?col:[UIColor whiteColor]];
+    CGContextSetFillColorWithColor(c,(col?col:[UIColor whiteColor]).CGColor);
+    [s drawAtPoint:CGPointMake(roundf(tx),roundf(y)) withFont:f];
     CGContextRestoreGState(c);
 }
 static void woodPanel(CGContextRef c,CGFloat x,CGFloat y,CGFloat w,CGFloat h,BOOL hi){
@@ -59,7 +60,7 @@ static void woodPanel(CGContextRef c,CGFloat x,CGFloat y,CGFloat w,CGFloat h,BOO
 /* ============ 设计令牌 ============ */
 static const unsigned int SKWoodDark=0x2b1a10,SKRare[]={0xe8e8e8,0x4caf50,0x2196f3,0x9c27b0,0xff9800,0xf44336};
 static const unsigned int SKRareNum[]={0,1,2,3,4,5};
-static const NSString *SKRareName[]={@"白",@"绿",@"蓝",@"紫",@"橙",@"红"};
+static NSString *SKRareName[]={@"白",@"绿",@"蓝",@"紫",@"橙",@"红"};
 typedef struct { const char *name; unsigned int a,b,wall,moss,torch; } SKBiome;
 static const SKBiome SKBiomes[]={
     {"森林",0x1c4f46,0x21594f,0x2b3b34,0x4e9b48,0xff9a2e},
@@ -68,7 +69,7 @@ static const SKBiome SKBiomes[]={
     {"火山",0x5e1f0c,0x702712,0x3b170e,0xe05a1c,0xffd24d}
 };
 static const int SKDirs[4][3]={{0,-1},{1,0},{0,1},{-1,0}};
-static const NSString *SKDirName[]={@"N",@"E",@"S",@"W"};
+static NSString *SKDirName[]={@"N",@"E",@"S",@"W"};
 
 /* ============ 引擎实现 ============ */
 @interface SKEngine () {
@@ -123,7 +124,7 @@ static const NSString *SKDirName[]={@"N",@"E",@"S",@"W"};
     if(cols==0) return NULL;
     int bw=cols*sc,bh=rows*sc;
     CGColorSpaceRef cs=CGColorSpaceCreateDeviceRGB();
-    CGContextRef bc=CGBitmapContextCreate(NULL,bw,bh,8,bw*4,cs,kCGBitmapPixelFormatBGRA8888|kCGImageAlphaPremultipliedLast);
+    CGContextRef bc=CGBitmapContextCreate(NULL,bw,bh,8,bw*4,cs,kCGBitmapByteOrder32Little|kCGImageAlphaPremultipliedFirst);
     CGColorSpaceRelease(cs);
     if(!bc) return NULL;
     for(int j=0;j<rows;j++){
@@ -287,7 +288,7 @@ static const NSString *SKDirName[]={@"N",@"E",@"S",@"W"};
                 [[G objectForKey:@"enemies"] addObject:[NSMutableDictionary dictionaryWithObjectsAndKeys:
                     [NSString stringWithUTF8String:t->key],@"type",[NSString stringWithUTF8String:t->spr],@"spr",
                     @(hp),@"hp",@(hp),@"maxHp",@(t->r),@"r",@(t->sp),@"sp",@(t->d),@"d",
-                    @(t->col),@"col",@(t->shoot),@"shoot",@RND(.5,1.8),@"cd",@0,@"ef",@0,@"hitT",nil]];
+                    @(t->col),@"col",@(t->shoot),@"shoot",[NSNumber numberWithFloat:RND(.5,1.8)],@"cd",@0,@"ef",@0,@"hitT",nil]];
             }
         }
     }else if([tp isEqualToString:@"treasure"]){
@@ -359,7 +360,7 @@ static const NSString *SKDirName[]={@"N",@"E",@"S",@"W"};
     for(int i=0;i<n;i++){
         CGFloat a=RND(0,6.283),v=RND(30,100);
         [pa addObject:[NSDictionary dictionaryWithObjectsAndKeys:@(x),@"x",@(y),@"y",
-            @(cosf(a)*v),@"vx",@(sinf(a)*v),@"vy",@RND(.2,.5),@"life",@(col),@"col",nil]];
+            @(cosf(a)*v),@"vx",@(sinf(a)*v),@"vy",[NSNumber numberWithFloat:RND(.2,.5)],@"life",@(col),@"col",nil]];
     }
 }
 - (void)floatTxt:(CGFloat)x y:(CGFloat)y s:(NSString *)s col:(unsigned int)col{
@@ -477,8 +478,8 @@ static const NSString *SKDirName[]={@"N",@"E",@"S",@"W"};
     [G setObject:@7 forKey:@"skillCd"];
     const SKHero *h=&SKHeroes[heroIdx];
     NSString *hid=[NSString stringWithUTF8String:h->id];
-    if([hid isEqualToString:@"knight"]){[G setObject:@4 forKey:@"skillT"];[G setObject:@0 forKey:@"cd"];[self floatTxt:F([G objectForKey:@"x"]) y:F([G objectForKey:@"y"])-24 s:h->skill col:0xf0b12b];}
-    else if([hid isEqualToString:@"rogue"]){[G setObject:@.3f forKey:@"dashT"];[G setObject:@YES forKey:@"critNext"];[self floatTxt:F([G objectForKey:@"x"]) y:F([G objectForKey:@"y"])-24 s:h->skill col:0x4caf50];}
+    if([hid isEqualToString:@"knight"]){[G setObject:@4 forKey:@"skillT"];[G setObject:@0 forKey:@"cd"];[self floatTxt:F([G objectForKey:@"x"]) y:F([G objectForKey:@"y"])-24 s:[NSString stringWithUTF8String:h->skill] col:0xf0b12b];}
+    else if([hid isEqualToString:@"rogue"]){[G setObject:@.3f forKey:@"dashT"];[G setObject:@YES forKey:@"critNext"];[self floatTxt:F([G objectForKey:@"x"]) y:F([G objectForKey:@"y"])-24 s:[NSString stringWithUTF8String:h->skill] col:0x4caf50];}
     else if([hid isEqualToString:@"mage"]){
         for(int i=0;i<12;i++){CGFloat a=i/12.0f*6.283;
             [[G objectForKey:@"bullets"] addObject:[NSDictionary dictionaryWithObjectsAndKeys:
@@ -749,8 +750,9 @@ static const NSString *SKDirName[]={@"N",@"E",@"S",@"W"};
         [NSValue valueWithCGRect:r],@"rect",key,@"key",nil]];
 }
 - (void)btn:(CGFloat)x y:(CGFloat)y w:(CGFloat)w h:(CGFloat)h label:(NSString *)s key:(NSString *)key hi:(BOOL)hi{
-    woodPanel(x,y,w,h,hi);
-    drawText(s,x+w/2,y+h/2-8,hi?16:14,hi?[UIColor colorWithRed:1 green:.95 blue:.77 alpha:1]:SKC(0xf9f8d2),NSTextAlignmentCenter,YES);
+    CGContextRef c=UIGraphicsGetCurrentContext();
+    woodPanel(c,x,y,w,h,hi);
+    drawText(c,s,x+w/2,y+h/2-8,hi?16:14,hi?[UIColor colorWithRed:1 green:.95 blue:.77 alpha:1]:SKC(0xf9f8d2),NSTextAlignmentCenter,YES);
     [self addBtn:CGRectMake(x,y,w,h) key:key];
 }
 - (void)torch:(CGContextRef)c x:(CGFloat)x y:(CGFloat)y col:(unsigned int)col s:(CGFloat)s{
