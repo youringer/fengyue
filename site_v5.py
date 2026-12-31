@@ -124,6 +124,44 @@ def fx_group_history_sync(gid, count=30):
         return 0
 
 
+def fx_release_ipa_url(app, ver):
+    """按应用与版本拼出 GitHub Release 上的实际 IPA 资产地址。"""
+    base = 'https://v4.gh-proxy.org/https://github.com/youringer/fengyue/releases/download/'
+    if app == 'reader':
+        return base + ('v%s/Fengyue.ipa' % ver)
+    if app == 'special':
+        return base + ('fengyue-special-v%s/FengyueSpecial-v%s.ipa' % (ver, ver))
+    if app == 'fengxin':
+        return base + ('fengxin-v%s/Fengxin-v%s.ipa' % (ver, ver))
+    if app == 'ai':
+        return base + ('chatbox-v%s/ChatBox.ipa' % ver)
+    return ''
+
+
+def fx_mirror_ipa(name):
+    """本地 downloads/ 缺少新版 IPA 时，按版本号从 Release 自动补齐，避免安装页 404。"""
+    m = re.match(r'^(Fengyue|FengyueSpecial|Fengxin|ChatBox)-v(\d+\.\d+\.\d+)\.ipa$', name)
+    if not m:
+        return False
+    prefix, ver = m.group(1), m.group(2)
+    app = {'Fengyue': 'reader', 'FengyueSpecial': 'special',
+           'Fengxin': 'fengxin', 'ChatBox': 'ai'}[prefix]
+    url = fx_release_ipa_url(app, ver)
+    if not url:
+        return False
+    try:
+        data = urllib.request.urlopen(url, timeout=60).read()
+        if len(data) < 100000:
+            return False
+        tmp = os.path.join(DL_DIR, name + '.tmp')
+        with open(tmp, 'wb') as f:
+            f.write(data)
+        os.replace(tmp, os.path.join(DL_DIR, name))
+        return True
+    except Exception:
+        return False
+
+
 def fx_register_prompt(user, ok=True, reason=''):
     if not ok:
         return '注册失败：' + reason + '\n用法：注册枫信 用户名 密码'
@@ -4832,6 +4870,8 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_error(403)
                     return
                 fpath = os.path.join(DL_DIR, name)
+                if not os.path.isfile(fpath):
+                    fx_mirror_ipa(name)  # 版本升级后首次访问自动从 Release 补齐
                 if not os.path.isfile(fpath):
                     self.send_error(404)
                     return
