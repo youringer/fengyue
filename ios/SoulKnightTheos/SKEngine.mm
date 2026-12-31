@@ -79,8 +79,8 @@ static NSString *SKDirName[]={@"N",@"E",@"S",@"W"};
     NSMutableArray *btnRects;
     int heroIdx, TS;
     CGFloat W,H,OX,OY,RW,RH,ZL;
-    CGFloat joyX,joyY,shake,flash,menuT;
-    BOOL btnA,btnS,btnW,autoAim,sfxOn;
+    CGFloat joyX,joyY,shake,flash,menuT,aimX,aimY;
+    BOOL btnA,btnS,btnW,autoAim,sfxOn,aimHold;
     NSUserDefaults *defs;
 }
 - (void)enterRoom:(NSString *)key;
@@ -422,7 +422,9 @@ static NSString *SKDirName[]={@"N",@"E",@"S",@"W"};
     [G setObject:@(cd) forKey:@"cd"];
     CGFloat aim=F([G objectForKey:@"face"]);
     NSMutableArray *ens=[G objectForKey:@"enemies"];
-    if(autoAim&&ens.count){
+    if(aimHold){
+        aim=atan2f(aimY-F([G objectForKey:@"y"]),aimX-F([G objectForKey:@"x"]));
+    }else if(autoAim&&ens.count){
         CGFloat bd=9999; NSMutableDictionary *best=nil;
         for(NSMutableDictionary *e in ens){CGFloat dd=DIST(F([G objectForKey:@"x"]),F([G objectForKey:@"y"]),F([e objectForKey:@"x"]),F([e objectForKey:@"y"]));if(dd<bd){bd=dd;best=e;}}
         if(best) aim=atan2f(F([best objectForKey:@"y"])-F([G objectForKey:@"y"]),F([best objectForKey:@"x"])-F([G objectForKey:@"x"]));
@@ -540,7 +542,22 @@ static NSString *SKDirName[]={@"N",@"E",@"S",@"W"};
     RW=13*TS;RH=9*TS;OX=roundf((W-RW)/2);OY=roundf((H-RH)/2)+8;
 }
 - (void)setJoyX:(float)x y:(float)y{ joyX=CLAMP(x,-1,1); joyY=CLAMP(y,-1,1); }
-- (void)releaseControls{ btnA=NO;btnS=NO;btnW=NO;joyX=0;joyY=0; }
+- (void)releaseControls{ btnA=NO;btnS=NO;btnW=NO;aimHold=NO;joyX=0;joyY=0; }
+- (void)releaseKey:(NSString *)key{
+    if([key isEqualToString:@"A"])btnA=NO;
+    else if([key isEqualToString:@"S"])btnS=NO;
+    else if([key isEqualToString:@"W"])btnW=NO;
+}
+- (NSString *)hitKeyAt:(CGPoint)p{
+    for(int i=(int)btnRects.count-1;i>=0;i--){
+        NSDictionary *b=[btnRects objectAtIndex:i];
+        CGRect r=[[b objectForKey:@"rect"] CGRectValue];
+        if(CGRectContainsPoint(r,p)) return [b objectForKey:@"key"];
+    }
+    return nil;
+}
+- (void)setAimX:(CGFloat)x y:(CGFloat)y hold:(BOOL)hold{ aimX=x;aimY=y;aimHold=hold; }
+- (BOOL)inPlay{ return [ST isEqualToString:@"PLAY"]; }
 - (CGFloat)zoom{ return ZL; }
 - (void)update:(NSTimeInterval)dt{
     menuT+=dt;shake=MAX(0,shake-dt*18);flash=MAX(0,flash-dt);
@@ -557,6 +574,7 @@ static NSString *SKDirName[]={@"N",@"E",@"S",@"W"};
     }else{vx=mx*spd;vy=my*spd;}
     [G setObject:@(vx) forKey:@"vx"];[G setObject:@(vy) forKey:@"vy"];
     if(ml>.1)[G setObject:@(atan2f(my,mx)) forKey:@"face"];
+    if(aimHold)[G setObject:@(atan2f(aimY-F([G objectForKey:@"y"]),aimX-F([G objectForKey:@"x"]))) forKey:@"face"];
     CGFloat nx=F([G objectForKey:@"x"])+vx*dt,ny=F([G objectForKey:@"y"])+vy*dt;
     CGFloat pad=TS*.35f;
     nx=CLAMP(nx,OX+pad,OX+RW-pad);ny=CLAMP(ny,OY+pad,OY+RH-pad);
@@ -591,7 +609,7 @@ static NSString *SKDirName[]={@"N",@"E",@"S",@"W"};
     [G setObject:@(MAX(0,F([G objectForKey:@"shieldT"])-dt)) forKey:@"shieldT"];
     [G setObject:@(MAX(0,F([G objectForKey:@"hurtT"])-dt)) forKey:@"hurtT"];
     if(F([G objectForKey:@"skillT"])>0&&heroIdx==0&&F([G objectForKey:@"cd"])<=0)[self fire];
-    if(btnA)[self fire];
+    if(btnA||aimHold)[self fire];
     if(btnS)[self useSkill];
     [G setObject:@(F([G objectForKey:@"restT"])+dt) forKey:@"restT"];
     NSMutableDictionary *tal=[G objectForKey:@"talents"];
@@ -920,6 +938,16 @@ static NSString *SKDirName[]={@"N",@"E",@"S",@"W"};
     CGFloat jx=64,jy=H-64;
     ringOval(c,jx,jy,34,[UIColor colorWithWhite:1 alpha:.48],[UIColor colorWithRed:.84 green:.89 blue:.87 alpha:.24],2);
     ringOval(c,jx+joyX*20,jy+joyY*20,14,[UIColor whiteColor],[UIColor colorWithWhite:1 alpha:.82],1);
+    if([ST isEqualToString:@"PLAY"]&&aimHold){
+        ringOval(c,aimX,aimY,11,[UIColor colorWithWhite:1 alpha:.75],nil,2);
+        CGContextSetStrokeColorWithColor(c,[UIColor colorWithWhite:1 alpha:.75].CGColor);CGContextSetLineWidth(c,2);
+        CGContextBeginPath(c);
+        CGContextMoveToPoint(c,aimX-17,aimY);CGContextAddLineToPoint(c,aimX-6,aimY);
+        CGContextMoveToPoint(c,aimX+6,aimY);CGContextAddLineToPoint(c,aimX+17,aimY);
+        CGContextMoveToPoint(c,aimX,aimY-17);CGContextAddLineToPoint(c,aimX,aimY-6);
+        CGContextMoveToPoint(c,aimX,aimY+6);CGContextAddLineToPoint(c,aimX,aimY+17);
+        CGContextStrokePath(c);
+    }
     CGFloat ax=W-54,ay=H-56,sx=W-116,sy=H-40,wx2=W-86,wy2=H-108;
     UIColor *bl=[UIColor colorWithWhite:1 alpha:.55],*bg=[UIColor colorWithRed:.84 green:.89 blue:.87 alpha:.28];
     ringOval(c,ax,ay,34,bl,bg,2);ringOval(c,ax,ay,13,[UIColor colorWithWhite:1 alpha:.75],nil,2);

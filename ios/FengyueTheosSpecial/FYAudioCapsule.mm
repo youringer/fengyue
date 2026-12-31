@@ -166,7 +166,7 @@ static UIViewController *FYTopVC(UIViewController *vc)
     FYAudioManager *m = [FYAudioManager shared];
     FYAudioPlayerVC *vc = [[FYAudioPlayerVC alloc] initWithBookId:m.bid chapter:m.iid tone:m.tone];
     self.hidden = YES;
-    [nc pushViewController:vc animated:NO];
+    [nc pushViewController:vc animated:YES];
     [vc release];
 }
 - (void)dealloc

@@ -469,6 +469,43 @@ static id FYPlistSafe(id v)
     [d synchronize];
 }
 
++ (void)rememberCover:(NSString *)cover forBook:(NSString *)bid
+{
+    if (![bid isKindOfClass:[NSString class]] || !bid.length) return;
+    if (![cover isKindOfClass:[NSString class]] || !cover.length) return;
+    NSUserDefaults *d = [NSUserDefaults standardUserDefaults];
+    NSMutableDictionary *names = [NSMutableDictionary dictionaryWithDictionary:[d dictionaryForKey:@"fy_book_covers_v1"] ?: @{}];
+    [names setObject:cover forKey:bid];
+    [d setObject:names forKey:@"fy_book_covers_v1"];
+    NSArray *favArr = [self favorites];
+    BOOL favChanged = NO;
+    NSMutableArray *fav = [NSMutableArray arrayWithCapacity:favArr.count];
+    for (NSDictionary *f in favArr) {
+        NSString *fc = [f objectForKey:@"cover"];
+        BOOL bad = (![fc isKindOfClass:[NSString class]] || !fc.length);
+        if ([[f objectForKey:@"bid"] isEqualToString:bid] && bad) {
+            NSMutableDictionary *m = [NSMutableDictionary dictionaryWithDictionary:f];
+            [m setObject:cover forKey:@"cover"];
+            [fav addObject:m]; favChanged = YES;
+        } else [fav addObject:f];
+    }
+    if (favChanged) [d setObject:fav forKey:[self favKey]];
+    NSArray *hisArr = [self history];
+    BOOL hisChanged = NO;
+    NSMutableArray *his = [NSMutableArray arrayWithCapacity:hisArr.count];
+    for (NSDictionary *h in hisArr) {
+        NSString *hc = [h objectForKey:@"cover"];
+        BOOL bad = (![hc isKindOfClass:[NSString class]] || !hc.length);
+        if ([[h objectForKey:@"bid"] isEqualToString:bid] && bad) {
+            NSMutableDictionary *m = [NSMutableDictionary dictionaryWithDictionary:h];
+            [m setObject:cover forKey:@"cover"];
+            [his addObject:m]; hisChanged = YES;
+        } else [his addObject:h];
+    }
+    if (hisChanged) [d setObject:his forKey:[self historyKey]];
+    [d synchronize];
+}
+
 + (void)clearHistory
 {
     [[NSUserDefaults standardUserDefaults] removeObjectForKey:[self historyKey]];

@@ -160,7 +160,7 @@
 
 - (void)goBack
 {
-    [_owner.navigationController popViewControllerAnimated:NO];
+    [_owner.navigationController popViewControllerAnimated:YES];
 }
 
 - (void)tapRight

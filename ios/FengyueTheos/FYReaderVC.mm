@@ -66,7 +66,7 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
 {
     [tv deselectRowAtIndexPath:ip animated:NO];
     if ([_del respondsToSelector:@selector(chapterListDidPick:)]) [_del chapterListDidPick:ip.row];
-    [self.navigationController popViewControllerAnimated:NO];
+    [self.navigationController popViewControllerAnimated:YES];
 }
 - (void)dealloc { [_chs release]; _del = nil; [super dealloc]; }
 @end
@@ -481,6 +481,8 @@ static CGFloat FYReaderColumnX(CGFloat vw) { return (vw - FYReaderColumnWidth(vw
             _bookName = [real copy];
             [FYOfflineStore rememberBookName:real forBook:_bid];
         }
+        NSString *cu = [FYNetwork coverURLFromBook:info];
+        if (cu.length) [FYOfflineStore rememberCover:cu forBook:_bid];
     } failure:^(NSError *e) { }];
     // 自动同步：先拉云端进度并合并（按时间戳取较新），再跳转，最后才上传，避免旧本地进度覆盖云端
     NSString *u = [FYOfflineStore userName];
@@ -623,70 +625,69 @@ static CGFloat FYReaderColumnX(CGFloat vw) { return (vw - FYReaderColumnWidth(vw
     }
 }
 
-// 逐字折行 + 按页高组页：长段落可跨页，页面被正文填满（旧实现按整段分页，
-// 字号偏大时一页只放得下一段，剩下大半页空白）。宽度/高度必须与 FYReaderPageVC 的 _tv 严格一致。
-- (NSArray *)paginateText:(NSString *)all bodyWidth:(CGFloat)tw bodyHeight:(CGFloat)th
+// 构造整章富文本：段间 \n，缩进模式在段首插入两个全角空格（不用 firstLineHeadIndent，
+// 这样任意切片从段中开始时不会多缩进，分页测量与最终渲染完全一致）
+- (NSAttributedString *)chapterAttributedString
 {
-    NSMutableArray *pages = [NSMutableArray array];
-    if (!all.length) { [pages addObject:@""]; return pages; }
-    UIFont *font = [UIFont systemFontOfSize:_fontSize];
-    CGFloat extra = (_lineSpacing - 1.0) * _fontSize;
-    CGFloat lineH = ceil(font.lineHeight) + extra;
-    if (lineH < 1) lineH = _fontSize + 4;
-    if (th < lineH) th = lineH;
-    NSInteger maxLines = MAX(1, (NSInteger)floor((th + 1.0) / lineH));
     BOOL indentOn = ([FYTheme textAlignment] == 1);
     NSString *indent = @"\u3000\u3000";
-    NSMutableArray *lines = [NSMutableArray array];
-    for (NSString *raw in [all componentsSeparatedByString:@"\n"]) {
-        NSString *para = [raw stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    NSMutableString *text = [NSMutableString string];
+    for (NSString *para in _paragraphs) {
         if (!para.length) continue;
-        NSInteger i = 0, n = (NSInteger)para.length;
-        BOOL firstSeg = YES;
-        while (i < n) {
-            NSInteger remain = n - i;
-            NSInteger lo = 1, hi = MIN(remain, 64), fit = 0;
-            while (lo <= hi) {
-                NSInteger mid = (lo + hi) / 2;
-                NSString *test = [para substringWithRange:NSMakeRange((NSUInteger)i, (NSUInteger)mid)];
-                if (firstSeg && indentOn) test = [indent stringByAppendingString:test];
-                if ([test sizeWithFont:font].width <= tw + 0.5) { fit = mid; lo = mid + 1; }
-                else hi = mid - 1;
-            }
-            if (fit < 1) fit = 1;
-            if (fit < remain && fit > 1) {
-                unichar ch = [para characterAtIndex:(NSUInteger)(i + fit - 1)];
-                if (ch >= 0xD800 && ch <= 0xDBFF) fit--;   // 不切断 emoji 代理对
-            }
-            NSString *seg = [para substringWithRange:NSMakeRange((NSUInteger)i, (NSUInteger)fit)];
-            if (firstSeg && indentOn) seg = [indent stringByAppendingString:seg];
-            [lines addObject:seg];
-            i += fit;
-            firstSeg = NO;
+        if (text.length) [text appendString:@"\n"];
+        if (indentOn) [text appendString:indent];
+        [text appendString:para];
+    }
+    NSMutableParagraphStyle *ps = [[[NSMutableParagraphStyle alloc] init] autorelease];
+    ps.lineSpacing = (_lineSpacing - 1.0) * _fontSize;
+    ps.alignment = NSTextAlignmentLeft;
+    ps.lineBreakMode = NSLineBreakByWordWrapping;
+    NSDictionary *attrs = [NSDictionary dictionaryWithObjectsAndKeys:
+                           [UIFont systemFontOfSize:_fontSize], UITextAttributeFont,
+                           [self pageForeground], UITextAttributeTextColor, ps, NSParagraphStyleAttributeName, nil];
+    return [[[NSAttributedString alloc] initWithString:text attributes:attrs] autorelease];
+}
+
+// 按真实排版高度分页：用 boundingRectWithSize 测量富文本切片，段内自动折行且保留 lineSpacing，
+// 页面被正文填满，不再出现「手动拆行导致行距丢失 + 每页只放几行大片空白」的问题。
+- (NSArray *)paginateAttributed:(NSAttributedString *)attr bodyWidth:(CGFloat)tw bodyHeight:(CGFloat)th
+{
+    NSMutableArray *pages = [NSMutableArray array];
+    if (!attr || !attr.length) {
+        [pages addObject:[[[NSAttributedString alloc] initWithString:@""] autorelease]];
+        return pages;
+    }
+    NSString *plain = attr.string;
+    NSInteger len = (NSInteger)attr.length;
+    NSInteger pos = 0;
+    NSInteger maxSlice = 1400;   // 单页最多字符数上限（320 宽 13pt 也放不下这么多）
+    while (pos < len) {
+        while (pos < len && [plain characterAtIndex:(NSUInteger)pos] == '\n') pos++;
+        if (pos >= len) break;
+        NSInteger hi = MIN(len, pos + maxSlice);
+        // 二分找最大可容纳的结束位置
+        NSInteger lo = pos + 1, best = pos + 1;
+        while (lo <= hi) {
+            NSInteger mid = (lo + hi) / 2;
+            NSAttributedString *sub = [attr attributedSubstringFromRange:NSMakeRange((NSUInteger)pos, (NSUInteger)(mid - pos))];
+            CGRect r = [sub boundingRectWithSize:CGSizeMake(tw, 20000)
+                                         options:NSStringDrawingUsesLineFragmentOrigin | NSStringDrawingUsesFontLeading
+                                         context:nil];
+            if (ceil(r.size.height) <= th + 0.5) { best = mid; lo = mid + 1; }
+            else hi = mid - 1;
         }
+        if (best <= pos) best = pos + 1;
+        [pages addObject:[attr attributedSubstringFromRange:NSMakeRange((NSUInteger)pos, (NSUInteger)(best - pos))]];
+        pos = best;
     }
-    if (!lines.count) { [pages addObject:@""]; return pages; }
-    NSInteger idx = 0, total = (NSInteger)lines.count;
-    while (idx < total) {
-        NSInteger cnt = MIN(maxLines, total - idx);
-        NSArray *chunk = [lines subarrayWithRange:NSMakeRange((NSUInteger)idx, (NSUInteger)cnt)];
-        [pages addObject:[chunk componentsJoinedByString:@"\n"]];
-        idx += cnt;
-    }
+    if (!pages.count) [pages addObject:[attr attributedSubstringFromRange:NSMakeRange(0, 1)]];
     return pages;
 }
 
 - (void)renderScrollAll
 {
-    NSString *all = [_paragraphs componentsJoinedByString:@"\n"];
-    NSMutableParagraphStyle *ps = [[[NSMutableParagraphStyle alloc] init] autorelease];
-    ps.lineSpacing = (_lineSpacing - 1.0) * _fontSize;
-    ps.alignment = ([FYTheme textAlignment] == 0) ? NSTextAlignmentLeft : NSTextAlignmentJustified;
-    NSDictionary *attrs = [NSDictionary dictionaryWithObjectsAndKeys:
-                           [UIFont systemFontOfSize:_fontSize], UITextAttributeFont,
-                           [self pageForeground], UITextAttributeTextColor, ps, NSParagraphStyleAttributeName, nil];
     _text.font = [UIFont systemFontOfSize:_fontSize];
-    [_text setAttributedText:[[[NSAttributedString alloc] initWithString:all attributes:attrs] autorelease]];
+    [_text setAttributedText:[self chapterAttributedString]];
 }
 
 - (void)renderPage
@@ -700,32 +701,20 @@ static CGFloat FYReaderColumnX(CGFloat vw) { return (vw - FYReaderColumnWidth(vw
         return;
     }
 
-    // 分页 / 仿真翻页：逐字折行后按页高切页，再由 UIPageViewController 原生翻页
-    NSString *all = [_paragraphs componentsJoinedByString:@"\n"] ?: @"";
+    // 分页 / 仿真翻页：整章富文本按真实排版高度切片
+    NSAttributedString *attr = [self chapterAttributedString];
     CGFloat areaW = FYReaderAreaWidth(self.view.bounds.size.width);
     CGFloat cw = FYReaderColumnWidth(areaW);
     CGFloat vh = self.view.bounds.size.height;
-    // UITextView 在 iOS6 固定有 8pt 内边距（左右共 16、上下共 16），测量时扣除
-    NSArray *pages = [self paginateText:all bodyWidth:(cw - 16) bodyHeight:(vh - 46 - 58 - 16)];
-    if (!pages.count) pages = [NSArray arrayWithObject:@""];
+    // 正文区与 FYReaderPageVC._tv 完全一致：上 46、下 58；UITextView 固定内边距左右各 8、上下各 8，
+    // 再留 2pt 余量避免最后一行被裁
+    NSArray *pages = [self paginateAttributed:attr bodyWidth:(cw - 16) bodyHeight:(vh - 46 - 58 - 16 - 2)];
+    if (!pages.count) pages = [NSArray arrayWithObject:[[[NSAttributedString alloc] initWithString:@""] autorelease]];
     [_pageStrings release];
     _pageStrings = [pages copy];
     if (_page >= (NSInteger)_pageStrings.count) _page = (NSInteger)_pageStrings.count - 1;
     if (_page < 0) _page = 0;
     _pagesCount = MAX(1, (NSInteger)_pageStrings.count);
-
-    NSMutableParagraphStyle *ps = [[[NSMutableParagraphStyle alloc] init] autorelease];
-    ps.lineSpacing = (_lineSpacing - 1.0) * _fontSize;
-    ps.alignment = NSTextAlignmentLeft;   // 折行已按宽度算好，左对齐保证与测量完全一致
-    NSDictionary *attrs = [NSDictionary dictionaryWithObjectsAndKeys:
-                           [UIFont systemFontOfSize:_fontSize], UITextAttributeFont,
-                           [self pageForeground], UITextAttributeTextColor, ps, NSParagraphStyleAttributeName, nil];
-    NSMutableArray *pgs = [NSMutableArray arrayWithCapacity:_pageStrings.count];
-    for (NSString *seg in _pageStrings) {
-        [pgs addObject:[[[NSAttributedString alloc] initWithString:(seg ?: @"") attributes:attrs] autorelease]];
-    }
-    [_pageStrings release];
-    _pageStrings = [pgs copy];
     [_chapterRail reloadData];
     _text.font = [UIFont systemFontOfSize:_fontSize];
 
@@ -1066,7 +1055,7 @@ static CGFloat FYReaderColumnX(CGFloat vw) { return (vw - FYReaderColumnWidth(vw
     if (!_chapters.count) return;
     FYChapterPanelVC *l = [[FYChapterPanelVC alloc] initWithChapters:_chapters
                                                              current:_idx delegate:self];
-    [self.navigationController pushViewController:l animated:NO];
+    [self.navigationController pushViewController:l animated:YES];
     [l release];
 }
 - (void)chapterListDidPick:(NSInteger)idx
@@ -1081,7 +1070,7 @@ static CGFloat FYReaderColumnX(CGFloat vw) { return (vw - FYReaderColumnWidth(vw
 }
 - (void)backTap
 {
-    [self.navigationController popViewControllerAnimated:NO];
+    [self.navigationController popViewControllerAnimated:YES];
 }
 - (void)prefsChanged
 {
@@ -1103,7 +1092,7 @@ static CGFloat FYReaderColumnX(CGFloat vw) { return (vw - FYReaderColumnWidth(vw
     FYAudioPlayerVC *v = [[FYAudioPlayerVC alloc] initWithBookId:_bid
                                                          chapter:iid
                                                             tone:[FYOfflineStore toneId]];
-    [self.navigationController pushViewController:v animated:NO];
+    [self.navigationController pushViewController:v animated:YES];
     [v release];
 }
 - (void)showMore
@@ -1318,23 +1307,23 @@ static UILabel *FYSettingLabel(CGRect r, NSString *t)
             [a show]; [a release];
         } else if (b == 4) {
             FYBookmarksVC *v = [[FYBookmarksVC alloc] initWithBookId:_bid chapterTitle:@""];
-            [self.navigationController pushViewController:v animated:NO]; [v release];
+            [self.navigationController pushViewController:v animated:YES]; [v release];
         } else if (b == 5) {
             NSString *all = [_paragraphs componentsJoinedByString:@"\n"] ?: @"";
             FYFindVC *v = [[FYFindVC alloc] initWithBookId:_bid chapterTitle:@"" content:all];
-            [self.navigationController pushViewController:v animated:NO]; [v release];
+            [self.navigationController pushViewController:v animated:YES]; [v release];
         } else if (b == 6) {
             FYReaderPrefsVC *v = [[FYReaderPrefsVC alloc] init];
-            [self.navigationController pushViewController:v animated:NO]; [v release];
+            [self.navigationController pushViewController:v animated:YES]; [v release];
         } else if (b == 8) {
             FYNotesVC *v = [[FYNotesVC alloc] initWithBookId:_bid chapterTitle:@""];
-            [self.navigationController pushViewController:v animated:NO]; [v release];
+            [self.navigationController pushViewController:v animated:YES]; [v release];
         } else if (b == 7) {
             NSString *all = [_paragraphs componentsJoinedByString:@"\n"] ?: @"";
             NSString *ct = _idx < (NSInteger)_chapters.count
                 ? ([[_chapters objectAtIndex:_idx] objectForKey:@"title"] ?: @"正文") : @"正文";
             FYAIReaderVC *v = [[FYAIReaderVC alloc] initWithBookId:_bid chapterTitle:ct content:all];
-            [self.navigationController pushViewController:v animated:NO]; [v release];
+            [self.navigationController pushViewController:v animated:YES]; [v release];
         }
         return;
     }
@@ -1344,7 +1333,7 @@ static UILabel *FYSettingLabel(CGRect r, NSString *t)
             [[UIPasteboard generalPasteboard] setString:[_paragraphs objectAtIndex:MIN((NSUInteger)_paraNo, _paragraphs.count - 1)] ?: @""];
         } else if (b == 1) {
             FYToneVC *t = [[FYToneVC alloc] initWithBookId:_bid chapter:[[_chapters objectAtIndex:_idx] objectForKey:@"iid"] ?: @""];
-            [self.navigationController pushViewController:t animated:NO];
+            [self.navigationController pushViewController:t animated:YES];
             [t release];
         } else if (b == 2) {
             NSString *key = [NSString stringWithFormat:@"fy_bm_%@_%ld", _bid, (long)_paraNo];
@@ -1423,7 +1412,7 @@ static UILabel *FYSettingLabel(CGRect r, NSString *t)
         ? [_paragraphs objectAtIndex:_paraNo] : @"";
     FYParaCommentsVC *v = [[FYParaCommentsVC alloc] initWithBookId:_bid chapterId:iid
                                                         paragraphNo:_paraNo + 1 text:para];
-    [self.navigationController pushViewController:v animated:NO];
+    [self.navigationController pushViewController:v animated:YES];
     [v release];
 }
 - (void)loadParaComments
@@ -1490,7 +1479,7 @@ static UILabel *FYSettingLabel(CGRect r, NSString *t)
 
 - (void)back
 {
-    [self.navigationController popViewControllerAnimated:NO];
+    [self.navigationController popViewControllerAnimated:YES];
 }
 - (void)viewWillAppear:(BOOL)a
 {

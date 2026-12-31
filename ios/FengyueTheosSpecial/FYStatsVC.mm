@@ -175,7 +175,7 @@
     NSString *bid = [[_topBooks objectAtIndex:ip.row] objectForKey:@"bid"];
     FYBookDetailVC *d = [[FYBookDetailVC alloc] initWithBookId:bid
                                                           name:[[_topBooks objectAtIndex:ip.row] objectForKey:@"name"] info:nil];
-    [self.navigationController pushViewController:d animated:NO];
+    [self.navigationController pushViewController:d animated:YES];
     [d release];
 }
 - (void)dealloc

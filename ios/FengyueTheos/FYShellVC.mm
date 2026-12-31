@@ -285,7 +285,7 @@
     UINavigationController *nc = _sel >= 0 && _sel < (NSInteger)_vcs.count ? [_vcs objectAtIndex:_sel] : nil;
     if (!nc) return;
     FYSettingsVC *sv = [[FYSettingsVC alloc] init];
-    [nc pushViewController:sv animated:NO];
+    [nc pushViewController:sv animated:YES];
     [sv release];
 }
 

@@ -749,7 +749,7 @@ static NSString *FYAIBase64(NSData *data)
 }
 - (void)aiGoBack
 {
-    [self.navigationController popViewControllerAnimated:NO];
+    [self.navigationController popViewControllerAnimated:YES];
 }
 - (void)imagePickerControllerDidCancel:(UIImagePickerController *)picker
 {

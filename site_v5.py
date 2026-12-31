@@ -10,6 +10,7 @@ import html
 import time
 import asyncio
 import hashlib
+import base64
 import secrets
 import zipfile
 import threading
@@ -409,6 +410,42 @@ def append_feedback(text, user='', ua=''):
     return fydb.append_feedback(text, user, ua)
 
 
+# ===== 消息中心图片 =====
+MSG_IMG_DIR = os.path.join(BASE, 'msg_uploads')
+MSG_IMG_MAX = 6                # 单条消息最多图片数
+MSG_IMG_BYTES = 1200 * 1024    # 单张图片解码后上限（约 1.2MB）
+
+
+def save_msg_image(data_url):
+    """保存消息中心图片（data URL 或 base64），返回 /msgimg/<name>；失败返回空串。"""
+    try:
+        if not isinstance(data_url, str):
+            return ''
+        b64 = ''
+        mime = 'image/jpeg'
+        if ';base64,' in data_url:
+            head, b64 = data_url.split(';base64,', 1)
+            if head.startswith('data:'):
+                mime = (head[5:].split(';')[0] or mime).lower()
+        elif data_url.startswith('base64://'):
+            b64 = data_url[9:]
+        else:
+            return ''
+        raw = base64.b64decode(b64[:int(MSG_IMG_BYTES * 1.5)], validate=False)
+        if not raw or len(raw) > MSG_IMG_BYTES:
+            return ''
+        ext = {'image/jpeg': 'jpg', 'image/jpg': 'jpg', 'image/png': 'png',
+               'image/gif': 'gif', 'image/webp': 'webp'}.get(mime, 'jpg')
+        if not os.path.isdir(MSG_IMG_DIR):
+            os.makedirs(MSG_IMG_DIR)
+        name = 'm%d_%s.%s' % (int(time.time()), secrets.token_hex(4), ext)
+        with open(os.path.join(MSG_IMG_DIR, name), 'wb') as f:
+            f.write(raw)
+        return '/msgimg/' + name
+    except Exception:
+        return ''
+
+
 def pw_hash(pw, salt):
     return hashlib.sha256((salt + pw).encode('utf-8')).hexdigest()
 
@@ -780,11 +817,23 @@ ul.list li a.bookrow .ttl,ul.list li a.bookrow .meta{display:block;}
 .md-code{background:#F4F3EF;border:1px solid #EDE9E2;border-radius:6px;padding:8px;font-size:12px;overflow-x:auto;white-space:pre-wrap;}
 .md-ul{margin:6px 0;padding-left:20px;} .md-h{margin:6px 0;font-size:15px;}
 .msg-bub code{background:rgba(0,0,0,.06);padding:1px 3px;border-radius:3px;font-size:12px;}
-.msg-bar input[type=text]{width:76%;padding:9px 10px;border:1px solid #EDE9E2;border-radius:16px;
+.msg-bar input[type=text]{width:66%;padding:9px 10px;border:1px solid #EDE9E2;border-radius:16px;
  font-size:14px;-webkit-appearance:none;outline:none;background:#F7F5F0;}
 .msg-bar input[type=button]{width:21%;padding:9px 0;border:0;border-radius:16px;background:#FA6725;
  color:#fff;font-size:14px;font-weight:bold;-webkit-appearance:none;}
 .msg-empty{text-align:center;color:#A09589;font-size:13px;padding:30px 10px;line-height:1.7;}
+.msg-imgs{margin:2px 0 0;}
+.msg-imgs img{max-width:148px;max-height:148px;border-radius:8px;margin:2px 4px 2px 0;vertical-align:top;cursor:pointer;background:#F4F3EF;}
+.msg-bub .msg-imgs:first-child{margin-top:0;}
+.msg-pick{display:inline-block;width:10%;height:36px;line-height:34px;text-align:center;font-size:22px;color:#FA6725;border:1px solid #EDE9E2;border-radius:16px;background:#F7F5F0;cursor:pointer;-webkit-box-sizing:border-box;box-sizing:border-box;}
+.msg-pre{position:fixed;bottom:92px;left:0;right:0;background:#FFFFFF;border-top:1px solid #EDE9E2;padding:6px 8px;display:none;z-index:46;white-space:nowrap;overflow-x:auto;}
+.msg-pre .pitem{display:inline-block;position:relative;margin-right:8px;}
+.msg-pre img{height:52px;border-radius:6px;display:block;background:#F4F3EF;}
+.msg-pre b{position:absolute;right:-5px;top:-6px;width:19px;height:19px;line-height:19px;text-align:center;background:#E53935;color:#fff;border-radius:50%;font-size:12px;font-weight:normal;cursor:pointer;}
+.img-view{position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,.9);z-index:300;display:none;text-align:center;}
+.img-view img{max-width:96%;max-height:84%;margin-top:8%;border-radius:6px;}
+.img-view .iv-hint{color:rgba(255,255,255,.7);font-size:12px;margin-top:10px;}
+
 /* 版权公告弹窗（iOS6 兼容：垂直居中，小屏完整显示） */
 .notice-mask{position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,.5);z-index:200;
  display:-webkit-box;-webkit-box-align:center;-webkit-box-pack:center;overflow-y:auto;-webkit-overflow-scrolling:touch;
@@ -3475,12 +3524,12 @@ def settings_page(user='', pc=False):
              '<div class="row"><span>元气地牢</span><div class="btns">'
              '<a href="/game">网页版试玩</a>'
              '<a href="/install#game">在线安装</a>'
-             '<a href="/ipa/SoulDungeon-v1.0.1.ipa">下载 IPA</a></div></div>'
+             '<a href="/ipa/SoulDungeon-v1.0.2.ipa">下载 IPA</a></div></div>'
              '<div class="bk-intro" style="margin:8px 0 0 0;">复刻元气骑士的像素地牢射击：5 名英雄、18 把六档武器、随机关卡与 Boss 弹幕，支持双拇指操作；网页版无需安装，原生版支持离线存档。</div>'
              '</div></div>'
              '<div class="set-group"><div class="set-title">关于</div>'
              '<div class="readset"><div class="row"><span>版本</span><div class="btns">'
-             '<a class="sel">枫阅 v0.8.68</a></div></div></div></div>'
+             '<a class="sel">枫阅 v0.8.69</a></div></div></div></div>'
              '<script>'
              'function togglePowerSave(){var b=document.getElementById("psbtn");'
              'var on=b.textContent==="开启";b.textContent=on?"关闭":"开启";'
@@ -3677,21 +3726,27 @@ def fy_rich_web(src):
     return s
 
 
-def msg_bubble_html(text, cls, who):
+def msg_bubble_html(text, cls, who, imgs=None):
     t = text or ''
+    imgs = imgs or []
+    img_html = ''
+    if imgs:
+        img_html = '<div class="msg-imgs">' + ''.join(
+            '<img src="%s" onclick="msgView(this.src)">' % html.escape(str(u)) for u in imgs) + '</div>'
     if t.startswith('[DOC]'):
         parts = t.split('\n', 1)
         title = parts[0][5:].strip() or '文档'
         body = parts[1] if len(parts) > 1 else ''
         return (f'<div class="msg-bub {cls} msg-doc"><div class="msg-doc-h">{who}：{html.escape(title)}'
                 f'<input type="button" class="msg-doc-btn" value="展开" onclick="msgDocToggle(this)"></div>'
-                f'<pre class="msg-doc-body">{html.escape(body)}</pre></div>')
-    return f'<div class="msg-bub {cls}">{who}：{fy_rich_web(t)}</div>'
+                f'<pre class="msg-doc-body">{html.escape(body)}</pre>{img_html}</div>')
+    if not t.strip():
+        return f'<div class="msg-bub {cls}">{img_html}</div>'
+    return f'<div class="msg-bub {cls}">{who}：{fy_rich_web(t)}{img_html}</div>'
 
 
 def messages_page(user='', pc=False):
-    """聊天式反馈消息页：用户发文本，枫阅/编译 agent 可回复，自动轮询新消息。"""
-    # 历史消息服务端首屏渲染（iOS6 无 JS 也能看到历史）
+    """聊天式反馈消息页：支持文字 + 多张图片，自动轮询新消息，无需登录。"""
     uname = user or 'guest'
     history = fydb.get_messages(uname, 0, 80)
     rows = []
@@ -3702,59 +3757,23 @@ def messages_page(user='', pc=False):
         t = time.strftime('%H:%M', time.localtime(m['time']))
         is_read = m.get('read', 0)
         flag = (' ✓已读' if is_read else ' ·未读') if role == 'user' else ''
-        rows.append(f'<div class="msg-row"><div class="msg-bub {cls}">{who}：{fy_rich_web(m["text"])}</div>'
-                    f'<span class="msg-time" data-msg-read="{is_read}">{t}{flag}</span></div>')
+        bub = msg_bubble_html(m.get('text', ''), cls, who, m.get('images') or [])
+        rows.append(f'<div class="msg-row">{bub}<span class="msg-time" data-msg-read="{is_read}">{t}{flag}</span></div>')
     if not rows:
-        rows.append('<div class="msg-empty">留言给枫阅<br>可以反馈问题、提建议，或直接让编译 agent 构建新版本<br>发送后无需刷新，会自动收到回复</div>')
+        rows.append('<div class="msg-empty">留言给枫阅<br>可以反馈问题、提建议或发截图，也可以直接让编译 agent 构建新版本<br>发送后无需刷新，会自动收到回复</div>')
     tip = ('<div class="tip" style="text-align:center;font-size:12px;color:#A09589;padding:8px;">'
-           '消息中心 · 发文本即可，会自动同步给枫阅与编译 agent</div>')
+           '消息中心 · 支持文字与多张图片（最多 6 张），会自动同步给枫阅与编译 agent</div>')
+    last_id = max([m['id'] for m in history], default=0)
+    js = '\nvar _msgLast=%(last)s, _msgUser=%(user)r, _msgPick=[];\nfunction msgView(u){var v=document.getElementById("imgView");if(!v)return;document.getElementById("imgViewImg").src=u;v.style.display="block";}\nfunction msgCloseView(){var v=document.getElementById("imgView");if(v)v.style.display="none";}\nfunction msgDocToggle(btn){var p=btn.parentNode.parentNode;if(p.className.indexOf(" open")>=0){p.className=p.className.replace(" open","");btn.value="展开";}else{p.className=p.className+" open";btn.value="收起";}}\nfunction msgScroll(){window.scrollTo(0,document.body.scrollHeight);}\nfunction msgRenderPre(){var p=document.getElementById("msgPre");if(!p)return;if(!_msgPick.length){p.style.display="none";p.innerHTML="";return;}var h="";for(var i=0;i<_msgPick.length;i++){h+=\'<span class="pitem"><img src="\'+_msgPick[i].s+\'"><b onclick="msgDrop(\'+i+\')">×</b></span>\';}p.innerHTML=h;p.style.display="block";}\nfunction msgDrop(i){_msgPick.splice(i,1);msgRenderPre();}\nfunction msgCompress(file,cb){try{var fr=new FileReader();fr.onload=function(){var img=new Image();img.onload=function(){try{var mw=900,mh=900,w=img.width,h=img.height;if(w>mw||h>mh){var r=Math.min(mw/w,mh/h);w=Math.round(w*r);h=Math.round(h*r);}var cv=document.createElement("canvas");cv.width=w;cv.height=h;cv.getContext("2d").drawImage(img,0,0,w,h);var d=cv.toDataURL("image/jpeg",0.72);if(d.length>900000)d=cv.toDataURL("image/jpeg",0.5);cb(d);}catch(e){cb(fr.result);}};img.onerror=function(){cb(null);};img.src=fr.result;};fr.onerror=function(){cb(null);};fr.readAsDataURL(file);}catch(e){cb(null);}}\nfunction msgFileChange(inp){var fs=inp.files||[],list=[];for(var i=0;i<fs.length;i++)list.push(fs[i]);try{inp.value="";}catch(e){}(function next(){if(!list.length||_msgPick.length>=6){msgRenderPre();return;}var f=list.shift();msgCompress(f,function(d){if(d)_msgPick.push({d:d,s:d});next();});})();}\nfunction msgAppend(role,text,t,read,imgs){\n  var l=document.getElementById("msgList");if(!l)return;var e=l.firstChild;if(e&&e.className=="msg-empty")l.removeChild(e);\n  var d=document.createElement("div");d.className="msg-row";\n  var cls=role=="user"?"msg-user":(role=="build"?"msg-build":"msg-me");\n  var who=role=="user"?"我":(role=="build"?"编译":"枫阅");\n  var b=document.createElement("div");\n  var ih="";imgs=imgs||[];if(imgs.length){ih=\'<div class="msg-imgs">\';for(var q=0;q<imgs.length;q++)ih+=\'<img src="\'+esc(imgs[q])+\'" onclick="msgView(this.src)">\';ih+=\'</div>\';}\n  if(text&&text.indexOf("[DOC]")===0){\n    var lines=text.split("\\n"),title=lines[0].substring(5)||"文档",body=lines.length>1?lines.slice(1).join("\\n"):"";\n    b.className="msg-bub "+cls+" msg-doc";\n    b.innerHTML=\'<div class="msg-doc-h">\'+who+"："+esc(title)+\'<input type="button" class="msg-doc-btn" value="展开" onclick="msgDocToggle(this)"></div><pre class="msg-doc-body">\'+esc(body)+\'</pre>\'+ih;\n  } else if(!text||!text.replace(/\\s/g,"").length){\n    b.className="msg-bub "+cls;b.innerHTML=ih;\n  } else {\n    b.className="msg-bub "+cls;b.innerHTML=who+"："+fyRich(text)+ih;\n  }\n  d.appendChild(b);\n  var s=document.createElement("span");s.className="msg-time";\n  var flag=role==="user"?(read?" ✓已读":" ·未读"):"";\n  s.appendChild(document.createTextNode(t+flag));s.setAttribute("data-msg-read",read?"1":"0");\n  d.appendChild(s);l.appendChild(d);msgScroll();\n}\nfunction msgSend(){\n  var i=document.getElementById("msgInput");var txt=i?i.value.replace(/^\\s+|\\s+$/g,""):"";\n  if(!txt&&!_msgPick.length)return;\n  var imgs=[],tmp=[];for(var k=0;k<_msgPick.length;k++){imgs.push(_msgPick[k].d);tmp.push(_msgPick[k].s);}\n  if(i)i.value="";_msgPick=[];msgRenderPre();\n  msgAppend("user",txt,"刚刚",false,tmp);\n  var x=new XMLHttpRequest();x.open("POST","/api/message",true);x.setRequestHeader("Content-Type","application/json");\n  x.onreadystatechange=function(){if(x.readyState!==4)return;try{var j=JSON.parse(x.responseText);if(j.id)_msgLast=j.id;}catch(e){}};\n  x.send(JSON.stringify({text:txt,images:imgs,user:_msgUser}));\n}\nfunction msgPoll(){var x=new XMLHttpRequest();x.open("GET","/api/messages?after="+_msgLast+"&user="+encodeURIComponent(_msgUser),true);\n  x.onreadystatechange=function(){if(x.readyState!==4||x.status!==200)return;try{var j=JSON.parse(x.responseText);var ms=j.messages||[];for(var k=0;k<ms.length;k++){var m=ms[k];if(m.id>_msgLast){var d=new Date(m.time*1000);var t=("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2);msgAppend(m.role,m.text,t,m.read,m.images);_msgLast=m.id;}}}catch(e){}};x.send();}\ndocument.getElementById("msgSend").onclick=msgSend;\ndocument.getElementById("msgInput").onkeydown=function(e){if(e.keyCode===13)msgSend();};\nvar _mf=document.getElementById("msgFile");if(_mf){_mf.onchange=function(){msgFileChange(_mf);};}\nsetInterval(msgPoll,5000);msgScroll();setTimeout(msgScroll,200);\n' % {'last': last_id, 'user': uname}
     chat = (f'{tip}<div class="msg-list" id="msgList">{"".join(rows)}</div>'
-            '<div class="msg-bar"><input type="text" id="msgInput" placeholder="输入消息…">'
+            '<div class="msg-pre" id="msgPre"></div>'
+            '<div class="msg-bar">'
+            '<label class="msg-pick" for="msgFile">＋</label>'
+            '<input type="file" id="msgFile" accept="image/*" multiple style="display:none">'
+            '<input type="text" id="msgInput" placeholder="输入消息…">'
             '<input type="button" id="msgSend" value="发送"></div>'
-            '<script>'
-            'var _msgLast=' + str(max([m['id'] for m in history], default=0)) + ';'
-            'function msgDocToggle(btn){var p=btn.parentNode.parentNode;'
-            'if(p.className.indexOf(" open")>=0){p.className=p.className.replace(" open","");btn.value="展开";}'
-            'else{p.className=p.className+" open";btn.value="收起";}}'
-            'function msgAppend(role,text,t,read){var l=document.getElementById("msgList");if(!l)return;' 
-            'var e=l.firstChild;if(e&&e.className=="msg-empty")l.removeChild(e);'
-            'var cls=role=="user"?"msg-user":(role=="build"?"msg-build":"msg-me");'
-            'var who=role=="user"?"我":(role=="build"?"编译":"枫阅");'
-            'var d=document.createElement("div");d.className="msg-row";'
-            'var b=document.createElement("div");if(text&&text.indexOf("[DOC]")===0){' 
-            'var lines=text.split("\\n"),title=lines[0].substring(5)||"文档",body=lines.length>1?lines.slice(1).join("\\n"):"";'
-            'b.className="msg-bub "+cls+" msg-doc";'
-            'var h=document.createElement("div");h.className="msg-doc-h";'
-            'h.appendChild(document.createTextNode(who+"："+title));'
-            'var btn=document.createElement("input");btn.type="button";btn.className="msg-doc-btn";btn.value="展开";'
-            'btn.onclick=function(){msgDocToggle(btn);};h.appendChild(btn);b.appendChild(h);'
-            'var pre=document.createElement("pre");pre.className="msg-doc-body";pre.appendChild(document.createTextNode(body));'
-            'b.appendChild(pre);}else{b.className="msg-bub "+cls;'
-            'b.innerHTML=who+"："+fyRich(text);}d.appendChild(b);'
-            'var s=document.createElement("span");s.className="msg-time";'
-            'var flag=role==="user"?(read?" ✓已读":" ·未读"):"";'
-            's.appendChild(document.createTextNode(t+flag));'
-            's.setAttribute("data-msg-read",read?"1":"0");'
-            'd.appendChild(s);l.appendChild(d);window.scrollTo(0,document.body.scrollHeight);}'
-            'function msgSend(){var i=document.getElementById("msgInput");if(!i||!i.value)return;'
-            'var txt=i.value;i.value="";msgAppend("user",txt,"刚刚");'
-            'var x=new XMLHttpRequest();x.open("POST","/api/message",true);'
-            'x.setRequestHeader("Content-Type","application/x-www-form-urlencoded");'
-            'x.onreadystatechange=function(){if(x.readyState!==4)return;'
-            'try{var j=JSON.parse(x.responseText);if(j.id)_msgLast=j.id;}catch(e){}};'
-            'x.send("text="+encodeURIComponent(txt));}'
-            'function msgPoll(){var x=new XMLHttpRequest();'
-            'x.open("GET","/api/messages?after="+_msgLast,true);'
-            'x.onreadystatechange=function(){if(x.readyState!==4||x.status!==200)return;'
-            'try{var j=JSON.parse(x.responseText);var ms=j.messages||[];'
-            'for(var k=0;k<ms.length;k++){var m=ms[k];if(m.id>_msgLast){'
-            'var d=new Date(m.time*1000);var t=("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2);'
-            'msgAppend(m.role,m.text,t,m.read);_msgLast=m.id;}}}catch(e){}};x.send();}'
-            'document.getElementById("msgSend").onclick=msgSend;'
-            'document.getElementById("msgInput").onkeydown=function(e){if(e.keyCode===13)msgSend();};'
-            'setInterval(msgPoll,5000);'
-            'fyScrollBottom();setTimeout(fyScrollBottom,150);'
-            '</script>')
+            '<div class="img-view" id="imgView" onclick="msgCloseView()"><img id="imgViewImg" src=""><div class="iv-hint">点任意处关闭</div></div>'
+            '<script>' + js + '</script>')
     if pc:
         return pc_page('消息中心 - 枫阅', f'<h2 class="pc-head">消息中心</h2>{chat}', 'messages', user)
     return page('消息中心 - 枫阅', chat, tab='app', user=user, show_userbar=False)
@@ -3871,7 +3890,7 @@ class Handler(BaseHTTPRequestHandler):
             if 'application/json' in (self.headers.get('Content-Type') or ''):
                 try:
                     _j = json.loads(body or '{}')
-                    data = {k: [str(v)] for k, v in _j.items()} if isinstance(_j, dict) else {}
+                    data = {k: ([json.dumps(v, ensure_ascii=False)] if isinstance(v, (list, dict)) else [str(v)]) for k, v in _j.items()} if isinstance(_j, dict) else {}
                 except ValueError:
                     data = {}
             else:
@@ -4186,24 +4205,37 @@ class Handler(BaseHTTPRequestHandler):
                               ctype='application/json; charset=utf-8')
                     return
                 if path == '/api/message':
-                    # 聊天式反馈：用户发文本消息（同时写入 feedback 便于归档）
+                    # 聊天式反馈：支持文字 + 多张图片（JSON 或表单都行），无需登录
                     text = data.get('text', [''])[0].strip()
-                    if not text:
+                    images = []
+                    raw_imgs = data.get('images', [''])[0]
+                    if raw_imgs:
+                        try:
+                            arr = json.loads(raw_imgs)
+                        except ValueError:
+                            arr = []
+                        if isinstance(arr, list):
+                            for it in arr[:MSG_IMG_MAX]:
+                                u = save_msg_image(it)
+                                if u:
+                                    images.append(u)
+                    if not text and not images:
                         self.resp(json.dumps({'code': -1, 'msg': '内容不能为空'}, ensure_ascii=False),
                                   ctype='application/json; charset=utf-8')
                         return
-                    ck = self.headers.get('Cookie', '')
-                    fb_user = ''
-                    for part in ck.split(';'):
-                        part = part.strip()
-                        if part.startswith('fy_sess='):
-                            fb_user = SESSIONS.get(part.split('=', 1)[1], '') or 'guest'
-                            break
+                    fb_user = data.get('user', [''])[0].strip()
+                    if not fb_user:
+                        ck = self.headers.get('Cookie', '')
+                        for part in ck.split(';'):
+                            part = part.strip()
+                            if part.startswith('fy_sess='):
+                                fb_user = SESSIONS.get(part.split('=', 1)[1], '') or 'guest'
+                                break
                     if not fb_user:
                         fb_user = 'guest'
-                    append_feedback(text, fb_user, self.headers.get('User-Agent', ''))
-                    mid = fydb.add_message(fb_user, 'user', text)
-                    self.resp(json.dumps({'code': 0, 'id': mid}, ensure_ascii=False),
+                    append_feedback((text or '[图片]')[:4000], fb_user, self.headers.get('User-Agent', ''))
+                    mid = fydb.add_message(fb_user, 'user', text, images)
+                    self.resp(json.dumps({'code': 0, 'id': mid, 'images': images}, ensure_ascii=False),
                               ctype='application/json; charset=utf-8')
                     return
                 if path == '/api/parac':
@@ -4494,12 +4526,12 @@ class Handler(BaseHTTPRequestHandler):
                         self.resp(json.dumps({'code': -2, 'msg': '语音生成失败'}), ctype='application/json; charset=utf-8')
             elif path == '/api/update':
                 # 原生 App / 网页 追更更新检测：客户端传 ?current=&app= 版本号，低于最新则提示升级
-                # app: 'reader' (枫阅 v0.8.68) / 'ai' (枫灵Ai v0.3.21) / 'special' (特供版独立渠道)
-                LATEST_READER = '0.8.68'
+                # app: 'reader' (枫阅 v0.8.69) / 'ai' (枫灵Ai v0.3.21) / 'special' (特供版独立渠道)
+                LATEST_READER = '0.8.69'
                 LATEST_AI = '0.3.21'
-                LATEST_SPECIAL = '1.0.56'
+                LATEST_SPECIAL = '1.0.57'
                 LATEST_FENGXIN = '0.1.39'
-                LATEST_GAME = '1.0.1'
+                LATEST_GAME = '1.0.2'
                 app = qs.get('app', ['reader'])[0].strip()
                 cur = qs.get('current', [''])[0].strip()
                 if app == 'ai':
@@ -4512,14 +4544,14 @@ class Handler(BaseHTTPRequestHandler):
                     # 特供版独立更新渠道，不与主版本混用
                     LATEST = LATEST_SPECIAL
                     cur = cur or LATEST_SPECIAL
-                    ipa_name = 'FengyueSpecial-v1.0.56.ipa'
-                    release_tag = 'fengyue-special-v1.0.56'
+                    ipa_name = 'FengyueSpecial-v1.0.57.ipa'
+                    release_tag = 'fengyue-special-v1.0.57'
                     app_name = '洋柿子小说'
                 elif app == 'game':
                     LATEST = LATEST_GAME
                     cur = cur or LATEST_GAME
-                    ipa_name = 'SoulDungeon-v1.0.1.ipa'
-                    release_tag = 'game-v1.0.1'
+                    ipa_name = 'SoulDungeon-v1.0.2.ipa'
+                    release_tag = 'game-v1.0.2'
                     app_name = '元气地牢'
                 elif app == 'fengxin':
                     LATEST = LATEST_FENGXIN
@@ -4530,8 +4562,8 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     LATEST = LATEST_READER
                     cur = cur or LATEST_READER
-                    ipa_name = 'Fengyue-v0.8.68.ipa'
-                    release_tag = 'v0.8.68'
+                    ipa_name = 'Fengyue-v0.8.69.ipa'
+                    release_tag = 'v0.8.69'
                     app_name = '枫阅'
                 def _vt(s):
                     try:
@@ -5043,6 +5075,23 @@ class Handler(BaseHTTPRequestHandler):
                 self.resp(install_qq_page(user, pc, base))
             elif path == '/browsers':
                 self.resp(browsers_page(user, pc, base))
+            elif path.startswith('/msgimg/'):
+                name = os.path.basename(path)
+                fp = os.path.join(MSG_IMG_DIR, name)
+                if name and re.match(r'^[A-Za-z0-9_.-]+$', name) and os.path.isfile(fp):
+                    ext = name.rsplit('.', 1)[-1].lower()
+                    ct = {'jpg': 'image/jpeg', 'jpeg': 'image/jpeg', 'png': 'image/png',
+                          'gif': 'image/gif', 'webp': 'image/webp'}.get(ext, 'application/octet-stream')
+                    with open(fp, 'rb') as f:
+                        blob = f.read()
+                    self.send_response(200)
+                    self.send_header('Content-Type', ct)
+                    self.send_header('Content-Length', str(len(blob)))
+                    self.send_header('Cache-Control', 'public, max-age=86400')
+                    self.end_headers()
+                    self.wfile.write(blob)
+                else:
+                    self.send_error(404)
             elif path == '/cert/ISRG-Root-X2.crt':
                 fp = os.path.join(DL_DIR, 'ISRG-Root-X2.crt')
                 if os.path.isfile(fp):
@@ -5068,12 +5117,12 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     self.send_error(404)
             elif path == '/manifest.plist':
-                ipa_url = qs.get('url', ['/ipa/Fengyue-v0.8.68.ipa'])[0]
+                ipa_url = qs.get('url', ['/ipa/Fengyue-v0.8.69.ipa'])[0]
                 if ipa_url.startswith('/'):
                     ipa_url = base + ipa_url
                 fname = urllib.parse.unquote(ipa_url.split('?')[0].rsplit('/', 1)[-1])
                 mv = re.search(r'v?(\d+\.\d+\.\d+(?:\.\d+)?)', fname)
-                bver = qs.get('version', [mv.group(1) if mv else '0.8.68'])[0]
+                bver = qs.get('version', [mv.group(1) if mv else '0.8.69'])[0]
                 bid = qs.get('bid', ['com.yl.com.fengyue.special' if 'Special' in fname
                                      else 'com.yl.com.fengyue.reader'])[0]
                 ttl = qs.get('title', ['洋柿子小说' if 'Special' in fname else '枫阅'])[0]
@@ -5087,11 +5136,11 @@ class Handler(BaseHTTPRequestHandler):
                                          bundle_version='0.1.39', title='枫信'),
                           ctype='application/xml; charset=utf-8')
             elif path == '/manifest-special.plist':
-                ipa_url = qs.get('url', ['/ipa/FengyueSpecial-v1.0.56.ipa'])[0]
+                ipa_url = qs.get('url', ['/ipa/FengyueSpecial-v1.0.57.ipa'])[0]
                 if ipa_url.startswith('/'):
                     ipa_url = base + ipa_url
                 self.resp(manifest_plist(ipa_url, bundle_id='com.yl.com.fengyue.special',
-                                         bundle_version='1.0.56', title='洋柿子小说'),
+                                         bundle_version='1.0.57', title='洋柿子小说'),
                           ctype='application/xml; charset=utf-8')
             elif path == '/manifestchatbox.plist':
                 ipa_url = qs.get('url', ['/ipa/ChatBox-v0.3.21.ipa'])[0]
@@ -5101,11 +5150,11 @@ class Handler(BaseHTTPRequestHandler):
                                          bundle_version='0.3.21', title='枫灵Ai'),
                           ctype='application/xml; charset=utf-8')
             elif path == '/manifest-game.plist':
-                ipa_url = qs.get('url', ['/ipa/SoulDungeon-v1.0.1.ipa'])[0]
+                ipa_url = qs.get('url', ['/ipa/SoulDungeon-v1.0.2.ipa'])[0]
                 if ipa_url.startswith('/'):
                     ipa_url = base + ipa_url
                 self.resp(manifest_plist(ipa_url, bundle_id='com.yl.souldungeon',
-                                         bundle_version='1.0.1', title='元气地牢'),
+                                         bundle_version='1.0.2', title='元气地牢'),
                           ctype='application/xml; charset=utf-8')
             elif path == '/manifestqq.plist':
                 ipa_url = qs.get('url', ['/ipa/QQClient-v0.4.6.ipa'])[0]
@@ -5258,12 +5307,12 @@ def fengxin_intro_page(user='', pc=False, base=''):
 
 def install_page(user='', pc=False, base=''):
     """IPA 安装页：类 88ipa 一键安装，iOS 通过 itms-services 协议下载安装。"""
-    ipa_url = '/ipa/Fengyue-v0.8.68.ipa'
+    ipa_url = '/ipa/Fengyue-v0.8.69.ipa'
     # iOS itms-services 要求 plist 与 IPA 均为绝对 URL
     inst_base = base or OTA_BASE
-    plist_url = inst_base + '/manifest.plist?v=0.8.68&url=' + urllib.parse.quote(inst_base + ipa_url, safe='')
+    plist_url = inst_base + '/manifest.plist?v=0.8.69&url=' + urllib.parse.quote(inst_base + ipa_url, safe='')
     install_link = f'itms-services://?action=download-manifest&url={urllib.parse.quote(plist_url, safe="")}'
-    direct_link = '/ipa/Fengyue-v0.8.68.ipa'
+    direct_link = '/ipa/Fengyue-v0.8.69.ipa'
     desktop_link = '/dl/FinkReader-1.0.4-x64.Setup.exe'
     desktop_block = (
         '<div style="margin-top:16px;padding:14px;background:#f4f1ee;border-radius:8px;">'
@@ -5284,19 +5333,19 @@ def install_page(user='', pc=False, base=''):
     special_block = (
         '<div style="margin-top:16px;padding:14px;background:#FFF1EE;border-radius:8px;">'
         '<h3 style="font-size:15px;margin-bottom:8px;">洋柿子小说 · 原生版</h3>'
-        '<div class="meta">v1.0.56 · 本地阅读 · iPhone / iPad 通用 · armv7 · iOS 6.0 - 9.3.6</div>'
+        '<div class="meta">v1.0.57 · 本地阅读 · iPhone / iPad 通用 · armv7 · iOS 6.0 - 9.3.6</div>'
         + (f'<a class="nav pc-btn red" href="/install-special" style="display:block;width:220px;margin:10px auto 0;text-align:center;">前往安装 洋柿子小说</a>'
            if not pc else f'<a class="nav pc-btn red" href="/install-special?pc=1" style="display:block;width:220px;margin:10px auto 0;text-align:center;">前往安装 洋柿子小说</a>')
         + '</div>')
-    game_plist = base + '/manifest-game.plist?v=1.0.1'
+    game_plist = base + '/manifest-game.plist?v=1.0.2'
     game_link = f'itms-services://?action=download-manifest&url={urllib.parse.quote(game_plist, safe="")}'
     game_block = (
         '<div style="margin-top:16px;padding:14px;background:#EAF6F2;border-radius:8px;">'
         '<h3 style="font-size:15px;margin-bottom:8px;">元气地牢 · 原生像素 Roguelike 游戏</h3>'
-        '<div class="meta">v1.0.1 · iPhone / iPad 通用 · armv7 · iOS 6.0 - 9.3.6</div>'
+        '<div class="meta">v1.0.2 · iPhone / iPad 通用 · armv7 · iOS 6.0 - 9.3.6</div>'
         '<div style="font-size:13px;line-height:1.7;margin:8px 0;">元气地牢是一款原生像素风地牢射击游戏：5 名偏科英雄、18 把六档稀有度武器、12 项天赋、5×5 随机关卡、自动瞄准与双拇指操作、清房开门、宠物跟随、商店工匠与 Boss 弹幕，支持本地存档，也可在浏览器中直接游玩 /game。</div>'
         f'<a class="nav pc-btn red" href="{game_link}" style="display:block;width:220px;margin:10px auto 0;text-align:center;">一键安装 元气地牢</a>'
-        '<a class="nav pc-btn gray" href="/ipa/SoulDungeon-v1.0.1.ipa" style="display:block;width:220px;margin:8px auto 0;text-align:center;">直接下载 元气地牢 IPA</a>'
+        '<a class="nav pc-btn gray" href="/ipa/SoulDungeon-v1.0.2.ipa" style="display:block;width:220px;margin:8px auto 0;text-align:center;">直接下载 元气地牢 IPA</a>'
         '<a class="nav pc-btn gray" href="/game" style="display:block;width:220px;margin:8px auto 0;text-align:center;">在浏览器试玩</a>'
         '</div>')
     compat_block = (
@@ -5311,7 +5360,7 @@ def install_page(user='', pc=False, base=''):
         '</div>')
     body = ('<div class="art">'
             '<h2>枫阅 iOS 安装</h2>'
-            '<div class="meta">枫阅 · v0.8.68 · iPhone / iPad 通用 · armv7 · iOS 6.0+ · 竖屏</div>'
+            '<div class="meta">枫阅 · v0.8.69 · iPhone / iPad 通用 · armv7 · iOS 6.0+ · 竖屏</div>'
             '<div class="meta">兼容：iPhone 4s/5/5s/SE、iPad 2/3/4/mini/Air（32 位 ARMv7，iPad 为兼容布局）</div>'
             f'<a class="nav pc-btn red" href="{install_link}" style="display:block;width:220px;margin:16px auto;text-align:center;">一键安装 IPA（iPhone/iPad）</a>'
             f'<a class="nav pc-btn gray" href="{direct_link}" style="display:block;width:220px;margin:0 auto;text-align:center;">直接下载 IPA 文件</a>'
@@ -5339,13 +5388,13 @@ def install_page(user='', pc=False, base=''):
 
 def install_special_page(user='', pc=False, base=''):
     """特供版独立更新渠道安装页：无账号同步、无服务器转发、不留痕迹。"""
-    ipa_url = '/ipa/FengyueSpecial-v1.0.56.ipa'
+    ipa_url = '/ipa/FengyueSpecial-v1.0.57.ipa'
     inst_base = base or OTA_BASE
     plist_url = inst_base + '/manifest-special.plist?url=' + urllib.parse.quote(inst_base + ipa_url, safe='')
     install_link = f'itms-services://?action=download-manifest&url={urllib.parse.quote(plist_url, safe="")}'
     body = ('<div class="art">'
-            '<h2>洋柿子小说 v1.0.56</h2>'
-            '<div class="meta">v1.0.56 · iPhone / iPad 通用 · armv7 · iOS 6.0 - 9.3.6</div>'
+            '<h2>洋柿子小说 v1.0.57</h2>'
+            '<div class="meta">v1.0.57 · iPhone / iPad 通用 · armv7 · iOS 6.0 - 9.3.6</div>'
             '<div class="tip" style="margin-top:12px;">'
             'iPhone / iPad 原生版 · 本地阅读'
             '</div>'
@@ -5393,7 +5442,7 @@ def install_qq_page(user='', pc=False, base=''):
     return page('安装 QQ 客户端 - 枫阅', body, tab='app', user=user, pc=pc)
 
 
-def manifest_plist(ipa_url, bundle_id='com.yl.com.fengyue.reader', bundle_version='0.8.68', title='枫阅'):
+def manifest_plist(ipa_url, bundle_id='com.yl.com.fengyue.reader', bundle_version='0.8.69', title='枫阅'):
     """itms-services manifest.plist，供 iOS 一键安装读取。"""
     return f'''<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -5430,7 +5479,7 @@ def install_remote_page(user='', pc=False, base=''):
             '<div class="readset" style="padding:14px;">'
             '<div class="row"><span>IPA 安装地址</span></div>'
             '<div class="row" style="-webkit-box-orient:vertical;-webkit-box-align:start;">'
-            '<input type="text" id="remoteUrl" placeholder="例如 https://你的域名/ipa/Fengyue-v0.8.68.ipa" '
+            '<input type="text" id="remoteUrl" placeholder="例如 https://你的域名/ipa/Fengyue-v0.8.69.ipa" '
             'style="width:92%;padding:10px;border:1px solid #d8cabc;border-radius:8px;font-size:15px;margin-bottom:10px;">'
             '<a class="nav pc-btn red" href="javascript:installRemote()" style="width:100%;margin-top:6px;">生成一键安装链接</a>'
             '</div></div>'
@@ -5441,7 +5490,7 @@ def install_remote_page(user='', pc=False, base=''):
             '2. 点「生成一键安装链接」，将出现 itms-services 安装地址。<br>'
             '3. 在 iPhone/iPad Safari 点击该地址，即可一键下载安装该 IPA。<br>'
             '<b>内置 IPA 地址：</b><br>'
-            f'<a class="nav pc-btn gray" href="https://v4.gh-proxy.org/https://github.com/youringer/fengyue/releases/download/v0.8.68/Fengyue.ipa" style="display:inline-block;margin:6px 6px 0 0;">枫阅 v0.8.68 IPA 直链</a>'
+            f'<a class="nav pc-btn gray" href="https://v4.gh-proxy.org/https://github.com/youringer/fengyue/releases/download/v0.8.69/Fengyue.ipa" style="display:inline-block;margin:6px 6px 0 0;">枫阅 v0.8.69 IPA 直链</a>'
             '</div>'
             '<script>'
             'function installRemote(){'

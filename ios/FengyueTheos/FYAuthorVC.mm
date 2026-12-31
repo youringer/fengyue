@@ -309,7 +309,7 @@ static NSString *FYAuthCount(NSInteger n)
     FYBookDetailVC *d = [[FYBookDetailVC alloc] initWithBookId:bid
                                                           name:FYAuthStr([w objectForKey:@"book_name"], @"")
                                                           info:w];
-    [self.navigationController pushViewController:d animated:NO];
+    [self.navigationController pushViewController:d animated:YES];
     [d release];
 }
 - (void)dealloc

@@ -70,7 +70,7 @@
     [self.view addSubview:_bar];
     [self loadNextChapter];
 }
-- (void)back { [self.navigationController popViewControllerAnimated:NO]; }
+- (void)back { [self.navigationController popViewControllerAnimated:YES]; }
 
 - (void)loadNextChapter
 {
@@ -157,7 +157,7 @@
     if (!_chapters.count) return;
     FYChapterPanelVC *vc = [[FYChapterPanelVC alloc] initWithChapters:_chapters
                                                              current:MAX(0, _idx + 1) delegate:self];
-    [self.navigationController pushViewController:vc animated:NO];
+    [self.navigationController pushViewController:vc animated:YES];
     [vc release];
 }
 - (void)chapterPanelDidPick:(NSInteger)index

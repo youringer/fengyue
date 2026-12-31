@@ -274,12 +274,31 @@ static UIImage *FYDownsample(NSData *data, CGSize targetSize)
 
 + (void)sendMessage:(NSString *)text user:(NSString *)user success:(void (^)(void))success failure:(void (^)(NSError *))failure
 {
-    NSString *body = [NSString stringWithFormat:@"text=%@&user=%@", [self encode:text ?: @""], [self encode:user ?: @"guest"]];
+    [self sendMessage:text images:nil user:user success:success failure:failure];
+}
+
+// 消息中心发送：JSON POST {text, images:[dataURL...], user}，支持多张图片（iOS6 兼容：手写 JSON）
++ (void)sendMessage:(NSString *)text images:(NSArray *)images user:(NSString *)user success:(void (^)(void))success failure:(void (^)(NSError *))failure
+{
+    NSMutableArray *quoted = [NSMutableArray array];
+    for (id it in images) {
+        if (![it isKindOfClass:[NSString class]]) continue;
+        NSString *esc = [(NSString *)it stringByReplacingOccurrencesOfString:@"\\" withString:@"\\\\"];
+        esc = [esc stringByReplacingOccurrencesOfString:@"\"" withString:@"\\\""];
+        [quoted addObject:[NSString stringWithFormat:@"\"%@\"", esc]];
+    }
+    NSString *txt = text ?: @"";
+    NSString *escT = [txt stringByReplacingOccurrencesOfString:@"\\" withString:@"\\\\"];
+    escT = [escT stringByReplacingOccurrencesOfString:@"\"" withString:@"\\\""];
+    escT = [escT stringByReplacingOccurrencesOfString:@"\n" withString:@"\\n"];
+    NSString *escU = [(user ?: @"guest") stringByReplacingOccurrencesOfString:@"\"" withString:@""];
+    NSString *json = [NSString stringWithFormat:@"{\"text\":\"%@\",\"images\":[%@],\"user\":\"%@\"}",
+                      escT, [quoted componentsJoinedByString:@","], escU];
     NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:[NSString stringWithFormat:@"%@/api/message", [self siteURL]]]
-                                                     cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:20];
+                                                     cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:30];
     [req setHTTPMethod:@"POST"];
-    [req setHTTPBody:[body dataUsingEncoding:NSUTF8StringEncoding]];
-    [req setValue:@"application/x-www-form-urlencoded" forHTTPHeaderField:@"Content-Type"];
+    [req setHTTPBody:[json dataUsingEncoding:NSUTF8StringEncoding]];
+    [req setValue:@"application/json; charset=utf-8" forHTTPHeaderField:@"Content-Type"];
     FYAsyncRequest(req, ^(NSHTTPURLResponse *resp, NSData *data, NSError *err) {
         if (err || !data) { if (failure) failure(err); return; }
         if (success) success();

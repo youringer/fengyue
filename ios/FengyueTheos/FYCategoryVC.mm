@@ -123,7 +123,7 @@
     NSDictionary *bk = [_books objectAtIndex:bi];
     FYBookDetailVC *d = [[FYBookDetailVC alloc] initWithBookId:[bk objectForKey:@"book_id"]
                                                           name:[bk objectForKey:@"book_name"] info:bk];
-    [self.navigationController pushViewController:d animated:NO];
+    [self.navigationController pushViewController:d animated:YES];
     [d release];
 }
 - (void)scrollViewDidScroll:(UIScrollView *)sv

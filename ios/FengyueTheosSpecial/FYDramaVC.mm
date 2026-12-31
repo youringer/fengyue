@@ -206,7 +206,7 @@
 - (void)goBack
 {
     if (self.navigationController && self.navigationController.viewControllers.count > 1) {
-        [self.navigationController popViewControllerAnimated:NO];
+        [self.navigationController popViewControllerAnimated:YES];
         return;
     }
     if (self.presentingViewController) {
@@ -520,7 +520,7 @@
                                                                    cover:[d objectForKey:@"cover"] ?: @""
                                                                 episodes:_eps ?: [NSArray array]
                                                                  current:MAX(0, _epIdx)];
-        [self.navigationController pushViewController:vc animated:NO];
+        [self.navigationController pushViewController:vc animated:YES];
         [vc release];
         return;
     }

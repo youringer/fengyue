@@ -288,7 +288,7 @@ sfxOn=SAVE.sfx!==0;
 /* ============ 游戏状态 ============ */
 var ST='MENU';
 var G=null,heroIdx=SAVE.hero||0,menuT=0,shake=0,flash=0;
-var keys={}, mouse={x:0,y:0,down:false,aim:false}, joy={id:null,x:0,y:0}, padBtns={A:false,S:false}, btnRects={};
+var keys={}, mouse={x:0,y:0,down:false,aim:false}, joy={id:null,x:0,y:0}, padBtns={A:false,S:false}, btnRects=[], touchRoles={}, aimId=null, aimX=0, aimY=0;
 
 /* ====== 引擎后半段 ====== */
 /* ============ 画布自适应 ============ */
@@ -518,7 +518,8 @@ function fire(){
     var best=null,bd=9999;
     for(var i=0;i<G.enemies.length;i++){var d=dist(G.x,G.y,G.enemies[i].x,G.enemies[i].y);if(d<bd){bd=d;best=G.enemies[i];}}
     if(best) aim=Math.atan2(best.y-G.y,best.x-G.x);
-  }else if(mouse.aim){aim=Math.atan2(mouse.y-G.y,mouse.x-G.x);}
+  }else if(aimId!==null){aim=Math.atan2(aimY-G.y,aimX-G.x);G.face=aim;}
+  else if(mouse.aim){aim=Math.atan2(mouse.y-G.y,mouse.x-G.x);G.face=aim;}
   if(w.k==='melee'){
     SFX.melee();
     var arc=(w.arc||44)*(G.talents.wide?1.3:1)/180*Math.PI,rad=arc/0.5;
@@ -623,6 +624,7 @@ function update(dt){
   if(G.dashT>0){G.dashT-=dt;G.vx=G.dashX*260;G.vy=G.dashY*260;}
   else{G.vx=mx*spd;G.vy=my*spd;}
   if(ml>.1)G.face=Math.atan2(my,mx);
+  if(aimId!==null)G.face=Math.atan2(aimY-G.y,aimX-G.x);
   var nx=G.x+G.vx*dt,ny=G.y+G.vy*dt;
   var pad=TS*.35;
   nx=clamp(nx,RX+pad,RX+RW-pad);ny=clamp(ny,RY+pad,RY+RH-pad);
@@ -646,7 +648,7 @@ function update(dt){
   G.cd=Math.max(0,G.cd-dt);G.skillCd=Math.max(0,G.skillCd-dt);G.skillT=Math.max(0,G.skillT-dt);
   G.shieldT=Math.max(0,G.shieldT-dt);G.hurtT=Math.max(0,G.hurtT-dt);
   if(G.skillT>0&&G.h.id==='knight'&&G.cd<=0)fire();
-  if(mouse.down||padBtns.A||keys[32])fire();
+  if(mouse.down||padBtns.A||aimId!==null||keys[32])fire();
   if(padBtns.S||keys[81])useSkill();
   G.restT+=dt;
   if(G.restT>2.5&&G.armor<G.maxArmor){G.armor=Math.min(G.maxArmor,G.armor+dt*(G.talents.armor?1.2:.7));}
@@ -1025,6 +1027,13 @@ function render(){
   else if(ST==='RESULT')renderResult();
   else{
     drawRoom();hud();
+    if(ST==='PLAY'&&aimId!==null){
+      var sx2=aimX*ZL,sy2=aimY*ZL;
+      ctx.strokeStyle='rgba(255,255,255,.75)';ctx.lineWidth=2;
+      ctx.beginPath();ctx.arc(sx2,sy2,12,0,Math.PI*2);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(sx2-18,sy2);ctx.lineTo(sx2-6,sy2);ctx.moveTo(sx2+6,sy2);ctx.lineTo(sx2+18,sy2);
+      ctx.moveTo(sx2,sy2-18);ctx.lineTo(sx2,sy2-6);ctx.moveTo(sx2,sy2+6);ctx.lineTo(sx2,sy2+18);ctx.stroke();
+    }
     if(ST==='PAUSE')renderPause();
     else if(ST==='CHOICE')renderChoice();
   }
@@ -1055,42 +1064,67 @@ function act(key){
   if(key.indexOf('hero')===0){heroIdx=parseInt(key.slice(4),10);SAVE.hero=heroIdx;save();return;}
   if(key.indexOf('talent')===0){applyTalent(G.choice[parseInt(key.slice(6),10)]);return;}
 }
-function pt(e){
-  var r=cv.getBoundingClientRect(),t=e.touches?e.touches[0]:e;
-  return {x:(t.clientX-r.left)/ZL,y:(t.clientY-r.top)/ZL};
-}
-cv.addEventListener('mousemove',function(e){var p=pt(e);mouse.x=p.x;mouse.y=p.y;});
+function touchPoint(t){var r=cv.getBoundingClientRect();return {x:(t.clientX-r.left)/ZL,y:(t.clientY-r.top)/ZL};}
+function joyBase(){return {x:64,y:H-64};}
+function joySet(p){var b=joyBase();joy.x=clamp((p.x-b.x)/20,-1,1);joy.y=clamp((p.y-b.y)/20,-1,1);}
+function joyReset(){joy.id=null;joy.x=0;joy.y=0;}
+cv.addEventListener('mousemove',function(e){var p=touchPoint(e);mouse.x=p.x;mouse.y=p.y;});
 cv.addEventListener('mousedown',function(e){
-  var p=pt(e);mouse.x=p.x;mouse.y=p.y;
   if(e.button===2){mouse.aim=true;return;}
+  var p=touchPoint(e);mouse.x=p.x;mouse.y=p.y;
   var k=hitBtn(p.x,p.y);
-  if(k==='joy'){joy.id='mouse';joy.x=clamp((p.x-64)/20,-1,1);joy.y=clamp((p.y-(H-64))/20,-1,1);return;}
-  if(k==='A'||k==='B'||k==='W'){padBtns[k]=true;return;}
+  if(k==='joy'){joy.id='mouse';joySet(p);return;}
+  if(k==='A'){padBtns.A=true;return;}
+  if(k==='B'){padBtns.S=true;return;}
+  if(k==='W'){swapWeapon();return;}
   if(ST==='PLAY'&&!k){mouse.down=true;return;}
   act(k);
 });
-window.addEventListener('mouseup',function(){mouse.down=false;padBtns.A=false;padBtns.S=false;joy.id=null;joy.x=joy.y=0;});
+window.addEventListener('mouseup',function(){mouse.down=false;mouse.aim=false;padBtns.A=false;padBtns.S=false;if(joy.id==='mouse')joyReset();});
 cv.addEventListener('contextmenu',function(e){e.preventDefault();});
+
+/* ====== 真·多指触控：左手摇杆 + 右手攻击/瞄准/技能/换枪/互动 同时进行 ====== */
+function anyRole(role){for(var k in touchRoles){if(touchRoles[k].role===role)return true;}return false;}
 cv.addEventListener('touchstart',function(e){
-  e.preventDefault();var p=pt(e),k=hitBtn(p.x,p.y);
-  if(k==='joy'){joy.id=e.touches[0].identifier;joy.x=clamp((p.x-64)/20,-1,1);joy.y=clamp((p.y-(H-64))/20,-1,1);return;}
-  if(k==='A'||k==='B'||k==='W'){padBtns[k]=(k==='B'?'S':k);return;}
-  if(ST==='PLAY'&&!k){mouse.down=true;return;}
-  act(k);
+  e.preventDefault();
+  for(var i=0;i<e.changedTouches.length;i++){
+    var t=e.changedTouches[i],p=touchPoint(t),k=hitBtn(p.x,p.y);
+    // 左手摇杆：点摇杆热区，或在左半屏下半区按下也可动态接管摇杆
+    if(k==='joy'||(!k&&p.x<W*0.5&&p.y>H*0.45&&(ST==='PLAY'||ST==='PAUSE'||ST==='CHOICE'))){
+      touchRoles[t.identifier]={role:'joy'};joy.id=t.identifier;joySet(p);continue;
+    }
+    if(k==='A'){touchRoles[t.identifier]={role:'A'};padBtns.A=true;continue;}
+    if(k==='B'){touchRoles[t.identifier]={role:'S'};padBtns.S=true;continue;}
+    if(k==='W'){touchRoles[t.identifier]={role:'tap'};swapWeapon();continue;}
+    // 右半屏空白处按住：朝手指方向瞄准并持续射击（双指：左手移动 + 右手瞄准射击）
+    if(ST==='PLAY'&&!k){touchRoles[t.identifier]={role:'aim'};aimId=t.identifier;aimX=p.x;aimY=p.y;continue;}
+    if(k){touchRoles[t.identifier]={role:'tap'};act(k);}
+  }
 },{passive:false});
 cv.addEventListener('touchmove',function(e){
   e.preventDefault();
-  if(joy.id!==null){
-    for(var i=0;i<e.touches.length;i++)if(e.touches[i].identifier===joy.id){
-      var p=pt({touches:[e.touches[i]]});
-      joy.x=clamp((p.x-64)/20,-1,1);joy.y=clamp((p.y-(H-64))/20,-1,1);
-    }
+  for(var i=0;i<e.changedTouches.length;i++){
+    var t=e.changedTouches[i],r=touchRoles[t.identifier];if(!r)continue;
+    var p=touchPoint(t);
+    if(r.role==='joy'&&joy.id===t.identifier){joySet(p);}
+    else if(r.role==='aim'&&aimId===t.identifier){aimX=p.x;aimY=p.y;}
   }
 },{passive:false});
-cv.addEventListener('touchend',function(e){
-  e.preventDefault();mouse.down=false;padBtns.A=false;padBtns.S=false;joy.id=null;joy.x=joy.y=0;
-  if(e.changedTouches&&e.changedTouches.length){var ep=pt({touches:[e.changedTouches[0]]});act(hitBtn(ep.x,ep.y));}
-},{passive:false});
+function touchEnd(e,isCancel){
+  for(var i=0;i<e.changedTouches.length;i++){
+    var t=e.changedTouches[i],r=touchRoles[t.identifier];if(!r)continue;
+    delete touchRoles[t.identifier];
+    if(r.role==='joy'){ if(joy.id===t.identifier) joyReset(); }
+    else if(r.role==='A'){ if(!anyRole('A')) padBtns.A=false; }
+    else if(r.role==='S'){ if(!anyRole('S')) padBtns.S=false; }
+    else if(r.role==='aim'){ if(aimId===t.identifier) aimId=null; }
+  }
+  // 兜底：松开后若没有任何触摸仍停留在按压态，强制复位，避免卡键
+  if(e.touches&&e.touches.length===0){ padBtns.A=false;padBtns.S=false;mouse.down=false;if(joy.id!=='mouse')joyReset();aimId=null; }
+  if(isCancel){aimId=null;}
+}
+cv.addEventListener('touchend',function(e){e.preventDefault();touchEnd(e,false);},{passive:false});
+cv.addEventListener('touchcancel',function(e){e.preventDefault();touchEnd(e,true);},{passive:false});
 window.addEventListener('keydown',function(e){
   keys[e.keyCode]=true;
   if(e.keyCode===69&&ST==='PLAY')swapWeapon();

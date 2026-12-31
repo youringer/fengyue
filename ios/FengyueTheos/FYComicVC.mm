@@ -116,7 +116,7 @@
     [self doSearchSubmit];
     return YES;
 }
-- (void)goComicBack { [self.navigationController popViewControllerAnimated:NO]; }
+- (void)goComicBack { [self.navigationController popViewControllerAnimated:YES]; }
 - (void)searchBarSearchButtonClicked:(UITextField *)sb
 {
     [sb resignFirstResponder];
@@ -169,7 +169,7 @@
         }
         if (!chs.count) return;
         FYComicReaderVC *r = [[FYComicReaderVC alloc] initWithBookId:bid chapters:chs index:0];
-        [self.navigationController pushViewController:r animated:NO];
+        [self.navigationController pushViewController:r animated:YES];
         [r release];
     } failure:^(NSError *e) { [FYLoadingView hideInView:self.view]; }];
 }

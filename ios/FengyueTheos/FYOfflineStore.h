@@ -43,6 +43,7 @@
 + (NSArray *)history;
 + (void)addHistory:(NSString *)bid name:(NSString *)name chapter:(NSString *)chapterTitle;
 + (void)rememberBookName:(NSString *)name forBook:(NSString *)bid;
++ (void)rememberCover:(NSString *)cover forBook:(NSString *)bid;
 + (void)clearHistory;
 
 // 搜索历史

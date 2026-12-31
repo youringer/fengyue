@@ -2,6 +2,7 @@
 #import "FYDialog.h"
 #import "FYAIVC.h"
 #import "FYMorePages.h"
+#import "FYMessagesVC.h"
 #import "FYAuthorVC.h"
 #import <QuartzCore/QuartzCore.h>
 #import <objc/runtime.h>
@@ -243,7 +244,7 @@ static NSString *FYResolvedBookName(NSString *bid, id rawName)
 {
     // fqapp 风格：搜索是书城内的入口，不单独占底部主 tab
     FYSearchVC *svc = [[[FYSearchVC alloc] init] autorelease];
-    [self.navigationController pushViewController:svc animated:NO];
+    [self.navigationController pushViewController:svc animated:YES];
 }
 
 // fqapp home_reading_row：固定分类栏下方的「继续阅读」条，一键续读最近一本书
@@ -264,6 +265,10 @@ static NSString *FYResolvedBookName(NSString *bid, id rawName)
         NSString *lt = [FYOfflineStore lastChapterTitleOfBook:bid];
         if (!FYIsPlaceholderName(lt)) chap = lt;
     }
+    // 真实封面：历史里带的 cover → 收藏里 cover → 记住的封面 → 详情补拉
+    NSDictionary *favInfo = [FYOfflineStore favoriteInfo:bid];
+    NSString *coverURL = FYStr([last objectForKey:@"cover"], @"");
+    if (!coverURL.length && [favInfo isKindOfClass:[NSDictionary class]]) coverURL = FYStr([favInfo objectForKey:@"cover"], @"");
     CGFloat vw = self.view.bounds.size.width;
     UIView *row = [[[UIView alloc] initWithFrame:CGRectMake(0, 84, vw, 62)] autorelease];
     row.tag = 8893;
@@ -278,6 +283,11 @@ static NSString *FYResolvedBookName(NSString *bid, id rawName)
     cv.layer.cornerRadius = 4;
     cv.clipsToBounds = YES;
     [row addSubview:cv];
+    if (coverURL.length) {
+        [FYNetwork loadCover:coverURL targetSize:CGSizeMake(68, 92) completion:^(UIImage *img) {
+            if (img) cv.image = img;
+        }];
+    }
     UILabel *tagL = [[[UILabel alloc] initWithFrame:CGRectMake(56, 8, 60, 16)] autorelease];
     tagL.text = @"继续阅读";
     tagL.font = [FYTheme fontCaption];
@@ -308,21 +318,30 @@ static NSString *FYResolvedBookName(NSString *bid, id rawName)
     [row addSubview:b];
     [self.navigationController.view addSubview:row];
     self.tableView.contentInset = UIEdgeInsetsMake(146, 0, 0, 0);
-    // 书名/章节名缺失时异步补拉书籍详情并回填，避免首页一直显示「未知 / 正文」
-    if ((!name.length || !chap.length) && bid.length) {
+    // 书名/章节名/封面缺失时异步补拉书籍详情并回填，避免首页显示「未知 / 正文」或纯色假封面
+    if ((!name.length || !chap.length || !coverURL.length) && bid.length) {
         UINavigationController *nav = self.navigationController;
         [FYNetwork bookDetail:bid success:^(NSDictionary *info) {
+            UIView *r = [nav.view viewWithTag:8893];
+            UIImageView *iv = (UIImageView *)[r viewWithTag:8880];
+            NSString *cu = [FYNetwork coverURLFromBook:info];
+            if (cu.length) {
+                [FYOfflineStore rememberCover:cu forBook:bid];
+                if ([iv isKindOfClass:[UIImageView class]]) {
+                    [FYNetwork loadCover:cu targetSize:CGSizeMake(68, 92) completion:^(UIImage *img) {
+                        if (img) iv.image = img;
+                    }];
+                }
+            }
             NSString *real = [info objectForKey:@"book_name"];
             if (![real isKindOfClass:[NSString class]] || !real.length) real = [info objectForKey:@"name"];
             if (![real isKindOfClass:[NSString class]] || !real.length) real = [info objectForKey:@"title"];
             if (![real isKindOfClass:[NSString class]] || !real.length) return;
             [FYOfflineStore rememberBookName:real forBook:bid];
-            UIView *r = [nav.view viewWithTag:8893];
             if (!r) return;
             UILabel *l = (UILabel *)[r viewWithTag:8881];
             if ([l isKindOfClass:[UILabel class]]) l.text = real;
-            UIImageView *iv = (UIImageView *)[r viewWithTag:8880];
-            if ([iv isKindOfClass:[UIImageView class]]) iv.image = [FYTheme coverImageForName:real index:0 size:CGSizeMake(34, 46)];
+            if (!cu.length && [iv isKindOfClass:[UIImageView class]]) iv.image = [FYTheme coverImageForName:real index:0 size:CGSizeMake(34, 46)];
         } failure:^(NSError *e) {
             UIView *r = [nav.view viewWithTag:8893];
             UILabel *l = (UILabel *)[r viewWithTag:8881];
@@ -341,7 +360,7 @@ static NSString *FYResolvedBookName(NSString *bid, id rawName)
         if ([[[chs objectAtIndex:i] objectForKey:@"iid"] isEqual:last]) { idx = i; break; }
     }
     FYReaderVC *r = [[FYReaderVC alloc] initWithBookId:bid chapters:chs index:idx offline:NO forceIndex:YES];
-    [self.navigationController pushViewController:r animated:NO];
+    [self.navigationController pushViewController:r animated:YES];
     [r release];
 }
 
@@ -458,7 +477,7 @@ static NSString *FYResolvedBookName(NSString *bid, id rawName)
 - (void)openCategory
 {
     FYCategoryVC *c = [[FYCategoryVC alloc] init];
-    [self.navigationController pushViewController:c animated:NO];
+    [self.navigationController pushViewController:c animated:YES];
     [c release];
 }
 - (void)pickCat:(UIButton *)b
@@ -467,24 +486,24 @@ static NSString *FYResolvedBookName(NSString *bid, id rawName)
     if (idx < (NSInteger)_cats.count && [[_cats objectAtIndex:idx] isEqualToString:@"短剧"]) {
         // 原生沉浸式短剧播放器（与底部「短剧」tab 同一页）
         FYDramaVC *d = [[[FYDramaVC alloc] init] autorelease];
-        [self.navigationController pushViewController:d animated:NO];
+        [self.navigationController pushViewController:d animated:YES];
         return;
     }
     if (idx < (NSInteger)_cats.count && [[_cats objectAtIndex:idx] isEqualToString:@"排行"]) {
         FYRanksVC *r = [[[FYRanksVC alloc] init] autorelease];
-        [self.navigationController pushViewController:r animated:NO];
+        [self.navigationController pushViewController:r animated:YES];
         return;
     }
     if (idx < (NSInteger)_cats.count && [[_cats objectAtIndex:idx] isEqualToString:@"漫画"]) {
         FYComicVC *c = [[[FYComicVC alloc] init] autorelease];
-        [self.navigationController pushViewController:c animated:NO];
+        [self.navigationController pushViewController:c animated:YES];
         return;
     }
     if (idx < (NSInteger)_cats.count && [[_cats objectAtIndex:idx] isEqualToString:@"听书"]) {
         NSArray *favs = [FYOfflineStore favorites];
         NSString *bid = favs.count ? FYStr([[favs objectAtIndex:0] objectForKey:@"bid"], @"") : @"7143038691944959011";
         FYToneVC *t = [[FYToneVC alloc] initWithBookId:bid chapter:@""];
-        [self.navigationController pushViewController:t animated:NO];
+        [self.navigationController pushViewController:t animated:YES];
         return;
     }
     _selCat = idx;
@@ -661,11 +680,11 @@ static NSString *FYResolvedBookName(NSString *bid, id rawName)
         return;   // 保留 _menuBook 给三级菜单
     } else if (b == 1) {
         FYBookDetailVC *d = [[FYBookDetailVC alloc] initWithBookId:bid name:name info:_menuBook];
-        [self.navigationController pushViewController:d animated:NO];
+        [self.navigationController pushViewController:d animated:YES];
         [d release];
     } else if (b == 2) {
         FYToneVC *t = [[FYToneVC alloc] initWithBookId:bid chapter:@""];
-        [self.navigationController pushViewController:t animated:NO];
+        [self.navigationController pushViewController:t animated:YES];
         [t release];
     } else if (b == 3) {
         FYActionSheet *sub = [[FYActionSheet alloc] initWithTitle:[NSString stringWithFormat:@"分享 · %@", name]
@@ -685,7 +704,7 @@ static NSString *FYResolvedBookName(NSString *bid, id rawName)
     FYBookDetailVC *d = [[FYBookDetailVC alloc] initWithBookId:bid
                                                          name:[b objectForKey:@"book_name"] ?: @"未知"
                                                          info:b];
-    [self.navigationController pushViewController:d animated:NO];
+    [self.navigationController pushViewController:d animated:YES];
     [d release];
 }
 - (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip
@@ -809,7 +828,7 @@ static NSString *FYResolvedBookName(NSString *bid, id rawName)
     [self searchBar:tf textDidChange:next];
     return YES;
 }
-- (void)goSearchBack { [self.navigationController popViewControllerAnimated:NO]; }
+- (void)goSearchBack { [self.navigationController popViewControllerAnimated:YES]; }
 - (void)viewWillAppear:(BOOL)animated
 {
     [super viewWillAppear:animated];
@@ -938,7 +957,7 @@ static NSString *FYResolvedBookName(NSString *bid, id rawName)
     NSDictionary *b = [_results objectAtIndex:ip.row];
     FYBookDetailVC *d = [[FYBookDetailVC alloc] initWithBookId:[NSString stringWithFormat:@"%@", [b objectForKey:@"book_id"] ?: @""]
                                                           name:[b objectForKey:@"book_name"] ?: @"未知" info:b];
-    [self.navigationController pushViewController:d animated:NO];
+    [self.navigationController pushViewController:d animated:YES];
     [d release];
 }
 - (void)actionSheet:(UIActionSheet *)s clickedButtonAtIndex:(NSInteger)b
@@ -1037,7 +1056,7 @@ static NSString *FYResolvedBookName(NSString *bid, id rawName)
         [[NSUserDefaults standardUserDefaults] setObject:bid forKey:@"fy_drama_last_sid"];
         [[NSUserDefaults standardUserDefaults] synchronize];
         FYDramaVC *vc = [[FYDramaVC alloc] init];
-        [self.navigationController pushViewController:vc animated:NO];
+        [self.navigationController pushViewController:vc animated:YES];
         [vc release];
         return;
     }
@@ -1118,13 +1137,13 @@ static NSString *FYResolvedBookName(NSString *bid, id rawName)
 - (void)shelfSearch
 {
     FYSearchVC *vc = [[FYSearchVC alloc] init];
-    [self.navigationController pushViewController:vc animated:NO];
+    [self.navigationController pushViewController:vc animated:YES];
     [vc release];
 }
 - (void)shelfOffline
 {
     FYOfflineBooksVC *vc = [[FYOfflineBooksVC alloc] init];
-    [self.navigationController pushViewController:vc animated:NO];
+    [self.navigationController pushViewController:vc animated:YES];
     [vc release];
 }
 - (void)viewWillAppear:(BOOL)animated
@@ -1265,7 +1284,7 @@ static NSString *FYResolvedBookName(NSString *bid, id rawName)
         [[NSUserDefaults standardUserDefaults] setObject:bid forKey:@"fy_drama_last_sid"];
         [[NSUserDefaults standardUserDefaults] synchronize];
         FYDramaVC *d = [[FYDramaVC alloc] init];
-        [self.navigationController pushViewController:d animated:NO];
+        [self.navigationController pushViewController:d animated:YES];
         [d release];
         return;
     }
@@ -1278,7 +1297,7 @@ static NSString *FYResolvedBookName(NSString *bid, id rawName)
             if ([[[chs objectAtIndex:i] objectForKey:@"iid"] isEqual:last]) { idx = i; break; }
         }
         FYReaderVC *r = [[FYReaderVC alloc] initWithBookId:bid chapters:chs index:idx offline:YES];
-        [self.navigationController pushViewController:r animated:NO];
+        [self.navigationController pushViewController:r animated:YES];
         [r release];
     } else {
         [self openReaderForBook:bid name:[f objectForKey:@"name"] info:f];
@@ -1297,7 +1316,7 @@ static NSString *FYResolvedBookName(NSString *bid, id rawName)
     }
     FYReaderVC *reader = [[FYReaderVC alloc] initWithBookId:bid chapters:(cached.count ? cached : @[])
                                                      index:cidx offline:NO forceIndex:YES];
-    [self.navigationController pushViewController:reader animated:NO];
+    [self.navigationController pushViewController:reader animated:YES];
     [FYNetwork getData:[NSString stringWithFormat:@"/api/v1/books/%@/directory", bid] params:nil
                success:^(id d) {
         NSArray *its = [FYNetwork extractDirectoryItems:d];
@@ -1629,12 +1648,12 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
     sub.textColor = [UIColor colorWithWhite:1 alpha:0.8];
     sub.backgroundColor = [UIColor clearColor];
     [head addSubview:sub];
-    // 功能网格：4 个整块矩形入口（对齐 fqapp 我的页，无消息中心/网站版/云同步）
-    NSArray *gLabels = [NSArray arrayWithObjects:@"历史", @"统计", @"听书", @"AI", nil];
-    SEL gSels[] = {@selector(goHistory), @selector(goStats), @selector(goListen), @selector(goAI)};
-    CGFloat gGap = 6, gMargin = 10;
-    CGFloat gw = (self.view.bounds.size.width - gMargin * 2 - gGap * 3) / 4;
-    for (int i = 0; i < 4; i++) {
+    // 功能网格：5 个整块矩形入口（历史/统计/听书/AI/消息）
+    NSArray *gLabels = [NSArray arrayWithObjects:@"历史", @"统计", @"听书", @"AI", @"消息", nil];
+    SEL gSels[] = {@selector(goHistory), @selector(goStats), @selector(goListen), @selector(goAI), @selector(openMessages)};
+    CGFloat gGap = 5, gMargin = 10;
+    CGFloat gw = (self.view.bounds.size.width - gMargin * 2 - gGap * 4) / 5;
+    for (int i = 0; i < 5; i++) {
         UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
         b.frame = CGRectMake(gMargin + i * (gw + gGap), 66, gw, 40);
         b.backgroundColor = [FYTheme surface];
@@ -1644,7 +1663,7 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
         b.layer.masksToBounds = YES;
         [b setTitle:[gLabels objectAtIndex:i] forState:UIControlStateNormal];
         [b setTitleColor:(i == 2 || i == 3 ? [FYTheme accent] : [FYTheme ink]) forState:UIControlStateNormal];
-        b.titleLabel.font = [FYTheme fontSub];
+        b.titleLabel.font = [UIFont systemFontOfSize:11];
         b.titleLabel.lineBreakMode = NSLineBreakByClipping;
         [b addTarget:self action:gSels[i] forControlEvents:UIControlEventTouchUpInside];
         [head addSubview:b];
@@ -1656,19 +1675,19 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
 - (void)goHistory
 {
     FYHistoryVC *h = [[FYHistoryVC alloc] init];
-    [self.navigationController pushViewController:h animated:NO];
+    [self.navigationController pushViewController:h animated:YES];
     [h release];
 }
 - (void)goStats
 {
     FYStatsVC *st = [[FYStatsVC alloc] init];
-    [self.navigationController pushViewController:st animated:NO];
+    [self.navigationController pushViewController:st animated:YES];
     [st release];
 }
 - (void)goAI
 {
     FYAIVC *ai = [[FYAIVC alloc] init];
-    [self.navigationController pushViewController:ai animated:NO];
+    [self.navigationController pushViewController:ai animated:YES];
     [ai release];
 }
 - (void)goListen
@@ -1677,7 +1696,7 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
     NSString *bid = favs.count ? FYStr([[favs objectAtIndex:0] objectForKey:@"bid"], @"") : @"";
     if (!bid.length) bid = @"7143038691944959011";  // 书架为空时默认热门书，保证随时可听
     FYToneVC *t = [[FYToneVC alloc] initWithBookId:bid chapter:@""];
-    [self.navigationController pushViewController:t animated:NO];
+    [self.navigationController pushViewController:t animated:YES];
     [t release];
 }
 - (void)tapHeaderCard {}
@@ -1795,7 +1814,7 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
             [a show]; [a release];
         } else if (ip.row == 2) {
             FYSettingsVC *sv = [[FYSettingsVC alloc] init];
-            [self.navigationController pushViewController:sv animated:NO];
+            [self.navigationController pushViewController:sv animated:YES];
             [sv release];
         }
         return;
@@ -1808,7 +1827,7 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
             s.tag = 41; [s showInView:self.view]; [s release];
         } else if (ip.row == 1) {
             FYOfflineBooksVC *o = [[FYOfflineBooksVC alloc] init];
-            [self.navigationController pushViewController:o animated:NO];
+            [self.navigationController pushViewController:o animated:YES];
             [o release];
         } else {
             FYActionSheet *s = [[FYActionSheet alloc] initWithTitle:@"确定清除所有离线缓存？" delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:@"清除" otherButtonTitles:nil];
@@ -1825,12 +1844,12 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
         return;
     }
 }
+// 消息中心：独立聊天页（文字 + 多张图片，无需登录）
 - (void)openMessages
 {
-    FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"消息中心"
-        message:@"暂无消息。"
-        delegate:nil cancelButtonTitle:@"知道了" otherButtonTitles:nil];
-    [a show]; [a release];
+    FYMessagesVC *vc = [[FYMessagesVC alloc] init];
+    [self.navigationController pushViewController:vc animated:YES];
+    [vc release];
 }
 - (void)alertView:(UIAlertView *)a clickedButtonAtIndex:(NSInteger)b
 {
@@ -1864,7 +1883,7 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
         NSString *bid = [[a textFieldAtIndex:0] text];
         if (!bid.length) bid = @"7237397843521047567";
         FYToneVC *t = [[FYToneVC alloc] initWithBookId:bid chapter:@""];
-        [self.navigationController pushViewController:t animated:NO];
+        [self.navigationController pushViewController:t animated:YES];
         [t release];
     } else if (a.tag == 410 && b == 1) {
         BOOL ok = [FYOfflineStore importBackupJSON:[[a textFieldAtIndex:0] text]];
@@ -2286,11 +2305,11 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
             NSString *aid = FYStr([info objectForKey:@"author_id"], @"");
             if (aid.length) {
                 FYAuthorVC *a = [[FYAuthorVC alloc] initWithAuthorId:aid name:au];
-                [self.navigationController pushViewController:a animated:NO];
+                [self.navigationController pushViewController:a animated:YES];
                 [a release];
             } else if (au.length) {
                 FYCategoryVC *a = [[FYCategoryVC alloc] initWithAuthor:au];
-                [self.navigationController pushViewController:a animated:NO];
+                [self.navigationController pushViewController:a animated:YES];
                 [a release];
             }
         } else if (ip.row == 4) {
@@ -2313,7 +2332,7 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
             NSArray *cached = [FYOfflineStore hasOfflineBook:_bid] ? [FYOfflineStore chapterIndexOfBook:_bid] : nil;
             if (cached.count) {
                 FYReaderVC *r = [[FYReaderVC alloc] initWithBookId:_bid chapters:cached index:0 offline:YES];
-                [self.navigationController pushViewController:r animated:NO];
+                [self.navigationController pushViewController:r animated:YES];
                 [r release];
                 return;
             }
@@ -2336,7 +2355,7 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
             // 听书：打开音色选择（带首章 id）
             NSString *iid = _items.count ? [NSString stringWithFormat:@"%@", [[_items objectAtIndex:0] objectForKey:@"item_id"]] : @"";
             FYToneVC *t = [[FYToneVC alloc] initWithBookId:_bid chapter:iid];
-            [self.navigationController pushViewController:t animated:NO];
+            [self.navigationController pushViewController:t animated:YES];
             [t release];
         } else if (b == 1) {
             [FYNetwork fetchAllChapters:_bid progress:^(NSInteger done, NSInteger total) {
@@ -2368,7 +2387,7 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
     }
     FYReaderVC *r = [[FYReaderVC alloc] initWithBookId:_bid chapters:chs
                                                 index:row offline:NO forceIndex:YES];
-    [self.navigationController pushViewController:r animated:NO];
+    [self.navigationController pushViewController:r animated:YES];
     [r release];
 }
 - (void)dealloc { [_dirTimer invalidate]; [_bid release]; [_name release]; [_info release]; [_items release]; [_comments release]; [_related release]; [super dealloc]; }
@@ -2411,7 +2430,7 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
     NSDictionary *h = [_items objectAtIndex:ip.row];
     NSString *dn = FYResolvedBookName(FYStr([h objectForKey:@"bid"], @""), [h objectForKey:@"name"]);
     FYBookDetailVC *d = [[FYBookDetailVC alloc] initWithBookId:[h objectForKey:@"bid"] name:(dn.length ? dn : @"书籍详情")];
-    [self.navigationController pushViewController:d animated:NO];
+    [self.navigationController pushViewController:d animated:YES];
     [d release];
 }
 - (void)dealloc { [_items release]; [super dealloc]; }
@@ -2581,7 +2600,7 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
     // 进内嵌播放器：倍速 / 上下章 / 定时真正停止
     if (_iid.length) {
         FYAudioPlayerVC *p = [[FYAudioPlayerVC alloc] initWithBookId:_bid chapter:_iid tone:tid];
-        [self.navigationController pushViewController:p animated:NO];
+        [self.navigationController pushViewController:p animated:YES];
         [p release];
         return;
     }
@@ -2595,7 +2614,7 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
         NSString *iid = [NSString stringWithFormat:@"%@", [first objectForKey:@"item_id"] ?: [first objectForKey:@"iid"] ?: @""];
         if (!iid.length) return;
         FYAudioPlayerVC *p = [[FYAudioPlayerVC alloc] initWithBookId:_bid chapter:iid tone:tid];
-        [self.navigationController pushViewController:p animated:NO];
+        [self.navigationController pushViewController:p animated:YES];
         [p release];
     } failure:^(NSError *e) {
         [FYToast showInView:self.view text:[NSString stringWithFormat:@"%@%@", @"听书", @"目录加载失败，请检查网络后重试"]];
@@ -2682,7 +2701,7 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
     NSDictionary *b = [_books objectAtIndex:ip.row];
     FYBookDetailVC *d = [[FYBookDetailVC alloc] initWithBookId:[NSString stringWithFormat:@"%@", [b objectForKey:@"book_id"] ?: @""]
                                                           name:[b objectForKey:@"book_name"] ?: @"未知" info:b];
-    [self.navigationController pushViewController:d animated:NO];
+    [self.navigationController pushViewController:d animated:YES];
     [d release];
 }
 - (void)dealloc { [_books release]; [super dealloc]; }

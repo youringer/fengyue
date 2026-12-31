@@ -211,13 +211,13 @@ static NSString *kReadThemeKey = @"fy_read_theme_v1";
 
 + (NSTimeInterval)transitionDuration
 {
-    // 对齐 fqapp：no page transition / no ripple，所有转场与点击高亮关闭
-    return 0.0;
+    // 打开页面转场与切 Tab 过渡动画（用户反馈「动画全没了」）
+    return 0.24;
 }
 
 + (BOOL)animationsEnabled
 {
-    return NO;
+    return YES;
 }
 
 + (void)applyCanvasToView:(UIView *)view

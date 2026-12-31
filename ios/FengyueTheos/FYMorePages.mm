@@ -107,35 +107,35 @@ static NSString *FYMoreStr(id v, NSString *def) { return [v isKindOfClass:[NSStr
     [tv deselectRowAtIndexPath:ip animated:NO];
     if (ip.section == 0 && ip.row == 0) {
         FYReaderPrefsVC *v = [[FYReaderPrefsVC alloc] init];
-        [self.navigationController pushViewController:v animated:NO]; [v release];
+        [self.navigationController pushViewController:v animated:YES]; [v release];
     } else if (ip.section == 0 && ip.row == 1) {
         FYThemeVC *v = [[FYThemeVC alloc] init];
-        [self.navigationController pushViewController:v animated:NO]; [v release];
+        [self.navigationController pushViewController:v animated:YES]; [v release];
     } else if (ip.section == 0 && ip.row == 2) {
         FYShelfGroupsVC *v = [[FYShelfGroupsVC alloc] init];
-        [self.navigationController pushViewController:v animated:NO]; [v release];
+        [self.navigationController pushViewController:v animated:YES]; [v release];
     } else if (ip.section == 0 && ip.row == 3) {
         FYTextReplaceVC *v = [[FYTextReplaceVC alloc] init];
-        [self.navigationController pushViewController:v animated:NO]; [v release];
+        [self.navigationController pushViewController:v animated:YES]; [v release];
     } else if (ip.section == 0 && ip.row == 4) {
         FYAISettingsVC *v = [[FYAISettingsVC alloc] init];
-        [self.navigationController pushViewController:v animated:NO]; [v release];
+        [self.navigationController pushViewController:v animated:YES]; [v release];
     } else if (ip.section == 1 && ip.row == 0) {
         FYServiceVC *v = [[FYServiceVC alloc] init];
-        [self.navigationController pushViewController:v animated:NO]; [v release];
+        [self.navigationController pushViewController:v animated:YES]; [v release];
     } else if (ip.section == 1 && ip.row == 1) {
         [self performSelector:@selector(openBackup)];
     } else if (ip.section == 1 && ip.row == 2) {
         [self openGameSheet];
     } else if (ip.section == 1 && ip.row == 3) {
         FYOfflineBooksVC *v = [[FYOfflineBooksVC alloc] init];
-        [self.navigationController pushViewController:v animated:NO]; [v release];
+        [self.navigationController pushViewController:v animated:YES]; [v release];
     } else if (ip.section == 1 && ip.row == 4) {
         FYDataManageVC *v = [[FYDataManageVC alloc] init];
-        [self.navigationController pushViewController:v animated:NO]; [v release];
+        [self.navigationController pushViewController:v animated:YES]; [v release];
     } else if (ip.section == 2 && ip.row == 0) {
         FYAboutVC *v = [[FYAboutVC alloc] init];
-        [self.navigationController pushViewController:v animated:NO]; [v release];
+        [self.navigationController pushViewController:v animated:YES]; [v release];
     } else {
         [FYNetwork checkUpdate:^(NSString *newV, NSString *ipaURL, NSString *msg) {
             [FYToast showInView:self.view text:(newV.length ? [NSString stringWithFormat:@"发现新版本 %@", newV] : @"已是最新版本")];
@@ -183,13 +183,13 @@ static NSString *FYMoreStr(id v, NSString *def) { return [v isKindOfClass:[NSStr
         // iOS7+ 的 itms-services 要求 manifest 走 https，统一升级（novel 会 307 到落地域名）
         if ([base hasPrefix:@"http://"]) base = [@"https://" stringByAppendingString:[base substringFromIndex:7]];
         if (b == 0) {
-            NSString *man = [NSString stringWithFormat:@"%@/manifest-game.plist?v=1.0.1", base];
+            NSString *man = [NSString stringWithFormat:@"%@/manifest-game.plist?v=1.0.2", base];
             NSString *enc = (NSString *)CFURLCreateStringByAddingPercentEscapes(
                 kCFAllocatorDefault, (CFStringRef)man, NULL, CFSTR(":/?#[]@!$&'()*+,;="), kCFStringEncodingUTF8);
             [enc autorelease];
             [self openGameURL:[NSString stringWithFormat:@"itms-services://?action=download-manifest&url=%@", enc]];
         } else if (b == 1) {
-            [self openGameURL:[NSString stringWithFormat:@"%@/ipa/SoulDungeon-v1.0.1.ipa", base]];
+            [self openGameURL:[NSString stringWithFormat:@"%@/ipa/SoulDungeon-v1.0.2.ipa", base]];
         } else if (b == 2) {
             [self openGameURL:[NSString stringWithFormat:@"%@/game", base]];
         }
@@ -385,7 +385,7 @@ static NSString *FYMoreStr(id v, NSString *def) { return [v isKindOfClass:[NSStr
         s.tag = 14;
     } else {
         FYReaderTapZoneVC *v = [[FYReaderTapZoneVC alloc] init];
-        [self.navigationController pushViewController:v animated:NO]; [v release];
+        [self.navigationController pushViewController:v animated:YES]; [v release];
         return;
     }
     [s showInView:self.view]; [s release];

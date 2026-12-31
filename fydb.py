@@ -80,7 +80,8 @@ def _init():
             username TEXT NOT NULL,
             role TEXT NOT NULL,      -- user / assistant / build
             text TEXT NOT NULL,
-            is_read INTEGER DEFAULT 0
+            is_read INTEGER DEFAULT 0,
+            images TEXT DEFAULT ''   -- 图片路径 JSON 数组，如 ["/msgimg/m1.jpg"]
         );
         CREATE INDEX IF NOT EXISTS idx_msg_user ON messages(username, id);
         CREATE TABLE IF NOT EXISTS progress (
@@ -107,6 +108,8 @@ def _init():
         cols = [r[1] for r in c.execute('PRAGMA table_info(messages)').fetchall()]
         if 'is_read' not in cols:
             c.execute('ALTER TABLE messages ADD COLUMN is_read INTEGER DEFAULT 0')
+        if 'images' not in cols:
+            c.execute('ALTER TABLE messages ADD COLUMN images TEXT DEFAULT \'\'')
         c.commit()
     _migrate()
 
@@ -213,22 +216,34 @@ def append_feedback(text, user='', ua=''):
 
 
 # ---------- messages（聊天式反馈） ----------
-def add_message(user, role, text):
+def add_message(user, role, text, images=None):
     c = _conn()
+    try:
+        imgs = json.dumps(images or [], ensure_ascii=False)
+    except Exception:
+        imgs = '[]'
     with _WLOCK:
-        cur = c.execute('INSERT INTO messages(time,username,role,text) VALUES(?,?,?,?)',
-                        (int(time.time()), user, role, text))
+        cur = c.execute('INSERT INTO messages(time,username,role,text,images) VALUES(?,?,?,?,?)',
+                        (int(time.time()), user, role, text or '', imgs))
         c.commit()
         return cur.lastrowid
 
 
+def _msg_images(raw):
+    try:
+        arr = json.loads(raw or '[]')
+        return arr if isinstance(arr, list) else []
+    except Exception:
+        return []
+
+
 def get_messages(user, after=0, limit=80):
     c = _conn()
-    rows = c.execute('SELECT id,time,role,text,is_read FROM messages '
+    rows = c.execute('SELECT id,time,role,text,is_read,images FROM messages '
                      'WHERE username=? AND id>? ORDER BY id ASC LIMIT ?',
                      (user, after, limit)).fetchall()
     return [{'id': r['id'], 'time': r['time'], 'role': r['role'], 'text': r['text'],
-             'read': r['is_read'] or 0} for r in rows]
+             'read': r['is_read'] or 0, 'images': _msg_images(r['images'])} for r in rows]
 
 
 def mark_read(msg_id):
