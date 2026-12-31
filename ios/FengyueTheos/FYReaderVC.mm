@@ -753,6 +753,8 @@ static CGFloat FYReaderColumnX(CGFloat vw) { return (vw - FYReaderColumnWidth(vw
         [self.view insertSubview:_pager.view belowSubview:_topChrome];
     }
     [self layoutReaderArea];
+    _pager.view.hidden = NO;
+    _text.hidden = YES;   // 分页/仿真模式下底层滚动文本必须隐藏，避免卷页时透出重影
     [_pager setViewControllers:[NSArray arrayWithObject:[self pageVCAtIndex:_page]]
                      direction:UIPageViewControllerNavigationDirectionForward
                       animated:NO completion:nil];
