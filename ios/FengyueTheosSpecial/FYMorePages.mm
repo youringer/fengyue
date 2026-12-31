@@ -215,7 +215,7 @@ static NSString *FYMoreStr(id v, NSString *def) { return [v isKindOfClass:[NSStr
 }
 - (void)rebuildThemeUI
 {
-    NSArray *oldSubs = [self.view.subviews];
+    NSArray *oldSubs = self.view.subviews;
     for (NSUInteger vi = 0; vi < oldSubs.count; vi++) [[oldSubs objectAtIndex:vi] removeFromSuperview];
     CGFloat vw = self.view.bounds.size.width, vh = self.view.bounds.size.height;
     UIScrollView *sv = [[[UIScrollView alloc] initWithFrame:CGRectMake(0, 44, vw, vh - 44)] autorelease];
