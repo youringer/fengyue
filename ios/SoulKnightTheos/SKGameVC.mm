@@ -67,7 +67,10 @@
 }
 - (void)loadView{
     _eng=[[SKEngine alloc] init];
-    CGRect f=[[UIScreen mainScreen] applicationFrame];
+    // 画布固定在状态栏下方并铺满剩余高度：iOS6 根视图已在状态栏下方（sy=0），iOS7+ 根视图从屏幕顶开始（sy=20）
+    CGRect sb=[[UIScreen mainScreen] bounds];
+    CGFloat sy=([[UIDevice currentDevice].systemVersion floatValue]>=7.0)?20:0;
+    CGRect f=CGRectMake(0,sy,sb.size.width,sb.size.height-sy);
     SKGameView *v=[[[SKGameView alloc] initWithFrame:f engine:_eng] autorelease];
     self.view=v;
 }

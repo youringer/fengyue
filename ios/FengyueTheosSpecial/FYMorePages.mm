@@ -180,13 +180,13 @@ static NSString *FYMoreStr(id v, NSString *def) { return [v isKindOfClass:[NSStr
         NSString *base = [FYNetwork siteURL] ?: @"http://novel.148368.xyz";
         if ([base hasSuffix:@"/"]) base = [base substringToIndex:base.length - 1];
         if (b == 0) {
-            NSString *man = [NSString stringWithFormat:@"%@/manifest-game.plist?v=1.0.0", base];
+            NSString *man = [NSString stringWithFormat:@"%@/manifest-game.plist?v=1.0.1", base];
             NSString *enc = (NSString *)CFURLCreateStringByAddingPercentEscapes(
                 kCFAllocatorDefault, (CFStringRef)man, NULL, CFSTR(":/?#[]@!$&'()*+,;="), kCFStringEncodingUTF8);
             [enc autorelease];
             [self openGameURL:[NSString stringWithFormat:@"itms-services://?action=download-manifest&url=%@", enc]];
         } else if (b == 1) {
-            [self openGameURL:[NSString stringWithFormat:@"%@/ipa/SoulDungeon-v1.0.0.ipa", base]];
+            [self openGameURL:[NSString stringWithFormat:@"%@/ipa/SoulDungeon-v1.0.1.ipa", base]];
         } else if (b == 2) {
             [self openGameURL:[NSString stringWithFormat:@"%@/game", base]];
         }

@@ -6,7 +6,9 @@
 
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)launchOptions
 {
-    self.window = [[[UIWindow alloc] initWithFrame:[[UIScreen mainScreen] applicationFrame]] autorelease];
+    // 窗口铺满全屏，游戏画布由 SKGameVC 自己避开状态栏（iOS6/7+ 统一 20..H 区域）
+    self.window = [[[UIWindow alloc] initWithFrame:[[UIScreen mainScreen] bounds]] autorelease];
+    self.window.backgroundColor = [UIColor blackColor];
     SKGameVC *vc = [[[SKGameVC alloc] init] autorelease];
     UINavigationController *nav = [[[UINavigationController alloc] initWithRootViewController:vc] autorelease];
     nav.navigationBarHidden = YES;
