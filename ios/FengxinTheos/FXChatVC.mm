@@ -112,8 +112,7 @@
     [super viewDidLoad];
     self.view.backgroundColor = [FYTheme canvas];
     CGFloat vw = self.view.bounds.size.width, vh = self.view.bounds.size.height;
-    CGFloat top = ([[[UIDevice currentDevice] systemVersion] floatValue] >= 7.0) ? 20 : 0;
-    _tv = [[UITableView alloc] initWithFrame:CGRectMake(0, 64, vw, vh - 64 - 96)
+    _tv = [[UITableView alloc] initWithFrame:CGRectMake(0, 44, vw, vh - 44 - 96)
                                        style:UITableViewStylePlain];
     _tv.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     _tv.dataSource = self; _tv.delegate = self;
@@ -156,7 +155,6 @@
     [_sendB addTarget:self action:@selector(sendTap) forControlEvents:UIControlEventTouchUpInside];
     [_bar addSubview:_sendB];
     [self.view addSubview:_bar];
-    (void)top;
 
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(kbShow:)
                                                  name:UIKeyboardWillShowNotification object:nil];
@@ -181,7 +179,7 @@
 {
     CGFloat vh = self.view.bounds.size.height;
     _bar.frame = CGRectMake(0, vh - 96 - _kbH, self.view.bounds.size.width, 96);
-    _tv.frame = CGRectMake(0, 64, self.view.bounds.size.width, vh - 64 - 96 - _kbH);
+    _tv.frame = CGRectMake(0, 44, self.view.bounds.size.width, vh - 44 - 96 - _kbH);
     [self scrollBottom];
 }
 - (void)scrollBottom

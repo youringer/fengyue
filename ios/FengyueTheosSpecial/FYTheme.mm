@@ -209,12 +209,13 @@ static NSString *kReadThemeKey = @"fy_read_theme_v1";
 
 + (NSTimeInterval)transitionDuration
 {
-    return [self powerSaveEnabled] ? 0.0 : 0.25;
+    // 对齐 fqapp：no page transition / no ripple，所有转场与点击高亮关闭
+    return 0.0;
 }
 
 + (BOOL)animationsEnabled
 {
-    return ![self powerSaveEnabled];
+    return NO;
 }
 
 + (void)applyCanvasToView:(UIView *)view

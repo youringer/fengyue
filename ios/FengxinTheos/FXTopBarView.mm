@@ -19,7 +19,8 @@
 
 + (void)installOn:(UIViewController *)vc
 {
-    if (!vc || !vc.isViewLoaded) return;
+    if (!vc) return;
+    [vc view];  // 强制加载根视图，避免启动/首次切页时顶栏未安装导致顶部空白
     UIView *host = [self shellHostFor:vc];
     vc.navigationController.navigationBarHidden = YES;
     UIView *ncv = vc.navigationController.view;
@@ -34,6 +35,7 @@
         if (aboveNav) [host insertSubview:bar aboveSubview:ncv];
         else [host insertSubview:bar atIndex:0];
     }
+    bar.frame = CGRectMake(0, 0, host.bounds.size.width, 44);
     [bar configureFor:vc];
     [host bringSubviewToFront:bar];
 }
@@ -105,7 +107,7 @@
 
 - (void)goBack
 {
-    [_owner.navigationController popViewControllerAnimated:YES];
+    [_owner.navigationController popViewControllerAnimated:NO];
 }
 - (void)tapRight
 {

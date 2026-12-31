@@ -157,7 +157,7 @@ static NSString *FYExtraStr(id v, NSString *def) { return [v isKindOfClass:[NSSt
     [tv deselectRowAtIndexPath:ip animated:NO];
     NSInteger real = [[_shown objectAtIndex:ip.row] integerValue];
     if ([_del respondsToSelector:@selector(chapterPanelDidPick:)]) [_del chapterPanelDidPick:real];
-    [self.navigationController popViewControllerAnimated:YES];
+    [self.navigationController popViewControllerAnimated:NO];
 }
 - (void)dealloc { [_chs release]; [_shown release]; [_filter release]; _del = nil; [super dealloc]; }
 @end
@@ -607,7 +607,7 @@ static NSString *FYExtraStr(id v, NSString *def) { return [v isKindOfClass:[NSSt
     [[NSNotificationCenter defaultCenter] postNotificationName:@"FYDramaSelectEpisode"
                                                     object:nil userInfo:[NSDictionary dictionaryWithObject:
                                                                         [NSNumber numberWithInteger:i] forKey:@"index"]];
-    [self.navigationController popViewControllerAnimated:YES];
+    [self.navigationController popViewControllerAnimated:NO];
 }
 - (void)toggleFav:(UIButton *)b
 {
@@ -688,7 +688,7 @@ static NSString *FYExtraStr(id v, NSString *def) { return [v isKindOfClass:[NSSt
                              [NSString stringWithFormat:@"%@", [b objectForKey:@"book_id"] ?: @""]
                                                             name:FYExtraStr([b objectForKey:@"book_name"], @"")
                                                             info:b];
-        [self.navigationController pushViewController:d animated:YES];
+        [self.navigationController pushViewController:d animated:NO];
         [d release];
     } failure:^(NSError *e) { [FYToast showInView:self.view text:@"搜索失败"]; }];
 }

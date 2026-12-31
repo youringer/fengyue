@@ -307,7 +307,7 @@ static NSString *FYAIPromptBody(NSInteger kind)
     NSUserDefaults *d = [NSUserDefaults standardUserDefaults];
     if (ip.row == 0) {
         FYAIPromptVC *v = [[FYAIPromptVC alloc] init];
-        [self.navigationController pushViewController:v animated:YES]; [v release];
+        [self.navigationController pushViewController:v animated:NO]; [v release];
     } else if (ip.row == 2) {
         NSMutableArray *del = [NSMutableArray array];
         for (NSString *k in [d dictionaryRepresentation]) if ([k hasPrefix:@"fy_ai_cache_"]) [del addObject:k];

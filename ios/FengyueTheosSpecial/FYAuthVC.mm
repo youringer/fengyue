@@ -202,8 +202,8 @@
 
 - (void)goBack
 {
-    if (self.navigationController.viewControllers.count > 1) [self.navigationController popViewControllerAnimated:YES];
-    else [self dismissViewControllerAnimated:YES completion:nil];
+    if (self.navigationController.viewControllers.count > 1) [self.navigationController popViewControllerAnimated:NO];
+    else [self dismissViewControllerAnimated:NO completion:nil];
 }
 
 - (void)submit

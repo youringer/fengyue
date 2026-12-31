@@ -202,11 +202,11 @@
 - (void)goBack
 {
     if (self.navigationController && self.navigationController.viewControllers.count > 1) {
-        [self.navigationController popViewControllerAnimated:YES];
+        [self.navigationController popViewControllerAnimated:NO];
         return;
     }
     if (self.presentingViewController) {
-        [self dismissViewControllerAnimated:YES completion:nil];
+        [self dismissViewControllerAnimated:NO completion:nil];
         return;
     }
     [[NSNotificationCenter defaultCenter] postNotificationName:@"FYGoHomeTab" object:nil];
@@ -508,7 +508,7 @@
                                                                    cover:[d objectForKey:@"cover"] ?: @""
                                                                 episodes:_eps ?: [NSArray array]
                                                                  current:MAX(0, _epIdx)];
-        [self.navigationController pushViewController:vc animated:YES];
+        [self.navigationController pushViewController:vc animated:NO];
         [vc release];
         return;
     }

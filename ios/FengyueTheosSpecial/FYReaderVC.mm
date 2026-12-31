@@ -66,7 +66,7 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
 {
     [tv deselectRowAtIndexPath:ip animated:NO];
     if ([_del respondsToSelector:@selector(chapterListDidPick:)]) [_del chapterListDidPick:ip.row];
-    [self.navigationController popViewControllerAnimated:YES];
+    [self.navigationController popViewControllerAnimated:NO];
 }
 - (void)dealloc { [_chs release]; _del = nil; [super dealloc]; }
 @end
@@ -987,7 +987,7 @@ static CGFloat FYReaderColumnX(CGFloat vw) { return (vw - FYReaderColumnWidth(vw
     if (!_chapters.count) return;
     FYChapterPanelVC *l = [[FYChapterPanelVC alloc] initWithChapters:_chapters
                                                              current:_idx delegate:self];
-    [self.navigationController pushViewController:l animated:YES];
+    [self.navigationController pushViewController:l animated:NO];
     [l release];
 }
 - (void)chapterListDidPick:(NSInteger)idx
@@ -1002,7 +1002,7 @@ static CGFloat FYReaderColumnX(CGFloat vw) { return (vw - FYReaderColumnWidth(vw
 }
 - (void)backTap
 {
-    [self.navigationController popViewControllerAnimated:YES];
+    [self.navigationController popViewControllerAnimated:NO];
 }
 - (void)prefsChanged
 {
@@ -1024,7 +1024,7 @@ static CGFloat FYReaderColumnX(CGFloat vw) { return (vw - FYReaderColumnWidth(vw
     FYAudioPlayerVC *v = [[FYAudioPlayerVC alloc] initWithBookId:_bid
                                                          chapter:iid
                                                             tone:[FYOfflineStore toneId]];
-    [self.navigationController pushViewController:v animated:YES];
+    [self.navigationController pushViewController:v animated:NO];
     [v release];
 }
 - (void)showMore
@@ -1223,23 +1223,23 @@ static UILabel *FYSettingLabel(CGRect r, NSString *t)
             [a show]; [a release];
         } else if (b == 4) {
             FYBookmarksVC *v = [[FYBookmarksVC alloc] initWithBookId:_bid chapterTitle:@""];
-            [self.navigationController pushViewController:v animated:YES]; [v release];
+            [self.navigationController pushViewController:v animated:NO]; [v release];
         } else if (b == 5) {
             NSString *all = [_paragraphs componentsJoinedByString:@"\n"] ?: @"";
             FYFindVC *v = [[FYFindVC alloc] initWithBookId:_bid chapterTitle:@"" content:all];
-            [self.navigationController pushViewController:v animated:YES]; [v release];
+            [self.navigationController pushViewController:v animated:NO]; [v release];
         } else if (b == 6) {
             FYReaderPrefsVC *v = [[FYReaderPrefsVC alloc] init];
-            [self.navigationController pushViewController:v animated:YES]; [v release];
+            [self.navigationController pushViewController:v animated:NO]; [v release];
         } else if (b == 8) {
             FYNotesVC *v = [[FYNotesVC alloc] initWithBookId:_bid chapterTitle:@""];
-            [self.navigationController pushViewController:v animated:YES]; [v release];
+            [self.navigationController pushViewController:v animated:NO]; [v release];
         } else if (b == 7) {
             NSString *all = [_paragraphs componentsJoinedByString:@"\n"] ?: @"";
             NSString *ct = _idx < (NSInteger)_chapters.count
                 ? ([[_chapters objectAtIndex:_idx] objectForKey:@"title"] ?: @"正文") : @"正文";
             FYAIReaderVC *v = [[FYAIReaderVC alloc] initWithBookId:_bid chapterTitle:ct content:all];
-            [self.navigationController pushViewController:v animated:YES]; [v release];
+            [self.navigationController pushViewController:v animated:NO]; [v release];
         }
         return;
     }
@@ -1249,7 +1249,7 @@ static UILabel *FYSettingLabel(CGRect r, NSString *t)
             [[UIPasteboard generalPasteboard] setString:[_paragraphs objectAtIndex:MIN((NSUInteger)_paraNo, _paragraphs.count - 1)] ?: @""];
         } else if (b == 1) {
             FYToneVC *t = [[FYToneVC alloc] initWithBookId:_bid chapter:[[_chapters objectAtIndex:_idx] objectForKey:@"iid"] ?: @""];
-            [self.navigationController pushViewController:t animated:YES];
+            [self.navigationController pushViewController:t animated:NO];
             [t release];
         } else if (b == 2) {
             NSString *key = [NSString stringWithFormat:@"fy_bm_%@_%ld", _bid, (long)_paraNo];
@@ -1328,7 +1328,7 @@ static UILabel *FYSettingLabel(CGRect r, NSString *t)
         ? [_paragraphs objectAtIndex:_paraNo] : @"";
     FYParaCommentsVC *v = [[FYParaCommentsVC alloc] initWithBookId:_bid chapterId:iid
                                                         paragraphNo:_paraNo + 1 text:para];
-    [self.navigationController pushViewController:v animated:YES];
+    [self.navigationController pushViewController:v animated:NO];
     [v release];
 }
 - (void)loadParaComments
@@ -1395,7 +1395,7 @@ static UILabel *FYSettingLabel(CGRect r, NSString *t)
 
 - (void)back
 {
-    [self.navigationController popViewControllerAnimated:YES];
+    [self.navigationController popViewControllerAnimated:NO];
 }
 - (void)viewWillAppear:(BOOL)a
 {

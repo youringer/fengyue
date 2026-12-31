@@ -103,7 +103,7 @@ static NSString *FYMoreStr(id v, NSString *def) { return [v isKindOfClass:[NSStr
     [tv deselectRowAtIndexPath:ip animated:NO];
     if (ip.section == 0 && ip.row == 0) {
         FYReaderPrefsVC *v = [[FYReaderPrefsVC alloc] init];
-        [self.navigationController pushViewController:v animated:YES]; [v release];
+        [self.navigationController pushViewController:v animated:NO]; [v release];
     } else if (ip.section == 0 && ip.row == 1) {
         FYActionSheet *s = [[FYActionSheet alloc] initWithTitle:@"阅读背景主题" delegate:self
             cancelButtonTitle:@"取消" destructiveButtonTitle:nil
@@ -111,27 +111,27 @@ static NSString *FYMoreStr(id v, NSString *def) { return [v isKindOfClass:[NSStr
         s.tag = 1; [s showInView:self.view]; [s release];
     } else if (ip.section == 0 && ip.row == 2) {
         FYShelfGroupsVC *v = [[FYShelfGroupsVC alloc] init];
-        [self.navigationController pushViewController:v animated:YES]; [v release];
+        [self.navigationController pushViewController:v animated:NO]; [v release];
     } else if (ip.section == 0 && ip.row == 3) {
         FYTextReplaceVC *v = [[FYTextReplaceVC alloc] init];
-        [self.navigationController pushViewController:v animated:YES]; [v release];
+        [self.navigationController pushViewController:v animated:NO]; [v release];
     } else if (ip.section == 0 && ip.row == 4) {
         FYAISettingsVC *v = [[FYAISettingsVC alloc] init];
-        [self.navigationController pushViewController:v animated:YES]; [v release];
+        [self.navigationController pushViewController:v animated:NO]; [v release];
     } else if (ip.section == 1 && ip.row == 0) {
         FYServiceVC *v = [[FYServiceVC alloc] init];
-        [self.navigationController pushViewController:v animated:YES]; [v release];
+        [self.navigationController pushViewController:v animated:NO]; [v release];
     } else if (ip.section == 1 && ip.row == 1) {
         [self performSelector:@selector(openBackup)];
     } else if (ip.section == 1 && ip.row == 2) {
         FYOfflineBooksVC *v = [[FYOfflineBooksVC alloc] init];
-        [self.navigationController pushViewController:v animated:YES]; [v release];
+        [self.navigationController pushViewController:v animated:NO]; [v release];
     } else if (ip.section == 1 && ip.row == 3) {
         FYDataManageVC *v = [[FYDataManageVC alloc] init];
-        [self.navigationController pushViewController:v animated:YES]; [v release];
+        [self.navigationController pushViewController:v animated:NO]; [v release];
     } else if (ip.section == 2 && ip.row == 0) {
         FYAboutVC *v = [[FYAboutVC alloc] init];
-        [self.navigationController pushViewController:v animated:YES]; [v release];
+        [self.navigationController pushViewController:v animated:NO]; [v release];
     } else {
         [FYNetwork checkUpdate:^(NSString *newV, NSString *ipaURL, NSString *msg) {
             [FYToast showInView:self.view text:(newV.length ? [NSString stringWithFormat:@"发现新版本 %@", newV] : @"已是最新版本")];
@@ -215,7 +215,7 @@ static NSString *FYMoreStr(id v, NSString *def) { return [v isKindOfClass:[NSStr
         s.tag = 14;
     } else {
         FYReaderTapZoneVC *v = [[FYReaderTapZoneVC alloc] init];
-        [self.navigationController pushViewController:v animated:YES]; [v release];
+        [self.navigationController pushViewController:v animated:NO]; [v release];
         return;
     }
     [s showInView:self.view]; [s release];

@@ -26,6 +26,14 @@
                 image:(NSString *)imageB64
            completion:(void (^)(NSDictionary *json, NSError *err))completion;
 + (void)groupMessagesSince:(NSInteger)since completion:(void (^)(NSArray *items, NSError *err))completion;
++ (void)groupMessagesSince:(NSInteger)since groupId:(NSString *)gid
+                completion:(void (^)(NSArray *items, NSError *err))completion;
++ (void)groupSendUser:(NSString *)user password:(NSString *)pw groupId:(NSString *)gid
+                 text:(NSString *)text image:(NSString *)imageB64
+           completion:(void (^)(NSDictionary *json, NSError *err))completion;
++ (void)botGroupsWithCompletion:(void (^)(NSArray *items, NSError *err))completion;
++ (void)groupHistory:(NSString *)gid since:(NSInteger)since
+          completion:(void (^)(NSArray *items, NSError *err))completion;
 + (void)appGroups:(NSString *)user completion:(void (^)(NSArray *items, NSError *err))completion;
 + (void)appGroupCreate:(NSString *)name user:(NSString *)user password:(NSString *)pw
             completion:(void (^)(NSDictionary *json, NSError *err))completion;

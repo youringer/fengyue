@@ -101,7 +101,7 @@ static NSString *FXEncode(NSString *s)
     NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:urlStr]
                                                        cachePolicy:NSURLRequestReloadIgnoringLocalCacheData
                                                    timeoutInterval:20];
-    [req setValue:@"Fengxin/0.1.33 (iOS6)" forHTTPHeaderField:@"User-Agent"];
+    [req setValue:@"Fengxin/0.1.34 (iOS6)" forHTTPHeaderField:@"User-Agent"];
     if ([method isEqualToString:@"POST"]) {
         [req setHTTPMethod:@"POST"];
         [req setHTTPBody:[body dataUsingEncoding:NSUTF8StringEncoding]];
@@ -215,23 +215,59 @@ static NSString *FXEncode(NSString *s)
                 image:(NSString *)imageB64
            completion:(void (^)(NSDictionary *json, NSError *err))completion
 {
+    [self groupSendUser:user password:pw groupId:[FXStore defaultGroup] text:text image:imageB64 completion:completion];
+}
+
++ (void)groupSendUser:(NSString *)user password:(NSString *)pw groupId:(NSString *)gid
+                 text:(NSString *)text image:(NSString *)imageB64
+           completion:(void (^)(NSDictionary *json, NSError *err))completion
+{
     [self request:@"/api/fengxin/group_send" method:@"POST"
            params:[NSDictionary dictionaryWithObjectsAndKeys:user ?: @"", @"user",
-                   pw ?: @"", @"password", text ?: @"", @"text", imageB64 ?: @"", @"image_b64", nil]
+                   pw ?: @"", @"password", gid ?: [FXStore defaultGroup], @"group_id",
+                   text ?: @"", @"text", imageB64 ?: @"", @"image_b64", nil]
        completion:completion];
 }
 
 + (void)groupMessagesSince:(NSInteger)since completion:(void (^)(NSArray *items, NSError *err))completion
 {
+    [self groupMessagesSince:since groupId:[FXStore defaultGroup] completion:completion];
+}
+
++ (void)groupMessagesSince:(NSInteger)since groupId:(NSString *)gid
+                completion:(void (^)(NSArray *items, NSError *err))completion
+{
     [self request:@"/api/fengxin/group_messages" method:@"GET"
-           params:[NSDictionary dictionaryWithObject:[NSString stringWithFormat:@"%ld", (long)since]
-                                               forKey:@"since"]
+           params:[NSDictionary dictionaryWithObjectsAndKeys:
+                   [NSString stringWithFormat:@"%ld", (long)since], @"since",
+                   gid ?: [FXStore defaultGroup], @"group_id", nil]
        completion:^(NSDictionary *json, NSError *err) {
         if (completion) {
             NSArray *arr = [[json objectForKey:@"messages"] isKindOfClass:[NSArray class]]
                          ? [json objectForKey:@"messages"] : [NSArray array];
             completion(arr, err);
         }
+    }];
+}
+
++ (void)botGroupsWithCompletion:(void (^)(NSArray *items, NSError *err))completion
+{
+    [self request:@"/api/fengxin/bot_groups" method:@"GET" params:nil
+       completion:^(NSDictionary *json, NSError *err) {
+        if (completion) completion([[json objectForKey:@"groups"] isKindOfClass:[NSArray class]]
+                                    ? [json objectForKey:@"groups"] : [NSArray array], err);
+    }];
+}
+
++ (void)groupHistory:(NSString *)gid since:(NSInteger)since
+          completion:(void (^)(NSArray *items, NSError *err))completion
+{
+    [self request:@"/api/fengxin/group_history" method:@"GET"
+           params:[NSDictionary dictionaryWithObjectsAndKeys:gid ?: [FXStore defaultGroup], @"group_id",
+                   [NSString stringWithFormat:@"%ld", (long)since], @"since", nil]
+       completion:^(NSDictionary *json, NSError *err) {
+        if (completion) completion([[json objectForKey:@"messages"] isKindOfClass:[NSArray class]]
+                                    ? [json objectForKey:@"messages"] : [NSArray array], err);
     }];
 }
 

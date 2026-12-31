@@ -170,12 +170,12 @@
 }
 - (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip
 {
-    [tv deselectRowAtIndexPath:ip animated:YES];
+    [tv deselectRowAtIndexPath:ip animated:NO];
     if (ip.section != 1) return;
     NSString *bid = [[_topBooks objectAtIndex:ip.row] objectForKey:@"bid"];
     FYBookDetailVC *d = [[FYBookDetailVC alloc] initWithBookId:bid
                                                           name:[[_topBooks objectAtIndex:ip.row] objectForKey:@"name"] info:nil];
-    [self.navigationController pushViewController:d animated:YES];
+    [self.navigationController pushViewController:d animated:NO];
     [d release];
 }
 - (void)dealloc

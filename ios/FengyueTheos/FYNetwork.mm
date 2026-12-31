@@ -562,14 +562,30 @@ static UIImage *FYDownsample(NSData *data, CGSize targetSize)
       success:^(id json) {
         NSArray *tabs = [json objectForKey:@"search_tabs"] ?: [[json objectForKey:@"data"] objectForKey:@"search_tabs"] ?: @[];
         NSArray *books = @[];
+        NSString *want = [NSString stringWithFormat:@"%@", tabType ?: @"3"];
+        NSString *wantTitle = [want isEqualToString:@"8"] ? @"漫画" :
+                              ([want isEqualToString:@"11"] ? @"短剧" : @"书籍");
+        // 先按请求的 tab_type 精确匹配，避免漫画频道误取 tab_type=3 的书籍列表导致一直空结果
         for (NSDictionary *t in tabs) {
-            if ([[t objectForKey:@"title"] isEqualToString:@"书籍"] ||
-                [[NSString stringWithFormat:@"%@", [t objectForKey:@"tab_type"]] isEqualToString:@"3"]) {
+            if ([[NSString stringWithFormat:@"%@", [t objectForKey:@"tab_type"]] isEqualToString:want]) {
                 books = [t objectForKey:@"data"] ?: @[];
                 break;
             }
         }
-        if (!books.count && tabs.count) books = [[tabs objectAtIndex:0] objectForKey:@"data"] ?: @[];
+        if (!books.count) {
+            for (NSDictionary *t in tabs) {
+                if ([[t objectForKey:@"title"] isEqualToString:wantTitle]) {
+                    books = [t objectForKey:@"data"] ?: @[];
+                    break;
+                }
+            }
+        }
+        if (!books.count && tabs.count) {
+            for (NSDictionary *t in tabs) {
+                NSArray *d = [t objectForKey:@"data"];
+                if (d.count) { books = d; break; }
+            }
+        }
         NSMutableArray *out = [NSMutableArray array];
         for (id item in books) {
             NSDictionary *b = [self bookDataFromItem:item];

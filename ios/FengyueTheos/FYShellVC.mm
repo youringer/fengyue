@@ -266,7 +266,7 @@
     UINavigationController *nc = _sel >= 0 && _sel < (NSInteger)_vcs.count ? [_vcs objectAtIndex:_sel] : nil;
     if (!nc) return;
     FYSettingsVC *sv = [[FYSettingsVC alloc] init];
-    [nc pushViewController:sv animated:YES];
+    [nc pushViewController:sv animated:NO];
     [sv release];
 }
 
@@ -280,7 +280,7 @@
             _lastTapTime = [now retain];
             UINavigationController *nc = [_vcs objectAtIndex:i];
             if ([nc respondsToSelector:@selector(popToRootViewControllerAnimated:)])
-                [nc popToRootViewControllerAnimated:YES];
+                [nc popToRootViewControllerAnimated:NO];
             UIViewController *root = [nc.viewControllers objectAtIndex:0];
             if ([root respondsToSelector:@selector(tableView)]) {
                 UITableView *tv = [root performSelector:@selector(tableView)];

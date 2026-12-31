@@ -4,6 +4,7 @@
 #import "CBTheme.h"
 #import "CBNetwork.h"
 #import "FYDialog.h"
+#import "FYRichText.h"
 
 #define CB_SHARED_BASE @"http://novel.148368.xyz"
 
@@ -63,7 +64,7 @@ static NSData *CBBase64Decode(NSString *s)
     UILabel *_bubble;
     UILabel *_avatar;
     UIImageView *_img;
-    UILabel *_reasonL;
+    UITextView *_reasonL;
     UILabel *_sourcesL;
     BOOL _mine;
 }
@@ -87,13 +88,15 @@ static NSData *CBBase64Decode(NSString *s)
         _avatar.layer.cornerRadius = 14;
         _avatar.layer.masksToBounds = YES;
         [self.contentView addSubview:_avatar];
-        _reasonL = [[UILabel alloc] initWithFrame:CGRectZero];
-        _reasonL.numberOfLines = 0;
+        _reasonL = [[UITextView alloc] initWithFrame:CGRectZero];
         _reasonL.font = [CBTheme fontSub];
         _reasonL.textColor = [CBTheme inkSub];
         _reasonL.backgroundColor = [UIColor colorWithRed:0.925 green:0.937 blue:0.965 alpha:1];
         _reasonL.layer.cornerRadius = 8;
         _reasonL.layer.masksToBounds = YES;
+        _reasonL.editable = NO;
+        _reasonL.scrollEnabled = YES;
+        _reasonL.contentInset = UIEdgeInsetsZero;
         [self.contentView addSubview:_reasonL];
         _bubble = [[UILabel alloc] initWithFrame:CGRectZero];
         _bubble.numberOfLines = 0;
@@ -124,13 +127,12 @@ static NSData *CBBase64Decode(NSString *s)
     CGFloat maxW = width - 92;
     CGFloat h = 10;
     if (reason.length) {
-        CGSize rs = [reason sizeWithFont:[CBTheme fontSub] constrainedToSize:CGSizeMake(maxW - 24, 160)
-                           lineBreakMode:NSLineBreakByTruncatingTail];
-        h += rs.height + 16 + 6;
+        h += 112 + 6;  // 深度思考固定区域，内部滚动
     }
     if (b64.length) h += MIN(150, maxW * 0.75) + 6;
     if (text.length) {
-        CGSize s = [text sizeWithFont:[CBTheme fontBody] constrainedToSize:CGSizeMake(maxW - 24, 3000)
+        NSString *plain = [FYRichText plainText:text];
+        CGSize s = [plain sizeWithFont:[CBTheme fontBody] constrainedToSize:CGSizeMake(maxW - 24, 3000)
                         lineBreakMode:NSLineBreakByWordWrapping];
         h += s.height + 20;
     }
@@ -177,12 +179,14 @@ static NSData *CBBase64Decode(NSString *s)
         _img.image = nil;
     }
     if (text.length) {
-        CGSize s = [text sizeWithFont:[CBTheme fontBody] constrainedToSize:CGSizeMake(maxW - 24, 3000)
+        NSString *plain = [FYRichText plainText:text];
+        CGSize s = [plain sizeWithFont:[CBTheme fontBody] constrainedToSize:CGSizeMake(maxW - 24, 3000)
                         lineBreakMode:NSLineBreakByWordWrapping];
         CGFloat bw = MIN(maxW, s.width + 24);
         _bubble.frame = CGRectMake(_mine ? width - 12 - bw : 44, y, bw, s.height + 20);
-        _bubble.text = text;
-        _bubble.textColor = _mine ? [UIColor whiteColor] : [CBTheme ink];
+        _bubble.attributedText = [FYRichText attributedText:text font:[CBTheme fontBody]
+                                                       color:(_mine ? [UIColor whiteColor] : [CBTheme ink])
+                                                  linkColor:(_mine ? [UIColor whiteColor] : [CBTheme blue])];
         _bubble.backgroundColor = _mine ? [CBTheme blue] : [CBTheme card];
         _bubble.hidden = NO;
         y += s.height + 20;
@@ -505,6 +509,7 @@ static NSData *CBBase64Decode(NSString *s)
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(kbWillHide:)
                                                  name:UIKeyboardWillHideNotification object:nil];
     [_tv reloadData];
+    [self scrollBottom];
     if ([self sharedUser].length) [self syncCloud:YES];
     // 进 AI 页自动检查一次更新（同一版本只提示一次，避免反复打扰）
     static NSString *cbLastPrompted = nil;
@@ -513,6 +518,11 @@ static NSData *CBBase64Decode(NSString *s)
     }
 }
 
+- (void)viewWillAppear:(BOOL)a
+{
+    [super viewWillAppear:a];
+    [self scrollBottom];
+}
 - (void)refreshToolButtons
 {
     _deepB.backgroundColor = _deep ? [CBTheme blue] : [CBTheme bg];
@@ -686,7 +696,7 @@ static NSData *CBBase64Decode(NSString *s)
     UIImagePickerController *p = [[[UIImagePickerController alloc] init] autorelease];
     p.sourceType = UIImagePickerControllerSourceTypePhotoLibrary;
     p.delegate = self;
-    [self presentModalViewController:p animated:YES];
+    [self presentModalViewController:p animated:NO];
 }
 - (void)imagePickerController:(UIImagePickerController *)picker didFinishPickingMediaWithInfo:(NSDictionary *)info
 {

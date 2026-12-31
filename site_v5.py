@@ -39,7 +39,13 @@ def neronet_action(action, params):
     """调用 E 盘 NeroNet OneBot HTTP 动作接口。"""
     url = fengxin_db.config_get('neronet_url', NERONET_HTTP).rstrip('/')
     tok = fengxin_db.config_get('neronet_token', NERONET_TOKEN)
-    body = json.dumps({'action': action, 'params': params}, ensure_ascii=False).encode('utf-8')
+    # NeroNet HTTP 端点从请求体根读取动作参数（如 group_id / message）；
+    # 同时保留 action/params 字段以兼容包装式端点。
+    body_obj = {'action': action, 'params': params}
+    if isinstance(params, dict):
+        for k, v in params.items():
+            body_obj.setdefault(k, v)
+    body = json.dumps(body_obj, ensure_ascii=False).encode('utf-8')
     req = urllib.request.Request(url + '/' + action, data=body,
         headers={'Authorization': 'Bearer ' + tok, 'Content-Type': 'application/json'}, method='POST')
     with urllib.request.urlopen(req, timeout=10) as r:
@@ -74,16 +80,61 @@ def fx_bot_friend_ids():
         return {}
 
 
+def fx_bot_groups_sync():
+    """从 NeroNet 导入机器人加入的全部群聊，并置顶默认群与 iOSIPA 群。"""
+    try:
+        r = neronet_action('get_group_list', {})
+        gs = r.get('data') or []
+        if isinstance(gs, list) and gs:
+            fengxin_db.bot_group_upsert_many(gs)
+            return len(gs)
+    except Exception:
+        pass
+    return 0
+
+
+def fx_group_history_sync(gid, count=30):
+    """按需拉取单个群的最近聊天记录，存入枫信本地库。"""
+    try:
+        r = neronet_action('get_group_msg_history', {'group_id': int(gid), 'count': max(1, min(100, int(count)))})
+        ms = ((r.get('data') or {}).get('messages') or [])
+        n = 0
+        for ev in ms:
+            if not isinstance(ev, dict):
+                continue
+            msg = ev.get('message')
+            if isinstance(msg, list):
+                txt = ''.join(str((s.get('data') or {}).get('text') or '')
+                              for s in msg if isinstance(s, dict) and s.get('type') == 'text').strip()
+            else:
+                txt = str(msg or ev.get('raw_message') or '').strip()
+            if not txt:
+                continue
+            sender = ev.get('sender') or {}
+            uid = str(ev.get('user_id') or '')
+            if fengxin_db.group_msg_add(gid,
+                                        sender_user=fengxin_db.account_by_qq(uid).get('user') if uid and fengxin_db.account_by_qq(uid) else '',
+                                        sender_qq=uid,
+                                        sender_name=sender.get('card') or sender.get('nickname') or uid,
+                                        source='qq', text=txt, raw=ev.get('raw_message') or txt):
+                n += 1
+        fengxin_db.bot_group_mark_sync(gid)
+        return n
+    except Exception:
+        return 0
+
+
 def fx_register_prompt(user, ok=True, reason=''):
     if not ok:
         return '注册失败：' + reason + '\n用法：注册枫信 用户名 密码'
+    direct = ('\n该账号直联机器人账号，发消息不带用户名前缀。' if fengxin_db.is_direct_bot_user(user) else '')
     return ('注册成功！欢迎使用枫信，账号：%s\n'
-            '已默认加入群 %s（枫系列软件交流群）。\n'
+            '已导入机器人全部群聊，默认置顶 %s（枫系列软件交流群）与 %s（iOSIPA软件网 1 群）。%s\n'
             '使用提示：\n'
-            '1) 在枫信 App 内发消息/图片，群里会显示「%s: 内容」；\n'
-            '2) 群里其他人发的消息会自动同步回枫信 App；\n'
+            '1) 在枫信 App 内发消息/图片到群，群内同步显示；\n'
+            '2) 群里其他人发的消息自动同步回枫信 App；\n'
             '3) 发「加好友 QQ号」可添加机器人好友私聊，App 内可建群；\n'
-            '4) App 安装页：/install-fengxin' % (user, FX_DEFAULT_GROUP, user))
+            '4) App 安装页：/install-fengxin' % (user, FX_DEFAULT_GROUP, fengxin_db.IOSIPA_GROUP, direct))
 
 # 与 iOS 端 FYIconView 同源的 Lucide 风格自绘矢量图标（网页端不使用字符/emoji 冒充图标）
 ICO_PATHS = {
@@ -680,8 +731,14 @@ ul.list li a.bookrow .ttl,ul.list li a.bookrow .meta{display:block;}
 .msg-build{float:left;background:#FA6725;color:#fff;border-bottom-left-radius:3px;}
 .msg-time{font-size:10px;color:#B0A69A;display:block;margin:2px 6px;}
 .msg-user+.msg-time{text-align:right;}
-.msg-bar{position:fixed;bottom:62px;left:0;right:0;background:#FFFFFF;border-top:1px solid #EDE9E2;
+.msg-bar{position:fixed;bottom:48px;left:0;right:0;background:#FFFFFF;border-top:1px solid #EDE9E2;
  padding:8px 8px;z-index:45;}
+.math{font-family:Georgia,"Times New Roman",serif;font-style:italic;background:#F7F5F0;padding:0 3px;border-radius:3px;}
+.math-block{display:block;text-align:center;margin:6px 0;padding:4px 6px;background:#F7F5F0;border-radius:6px;overflow-x:auto;}
+.math-frac{font-style:normal;}
+.md-code{background:#F4F3EF;border:1px solid #EDE9E2;border-radius:6px;padding:8px;font-size:12px;overflow-x:auto;white-space:pre-wrap;}
+.md-ul{margin:6px 0;padding-left:20px;} .md-h{margin:6px 0;font-size:15px;}
+.msg-bub code{background:rgba(0,0,0,.06);padding:1px 3px;border-radius:3px;font-size:12px;}
 .msg-bar input[type=text]{width:76%;padding:9px 10px;border:1px solid #EDE9E2;border-radius:16px;
  font-size:14px;-webkit-appearance:none;outline:none;background:#F7F5F0;}
 .msg-bar input[type=button]{width:21%;padding:9px 0;border:0;border-radius:16px;background:#FA6725;
@@ -872,6 +929,7 @@ body.powersave .pagemode .pop a.close{background:#222!important;color:#888!impor
  .wrap{max-width:720px;padding:14px 12px 70px;}
  header{padding:10px 18px;}
  .tabbar{left:50%;right:auto;width:720px;max-width:720px;-webkit-transform:translateX(-50%);border-radius:12px 12px 0 0;border-left:1px solid #EDE9E2;border-right:1px solid #EDE9E2;}
+ .msg-bar{left:50%;right:auto;width:720px;max-width:720px;-webkit-transform:translateX(-50%);}
  #feedList:after{content:"";display:block;clear:both;}
  .feed{float:left;width:47.5%;margin:0 1.25% 10px;}
  .feed .fabs{height:34px;}
@@ -1190,6 +1248,44 @@ function openParaC(bid,iid,para){
 }
 function closeParaC(){var m=document.getElementById('pcMask'),p=document.getElementById('pcPanel');
   if(m)m.className='pc-mask';if(p)p.className='pc-panel';}
+// 轻量富文本渲染：Markdown + LaTeX + 安全 HTML（ES5，兼容 iOS6 Safari）
+function fyMath(tex){
+  var greek={'alpha':'α','beta':'β','gamma':'γ','delta':'δ','epsilon':'ε','theta':'θ','lambda':'λ','mu':'μ','pi':'π','sigma':'σ','omega':'ω','Delta':'Δ','Sigma':'Σ','Omega':'Ω','infty':'∞','times':'×','cdot':'·','div':'÷','pm':'±','leq':'≤','geq':'≥','neq':'≠','approx':'≈','to':'→','Rightarrow':'⇒','forall':'∀','exists':'∃','in':'∈','sum':'∑','prod':'∏','int':'∫','sqrt':'√','partial':'∂','nabla':'∇','angle':'∠','perp':'⊥'};
+  var s=String(tex||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\\(left|right|displaystyle|textstyle|big|Big|!)/g,'');
+  s=s.replace(/\\frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g,'<span class="math-frac">($1)/($2)</span>');
+  s=s.replace(/\\sqrt\s*\{([^{}]*)\}/g,'√($1)');
+  s=s.replace(/\\([a-zA-Z]+)/g,function(m,c){return greek[c]||c;});
+  s=s.replace(/\^\{([^{}]*)\}/g,'<sup>$1</sup>').replace(/\^([a-zA-Z0-9])/g,'<sup>$1</sup>');
+  s=s.replace(/_\{([^{}]*)\}/g,'<sub>$1</sub>').replace(/_([a-zA-Z0-9])/g,'<sub>$1</sub>');
+  return '<span class="math">'+s+'</span>';
+}
+function fyRich(src){
+  var s=String(src==null?'':src),maths=[];
+  function keep(t,b){maths.push((b?'<div class="math-block">':'')+fyMath(t)+(b?'</div>':''));return '\u0001M'+(maths.length-1)+'\u0001';}
+  s=s.replace(/\$\$([\s\S]+?)\$\$/g,function(m,t){return keep(t,true);});
+  s=s.replace(/\$([^$\n]+?)\$/g,function(m,t){return keep(t,false);});
+  s=s.replace(/<script[\s\S]*?<\/script>/gi,'').replace(/<iframe[\s\S]*?<\/iframe>/gi,'');
+  s=s.replace(/\son[a-z]+\s*=\s*(['"])[^'"]*\1/gi,'').replace(/javascript:/gi,'');
+  var fences=[];
+  s=s.replace(/```([\s\S]*?)```/g,function(m,c){fences.push('<pre class="md-code">'+c.replace(/</g,'&lt;').replace(/>/g,'&gt;')+'</pre>');return '\u0001C'+(fences.length-1)+'\u0001';});
+  var lines=s.split('\n'),out=[],inList=false;
+  for(var i=0;i<lines.length;i++){
+    var L=lines[i];
+    if(/^\s*[-*]\s+/.test(L)){if(!inList){out.push('<ul class="md-ul">');inList=true;}out.push('<li>'+L.replace(/^\s*[-*]\s+/,'')+'</li>');continue;}
+    if(inList){out.push('</ul>');inList=false;}
+    if(/^#{1,6}\s+/.test(L)){var lv=L.match(/^#+/)[0].length;out.push('<h'+lv+' class="md-h">'+L.replace(/^#{1,6}\s+/,'')+'</h'+lv+'>');continue;}
+    out.push(L);
+  }
+  if(inList)out.push('</ul>');
+  s=out.join('\n');
+  s=s.replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>').replace(/\*([^*]+)\*/g,'<em>$1</em>');
+  s=s.replace(/`([^`]+)`/g,'<code>$1</code>');
+  s=s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,'<a href="$2" target="_blank">$1</a>');
+  s=s.replace(/\u0001C(\d+)\u0001/g,function(m,k){return fences[Number(k)]||'';});
+  s=s.replace(/\u0001M(\d+)\u0001/g,function(m,k){return maths[Number(k)]||'';});
+  return s;
+}
+function fyScrollBottom(){try{window.scrollTo(0,Math.max(document.body.scrollHeight,document.documentElement.scrollHeight));}catch(e){}}
 function fyToast(msg){var t=document.getElementById('fyToast');if(!t){t=document.createElement('div');t.id='fyToast';t.style.cssText='position:fixed;left:50%;bottom:88px;z-index:99999;max-width:80%;padding:9px 14px;border-radius:10px;background:rgba(28,28,30,.88);color:#fff;font-size:13px;line-height:1.4;text-align:center;-webkit-transform:translateX(-50%);transform:translateX(-50%);pointer-events:none;';document.body.appendChild(t);}t.innerHTML='';t.appendChild(document.createTextNode(msg));t.style.display='block';if(t._tm)clearTimeout(t._tm);t._tm=setTimeout(function(){t.style.display='none';},2200);}
 function sendParaC(){var i=document.getElementById('pcInput');if(!i||!i.value)return;
   var txt=i.value;i.value='';
@@ -3082,7 +3178,7 @@ def _comic_card(b, pc=False):
             f'<div class="fauthor">{author}</div><div class="fabs">{abstract}</div></div></a>')
 
 
-def comic_page(user='', pc=False, q='漫', offset=0):
+def comic_page(user='', pc=False, q='', offset=0):
     """漫画频道（对齐 fqapp 漫画分类）：搜索 + 真正的无限滚动加载。"""
     res = comic_data(q, offset, 16)
     books = res['books']
@@ -3141,18 +3237,18 @@ window.onscroll=cmScrollCheck;setTimeout(cmScrollCheck,300);
              .replace('__GRID__', grid_id)
              .replace('__CARD__', card_js))
     if pc:
-        body = (f'<h2 class="pc-head">漫画</h2>'
+        body = (f'<h2 class="pc-head">漫画频道</h2>'
                 f'<form class="search" action="/comic" method="get">'
-                f'<input type="text" name="q" value="{html.escape(q)}" placeholder="搜索漫画">'
+                f'<input type="text" name="q" value="{html.escape(q)}" placeholder="搜索漫画（留空看频道推荐）">'
                 f'<input type="submit" value="搜索"></form>'
-                f'<div class="{grid_cls}" id="{grid_id}">{cards or "<div class=empty>暂无漫画结果</div>"}</div>'
+                f'<div class="{grid_cls}" id="{grid_id}">{cards or "<div class=empty>暂无漫画结果，请换个关键词</div>"}</div>'
                 f'<div class="loadmore" id="cmMore">{more_txt}</div>{cm_js}')
     else:
-        body = (f'<div class="section-title">漫画</div>'
+        body = (f'<div class="section-title">漫画频道</div>'
                 f'<form class="search" action="/comic" method="get">'
-                f'<input type="text" name="q" value="{html.escape(q)}" placeholder="搜索漫画">'
+                f'<input type="text" name="q" value="{html.escape(q)}" placeholder="搜索漫画（留空看频道推荐）">'
                 f'<input type="submit" value="搜索"></form>'
-                f'<div id="{grid_id}">{cards or "<div class=empty>暂无漫画结果，可换个关键词试试</div>"}</div>'
+                f'<div id="{grid_id}">{cards or "<div class=empty>暂无漫画结果，请换个关键词</div>"}</div>'
                 f'<div class="loadmore" id="cmMore">{more_txt}</div>{cm_js}')
     return page('漫画 - 枫阅', body, user=user, pc=pc)
 
@@ -3287,7 +3383,7 @@ def settings_page(user='', pc=False):
              '</div></div>'
              '<div class="set-group"><div class="set-title">关于</div>'
              '<div class="readset"><div class="row"><span>版本</span><div class="btns">'
-             '<a class="sel">枫阅 v0.8.58</a></div></div></div></div>'
+             '<a class="sel">枫阅 v0.8.59</a></div></div></div></div>'
              '<script>'
              'function togglePowerSave(){var b=document.getElementById("psbtn");'
              'var on=b.textContent==="开启";b.textContent=on?"关闭":"开启";'
@@ -3408,6 +3504,80 @@ def feedback_page(user='', pc=False):
     return page('用户反馈 - 枫阅', form, tab='app', user=user)
 
 
+_FX_GREEK = {
+    'alpha': 'α', 'beta': 'β', 'gamma': 'γ', 'delta': 'δ', 'epsilon': 'ε',
+    'theta': 'θ', 'lambda': 'λ', 'mu': 'μ', 'pi': 'π', 'sigma': 'σ', 'omega': 'ω',
+    'Delta': 'Δ', 'Sigma': 'Σ', 'Omega': 'Ω', 'infty': '∞', 'times': '×',
+    'cdot': '·', 'div': '÷', 'pm': '±', 'leq': '≤', 'geq': '≥', 'neq': '≠',
+    'approx': '≈', 'to': '→', 'Rightarrow': '⇒', 'forall': '∀', 'exists': '∃',
+    'in': '∈', 'sum': '∑', 'prod': '∏', 'int': '∫', 'sqrt': '√', 'partial': '∂',
+    'nabla': '∇', 'angle': '∠', 'perp': '⊥',
+}
+
+
+def fy_math_web(tex):
+    s = html.escape(str(tex or ''), quote=False)
+    s = re.sub(r'\\(left|right|displaystyle|textstyle|big|Big|!)', '', s)
+    s = re.sub(r'\\frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}', r'<span class="math-frac">(\1)/(\2)</span>', s)
+    s = re.sub(r'\\sqrt\s*\{([^{}]*)\}', r'√(\1)', s)
+    s = re.sub(r'\\([a-zA-Z]+)', lambda m: _FX_GREEK.get(m.group(1), m.group(1)), s)
+    s = re.sub(r'\^\{([^{}]*)\}', r'<sup>\1</sup>', s)
+    s = re.sub(r'\^([a-zA-Z0-9])', r'<sup>\1</sup>', s)
+    s = re.sub(r'_\{([^{}]*)\}', r'<sub>\1</sub>', s)
+    s = re.sub(r'_([a-zA-Z0-9])', r'<sub>\1</sub>', s)
+    return '<span class="math">' + s + '</span>'
+
+
+def fy_rich_web(src):
+    """服务端富文本渲染：Markdown + LaTeX + 安全 HTML（首屏无 JS 也能显示）。"""
+    s = str(src or '')
+    maths = []
+
+    def _keep(tex, block):
+        maths.append(('<div class="math-block">' if block else '') +
+                     fy_math_web(tex) + ('</div>' if block else ''))
+        return '\x01M%d\x01' % (len(maths) - 1)
+
+    s = re.sub(r'\$\$([\s\S]+?)\$\$', lambda m: _keep(m.group(1), True), s)
+    s = re.sub(r'\$([^$\n]+?)\$', lambda m: _keep(m.group(1), False), s)
+    s = re.sub(r'<script[\s\S]*?</script>|<iframe[\s\S]*?</iframe>', '', s, flags=re.I)
+    s = re.sub(r'\son[a-z]+\s*=\s*([\'"])[^\'"]*\1', '', s, flags=re.I)
+    s = re.sub(r'javascript:', '', s, flags=re.I)
+    fences = []
+
+    def _fence(m):
+        fences.append('<pre class="md-code">' + html.escape(m.group(1), quote=False) + '</pre>')
+        return '\x01C%d\x01' % (len(fences) - 1)
+
+    s = re.sub(r'```([\s\S]*?)```', _fence, s)
+    lines, out, in_list = s.split('\n'), [], False
+    for line in lines:
+        if re.match(r'^\s*[-*]\s+', line):
+            if not in_list:
+                out.append('<ul class="md-ul">')
+                in_list = True
+            out.append('<li>' + re.sub(r'^\s*[-*]\s+', '', line) + '</li>')
+            continue
+        if in_list:
+            out.append('</ul>')
+            in_list = False
+        h = re.match(r'^(#{1,6})\s+(.*)$', line)
+        if h:
+            out.append('<h%d class="md-h">%s</h%d>' % (len(h.group(1)), h.group(2), len(h.group(1))))
+            continue
+        out.append(line)
+    if in_list:
+        out.append('</ul>')
+    s = '\n'.join(out)
+    s = re.sub(r'\*\*([^*]+)\*\*', r'<strong>\1</strong>', s)
+    s = re.sub(r'\*([^*]+)\*', r'<em>\1</em>', s)
+    s = re.sub(r'`([^`]+)`', r'<code>\1</code>', s)
+    s = re.sub(r'\[([^\]]+)\]\((https?://[^\s)]+)\)', r'<a href="\2" target="_blank">\1</a>', s)
+    s = re.sub(r'\x01C(\d+)\x01', lambda m: fences[int(m.group(1))] if int(m.group(1)) < len(fences) else '', s)
+    s = re.sub(r'\x01M(\d+)\x01', lambda m: maths[int(m.group(1))] if int(m.group(1)) < len(maths) else '', s)
+    return s
+
+
 def msg_bubble_html(text, cls, who):
     t = text or ''
     if t.startswith('[DOC]'):
@@ -3417,7 +3587,7 @@ def msg_bubble_html(text, cls, who):
         return (f'<div class="msg-bub {cls} msg-doc"><div class="msg-doc-h">{who}：{html.escape(title)}'
                 f'<input type="button" class="msg-doc-btn" value="展开" onclick="msgDocToggle(this)"></div>'
                 f'<pre class="msg-doc-body">{html.escape(body)}</pre></div>')
-    return f'<div class="msg-bub {cls}">{who}：{html.escape(t)}</div>'
+    return f'<div class="msg-bub {cls}">{who}：{fy_rich_web(t)}</div>'
 
 
 def messages_page(user='', pc=False):
@@ -3433,7 +3603,7 @@ def messages_page(user='', pc=False):
         t = time.strftime('%H:%M', time.localtime(m['time']))
         is_read = m.get('read', 0)
         flag = (' ✓已读' if is_read else ' ·未读') if role == 'user' else ''
-        rows.append(f'<div class="msg-row">{msg_bubble_html(m["text"], cls, who)}'
+        rows.append(f'<div class="msg-row"><div class="msg-bub {cls}">{who}：{fy_rich_web(m["text"])}</div>'
                     f'<span class="msg-time" data-msg-read="{is_read}">{t}{flag}</span></div>')
     if not rows:
         rows.append('<div class="msg-empty">留言给枫阅<br>可以反馈问题、提建议，或直接让编译 agent 构建新版本<br>发送后无需刷新，会自动收到回复</div>')
@@ -3452,7 +3622,7 @@ def messages_page(user='', pc=False):
             'var cls=role=="user"?"msg-user":(role=="build"?"msg-build":"msg-me");'
             'var who=role=="user"?"我":(role=="build"?"编译":"枫阅");'
             'var d=document.createElement("div");d.className="msg-row";'
-            'var b=document.createElement("div");if(text&&text.indexOf("[DOC]")===0){'
+            'var b=document.createElement("div");if(text&&text.indexOf("[DOC]")===0){' 
             'var lines=text.split("\\n"),title=lines[0].substring(5)||"文档",body=lines.length>1?lines.slice(1).join("\\n"):"";'
             'b.className="msg-bub "+cls+" msg-doc";'
             'var h=document.createElement("div");h.className="msg-doc-h";'
@@ -3461,7 +3631,7 @@ def messages_page(user='', pc=False):
             'btn.onclick=function(){msgDocToggle(btn);};h.appendChild(btn);b.appendChild(h);'
             'var pre=document.createElement("pre");pre.className="msg-doc-body";pre.appendChild(document.createTextNode(body));'
             'b.appendChild(pre);}else{b.className="msg-bub "+cls;'
-            'b.appendChild(document.createTextNode(who+"："+text));}d.appendChild(b);'
+            'b.innerHTML=who+"："+fyRich(text);}d.appendChild(b);'
             'var s=document.createElement("span");s.className="msg-time";'
             'var flag=role==="user"?(read?" ✓已读":" ·未读"):"";'
             's.appendChild(document.createTextNode(t+flag));'
@@ -3484,6 +3654,7 @@ def messages_page(user='', pc=False):
             'document.getElementById("msgSend").onclick=msgSend;'
             'document.getElementById("msgInput").onkeydown=function(e){if(e.keyCode===13)msgSend();};'
             'setInterval(msgPoll,5000);'
+            'fyScrollBottom();setTimeout(fyScrollBottom,150);'
             '</script>')
     if pc:
         return pc_page('消息中心 - 枫阅', f'<h2 class="pc-head">消息中心</h2>{chat}', 'messages', user)
@@ -3688,7 +3859,8 @@ class Handler(BaseHTTPRequestHandler):
                         if not fengxin_db.qq_friend_get(user, peer_qq):
                             self.resp(json.dumps({'code': -1, 'msg': '请先通过 QQ 给机器人发「加好友 %s」' % peer_qq},
                                                  ensure_ascii=False), ctype); return
-                        content = '%s: %s' % (user, text or ('[图片]' if img else ''))
+                        body_txt = text or ('[图片]' if img else '')
+                        content = body_txt if fengxin_db.is_direct_bot_user(user) else ('%s: %s' % (user, body_txt))
                         try:
                             neronet_action('send_private_msg', {'user_id': int(peer_qq),
                                                                 'message': fx_msg_segments(content, img)})
@@ -3792,8 +3964,13 @@ class Handler(BaseHTTPRequestHandler):
                                 return
                         if msgtype == 'group' and (text or img):
                             acc = fengxin_db.account_by_qq(uid)
+                            sender_user = acc['user'] if acc else (fengxin_db.DIRECT_BOT_USER
+                                                                  if str(uid) == str(fengxin_db.config_get('bot_qq', '3870092769')) else '')
+                            gname = g('group_name') or fengxin_db.bot_group_get(gid) or {}
+                            if gname and isinstance(gname, dict):
+                                fengxin_db.bot_group_upsert_many([{'group_id': gid, 'group_name': gname.get('group_name') or gid}])
                             m = fengxin_db.group_msg_add(gid,
-                                                         sender_user=(acc['user'] if acc else ''),
+                                                         sender_user=sender_user,
                                                          sender_qq=uid, sender_name=name,
                                                          source='qq', text=text or ('[图片]' if img else ''),
                                                          raw=g('raw') or text, image_b64=img)
@@ -3818,7 +3995,9 @@ class Handler(BaseHTTPRequestHandler):
                             self.resp(json.dumps({'code': -1, 'msg': '账号或密码错误，请重新登录'}, ensure_ascii=False), ctype)
                             return
                         gid = g('group_id') or FX_DEFAULT_GROUP
-                        content = '%s: %s' % (user, text or ('[图片]' if img else ''))
+                        # 仅 youring 直联机器人账号：消息不带「用户名: 」前缀，如同原生账号
+                        body_txt = text or ('[图片]' if img else '')
+                        content = body_txt if fengxin_db.is_direct_bot_user(user) else ('%s: %s' % (user, body_txt))
                         try:
                             neronet_action('send_group_msg', {'group_id': int(gid),
                                                               'message': fx_msg_segments(content, img)})
@@ -3839,6 +4018,8 @@ class Handler(BaseHTTPRequestHandler):
                         self.resp(json.dumps({'code': 0,
                                               'bot_qq': fengxin_db.config_get('bot_qq'),
                                               'group_qq': fengxin_db.config_get('group_qq'),
+                                              'default_groups': fengxin_db.default_group_ids(),
+                                              'direct_bot_user': fengxin_db.DIRECT_BOT_USER,
                                               'welcome': fengxin_db.config_get('welcome')}, ensure_ascii=False), ctype)
                     else:
                         self.resp(json.dumps({'code': -1, 'msg': '未知接口'}, ensure_ascii=False), ctype)
@@ -4110,10 +4291,28 @@ class Handler(BaseHTTPRequestHandler):
                                           'default_group': FX_DEFAULT_GROUP,
                                           'registered': bool(fengxin_db.account_get(qs.get('user', [''])[0]))},
                                          ensure_ascii=False), ctype)
+                elif sub == 'bot_groups':
+                    if not fengxin_db.bot_groups():
+                        fx_bot_groups_sync()
+                    self.resp(json.dumps({'code': 0,
+                                          'groups': fengxin_db.bot_groups(),
+                                          'default_groups': fengxin_db.default_group_ids(),
+                                          'direct_bot_user': fengxin_db.DIRECT_BOT_USER},
+                                         ensure_ascii=False), ctype)
+                elif sub == 'group_history':
+                    gid = qs.get('group_id', [FX_DEFAULT_GROUP])[0]
+                    if not fengxin_db.bot_group_last_sync(gid):
+                        fx_group_history_sync(gid, 30)
+                    self.resp(json.dumps({'code': 0, 'group_id': gid,
+                                          'messages': fengxin_db.group_messages(
+                                              gid, qs.get('since', ['0'])[0], qs.get('limit', ['100'])[0])},
+                                         ensure_ascii=False), ctype)
                 elif sub == 'config':
                     self.resp(json.dumps({'code': 0,
                                           'bot_qq': fengxin_db.config_get('bot_qq'),
                                           'group_qq': fengxin_db.config_get('group_qq'),
+                                          'default_groups': fengxin_db.default_group_ids(),
+                                          'direct_bot_user': fengxin_db.DIRECT_BOT_USER,
                                           'welcome': fengxin_db.config_get('welcome')}, ensure_ascii=False), ctype)
                 else:
                     self.resp(json.dumps({'code': -1, 'msg': '未知接口'}, ensure_ascii=False), ctype)
@@ -4192,37 +4391,37 @@ class Handler(BaseHTTPRequestHandler):
                         self.resp(json.dumps({'code': -2, 'msg': '语音生成失败'}), ctype='application/json; charset=utf-8')
             elif path == '/api/update':
                 # 原生 App / 网页 追更更新检测：客户端传 ?current=&app= 版本号，低于最新则提示升级
-                # app: 'reader' (枫阅 v0.8.58) / 'ai' (枫灵Ai v0.3.15) / 'special' (特供版独立渠道)
-                LATEST_READER = '0.8.58'
-                LATEST_AI = '0.3.15'
-                LATEST_SPECIAL = '1.0.46'
-                LATEST_FENGXIN = '0.1.33'
+                # app: 'reader' (枫阅 v0.8.59) / 'ai' (枫灵Ai v0.3.16) / 'special' (特供版独立渠道)
+                LATEST_READER = '0.8.59'
+                LATEST_AI = '0.3.16'
+                LATEST_SPECIAL = '1.0.47'
+                LATEST_FENGXIN = '0.1.34'
                 app = qs.get('app', ['reader'])[0].strip()
                 cur = qs.get('current', [''])[0].strip()
                 if app == 'ai':
                     LATEST = LATEST_AI
                     cur = cur or LATEST_AI
-                    ipa_name = 'ChatBox-v0.3.15.ipa'
-                    release_tag = 'chatbox-v0.3.15'
+                    ipa_name = 'ChatBox-v0.3.16.ipa'
+                    release_tag = 'chatbox-v0.3.16'
                     app_name = '枫灵Ai'
                 elif app == 'special':
                     # 特供版独立更新渠道，不与主版本混用
                     LATEST = LATEST_SPECIAL
                     cur = cur or LATEST_SPECIAL
-                    ipa_name = 'FengyueSpecial-v1.0.46.ipa'
-                    release_tag = 'fengyue-special-v1.0.46'
+                    ipa_name = 'FengyueSpecial-v1.0.47.ipa'
+                    release_tag = 'fengyue-special-v1.0.47'
                     app_name = '洋柿子小说'
                 elif app == 'fengxin':
                     LATEST = LATEST_FENGXIN
                     cur = cur or LATEST_FENGXIN
-                    ipa_name = 'Fengxin-v0.1.33.ipa'
-                    release_tag = 'fengxin-v0.1.33'
+                    ipa_name = 'Fengxin-v0.1.34.ipa'
+                    release_tag = 'fengxin-v0.1.34'
                     app_name = '枫信'
                 else:
                     LATEST = LATEST_READER
                     cur = cur or LATEST_READER
-                    ipa_name = 'Fengyue-v0.8.58.ipa'
-                    release_tag = 'v0.8.58'
+                    ipa_name = 'Fengyue-v0.8.59.ipa'
+                    release_tag = 'v0.8.59'
                     app_name = '枫阅'
                 def _vt(s):
                     try:
@@ -4658,7 +4857,7 @@ class Handler(BaseHTTPRequestHandler):
             elif path == '/category':
                 self.resp(category_page(user, pc))
             elif path == '/comic':
-                cq = qs.get('q', ['漫'])[0]
+                cq = qs.get('q', [''])[0]
                 coff = int(qs.get('offset', ['0'])[0] or 0)
                 self.resp(comic_page(user, pc, cq, coff))
             elif path.startswith('/comic/read/'):
@@ -4741,37 +4940,37 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     self.send_error(404)
             elif path == '/manifest.plist':
-                ipa_url = qs.get('url', ['/ipa/Fengyue-v0.8.58.ipa'])[0]
+                ipa_url = qs.get('url', ['/ipa/Fengyue-v0.8.59.ipa'])[0]
                 if ipa_url.startswith('/'):
                     ipa_url = base + ipa_url
                 fname = urllib.parse.unquote(ipa_url.split('?')[0].rsplit('/', 1)[-1])
                 mv = re.search(r'v?(\d+\.\d+\.\d+(?:\.\d+)?)', fname)
-                bver = qs.get('version', [mv.group(1) if mv else '0.8.58'])[0]
+                bver = qs.get('version', [mv.group(1) if mv else '0.8.59'])[0]
                 bid = qs.get('bid', ['com.yl.com.fengyue.special' if 'Special' in fname
                                      else 'com.yl.com.fengyue.reader'])[0]
                 ttl = qs.get('title', ['洋柿子小说' if 'Special' in fname else '枫阅'])[0]
                 self.resp(manifest_plist(ipa_url, bundle_id=bid, bundle_version=bver, title=ttl),
                           ctype='application/xml; charset=utf-8')
             elif path == '/manifest-fengxin.plist':
-                ipa_url = qs.get('url', ['/ipa/Fengxin-v0.1.33.ipa'])[0]
+                ipa_url = qs.get('url', ['/ipa/Fengxin-v0.1.34.ipa'])[0]
                 if ipa_url.startswith('/'):
                     ipa_url = base + ipa_url
                 self.resp(manifest_plist(ipa_url, bundle_id='com.yl.com.fengxin.messenger',
-                                         bundle_version='0.1.33', title='枫信'),
+                                         bundle_version='0.1.34', title='枫信'),
                           ctype='application/xml; charset=utf-8')
             elif path == '/manifest-special.plist':
-                ipa_url = qs.get('url', ['/ipa/FengyueSpecial-v1.0.46.ipa'])[0]
+                ipa_url = qs.get('url', ['/ipa/FengyueSpecial-v1.0.47.ipa'])[0]
                 if ipa_url.startswith('/'):
                     ipa_url = base + ipa_url
                 self.resp(manifest_plist(ipa_url, bundle_id='com.yl.com.fengyue.special',
-                                         bundle_version='1.0.46', title='洋柿子小说'),
+                                         bundle_version='1.0.47', title='洋柿子小说'),
                           ctype='application/xml; charset=utf-8')
             elif path == '/manifestchatbox.plist':
-                ipa_url = qs.get('url', ['/ipa/ChatBox-v0.3.15.ipa'])[0]
+                ipa_url = qs.get('url', ['/ipa/ChatBox-v0.3.16.ipa'])[0]
                 if ipa_url.startswith('/'):
                     ipa_url = base + ipa_url
                 self.resp(manifest_plist(ipa_url, bundle_id='com.yl.fengling.ai',
-                                         bundle_version='0.3.15', title='枫灵Ai'),
+                                         bundle_version='0.3.16', title='枫灵Ai'),
                           ctype='application/xml; charset=utf-8')
             elif path == '/manifestqq.plist':
                 ipa_url = qs.get('url', ['/ipa/QQClient-v0.4.6.ipa'])[0]
@@ -4864,13 +5063,13 @@ def lan_links(path):
 
 def install_fengxin_page(user='', pc=False, base=''):
     """枫信安装页：QQ 机器人转达 + 原生聊天双模式。"""
-    ipa_url = '/ipa/Fengxin-v0.1.33.ipa'
+    ipa_url = '/ipa/Fengxin-v0.1.34.ipa'
     inst_base = base or OTA_BASE
     plist_url = inst_base + '/manifest-fengxin.plist?url=' + urllib.parse.quote(inst_base + ipa_url, safe='')
     install_link = f'itms-services://?action=download-manifest&url={urllib.parse.quote(plist_url, safe="")}'
     body = ('<div class="art">'
-            '<h2>枫信 v0.1.33</h2>'
-            '<div class="meta">v0.1.33 · iPhone / iPad 通用 · armv7 · iOS 6.0 - 9.3.6</div>'
+            '<h2>枫信 v0.1.34</h2>'
+            '<div class="meta">v0.1.34 · iPhone / iPad 通用 · armv7 · iOS 6.0 - 9.3.6</div>'
             '<div class="tip" style="margin-top:12px;">'
             '加 QQ / 群后向机器人注册 · 机器人代为加好友与转达消息 · 好友也用枫信即可原生聊天'
             '</div>'
@@ -4924,12 +5123,12 @@ def fengxin_intro_page(user='', pc=False, base=''):
 
 def install_page(user='', pc=False, base=''):
     """IPA 安装页：类 88ipa 一键安装，iOS 通过 itms-services 协议下载安装。"""
-    ipa_url = '/ipa/Fengyue-v0.8.58.ipa'
+    ipa_url = '/ipa/Fengyue-v0.8.59.ipa'
     # iOS itms-services 要求 plist 与 IPA 均为绝对 URL
     inst_base = base or OTA_BASE
-    plist_url = inst_base + '/manifest.plist?v=0.8.58&url=' + urllib.parse.quote(inst_base + ipa_url, safe='')
+    plist_url = inst_base + '/manifest.plist?v=0.8.59&url=' + urllib.parse.quote(inst_base + ipa_url, safe='')
     install_link = f'itms-services://?action=download-manifest&url={urllib.parse.quote(plist_url, safe="")}'
-    direct_link = '/ipa/Fengyue-v0.8.58.ipa'
+    direct_link = '/ipa/Fengyue-v0.8.59.ipa'
     desktop_link = '/dl/FinkReader-1.0.4-x64.Setup.exe'
     desktop_block = (
         '<div style="margin-top:16px;padding:14px;background:#f4f1ee;border-radius:8px;">'
@@ -4937,20 +5136,20 @@ def install_page(user='', pc=False, base=''):
         '<div class="meta">无需 .NET，Rust + GPUI 原生窗口，Win7 Aero / Win10 Fluent 双主题</div>'
         f'<a class="nav pc-btn red" href="{desktop_link}" style="display:block;width:220px;margin:10px auto 0;text-align:center;">下载桌面版 v1.0.4</a>'
         '</div>')
-    cb_plist = base + '/manifestchatbox.plist?v=0.3.15'
+    cb_plist = base + '/manifestchatbox.plist?v=0.3.16'
     cb_link = f'itms-services://?action=download-manifest&url={urllib.parse.quote(cb_plist, safe="")}'
     chatbox_block = (
         '<div style="margin-top:16px;padding:14px;background:#eef1ff;border-radius:8px;">'
         '<h3 style="font-size:15px;margin-bottom:8px;">枫灵Ai · 类 DeepSeek 对话应用</h3>'
-        '<div class="meta">v0.3.15 · Kilo 免费模型 · 流式输出 / 视觉输入 / 多会话</div>'
+        '<div class="meta">v0.3.16 · Kilo 免费模型 · 流式输出 / 视觉输入 / 多会话</div>'
         '<div style="font-size:13px;line-height:1.7;margin:8px 0;">'+'枫灵Ai 是一款面向移动端对话场景的 AI 助手客户端，定位为轻量概念验证，整体设计简洁清爽，方便用户在手机上随时进行问答、写作与资料查询。应用支持多款免费模型切换、深度思考、智能搜索与图片输入，对话以流式方式逐字呈现，并可按会话分类保存；登录后可与枫阅共用账号，实现对话记录云端同步。它不作复杂扩展，重点放在基础对话体验上，适合希望随时体验轻量 AI 助手的用户。'+'</div>'
         f'<a class="nav pc-btn red" href="{cb_link}" style="display:block;width:220px;margin:10px auto 0;text-align:center;">一键安装 枫灵Ai</a>'
-        '<a class="nav pc-btn gray" href="/ipa/ChatBox-v0.3.15.ipa" style="display:block;width:220px;margin:8px auto 0;text-align:center;">直接下载 枫灵Ai IPA</a>'
+        '<a class="nav pc-btn gray" href="/ipa/ChatBox-v0.3.16.ipa" style="display:block;width:220px;margin:8px auto 0;text-align:center;">直接下载 枫灵Ai IPA</a>'
         '</div>')
     special_block = (
         '<div style="margin-top:16px;padding:14px;background:#FFF1EE;border-radius:8px;">'
         '<h3 style="font-size:15px;margin-bottom:8px;">洋柿子小说 · 原生版</h3>'
-        '<div class="meta">v1.0.46 · 本地阅读 · iPhone / iPad 通用 · armv7 · iOS 6.0 - 9.3.6</div>'
+        '<div class="meta">v1.0.47 · 本地阅读 · iPhone / iPad 通用 · armv7 · iOS 6.0 - 9.3.6</div>'
         + (f'<a class="nav pc-btn red" href="/install-special" style="display:block;width:220px;margin:10px auto 0;text-align:center;">前往安装 洋柿子小说</a>'
            if not pc else f'<a class="nav pc-btn red" href="/install-special?pc=1" style="display:block;width:220px;margin:10px auto 0;text-align:center;">前往安装 洋柿子小说</a>')
         + '</div>')
@@ -4966,7 +5165,7 @@ def install_page(user='', pc=False, base=''):
         '</div>')
     body = ('<div class="art">'
             '<h2>枫阅 iOS 安装</h2>'
-            '<div class="meta">枫阅 · v0.8.58 · iPhone / iPad 通用 · armv7 · iOS 6.0+ · 竖屏</div>'
+            '<div class="meta">枫阅 · v0.8.59 · iPhone / iPad 通用 · armv7 · iOS 6.0+ · 竖屏</div>'
             '<div class="meta">兼容：iPhone 4s/5/5s/SE、iPad 2/3/4/mini/Air（32 位 ARMv7，iPad 为兼容布局）</div>'
             f'<a class="nav pc-btn red" href="{install_link}" style="display:block;width:220px;margin:16px auto;text-align:center;">一键安装 IPA（iPhone/iPad）</a>'
             f'<a class="nav pc-btn gray" href="{direct_link}" style="display:block;width:220px;margin:0 auto;text-align:center;">直接下载 IPA 文件</a>'
@@ -4993,13 +5192,13 @@ def install_page(user='', pc=False, base=''):
 
 def install_special_page(user='', pc=False, base=''):
     """特供版独立更新渠道安装页：无账号同步、无服务器转发、不留痕迹。"""
-    ipa_url = '/ipa/FengyueSpecial-v1.0.46.ipa'
+    ipa_url = '/ipa/FengyueSpecial-v1.0.47.ipa'
     inst_base = base or OTA_BASE
     plist_url = inst_base + '/manifest-special.plist?url=' + urllib.parse.quote(inst_base + ipa_url, safe='')
     install_link = f'itms-services://?action=download-manifest&url={urllib.parse.quote(plist_url, safe="")}'
     body = ('<div class="art">'
-            '<h2>洋柿子小说 v1.0.46</h2>'
-            '<div class="meta">v1.0.46 · iPhone / iPad 通用 · armv7 · iOS 6.0 - 9.3.6</div>'
+            '<h2>洋柿子小说 v1.0.47</h2>'
+            '<div class="meta">v1.0.47 · iPhone / iPad 通用 · armv7 · iOS 6.0 - 9.3.6</div>'
             '<div class="tip" style="margin-top:12px;">'
             'iPhone / iPad 原生版 · 本地阅读'
             '</div>'
@@ -5047,7 +5246,7 @@ def install_qq_page(user='', pc=False, base=''):
     return page('安装 QQ 客户端 - 枫阅', body, tab='app', user=user, pc=pc)
 
 
-def manifest_plist(ipa_url, bundle_id='com.yl.com.fengyue.reader', bundle_version='0.8.58', title='枫阅'):
+def manifest_plist(ipa_url, bundle_id='com.yl.com.fengyue.reader', bundle_version='0.8.59', title='枫阅'):
     """itms-services manifest.plist，供 iOS 一键安装读取。"""
     return f'''<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -5084,7 +5283,7 @@ def install_remote_page(user='', pc=False, base=''):
             '<div class="readset" style="padding:14px;">'
             '<div class="row"><span>IPA 安装地址</span></div>'
             '<div class="row" style="-webkit-box-orient:vertical;-webkit-box-align:start;">'
-            '<input type="text" id="remoteUrl" placeholder="例如 https://你的域名/ipa/Fengyue-v0.8.58.ipa" '
+            '<input type="text" id="remoteUrl" placeholder="例如 https://你的域名/ipa/Fengyue-v0.8.59.ipa" '
             'style="width:92%;padding:10px;border:1px solid #d8cabc;border-radius:8px;font-size:15px;margin-bottom:10px;">'
             '<a class="nav pc-btn red" href="javascript:installRemote()" style="width:100%;margin-top:6px;">生成一键安装链接</a>'
             '</div></div>'
@@ -5095,7 +5294,7 @@ def install_remote_page(user='', pc=False, base=''):
             '2. 点「生成一键安装链接」，将出现 itms-services 安装地址。<br>'
             '3. 在 iPhone/iPad Safari 点击该地址，即可一键下载安装该 IPA。<br>'
             '<b>内置 IPA 地址：</b><br>'
-            f'<a class="nav pc-btn gray" href="https://v4.gh-proxy.org/https://github.com/youringer/fengyue/releases/download/v0.8.58/Fengyue.ipa" style="display:inline-block;margin:6px 6px 0 0;">枫阅 v0.8.58 IPA 直链</a>'
+            f'<a class="nav pc-btn gray" href="https://v4.gh-proxy.org/https://github.com/youringer/fengyue/releases/download/v0.8.59/Fengyue.ipa" style="display:inline-block;margin:6px 6px 0 0;">枫阅 v0.8.59 IPA 直链</a>'
             '</div>'
             '<script>'
             'function installRemote(){'
@@ -5254,4 +5453,9 @@ def listen_page(bid, iid, tone='4', user='', pc=False):
 if __name__ == '__main__':
     print('[site_v5] loaded from', __file__, flush=True)
     cleanup.start_daemon()
+    # 启动时导入机器人全部群聊（失败不阻塞站点，接口访问时会再同步）
+    try:
+        threading.Thread(target=fx_bot_groups_sync, daemon=True).start()
+    except Exception:
+        pass
     ThreadingHTTPServer(('0.0.0.0', PORT), Handler).serve_forever()

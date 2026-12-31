@@ -415,7 +415,7 @@ static NSString *FYTimeStr(Float64 sec)
     FYSubtitleVC *vc = [[FYSubtitleVC alloc] initWithBookId:_bid
                                                 chapterTitle:[FYAudioManager shared].chapterTitle
                                                       intro:_intro];
-    [self.navigationController pushViewController:vc animated:YES];
+    [self.navigationController pushViewController:vc animated:NO];
     [vc release];
 }
 - (void)toggleSubtitle

@@ -26,7 +26,7 @@
     [super viewDidLoad];
     self.view.backgroundColor = [FYTheme canvas];
     CGFloat vw = self.view.bounds.size.width, vh = self.view.bounds.size.height;
-    _tv = [[UITableView alloc] initWithFrame:CGRectMake(0, 64, vw, vh - 64 - 96)
+    _tv = [[UITableView alloc] initWithFrame:CGRectMake(0, 44, vw, vh - 44 - 96)
                                        style:UITableViewStylePlain];
     _tv.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     _tv.dataSource = self; _tv.delegate = self;
@@ -99,7 +99,7 @@
 {
     CGFloat vh = self.view.bounds.size.height;
     _bar.frame = CGRectMake(0, vh - 96 - _kbH, self.view.bounds.size.width, 96);
-    _tv.frame = CGRectMake(0, 64, self.view.bounds.size.width, vh - 64 - 96 - _kbH);
+    _tv.frame = CGRectMake(0, 44, self.view.bounds.size.width, vh - 44 - 96 - _kbH);
     [self scrollBottom];
 }
 - (void)scrollBottom

@@ -21,7 +21,7 @@
     self = [super initWithStyle:UITableViewStylePlain];
     if (self) {
         self.title = @"漫画";
-        _keyword = @"漫";
+        _keyword = @"";
         _offset = 0;
         _books = [[NSMutableArray alloc] init];
     }
@@ -92,7 +92,9 @@
     if (_loading) return;
     _loading = YES;
     [[FYLoadingView showInView:self.view text:@"正在加载漫画…"] setProgress:0.15];
-    [FYNetwork search:_keyword offset:_offset tabType:@"8" success:^(NSArray *books) {
+    // 漫画频道空关键词时用通用漫画词拉取频道推荐，不在搜索框预填“漫”
+    NSString *q = _keyword.length ? _keyword : @"漫";
+    [FYNetwork search:q offset:_offset tabType:@"8" success:^(NSArray *books) {
         [FYLoadingView hideInView:self.view];
         _loading = NO;
         if (!books.count) { [self.tableView reloadData]; return; }
@@ -114,11 +116,11 @@
     [self doSearchSubmit];
     return YES;
 }
-- (void)goComicBack { [self.navigationController popViewControllerAnimated:YES]; }
+- (void)goComicBack { [self.navigationController popViewControllerAnimated:NO]; }
 - (void)searchBarSearchButtonClicked:(UITextField *)sb
 {
     [sb resignFirstResponder];
-    [_keyword release]; _keyword = [sb.text.length ? sb.text : @"漫" copy];
+    [_keyword release]; _keyword = [sb.text copy];
     [_books removeAllObjects]; _offset = 0;
     [self loadMore];
 }
@@ -149,7 +151,7 @@
 }
 - (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip
 {
-    [tv deselectRowAtIndexPath:ip animated:YES];
+    [tv deselectRowAtIndexPath:ip animated:NO];
     if (!_books.count) return;
     NSDictionary *b = [_books objectAtIndex:ip.row];
     NSString *bid = [NSString stringWithFormat:@"%@", [b objectForKey:@"book_id"] ?: @""];
@@ -167,7 +169,7 @@
         }
         if (!chs.count) return;
         FYComicReaderVC *r = [[FYComicReaderVC alloc] initWithBookId:bid chapters:chs index:0];
-        [self.navigationController pushViewController:r animated:YES];
+        [self.navigationController pushViewController:r animated:NO];
         [r release];
     } failure:^(NSError *e) { [FYLoadingView hideInView:self.view]; }];
 }

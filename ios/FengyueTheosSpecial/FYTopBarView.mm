@@ -50,6 +50,8 @@
         if (aboveNav) [host insertSubview:bar aboveSubview:ncv];
         else [host insertSubview:bar atIndex:0];
     }
+    // iPad 横竖屏切换或首次布局后 host 宽度变化，同步顶栏宽度，避免右侧留白/截断
+    bar.frame = CGRectMake(0, 0, host.bounds.size.width, 44);
     [bar configureFor:vc];
     [host bringSubviewToFront:bar];
 }
@@ -68,7 +70,8 @@
                       [cn isEqualToString:@"FYSearchVC"] ||
                       [cn isEqualToString:@"FYComicVC"] ||
                       [cn isEqualToString:@"FYProfileVC"] ||
-                      [cn isEqualToString:@"FYShelfVC"];
+                      [cn isEqualToString:@"FYShelfVC"] ||
+                      [cn isEqualToString:@"FYAuthVC"];
     self.hidden = standalone;
     self.userInteractionEnabled = !standalone;
     for (UIView *v in [self.subviews copy]) [v removeFromSuperview];
@@ -144,7 +147,7 @@
 
 - (void)goBack
 {
-    [_owner.navigationController popViewControllerAnimated:YES];
+    [_owner.navigationController popViewControllerAnimated:NO];
 }
 
 - (void)tapRight

@@ -63,7 +63,7 @@ jobs:
               -isysroot "$SDK" -I. -I"$LNK/include" -I../FengyueTheos -O2 -fobjc-abi-version=2 \
               -c "$f.mm" -o "$OUT/$f.o"
           done
-          for f in FYDialog FYTheme; do
+          for f in FYDialog FYTheme FYRichText; do
             echo "CC ../FengyueTheos/$f.mm"
             clang++-18 -target armv7-apple-ios6.0 -miphoneos-version-min=6.0 -arch armv7 \
               -isysroot "$SDK" -I../FengyueTheos -O2 -fobjc-abi-version=2 \

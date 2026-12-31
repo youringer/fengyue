@@ -117,13 +117,13 @@
 }
 - (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip
 {
-    [tv deselectRowAtIndexPath:ip animated:YES];
+    [tv deselectRowAtIndexPath:ip animated:NO];
     if (!_author.length && _sel.length && ip.row == 0) return;
     NSInteger bi = ip.row - (_author.length ? 0 : (_sel.length ? 1 : 0));
     NSDictionary *bk = [_books objectAtIndex:bi];
     FYBookDetailVC *d = [[FYBookDetailVC alloc] initWithBookId:[bk objectForKey:@"book_id"]
                                                           name:[bk objectForKey:@"book_name"] info:bk];
-    [self.navigationController pushViewController:d animated:YES];
+    [self.navigationController pushViewController:d animated:NO];
     [d release];
 }
 - (void)scrollViewDidScroll:(UIScrollView *)sv

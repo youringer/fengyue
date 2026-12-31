@@ -32,8 +32,9 @@
 - (void)topRightAction
 {
     FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"枫信 · 群同步说明"
-        message:[NSString stringWithFormat:@"默认群 %@（枫系列软件交流群）。\n在应用内发文字或图片，群里显示「%@: 内容」；群里其他人发的消息会自动同步回这里。\n注册指令：注册枫信 用户名 密码",
-                 [FXStore defaultGroup], [FXStore user]]
+        message:[NSString stringWithFormat:@"默认群 %@（枫系列软件交流群）与 %@（iOSIPA软件网 1 群）已置顶，机器人全部群聊均可在消息页打开。\n%@",
+                 [FXStore defaultGroup], @"930643297",
+                 [[FXStore user] isEqualToString:@"youring"] ? @"当前账号直联机器人账号，发消息不带用户名前缀。" : @"发消息到群内会带「用户名: 内容」前缀。"]
         delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
     [a show]; [a release];
 }
@@ -42,7 +43,7 @@
     [super viewDidLoad];
     self.view.backgroundColor = [FYTheme canvas];
     CGFloat vw = self.view.bounds.size.width, vh = self.view.bounds.size.height;
-    _tv = [[UITableView alloc] initWithFrame:CGRectMake(0, 64, vw, vh - 64 - 96)
+    _tv = [[UITableView alloc] initWithFrame:CGRectMake(0, 44, vw, vh - 44 - 96)
                                        style:UITableViewStylePlain];
     _tv.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     _tv.dataSource = self; _tv.delegate = self;
@@ -57,8 +58,9 @@
     line.backgroundColor = [FYTheme line];
     [_bar addSubview:line];
     UILabel *hint = [[[UILabel alloc] initWithFrame:CGRectMake(12, 6, vw - 24, 18)] autorelease];
-    hint.text = [NSString stringWithFormat:@"默认群 %@ · 发送后显示为「%@: 内容」",
-                 [FXStore defaultGroup], [FXStore user]];
+    hint.text = [[FXStore user] isEqualToString:@"youring"]
+        ? [NSString stringWithFormat:@"默认群 %@ · 直联机器人账号（无前缀）", [FXStore defaultGroup]]
+        : [NSString stringWithFormat:@"默认群 %@ · 发送后显示为「%@: 内容」", [FXStore defaultGroup], [FXStore user]];
     hint.font = [FYTheme fontCaption];
     hint.textColor = [FYTheme inkSub];
     hint.backgroundColor = [UIColor clearColor];
@@ -116,7 +118,7 @@
 {
     CGFloat vh = self.view.bounds.size.height;
     _bar.frame = CGRectMake(0, vh - 96 - _kbH, self.view.bounds.size.width, 96);
-    _tv.frame = CGRectMake(0, 64, self.view.bounds.size.width, vh - 64 - 96 - _kbH);
+    _tv.frame = CGRectMake(0, 44, self.view.bounds.size.width, vh - 44 - 96 - _kbH);
     [self scrollBottom];
 }
 - (void)scrollBottom
@@ -127,7 +129,7 @@
 }
 - (void)pull
 {
-    [FXNetwork groupMessagesSince:_lastId completion:^(NSArray *items, NSError *err) {
+    [FXNetwork groupMessagesSince:_lastId groupId:[FXStore defaultGroup] completion:^(NSArray *items, NSError *err) {
         if (err || !items.count) return;
         BOOL added = NO;
         for (NSDictionary *m in items) {
@@ -206,7 +208,7 @@
     if (!txt.length && !imageB64.length) return;
     [_input resignFirstResponder];
     [[FYLoadingView showInView:self.view text:@"正在发到群…"] setProgress:0.2];
-    [FXNetwork groupSendUser:[FXStore user] password:[FXStore password] text:txt image:imageB64
+    [FXNetwork groupSendUser:[FXStore user] password:[FXStore password] groupId:[FXStore defaultGroup] text:txt image:imageB64
                   completion:^(NSDictionary *json, NSError *err) {
         [FYLoadingView hideInView:self.view];
         NSDictionary *m = [json objectForKey:@"message"];

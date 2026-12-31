@@ -42,8 +42,8 @@
     t.backgroundColor = [UIColor clearColor];
     [head addSubview:t];
     UILabel *sub = [[[UILabel alloc] initWithFrame:CGRectMake(16, 76, vw - 32, 92)] autorelease];
-    sub.text = [NSString stringWithFormat:@"给机器人 QQ %@ 发：注册枫信 用户名 密码\n注册成功即默认加入群 %@（枫系列软件交流群）。\nApp 内发消息会在群里显示「用户名: 内容」，群消息同步回来。",
-                [FXStore botQQ], [FXStore defaultGroup]];
+    sub.text = [NSString stringWithFormat:@"应用内直接注册用户名与密码即可登录，无需给 QQ 机器人发指令。\n登录后自动导入机器人全部群聊（含枫系列软件交流群与 iOSIPA软件网 1 群）。\n注册 youring 会自动直联机器人账号，消息不带发送者前缀。"];
+    (void)[FXStore botQQ]; (void)[FXStore defaultGroup];
     sub.font = [FYTheme fontSub];
     sub.textColor = [UIColor whiteColor];
     sub.numberOfLines = 0;
@@ -51,6 +51,12 @@
     sub.backgroundColor = [UIColor clearColor];
     [head addSubview:sub];
     self.tableView.tableHeaderView = head;
+    // 三个输入框各持有一份，避免 cell 复用时在同一行叠加三个输入框且 ivar 悬空
+    _userF = [[self fieldWithPlaceholder:@"用户名" text:[FXStore user] tag:101] retain];
+    _pwF = [[self fieldWithPlaceholder:@"密码" text:[FXStore password] tag:102] retain];
+    _pwF.secureTextEntry = YES;
+    _qqF = [[self fieldWithPlaceholder:@"可选，绑定机器人侧 QQ" text:[FXStore qq] tag:103] retain];
+    _qqF.keyboardType = UIKeyboardTypeNumberPad;
 }
 
 - (UITextField *)fieldWithPlaceholder:(NSString *)ph text:(NSString *)text tag:(NSInteger)tag
@@ -106,31 +112,19 @@
     }
     for (UIView *v in [c.contentView subviews]) if (v.tag >= 100 && v.tag < 200) [v removeFromSuperview];
     if (ip.section == 0) {
-        if (ip.row == 0) {
-            c.textLabel.text = @"用户";
-            _userF = [self fieldWithPlaceholder:@"用户名" text:[FXStore user] tag:101];
-        } else if (ip.row == 1) {
-            c.textLabel.text = @"密码";
-            _pwF = [self fieldWithPlaceholder:@"密码" text:[FXStore password] tag:102];
-            _pwF.secureTextEntry = YES;
-        } else {
-            c.textLabel.text = @"QQ";
-            _qqF = [self fieldWithPlaceholder:@"可选，绑定机器人侧 QQ" text:[FXStore qq] tag:103];
-            _qqF.keyboardType = UIKeyboardTypeNumberPad;
-        }
-        [_userF setFrame:CGRectMake(60, 8, c.contentView.bounds.size.width - 74, 32)];
-        [_pwF setFrame:CGRectMake(60, 8, c.contentView.bounds.size.width - 74, 32)];
-        [_qqF setFrame:CGRectMake(60, 8, c.contentView.bounds.size.width - 74, 32)];
-        [c.contentView addSubview:_userF];
-        [c.contentView addSubview:_pwF];
-        [c.contentView addSubview:_qqF];
+        UITextField *field = nil;
+        if (ip.row == 0) { c.textLabel.text = @"用户"; field = _userF; }
+        else if (ip.row == 1) { c.textLabel.text = @"密码"; field = _pwF; }
+        else { c.textLabel.text = @"QQ"; field = _qqF; }
+        field.frame = CGRectMake(60, 8, c.contentView.bounds.size.width - 74, 32);
+        [c.contentView addSubview:field];
     } else {
         c.textLabel.text = nil;
         UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
         b.frame = CGRectMake(12, 7, c.contentView.bounds.size.width - 24, 34);
         b.tag = 150 + ip.row;
         b.layer.cornerRadius = 10;
-        [b setTitle:(ip.row == 0 ? @"复制注册指令并注册账号" : @"已在 QQ 注册过 · 登录")
+        [b setTitle:(ip.row == 0 ? @"应用内注册并登录" : @"已有账号 · 登录")
            forState:UIControlStateNormal];
         [b.titleLabel setFont:[FYTheme fontBody]];
         [b setTitleColor:(ip.row == 0 ? [UIColor whiteColor] : [FYTheme accent]) forState:UIControlStateNormal];
@@ -167,15 +161,12 @@
             return;
         }
         [FXStore setToken:@"fx_ok"];
-        if (b.tag == 150) {
-            [UIPasteboard generalPasteboard].string = [NSString stringWithFormat:@"注册枫信 %@ %@", u, pw];
-        }
-        [FYToast showInView:self.view text:[NSString stringWithFormat:@"%@%@", @"注册成功", (b.tag == 150 ? [json objectForKey:@"reply"] : @"登录成功，已默认加入群 175622735。") ?: @""]];
+        [FYToast showInView:self.view text:(b.tag == 150 ? @"注册成功，已导入全部机器人群聊" : @"登录成功，已导入全部机器人群聊")];
         if ([_delegate respondsToSelector:@selector(onboardDidRegister)])
             [_delegate onboardDidRegister];
     };
     if (b.tag == 150) [FXNetwork accountRegisterUser:u password:pw qq:qq completion:done];
     else [FXNetwork accountLoginUser:u password:pw completion:done];
 }
-- (void)dealloc { /* 输入框由 cell.contentView 持有 */ [super dealloc]; }
+- (void)dealloc { [_userF release]; [_pwF release]; [_qqF release]; [super dealloc]; }
 @end

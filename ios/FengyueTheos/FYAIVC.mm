@@ -1,5 +1,6 @@
 #import "FYAIVC.h"
 #import "FYDialog.h"
+#import "FYRichText.h"
 #import "FYIconView.h"
 #import <QuartzCore/QuartzCore.h>
 #import "FYTheme.h"
@@ -76,7 +77,7 @@ static NSString *FYAIBase64(NSData *data)
     UILabel *_bubble;
     UILabel *_avatar;
     UIImageView *_img;
-    UILabel *_reasonL;
+    UITextView *_reasonL;
     UILabel *_sourcesL;
     BOOL _mine;
 }
@@ -98,13 +99,16 @@ static NSString *FYAIBase64(NSData *data)
         _avatar.layer.cornerRadius = 14;
         _avatar.layer.masksToBounds = YES;
         [self.contentView addSubview:_avatar];
-        _reasonL = [[UILabel alloc] initWithFrame:CGRectZero];
-        _reasonL.numberOfLines = 0;
+        _reasonL = [[UITextView alloc] initWithFrame:CGRectZero];
         _reasonL.font = [FYTheme fontSub];
         _reasonL.textColor = [FYTheme inkSub];
         _reasonL.backgroundColor = [UIColor colorWithRed:0.925 green:0.937 blue:0.965 alpha:1];
         _reasonL.layer.cornerRadius = 8;
         _reasonL.layer.masksToBounds = YES;
+        _reasonL.editable = NO;
+        _reasonL.scrollEnabled = YES;
+        _reasonL.contentInset = UIEdgeInsetsZero;
+        _reasonL.showsVerticalScrollIndicator = YES;
         [self.contentView addSubview:_reasonL];
         _bubble = [[UILabel alloc] initWithFrame:CGRectZero];
         _bubble.numberOfLines = 0;
@@ -135,13 +139,13 @@ static NSString *FYAIBase64(NSData *data)
     CGFloat maxW = width - 92;
     CGFloat h = 10;
     if (reason.length) {
-        CGSize rs = [reason sizeWithFont:[FYTheme fontSub] constrainedToSize:CGSizeMake(maxW - 24, 160)
-                       lineBreakMode:NSLineBreakByTruncatingTail];
-        h += rs.height + 16 + 6;
+        // 深度思考固定区域 112pt，内部可滚动查看完整思考内容
+        h += 112 + 6;
     }
     if (b64.length) h += MIN(150, maxW * 0.75) + 6;
     if (text.length) {
-        CGSize s = [text sizeWithFont:[FYTheme fontBody] constrainedToSize:CGSizeMake(maxW - 24, 3000)
+        NSString *plain = [FYRichText plainText:text];
+        CGSize s = [plain sizeWithFont:[FYTheme fontBody] constrainedToSize:CGSizeMake(maxW - 24, 3000)
                         lineBreakMode:NSLineBreakByWordWrapping];
         h += s.height + 20;
     }
@@ -163,13 +167,10 @@ static NSString *FYAIBase64(NSData *data)
     CGFloat maxW = width - 92;
     CGFloat y = 10;
     if (!_mine && reason.length) {
-        CGSize rs = [reason sizeWithFont:[FYTheme fontSub] constrainedToSize:CGSizeMake(maxW - 24, 160)
-                       lineBreakMode:NSLineBreakByTruncatingTail];
-        CGFloat rw = MIN(maxW, rs.width + 24);
-        _reasonL.frame = CGRectMake(44, y, rw, rs.height + 16);
-        _reasonL.text = [NSString stringWithFormat:@"深度思考 · %@", reason];
+        _reasonL.frame = CGRectMake(44, y, maxW, 112);
+        _reasonL.text = [NSString stringWithFormat:@"深度思考\n%@", reason];
         _reasonL.hidden = NO;
-        y += rs.height + 16 + 6;
+        y += 112 + 6;
     } else {
         _reasonL.hidden = YES;
         _reasonL.text = nil;
@@ -188,12 +189,14 @@ static NSString *FYAIBase64(NSData *data)
         _img.image = nil;
     }
     if (text.length) {
-        CGSize s = [text sizeWithFont:[FYTheme fontBody] constrainedToSize:CGSizeMake(maxW - 24, 3000)
+        NSString *plain = [FYRichText plainText:text];
+        CGSize s = [plain sizeWithFont:[FYTheme fontBody] constrainedToSize:CGSizeMake(maxW - 24, 3000)
                         lineBreakMode:NSLineBreakByWordWrapping];
         CGFloat bw = MIN(maxW, s.width + 24);
         _bubble.frame = CGRectMake(_mine ? width - 12 - bw : 44, y, bw, s.height + 20);
-        _bubble.text = text;
-        _bubble.textColor = _mine ? [UIColor whiteColor] : [FYTheme ink];
+        _bubble.attributedText = [FYRichText attributedText:text font:[FYTheme fontBody]
+                                                       color:(_mine ? [UIColor whiteColor] : [FYTheme ink])
+                                                  linkColor:(_mine ? [UIColor whiteColor] : [FYTheme accent])];
         _bubble.backgroundColor = _mine ? [FYTheme accent] : [FYTheme surface];
         _bubble.hidden = NO;
         y += s.height + 20;
@@ -540,7 +543,13 @@ static NSString *FYAIBase64(NSData *data)
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(kbWillHide:)
                                              name:UIKeyboardWillHideNotification object:nil];
     [_tv reloadData];
+    [self scrollBottom];
     if ([self sharedUser].length) [self syncCloud:YES];
+}
+- (void)viewWillAppear:(BOOL)a
+{
+    [super viewWillAppear:a];
+    [self scrollBottom];
 }
 
 - (void)refreshToolButtons
@@ -717,7 +726,7 @@ static NSString *FYAIBase64(NSData *data)
     UIImagePickerController *p = [[[UIImagePickerController alloc] init] autorelease];
     p.sourceType = UIImagePickerControllerSourceTypePhotoLibrary;
     p.delegate = self;
-    [self presentViewController:p animated:YES completion:nil];
+    [self presentViewController:p animated:NO completion:nil];
 }
 - (void)imagePickerController:(UIImagePickerController *)picker didFinishPickingMediaWithInfo:(NSDictionary *)info
 {
@@ -728,7 +737,7 @@ static NSString *FYAIBase64(NSData *data)
     _pendingPreview.image = im;
     _pendingPreview.hidden = NO;
     [[self.view viewWithTag:966] setHidden:NO];
-    [self dismissViewControllerAnimated:YES completion:nil];
+    [self dismissViewControllerAnimated:NO completion:nil];
     [FYToast showInView:self.view text:@"已选图片 · 点发送即可，× 可取消"];
 }
 - (void)clearPendingImage
@@ -740,11 +749,11 @@ static NSString *FYAIBase64(NSData *data)
 }
 - (void)aiGoBack
 {
-    [self.navigationController popViewControllerAnimated:YES];
+    [self.navigationController popViewControllerAnimated:NO];
 }
 - (void)imagePickerControllerDidCancel:(UIImagePickerController *)picker
 {
-    [self dismissViewControllerAnimated:YES completion:nil];
+    [self dismissViewControllerAnimated:NO completion:nil];
 }
 
 - (void)send

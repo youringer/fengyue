@@ -35,7 +35,7 @@
 - (void)topRightAction
 {
     FXAddFriendVC *vc = [[[FXAddFriendVC alloc] init] autorelease];
-    [self.navigationController pushViewController:vc animated:YES];
+    [self.navigationController pushViewController:vc animated:NO];
 }
 - (void)reload { [self.tableView reloadData]; }
 - (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s
@@ -71,7 +71,7 @@
     FXChatVC *vc = [[[FXChatVC alloc] initWithPeerQQ:[d objectForKey:@"peer_qq"] ?: @""
                                                nick:[d objectForKey:@"nick"] ?: @""
                                               native:[[d objectForKey:@"registered"] boolValue]] autorelease];
-    [self.navigationController pushViewController:vc animated:YES];
+    [self.navigationController pushViewController:vc animated:NO];
 }
 - (void)dealloc
 {

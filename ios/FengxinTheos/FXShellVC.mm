@@ -77,7 +77,7 @@
     NSInteger i = b.tag;
     if (i == _sel) {
         UINavigationController *nc = [_vcs objectAtIndex:i];
-        [nc popToRootViewControllerAnimated:YES];
+        [nc popToRootViewControllerAnimated:NO];
         UIViewController *root = [nc.viewControllers objectAtIndex:0];
         if ([root respondsToSelector:@selector(tableView)])
             [[root performSelector:@selector(tableView)] setContentOffset:CGPointZero animated:YES];

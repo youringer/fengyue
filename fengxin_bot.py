@@ -171,14 +171,13 @@ def handle_event(ev):
     if uid == BOT_QQ:
         return  # 忽略机器人自身（含 App 发到群里的 "user: xxxxx"）
     gid = str(ev.get('group_id') or '')
-    if mt == 'group' and gid != DEFAULT_GROUP:
-        return
     text = text_of(ev)
-    if not text:
+    if not text and not image_of(ev):
         return
     sender = ev.get('sender') or {}
     name = sender.get('card') or sender.get('nickname') or uid
     payload = {'message_type': mt, 'user_id': uid, 'group_id': gid or DEFAULT_GROUP,
+               'group_name': ev.get('group_name') or '',
                'self_id': str(ev.get('self_id') or BOT_QQ),
                'sender_name': name, 'text': text, 'raw': ev.get('raw_message') or text,
                'image': image_of(ev)}

@@ -46,14 +46,14 @@
 - (void)onboardDidRegister
 {
     UINavigationController *n1 = [self.shell.viewControllers objectAtIndex:0];
-    [n1 setViewControllers:[NSArray arrayWithObject:[[[FXGroupVC alloc] init] autorelease]] animated:YES];
+    [n1 setViewControllers:[NSArray arrayWithObject:[[[FXGroupVC alloc] init] autorelease]] animated:NO];
     [self.shell selectTab:0];
 }
 
 - (void)needOnboard
 {
     UINavigationController *n1 = [self.shell.viewControllers objectAtIndex:0];
-    [n1 setViewControllers:[NSArray arrayWithObject:[[[FXOnboardVC alloc] initWithDelegate:self] autorelease]] animated:YES];
+    [n1 setViewControllers:[NSArray arrayWithObject:[[[FXOnboardVC alloc] initWithDelegate:self] autorelease]] animated:NO];
     [self.shell selectTab:0];
 }
 

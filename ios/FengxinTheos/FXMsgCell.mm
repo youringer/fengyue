@@ -3,6 +3,7 @@
 #import "FYTheme.h"
 #import "FXImageUtil.h"
 #import "FXNetwork.h"
+#import "FYRichText.h"
 
 static NSMutableDictionary *FXImgCache = nil;
 
@@ -35,7 +36,7 @@ static NSMutableDictionary *FXImgCache = nil;
 {
     CGFloat h = 10;
     if (text.length) {
-        CGSize s = [text sizeWithFont:[FYTheme fontBody]
+        CGSize s = [[FYRichText plainText:text] sizeWithFont:[FYTheme fontBody]
                     constrainedToSize:CGSizeMake(width - 96, 1200)
                         lineBreakMode:NSLineBreakByWordWrapping];
         h += s.height + 16;
@@ -76,11 +77,12 @@ static NSMutableDictionary *FXImgCache = nil;
 {
     CGFloat maxW = width - 96;
     CGFloat ih = [[self class] imageHeightFor:img width:width];
-    CGSize ts = text.length ? [text sizeWithFont:[FYTheme fontBody]
+    NSString *plain = [FYRichText plainText:text];
+    CGSize ts = plain.length ? [plain sizeWithFont:[FYTheme fontBody]
                                constrainedToSize:CGSizeMake(maxW, 1200)
                                    lineBreakMode:NSLineBreakByWordWrapping] : CGSizeZero;
-    CGFloat textH = text.length ? ts.height + 16 : 0;
-    CGFloat bw = MAX(44, (text.length ? ts.width + 22 : 0));
+    CGFloat textH = plain.length ? ts.height + 16 : 0;
+    CGFloat bw = MAX(44, (plain.length ? ts.width + 22 : 0));
     if (ih > 0) bw = MAX(bw, MIN(180, maxW) + 12);
     CGFloat bh = textH + ih;
     CGFloat x = mine ? (width - 12 - bw) : 12;
@@ -93,8 +95,9 @@ static NSMutableDictionary *FXImgCache = nil;
 
     UIColor *bg = mine ? [FYTheme accent] : [FYTheme surface];
     _bubble.hidden = !text.length;
-    _bubble.text = text;
-    _bubble.textColor = mine ? [UIColor whiteColor] : [FYTheme ink];
+    _bubble.attributedText = [FYRichText attributedText:text font:[FYTheme fontBody]
+                                                   color:(mine ? [UIColor whiteColor] : [FYTheme ink])
+                                              linkColor:(mine ? [UIColor whiteColor] : [FYTheme accent])];
     _bubble.backgroundColor = bg;
     _bubble.layer.borderWidth = mine ? 0 : 1;
     _bubble.layer.borderColor = [[FYTheme line] CGColor];

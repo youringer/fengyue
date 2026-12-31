@@ -126,7 +126,7 @@
     NSDictionary *f = [_friends objectAtIndex:ip.row];
     FXQqDmVC *room = [[[FXQqDmVC alloc] initWithPeerQQ:[f objectForKey:@"peer_qq"] ?: @""
                                                    name:[f objectForKey:@"peer_name"] ?: @""] autorelease];
-    [self.navigationController pushViewController:[room makeVC] animated:YES];
+    [self.navigationController pushViewController:[room makeVC] animated:NO];
 }
 - (void)copyTap
 {

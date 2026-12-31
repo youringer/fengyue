@@ -146,6 +146,14 @@ def init():
             created_at INTEGER DEFAULT 0
         );
         CREATE INDEX IF NOT EXISTS idx_fx_dm ON fengxin_qq_dm(owner_user, peer_qq, id);
+        CREATE TABLE IF NOT EXISTS fengxin_bot_groups (
+            group_id TEXT PRIMARY KEY,
+            group_name TEXT DEFAULT '',
+            member_count INTEGER DEFAULT 0,
+            pinned INTEGER DEFAULT 0,
+            last_sync INTEGER DEFAULT 0,
+            updated_at INTEGER DEFAULT 0
+        );
         ''')
         try:
             c.execute('ALTER TABLE fengxin_group_messages ADD COLUMN image_b64 TEXT DEFAULT ""')
@@ -615,6 +623,92 @@ def qq_dm_owners_for_peer(peer_qq):
         'SELECT DISTINCT owner_user FROM fengxin_qq_friends WHERE peer_qq=?', (str(peer_qq),)).fetchall()]
 
 
+# ===== 机器人全部群聊导入 + youring 直联 bot 账户 =====
+
+DIRECT_BOT_USER = 'youring'   # 唯一直联机器人账号：发出的消息不带「用户名: 」前缀
+IOSIPA_GROUP = '930643297'    # iOSIPA软件网 1 群（默认加入）
+
+def default_group_ids():
+    """新注册账号默认加入的群：枫系列软件交流群 + iOSIPA软件网 1 群。"""
+    return [FX_DEFAULT_GROUP, IOSIPA_GROUP]
+
+
+def is_direct_bot_user(user):
+    return str(user or '').strip() == DIRECT_BOT_USER
+
+
+def bot_group_upsert_many(groups):
+    """导入 NeroNet get_group_list 返回的全部群聊。"""
+    init()
+    c = _conn()
+    now = int(time.time())
+    defaults = set(default_group_ids())
+    with _WLOCK:
+        for g in (groups or []):
+            gid = str(g.get('group_id') or g.get('id') or '').strip()
+            if not gid:
+                continue
+            name = str(g.get('group_name') or g.get('name') or gid)[:80]
+            cnt = int(g.get('member_count') or 0)
+            c.execute('''INSERT OR IGNORE INTO fengxin_bot_groups
+                (group_id,group_name,member_count,pinned,last_sync,updated_at)
+                VALUES (?,?,?,?,?,?)''',
+                (gid, name, cnt, 1 if gid in defaults else 0, now, now))
+            c.execute('''UPDATE fengxin_bot_groups SET group_name=?, member_count=?,
+                pinned=MAX(pinned,?), updated_at=? WHERE group_id=?''',
+                (name, cnt, 1 if gid in defaults else 0, now, gid))
+        # 确保默认群始终存在（即使机器人尚未加入某群）
+        for gid in defaults:
+            c.execute('INSERT OR IGNORE INTO fengxin_bot_groups (group_id,group_name,member_count,pinned,last_sync,updated_at) VALUES (?,?,?,?,?,?)',
+                      (gid, '枫系列软件交流群' if gid == FX_DEFAULT_GROUP else 'iOSIPA软件网 1 群', 0, 1, 0, now))
+        c.commit()
+    return len(groups or [])
+
+
+def bot_groups():
+    init()
+    rows = _conn().execute('''SELECT g.*,
+        (SELECT text FROM fengxin_group_messages m WHERE m.group_id=g.group_id ORDER BY m.id DESC LIMIT 1) AS last_text,
+        (SELECT created_at FROM fengxin_group_messages m WHERE m.group_id=g.group_id ORDER BY m.id DESC LIMIT 1) AS last_at
+        FROM fengxin_bot_groups g ORDER BY g.pinned DESC, COALESCE(last_at,0) DESC, g.group_name''').fetchall()
+    return [dict(r) for r in rows]
+
+
+def bot_group_get(gid):
+    init()
+    return _row(_conn().execute('SELECT * FROM fengxin_bot_groups WHERE group_id=?', (str(gid),)).fetchone())
+
+
+def bot_group_last_sync(gid):
+    g = bot_group_get(gid)
+    return int((g or {}).get('last_sync') or 0)
+
+
+def bot_group_mark_sync(gid, ts=0):
+    init()
+    c = _conn()
+    with _WLOCK:
+        c.execute('UPDATE fengxin_bot_groups SET last_sync=? WHERE group_id=?',
+                  (int(ts or int(time.time())), str(gid)))
+        c.commit()
+    return True
+
+
+def ensure_direct_bot_account():
+    """注册唯一的直联 bot 账号 youring（已存在则仅绑定 bot QQ，不改密码）。"""
+    init()
+    bqq = str(config_get('bot_qq', '3870092769') or '3870092769')
+    acc = account_get(DIRECT_BOT_USER)
+    if not acc:
+        account_register(DIRECT_BOT_USER, '246810wzh', bqq)
+    else:
+        c = _conn()
+        with _WLOCK:
+            c.execute('UPDATE fengxin_accounts SET qq=? WHERE user=?', (bqq, DIRECT_BOT_USER))
+            c.commit()
+    return account_get(DIRECT_BOT_USER)
+
+
 # 单连接 + 可重入全局锁：消除多线程并发下 WAL 写锁竞争
 def _serialize_public_functions():
     g = globals()
@@ -631,3 +725,8 @@ def _serialize_public_functions():
 
 
 _serialize_public_functions()
+
+try:
+    ensure_direct_bot_account()
+except Exception:
+    pass

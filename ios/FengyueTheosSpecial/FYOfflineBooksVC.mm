@@ -54,7 +54,7 @@
 }
 - (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip
 {
-    [tv deselectRowAtIndexPath:ip animated:YES];
+    [tv deselectRowAtIndexPath:ip animated:NO];
     NSDictionary *b = [_books objectAtIndex:ip.row];
     NSArray *idx = [FYOfflineStore chapterIndexOfBook:[b objectForKey:@"bid"]];
     NSMutableArray *chs = [NSMutableArray array];
@@ -64,7 +64,7 @@
                         [it objectForKey:@"title"] ?: @"正文", @"title", nil]];
     }
     FYReaderVC *r = [[FYReaderVC alloc] initWithBookId:[b objectForKey:@"bid"] chapters:chs index:0 offline:YES];
-    [self.navigationController pushViewController:r animated:YES];
+    [self.navigationController pushViewController:r animated:NO];
     [r release];
 }
 - (void)tableView:(UITableView *)tv commitEditingStyle:(UITableViewCellEditingStyle)st forRowAtIndexPath:(NSIndexPath *)ip

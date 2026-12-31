@@ -150,14 +150,14 @@
     NSDictionary *g = [_groups objectAtIndex:ip.row];
     FXAppGroupVC *room = [[[FXAppGroupVC alloc] initWithCode:[g objectForKey:@"group_code"] ?: @""
                                                         name:[g objectForKey:@"name"] ?: @""] autorelease];
-    [self.navigationController pushViewController:[room makeVC] animated:YES];
+    [self.navigationController pushViewController:[room makeVC] animated:NO];
 }
 - (void)openGroup:(NSDictionary *)g
 {
     if (![g isKindOfClass:[NSDictionary class]]) return;
     FXAppGroupVC *room = [[[FXAppGroupVC alloc] initWithCode:[g objectForKey:@"group_code"] ?: @""
                                                         name:[g objectForKey:@"name"] ?: @""] autorelease];
-    [self.navigationController pushViewController:[room makeVC] animated:YES];
+    [self.navigationController pushViewController:[room makeVC] animated:NO];
 }
 - (void)createTap
 {

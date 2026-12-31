@@ -58,7 +58,7 @@ jobs:
           for f in main FXAppDelegate FXStore FXNetwork FXCache FXImageUtil FXMsgCell FXTopBarView FXShellVC \
                    FXOnboardVC FXChatsVC FXGroupVC FXContactsVC FXAddFriendVC FXChatVC FXSettingsVC \
                    FXChatRoomVC FXAppGroupVC FXQqDmVC FXGroupManageVC FXQQFriendVC \
-                   FYTheme FYDialog FYIconView; do
+                   FYTheme FYDialog FYIconView FYRichText; do
             echo "CC $f.mm"
             clang++-18 -target armv7-apple-ios6.0 -miphoneos-version-min=6.0 -arch armv7 \
               -isysroot "$SDK" -I. -I"$LNK/include" -O2 -fobjc-abi-version=2 \
