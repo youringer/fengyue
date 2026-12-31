@@ -39,6 +39,7 @@ static void FYMoreStyle(UITableViewController *vc)
 }
 static NSString *FYMoreStr(id v, NSString *def) { return [v isKindOfClass:[NSString class]] ? v : (def ?: @""); }
 @interface FYThemeVC : UIViewController
+- (void)rebuildThemeUI;
 @end
 
 #pragma mark - 设置总页（fqapp settings_page / settings_category_page）
@@ -210,11 +211,12 @@ static NSString *FYMoreStr(id v, NSString *def) { return [v isKindOfClass:[NSStr
 {
     [super viewDidLoad];
     self.view.backgroundColor = [FYTheme canvas];
-    [self buildUI];
+    [self rebuildThemeUI];
 }
-- (void)buildUI
+- (void)rebuildThemeUI
 {
-    for (UIView *v in [self.view.subviews]) [v removeFromSuperview];
+    NSArray *oldSubs = [self.view.subviews];
+    for (NSUInteger vi = 0; vi < oldSubs.count; vi++) [[oldSubs objectAtIndex:vi] removeFromSuperview];
     CGFloat vw = self.view.bounds.size.width, vh = self.view.bounds.size.height;
     UIScrollView *sv = [[[UIScrollView alloc] initWithFrame:CGRectMake(0, 44, vw, vh - 44)] autorelease];
     sv.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
@@ -321,7 +323,7 @@ static NSString *FYMoreStr(id v, NSString *def) { return [v isKindOfClass:[NSStr
     [FYTheme setReadTheme:idx];
     [[NSNotificationCenter defaultCenter] postNotificationName:@"FYReaderPrefsChanged" object:nil];
     // 重建卡片刷新选中描边与说明
-    [self buildUI];
+    [self rebuildThemeUI];
     [FYTopBarView installOn:self];
 }
 @end
