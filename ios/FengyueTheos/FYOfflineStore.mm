@@ -101,7 +101,15 @@ static NSString *FYStoreStr(id v, NSString *def) {
 + (NSString *)titleOfBook:(NSString *)bid
 {
     NSDictionary *meta = [NSDictionary dictionaryWithContentsOfFile:[self metaPathForBook:bid]];
-    return [meta objectForKey:@"title"] ?: @"未知";
+    NSString *t = [meta objectForKey:@"title"];
+    if ([t isKindOfClass:[NSString class]] && t.length && ![t isEqualToString:@"未知"]) return t;
+    NSDictionary *names = [[NSUserDefaults standardUserDefaults] dictionaryForKey:@"fy_book_names_v1"];
+    NSString *n = [names objectForKey:bid];
+    if ([n isKindOfClass:[NSString class]] && n.length) return n;
+    NSDictionary *fav = [self favoriteInfo:bid];
+    NSString *fn = [fav objectForKey:@"name"];
+    if ([fn isKindOfClass:[NSString class]] && fn.length && ![fn isEqualToString:@"未知"]) return fn;
+    return t ?: @"未知";
 }
 
 + (NSArray *)offlineBookIds
@@ -419,6 +427,48 @@ static id FYPlistSafe(id v)
     [[NSUserDefaults standardUserDefaults] setObject:clean forKey:[self historyKey]];
     [[NSUserDefaults standardUserDefaults] synchronize];
 }
+// 记住书名：写入统一书名表 + 回填收藏/历史里的「未知」占位，
+// 首页「继续阅读」/阅读页页脚/书架不再出现「未知」「未命名」
++ (void)rememberBookName:(NSString *)name forBook:(NSString *)bid
+{
+    if (![bid isKindOfClass:[NSString class]] || !bid.length) return;
+    if (![name isKindOfClass:[NSString class]] || !name.length) return;
+    if ([name isEqualToString:@"未知"] || [name isEqualToString:@"未命名"]) return;
+    NSUserDefaults *d = [NSUserDefaults standardUserDefaults];
+    NSMutableDictionary *names = [NSMutableDictionary dictionaryWithDictionary:[d dictionaryForKey:@"fy_book_names_v1"] ?: @{}];
+    [names setObject:name forKey:bid];
+    [d setObject:names forKey:@"fy_book_names_v1"];
+    // 回填书架收藏
+    NSArray *favArr = [self favorites];
+    BOOL favChanged = NO;
+    NSMutableArray *fav = [NSMutableArray arrayWithCapacity:favArr.count];
+    for (NSDictionary *f in favArr) {
+        NSString *fn = [f objectForKey:@"name"];
+        BOOL bad = (![fn isKindOfClass:[NSString class]] || !fn.length || [fn isEqualToString:@"未知"] || [fn isEqualToString:@"未命名"]);
+        if ([[f objectForKey:@"bid"] isEqualToString:bid] && bad) {
+            NSMutableDictionary *m = [NSMutableDictionary dictionaryWithDictionary:f];
+            [m setObject:name forKey:@"name"];
+            [fav addObject:m]; favChanged = YES;
+        } else [fav addObject:f];
+    }
+    if (favChanged) [d setObject:fav forKey:[self favKey]];
+    // 回填阅读历史
+    NSArray *hisArr = [self history];
+    BOOL hisChanged = NO;
+    NSMutableArray *his = [NSMutableArray arrayWithCapacity:hisArr.count];
+    for (NSDictionary *h in hisArr) {
+        NSString *hn = [h objectForKey:@"name"];
+        BOOL bad = (![hn isKindOfClass:[NSString class]] || !hn.length || [hn isEqualToString:@"未知"] || [hn isEqualToString:@"未知书"] || [hn isEqualToString:@"未命名"]);
+        if ([[h objectForKey:@"bid"] isEqualToString:bid] && bad) {
+            NSMutableDictionary *m = [NSMutableDictionary dictionaryWithDictionary:h];
+            [m setObject:name forKey:@"name"];
+            [his addObject:m]; hisChanged = YES;
+        } else [his addObject:h];
+    }
+    if (hisChanged) [d setObject:his forKey:[self historyKey]];
+    [d synchronize];
+}
+
 + (void)clearHistory
 {
     [[NSUserDefaults standardUserDefaults] removeObjectForKey:[self historyKey]];

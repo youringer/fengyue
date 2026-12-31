@@ -31,24 +31,27 @@
     UIView *host = [self shellHostFor:vc];
     if (!host) host = vc.view;
     vc.navigationController.navigationBarHidden = YES;
-    UIView *ncv = vc.navigationController.view;
-    BOOL aboveNav = (ncv && ncv.superview == host);
-    NSString *cn = NSStringFromClass([vc class]);
 
-    // iOS 6 坐标规则：navigationController.view 与 rootViewController.view 的 y=0
-    // 已在 20pt 状态栏下方，绝不能再为「状态栏底色」画 20pt 视图或把顶栏下移 20pt，
-    // 否则状态栏与内容之间会多出一根隐形条、二级页顶部多出 20/64pt 空白。
-    // 通用顶栏 0..44，只服务需要「返回 + 标题」的二级页面
-    // 主 Tab 页（书城/我的/短剧）与自带独立导航的页各自精确绘制顶部，不套通用顶栏
-    FYTopBarView *bar = (FYTopBarView *)[host viewWithTag:kFYTopBarTag];
+    // 顶栏必须直接挂在 host（壳层）一级子视图上并置顶。
+    // 旧实现用 [host viewWithTag:] 递归查找：push 早期 vc.view 还没挂进 nav 时 host 退化成 vc.view，
+    // 顶栏被插到 vc.view 的 index 0（表格下面），之后即使重新 install 也会把旧栏当成有效顶栏，
+    // 结果就是二级页顶部 44pt 空白、没有返回按钮与标题、内容整体下移。
+    FYTopBarView *bar = nil;
+    for (UIView *v in host.subviews) {
+        if (v.tag == kFYTopBarTag && [v isKindOfClass:[FYTopBarView class]]) { bar = (FYTopBarView *)v; break; }
+    }
     if (!bar) {
+        UIView *stale = [host viewWithTag:kFYTopBarTag];
+        if (stale) [stale removeFromSuperview];   // 清掉之前挂错层级的旧栏
         bar = [[[FYTopBarView alloc] initWithFrame:CGRectMake(0, 0, host.bounds.size.width, 44)] autorelease];
         bar.tag = kFYTopBarTag;
         bar.autoresizingMask = UIViewAutoresizingFlexibleWidth;
         bar.backgroundColor = [FYTheme surface];
         bar.opaque = YES;
-        if (aboveNav) [host insertSubview:bar aboveSubview:ncv];
-        else [host insertSubview:bar atIndex:0];
+    }
+    if (bar.superview != host) {
+        [bar removeFromSuperview];
+        [host addSubview:bar];
     }
     // 对齐 FYShellVC 内容列：iPad 为 88pt 侧栏 + 720pt 居中，手机为全宽
     CGFloat hw = host.bounds.size.width;
@@ -82,6 +85,8 @@
                       [cn isEqualToString:@"FYAuthVC"];
     self.hidden = standalone;
     self.userInteractionEnabled = !standalone;
+    self.backgroundColor = [FYTheme surface];
+    self.opaque = !standalone;
     for (UIView *v in [self.subviews copy]) [v removeFromSuperview];
 
     if ([vc respondsToSelector:@selector(tableView)]) {

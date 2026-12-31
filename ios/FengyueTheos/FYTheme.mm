@@ -23,15 +23,17 @@ static NSString *kReadThemeKey = @"fy_read_theme_v1";
 + (NSInteger)defaultFontSize
 {
     CGFloat w = [UIScreen mainScreen].bounds.size.width;
-    NSInteger s = (NSInteger)floor(w / 11.8);   // 320→27、375→31、414→35，默认字号更大
-    return MAX(21, MIN(36, s));
+    NSInteger s = (NSInteger)floor(w / 17.0 + 0.5);   // 320→19、375→22、414→24（对齐掌阅/番茄默认字号）
+    return MAX(16, MIN(26, s));
 }
 + (NSInteger)fontSize
 {
     NSInteger v = [[NSUserDefaults standardUserDefaults] integerForKey:kFontSizeKey];
-    return v > 0 ? v : [self defaultFontSize];
+    if (v <= 0) return [self defaultFontSize];
+    if (v > 26) v = 22;   // 旧版默认字号过大（320 宽下 27pt，一页只能放一段），自动回落到舒适字号
+    return MAX(13, MIN(30, v));
 }
-+ (void)setFontSize:(NSInteger)s { [[NSUserDefaults standardUserDefaults] setInteger:MAX(14, MIN(40,s)) forKey:kFontSizeKey]; [[NSUserDefaults standardUserDefaults] synchronize]; }
++ (void)setFontSize:(NSInteger)s { [[NSUserDefaults standardUserDefaults] setInteger:MAX(13, MIN(30,s)) forKey:kFontSizeKey]; [[NSUserDefaults standardUserDefaults] synchronize]; }
 + (CGFloat)lineSpacing { return [[NSUserDefaults standardUserDefaults] floatForKey:kLineKey] ?: 1.7; }
 + (void)setLineSpacing:(CGFloat)s { [[NSUserDefaults standardUserDefaults] setFloat:MAX(1.2, MIN(3.0,s)) forKey:kLineKey]; [[NSUserDefaults standardUserDefaults] synchronize]; }
 + (NSUInteger)textAlignment { return [[NSUserDefaults standardUserDefaults] integerForKey:kAlignKey] ?: 1; }
@@ -271,31 +273,47 @@ static NSString *kReadThemeKey = @"fy_read_theme_v1";
     UILabel *_fyTitle;
     UILabel *_fySub;
     FYChevronView *_fyArrow;
-    BOOL _hasSub;
+    NSString *_fySubtitle;
+    UIFont *_fyTitleFont;
+    UIColor *_fyTitleColor;
+    UIFont *_fySubFont;
+    UIColor *_fySubColor;
+    UITableViewCellAccessoryType _fyAcc;
+    UIFont *_sysTitleFont;
+   UIColor *_sysTitleColor;
 }
 - (id)initWithStyle:(UITableViewCellStyle)style reuseIdentifier:(NSString *)reuseIdentifier
 {
     self = [super initWithStyle:style reuseIdentifier:reuseIdentifier];
     if (self) {
+        // 记录系统默认字体/颜色，用来区分「老代码显式改了 textLabel.font/color」和「没改」
+        _sysTitleFont = [self.textLabel.font retain];
+        _sysTitleColor = [self.textLabel.textColor retain];
+        _fyTitleFont = [[FYTheme fontBody] retain];       // 默认 14pt，不再继承系统 18pt
+        _fyTitleColor = [[FYTheme ink] retain];
+        _fySubFont = [[FYTheme fontSub] retain];
+        _fySubColor = [[FYTheme inkSub] retain];
+        _fyAcc = UITableViewCellAccessoryNone;
+        [super setAccessoryType:UITableViewCellAccessoryNone];   // 系统箭头一律不用，只画自绘箭头
         self.selectionStyle = UITableViewCellSelectionStyleNone;
         self.backgroundColor = [FYTheme canvas];
         self.contentView.backgroundColor = [UIColor clearColor];
         self.textLabel.hidden = YES;
         self.detailTextLabel.hidden = YES;
-        self.accessoryType = UITableViewCellAccessoryNone;
 
         _fyTitle = [[UILabel alloc] initWithFrame:CGRectZero];
         _fyTitle.backgroundColor = [UIColor clearColor];
-        _fyTitle.font = [FYTheme fontBody];
-        _fyTitle.textColor = [FYTheme ink];
+        _fyTitle.font = _fyTitleFont;
+        _fyTitle.textColor = _fyTitleColor;
         _fyTitle.lineBreakMode = NSLineBreakByTruncatingTail;
         [self.contentView addSubview:_fyTitle];
 
         _fySub = [[UILabel alloc] initWithFrame:CGRectZero];
         _fySub.backgroundColor = [UIColor clearColor];
-        _fySub.font = [FYTheme fontSub];
-        _fySub.textColor = [FYTheme inkSub];
+        _fySub.font = _fySubFont;
+        _fySub.textColor = _fySubColor;
         _fySub.lineBreakMode = NSLineBreakByTruncatingTail;
+        _fySub.numberOfLines = 1;
         [self.contentView addSubview:_fySub];
 
         _fyArrow = [[FYChevronView alloc] initWithFrame:CGRectZero];
@@ -313,16 +331,28 @@ static NSString *kReadThemeKey = @"fy_read_theme_v1";
 - (UILabel *)fyTitleLabel { return _fyTitle; }
 - (void)fySetTitle:(NSString *)title subtitle:(NSString *)subtitle accessory:(BOOL)arrow
 {
-    // 统一写入系统 label 作为数据源，layoutSubviews 会同步到自绘视图
-    self.textLabel.text = title;
-    self.detailTextLabel.text = subtitle;
-    self.accessoryType = arrow ? UITableViewCellAccessoryDisclosureIndicator : UITableViewCellAccessoryNone;
+    self.textLabel.text = title ?: @"";
+    [_fySubtitle release];
+    _fySubtitle = [subtitle copy];
+    if (self.detailTextLabel) self.detailTextLabel.text = subtitle;
+    _fyAcc = arrow ? UITableViewCellAccessoryDisclosureIndicator : UITableViewCellAccessoryNone;
+    [super setAccessoryType:UITableViewCellAccessoryNone];   // 关键：不交给系统画箭头，否则与自绘箭头叠成「»」
     [self setNeedsLayout];
 }
+// 拦截老代码直接设置 accessoryType 的写法：统一转成自绘箭头/勾选，系统箭头恒为 None
+- (void)setAccessoryType:(UITableViewCellAccessoryType)t
+{
+    _fyAcc = t;
+    [super setAccessoryType:UITableViewCellAccessoryNone];
+    [self setNeedsLayout];
+}
+- (UITableViewCellAccessoryType)accessoryType { return _fyAcc; }
 - (void)fySetTitleFont:(UIFont *)font color:(UIColor *)color
 {
     UIFont *f = font ?: [FYTheme fontBody];
     UIColor *c = color ?: [FYTheme ink];
+    [_fyTitleFont release]; _fyTitleFont = [f retain];
+    [_fyTitleColor release]; _fyTitleColor = [c retain];
     _fyTitle.font = f; _fyTitle.textColor = c;
     self.textLabel.font = f; self.textLabel.textColor = c;
 }
@@ -330,39 +360,54 @@ static NSString *kReadThemeKey = @"fy_read_theme_v1";
 {
     UIFont *f = font ?: [FYTheme fontSub];
     UIColor *c = color ?: [FYTheme inkSub];
+    [_fySubFont release]; _fySubFont = [f retain];
+    [_fySubColor release]; _fySubColor = [c retain];
     _fySub.font = f; _fySub.textColor = c;
     self.detailTextLabel.font = f; self.detailTextLabel.textColor = c;
 }
 - (void)layoutSubviews
 {
     [super layoutSubviews];
-    self.backgroundColor = [FYTheme canvas];
     self.contentView.backgroundColor = [UIColor clearColor];
-    // 同步旧代码写入的系统 label 到自绘标签，避免全项目逐处改动
-    _fyTitle.text = self.textLabel.text;
-    _fyTitle.font = self.textLabel.font ?: [FYTheme fontBody];
-    _fyTitle.textColor = self.textLabel.textColor ?: [FYTheme ink];
-    _fyTitle.numberOfLines = self.textLabel.numberOfLines;
-    _fySub.text = self.detailTextLabel.text;
-    _fySub.font = self.detailTextLabel.font ?: [FYTheme fontSub];
-    _fySub.textColor = self.detailTextLabel.textColor ?: [FYTheme inkSub];
-    _hasSub = _fySub.text.length > 0 && _fyTitle.numberOfLines == 1;
-    _fyArrow.hidden = (self.accessoryType == UITableViewCellAccessoryNone);
-    [_fyArrow setCheck:(self.accessoryType == UITableViewCellAccessoryCheckmark)];
+    // 1) 同步老代码直接写在系统 label 上的文本 / 字体 / 颜色
+    _fyTitle.text = self.textLabel.text ?: @"";
+    UIFont *tf = self.textLabel.font;
+    if (tf && _sysTitleFont && ![tf isEqual:_sysTitleFont]) {
+        [_fyTitleFont release]; _fyTitleFont = [tf retain];
+    }
+    UIColor *tc = self.textLabel.textColor;
+    if (tc && _sysTitleColor && ![tc isEqual:_sysTitleColor]) {
+        [_fyTitleColor release]; _fyTitleColor = [tc retain];
+    }
+    NSString *sub = _fySubtitle;
+    if (!sub.length) sub = self.detailTextLabel.text;
+    _fySub.text = sub ?: @"";
+    _fyTitle.font = _fyTitleFont;
+    _fyTitle.textColor = _fyTitleColor;
+    _fySub.font = _fySubFont;
+    _fySub.textColor = _fySubColor;
+    if (self.textLabel.numberOfLines != 1) _fyTitle.numberOfLines = self.textLabel.numberOfLines;
     self.textLabel.hidden = YES;
     self.detailTextLabel.hidden = YES;
+
+    BOOL hasArrow = (_fyAcc != UITableViewCellAccessoryNone);
+    _fyArrow.hidden = !hasArrow;
+    [_fyArrow setCheck:(_fyAcc == UITableViewCellAccessoryCheckmark)];
+
     CGFloat w = self.contentView.bounds.size.width;
     CGFloat h = self.contentView.bounds.size.height;
-    CGFloat right = _fyArrow.hidden ? 12 : 28;
-    if (_hasSub) {
+    BOOL hasSub = (_fySub.text.length > 0) && (_fyTitle.numberOfLines == 1);
+    CGFloat right = hasArrow ? 28 : 12;
+    if (hasSub) {
         _fyTitle.frame = CGRectMake(12, 7, w - right - 12, 20);
         _fySub.frame = CGRectMake(12, 27, w - right - 12, 16);
     } else if (_fyTitle.numberOfLines != 1) {
         _fyTitle.frame = CGRectMake(12, 6, w - right - 12, h - 12);
     } else {
         _fyTitle.frame = CGRectMake(12, 0, w - right - 12, h);
+        if (_fySub.text.length && _fyTitle.numberOfLines == 1) _fySub.frame = CGRectZero;
     }
-    _fyArrow.frame = CGRectMake(w - 20, (h - 16) / 2, 13, 16);
+    _fyArrow.frame = CGRectMake(w - 22, (h - 16) / 2, 13, 16);
     UIView *line = [self.contentView viewWithTag:8896];
     if (line) line.frame = CGRectMake(12, h - 1, w - 24, 1);
 }
@@ -373,6 +418,9 @@ static NSString *kReadThemeKey = @"fy_read_theme_v1";
 - (void)dealloc
 {
     [_fyTitle release]; [_fySub release]; [_fyArrow release];
+    [_fySubtitle release]; [_fyTitleFont release]; [_fyTitleColor release];
+    [_fySubFont release]; [_fySubColor release];
+    [_sysTitleFont release]; [_sysTitleColor release];
     [super dealloc];
 }
 @end

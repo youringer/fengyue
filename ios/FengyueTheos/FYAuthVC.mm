@@ -34,7 +34,7 @@
     self.view.backgroundColor = [FYTheme canvas];
     CGFloat vw = self.view.bounds.size.width, vh = self.view.bounds.size.height;
     CGFloat top = 0;
-    if ([[[UIDevice currentDevice] systemVersion] floatValue] >= 7.0) top = 20;
+    // 坐标系已归一（壳层钉在状态栏下方），这里不需要再额外下移 20pt
 
     UIView *nav = [[[UIView alloc] initWithFrame:CGRectMake(0, top, vw, 44)] autorelease];
     nav.autoresizingMask = UIViewAutoresizingFlexibleWidth;

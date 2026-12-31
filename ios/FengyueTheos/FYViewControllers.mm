@@ -69,6 +69,26 @@ static UIColor *FYPaper(void) { return [FYTheme canvas]; }
 // 安全取字符串：?: 对 NSNull 无效，这里显式按类型过滤，避免向 NSNull 发送 length 等消息崩溃
 static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString class]] ? v : (def ?: @""); }
 
+// 书名兜底：历史/收藏里可能存了「未知」「未知书」占位，统一按 收藏信息 → 记住的书名 → 离线缓存标题 解析，
+// 解析不到返回空串（UI 用「继续阅读」等占位文案，不再显示「未知」）
+static BOOL FYIsPlaceholderName(id v)
+{
+    if (![v isKindOfClass:[NSString class]]) return YES;
+    NSString *s = (NSString *)v;
+    return !s.length || [s isEqualToString:@"未知"] || [s isEqualToString:@"未知书"] || [s isEqualToString:@"未命名"];
+}
+static NSString *FYResolvedBookName(NSString *bid, id rawName)
+{
+    if (!FYIsPlaceholderName(rawName)) return (NSString *)rawName;
+    if (!bid.length) return @"";
+    NSDictionary *fav = [FYOfflineStore favoriteInfo:bid];
+    NSString *n = [fav isKindOfClass:[NSDictionary class]] ? [fav objectForKey:@"name"] : nil;
+    if (!FYIsPlaceholderName(n)) return n;
+    NSString *t = [FYOfflineStore titleOfBook:bid];
+    if (!FYIsPlaceholderName(t)) return t;
+    return @"";
+}
+
 @interface FYBookDetailVC ()
 - (void)openChapter:(NSInteger)row;
 @end
@@ -244,8 +264,12 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     }
     NSDictionary *last = [hist objectAtIndex:0];
     NSString *bid = FYStr([last objectForKey:@"bid"], @"");
-    NSString *name = FYStr([last objectForKey:@"name"], @"未知");
-    NSString *chap = FYStr([last objectForKey:@"chapter"], @"正文");
+    NSString *name = FYResolvedBookName(bid, [last objectForKey:@"name"]);
+    NSString *chap = FYStr([last objectForKey:@"chapter"], @"");
+    if (!chap.length || [chap isEqualToString:@"正文"]) {
+        NSString *lt = [FYOfflineStore lastChapterTitleOfBook:bid];
+        if (!FYIsPlaceholderName(lt)) chap = lt;
+    }
     CGFloat vw = self.view.bounds.size.width;
     UIView *row = [[[UIView alloc] initWithFrame:CGRectMake(0, 84, vw, 62)] autorelease];
     row.tag = 8893;
@@ -255,7 +279,8 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     ln.backgroundColor = [FYTheme line];
     [row addSubview:ln];
     UIImageView *cv = [[[UIImageView alloc] initWithFrame:CGRectMake(12, 8, 34, 46)] autorelease];
-    cv.image = [FYTheme coverImageForName:name index:0 size:CGSizeMake(34, 46)];
+    cv.tag = 8880;
+    cv.image = [FYTheme coverImageForName:(name.length ? name : @"书") index:0 size:CGSizeMake(34, 46)];
     cv.layer.cornerRadius = 4;
     cv.clipsToBounds = YES;
     [row addSubview:cv];
@@ -266,14 +291,16 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     tagL.backgroundColor = [UIColor clearColor];
     [row addSubview:tagL];
     UILabel *nmL = [[[UILabel alloc] initWithFrame:CGRectMake(56, 24, vw - 96, 18)] autorelease];
-    nmL.text = name;
+    nmL.tag = 8881;
+    nmL.text = (name.length ? name : (bid.length ? @"正在读取书名…" : @"继续阅读"));
     nmL.font = [FYTheme fontBody];
     nmL.textColor = [FYTheme ink];
     nmL.backgroundColor = [UIColor clearColor];
     nmL.lineBreakMode = NSLineBreakByTruncatingTail;
     [row addSubview:nmL];
     UILabel *chL = [[[UILabel alloc] initWithFrame:CGRectMake(56, 42, vw - 96, 14)] autorelease];
-    chL.text = chap;
+    chL.tag = 8882;
+    chL.text = (chap.length ? chap : @"继续阅读");
     chL.font = [FYTheme fontCaption];
     chL.textColor = [FYTheme inkSub];
     chL.backgroundColor = [UIColor clearColor];
@@ -287,6 +314,27 @@ static NSString *FYStr(id v, NSString *def) { return [v isKindOfClass:[NSString 
     [row addSubview:b];
     [self.navigationController.view addSubview:row];
     self.tableView.contentInset = UIEdgeInsetsMake(146, 0, 0, 0);
+    // 书名/章节名缺失时异步补拉书籍详情并回填，避免首页一直显示「未知 / 正文」
+    if ((!name.length || !chap.length) && bid.length) {
+        UINavigationController *nav = self.navigationController;
+        [FYNetwork bookDetail:bid success:^(NSDictionary *info) {
+            NSString *real = [info objectForKey:@"book_name"];
+            if (![real isKindOfClass:[NSString class]] || !real.length) real = [info objectForKey:@"name"];
+            if (![real isKindOfClass:[NSString class]] || !real.length) real = [info objectForKey:@"title"];
+            if (![real isKindOfClass:[NSString class]] || !real.length) return;
+            [FYOfflineStore rememberBookName:real forBook:bid];
+            UIView *r = [nav.view viewWithTag:8893];
+            if (!r) return;
+            UILabel *l = (UILabel *)[r viewWithTag:8881];
+            if ([l isKindOfClass:[UILabel class]]) l.text = real;
+            UIImageView *iv = (UIImageView *)[r viewWithTag:8880];
+            if ([iv isKindOfClass:[UIImageView class]]) iv.image = [FYTheme coverImageForName:real index:0 size:CGSizeMake(34, 46)];
+        } failure:^(NSError *e) {
+            UIView *r = [nav.view viewWithTag:8893];
+            UILabel *l = (UILabel *)[r viewWithTag:8881];
+            if ([l isKindOfClass:[UILabel class]]) l.text = @"继续阅读";
+        }];
+    }
 }
 - (void)openContinueReading:(UIButton *)b
 {
@@ -2165,6 +2213,81 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
 // ===== 书籍详情/目录（增强） =====
 
 // 书籍详情页全宽简介卡：避免系统 Value1 单元格把简介挤在右侧窄列并被 44pt 行高裁切
+
+// 详情页头卡（对齐 fqapp detail_page）：封面 + 书名 + 作者/分类/评分/状态/字数
+@interface FYBookHeadCell : UITableViewCell
+{
+    UIImageView *_cover;
+    UILabel *_title;
+    UILabel *_meta;
+    UILabel *_stat;
+}
+- (void)setName:(NSString *)name info:(NSDictionary *)info;
+@end
+@implementation FYBookHeadCell
+- (id)initWithStyle:(UITableViewCellStyle)style reuseIdentifier:(NSString *)rid
+{
+    self = [super initWithStyle:style reuseIdentifier:rid];
+    if (self) {
+        self.selectionStyle = UITableViewCellSelectionStyleNone;
+        self.backgroundColor = [FYTheme surface];
+        self.contentView.backgroundColor = [UIColor clearColor];
+        _cover = [[UIImageView alloc] initWithFrame:CGRectMake(14, 14, 64, 88)];
+        _cover.layer.cornerRadius = 6;
+        _cover.clipsToBounds = YES;
+        [self.contentView addSubview:_cover];
+        _title = [[UILabel alloc] initWithFrame:CGRectZero];
+        _title.font = [UIFont boldSystemFontOfSize:18];
+        _title.textColor = [FYTheme ink];
+        _title.numberOfLines = 2;
+        _title.lineBreakMode = NSLineBreakByTruncatingTail;
+        _title.backgroundColor = [UIColor clearColor];
+        [self.contentView addSubview:_title];
+        _meta = [[UILabel alloc] initWithFrame:CGRectZero];
+        _meta.font = [UIFont systemFontOfSize:12];
+        _meta.textColor = [FYTheme inkSub];
+        _meta.backgroundColor = [UIColor clearColor];
+        _meta.lineBreakMode = NSLineBreakByTruncatingTail;
+        [self.contentView addSubview:_meta];
+        _stat = [[UILabel alloc] initWithFrame:CGRectZero];
+        _stat.font = [UIFont systemFontOfSize:12];
+        _stat.textColor = [FYTheme accent];
+        _stat.backgroundColor = [UIColor clearColor];
+        _stat.lineBreakMode = NSLineBreakByTruncatingTail;
+        [self.contentView addSubview:_stat];
+    }
+    return self;
+}
+- (void)layoutSubviews
+{
+    [super layoutSubviews];
+    CGFloat w = self.contentView.bounds.size.width;
+    _title.frame = CGRectMake(90, 14, w - 104, 44);
+    _meta.frame = CGRectMake(90, 62, w - 104, 16);
+    _stat.frame = CGRectMake(90, 82, w - 104, 16);
+}
+- (void)setName:(NSString *)name info:(NSDictionary *)info
+{
+    NSString *nm = [name isKindOfClass:[NSString class]] && name.length ? name : @"书籍详情";
+    _title.text = nm;
+    _cover.image = [FYTheme coverImageForName:nm index:0 size:CGSizeMake(64, 88)];
+    NSString *au = FYStr([info objectForKey:@"author"], @"");
+    NSString *cat = FYStr([info objectForKey:@"category"], @"");
+    NSString *score = [info objectForKey:@"score"];
+    if (![score isKindOfClass:[NSString class]] && ![score isKindOfClass:[NSNumber class]]) score = nil;
+    NSString *scoreS = score ? [NSString stringWithFormat:@"%@", score] : @"";
+    _meta.text = [NSString stringWithFormat:@"%@ · %@", au.length ? au : @"佚名作者", cat.length ? cat : @"小说"];
+    BOOL fin = [[info objectForKey:@"creation_status"] integerValue] == 4;
+    NSString *words = FYStr([info objectForKey:@"word_number"], @"");
+    NSMutableArray *parts = [NSMutableArray array];
+    if (scoreS.length) [parts addObject:[scoreS stringByAppendingString:@"分"]];
+    [parts addObject:(fin ? @"已完结" : @"连载中")];
+    if (words.length) [parts addObject:words];
+    _stat.text = [parts componentsJoinedByString:@" · "];
+}
+- (void)dealloc { [_cover release]; [_title release]; [_meta release]; [_stat release]; [super dealloc]; }
+@end
+
 @interface FYBookIntroCell : UITableViewCell
 {
     UILabel *_introL;
@@ -2343,7 +2466,8 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
 }
 - (CGFloat)tableView:(UITableView *)tv heightForRowAtIndexPath:(NSIndexPath *)ip
 {
-    if (ip.section == 0 && ip.row == 0) {
+    if (ip.section == 0 && ip.row == 0) return 116;
+    if (ip.section == 0 && ip.row == 1) {
         NSString *ab = FYStr([[self bookInfo] objectForKey:@"abstract"], @"");
         if (!ab.length) ab = FYStr([[self bookInfo] objectForKey:@"book_abstract_v2"], @"");
         if (!ab.length) ab = @"暂无简介";
@@ -2353,43 +2477,44 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
 }
 - (UITableViewCell *)infoCell:(UITableView *)tv row:(NSInteger)row
 {
+    NSDictionary *info = [self bookInfo];
     if (row == 0) {
+        FYBookHeadCell *hc = [tv dequeueReusableCellWithIdentifier:@"fybookhead"];
+        if (!hc) hc = [[[FYBookHeadCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"fybookhead"] autorelease];
+        NSString *nm = (_name.length && ![_name isEqualToString:@"书籍详情"]) ? _name : FYStr([info objectForKey:@"book_name"], @"");
+        [hc setName:nm info:info];
+        return hc;
+    }
+    if (row == 1) {
         FYBookIntroCell *ic = [tv dequeueReusableCellWithIdentifier:@"introcell"];
         if (!ic) ic = [[[FYBookIntroCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"introcell"] autorelease];
-        NSString *ab = FYStr([[self bookInfo] objectForKey:@"abstract"], @"");
-        if (!ab.length) ab = FYStr([[self bookInfo] objectForKey:@"book_abstract_v2"], @"");
+        NSString *ab = FYStr([info objectForKey:@"abstract"], @"");
+        if (!ab.length) ab = FYStr([info objectForKey:@"book_abstract_v2"], @"");
         if (!ab.length) ab = @"暂无简介";
         [ic setIntro:ab expanded:_descExpanded width:tv.bounds.size.width];
         return ic;
     }
     static NSString *idn = @"icell";
     FYBaseCell *c = [tv dequeueReusableCellWithIdentifier:idn];
-    if (!c) c = [[[FYBaseCell alloc] initWithStyle:UITableViewCellStyleValue1 reuseIdentifier:idn] autorelease];
+    if (!c) c = [[[FYBaseCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:idn] autorelease];
     [c fySetTitleFont:[UIFont systemFontOfSize:14] color:[FYTheme ink]];
-    [c fySetSubtitleFont:[UIFont systemFontOfSize:13] color:[FYTheme inkSub]];
-    NSDictionary *info = [self bookInfo];
+    [c fySetSubtitleFont:[UIFont systemFontOfSize:12] color:[FYTheme inkSub]];
     c.backgroundColor = [FYTheme surface];
     NSString *title = @"", *sub = @"";
     BOOL arrow = NO;
-    if (row == 1) {
-        NSString *score = [info objectForKey:@"score"] ?: @"";
-        NSString *cat = [info objectForKey:@"category"] ?: @"";
-        NSString *status = [[info objectForKey:@"creation_status"] integerValue] == 4 ? @"完结" : @"连载";
-        title = @"评分/分类";
-        sub = [NSString stringWithFormat:@"%@%@ · %@ · %@",
-               score.length ? [NSString stringWithFormat:@"%@分 ", score] : @"", cat, status,
-               [info objectForKey:@"word_number"] ?: @""];
-    } else if (row == 2) {
+    if (row == 2) {
+        NSString *tg = FYStr([info objectForKey:@"tags"], @"");
+        if (!tg.length) tg = FYStr([info objectForKey:@"category"], @"");
         title = @"标签";
-        sub = [info objectForKey:@"tags"] ?: [info objectForKey:@"category"] ?: @"";
+        sub = tg.length ? tg : @"暂无标签";
     } else if (row == 3) {
         NSString *au = FYStr([info objectForKey:@"author"], @"");
         title = @"作者";
-        sub = au.length ? [NSString stringWithFormat:@"%@ · 查看作品 ›", au] : @"暂无作者信息";
+        sub = au.length ? [NSString stringWithFormat:@"%@ · 查看作品", au] : @"暂无作者信息";
         arrow = au.length > 0;
     } else if (row == 4) {
         BOOL fav = [FYOfflineStore isFavorite:_bid];
-        title = fav ? @"[已收藏] 点击移除" : @"+ 加入书架";
+        title = fav ? @"已在书架 · 点击移除" : @"+ 加入书架";
         sub = fav ? @"已同步到书架" : @"加入书架后可在本地与云端阅读";
         [c fySetTitleFont:[UIFont boldSystemFontOfSize:14] color:[FYTheme accent]];
     } else {
@@ -2443,7 +2568,7 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
 {
     [tv deselectRowAtIndexPath:ip animated:NO];
     if (ip.section == 0) {
-        if (ip.row == 0) { _descExpanded = !_descExpanded; [tv reloadRowsAtIndexPaths:@[ip] withRowAnimation:UITableViewRowAnimationAutomatic]; }
+        if (ip.row == 1) { _descExpanded = !_descExpanded; [tv reloadRowsAtIndexPaths:@[ip] withRowAnimation:UITableViewRowAnimationAutomatic]; }
         else if (ip.row == 3) {
             NSDictionary *info = [self bookInfo];
             NSString *au = FYStr([info objectForKey:@"author"], @"");
@@ -2525,6 +2650,10 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
 - (void)openChapter:(NSInteger)row
 {
     if (row < 0 || row >= (NSInteger)_items.count) return;
+    {
+        NSString *bn = _name.length ? _name : FYStr([[self bookInfo] objectForKey:@"book_name"], @"");
+        if (bn.length) [FYOfflineStore rememberBookName:bn forBook:_bid];
+    }
     NSMutableArray *chs = [NSMutableArray arrayWithCapacity:_items.count];
     for (NSDictionary *it in _items) {
         [chs addObject:@{@"iid": FYStr([it objectForKey:@"item_id"], @""),
@@ -2563,15 +2692,18 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
     FYBookCell *c = (FYBookCell *)[tv dequeueReusableCellWithIdentifier:idn];
     if (!c) c = [[[FYBookCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:idn] autorelease];
     NSDictionary *h = [_items objectAtIndex:ip.row];
-    NSString *prog = FYStr([h objectForKey:@"chapter"], @"继续阅读");
-    [c setName:FYStr([h objectForKey:@"name"], @"未知") author:@"" index:ip.row progress:prog coverURL:[h objectForKey:@"cover"]];
+    NSString *prog = FYStr([h objectForKey:@"chapter"], @"");
+    if (!prog.length) prog = @"继续阅读";
+    NSString *rn = FYResolvedBookName(FYStr([h objectForKey:@"bid"], @""), [h objectForKey:@"name"]);
+    [c setName:(rn.length ? rn : @"继续阅读") author:@"" index:ip.row progress:prog coverURL:[h objectForKey:@"cover"]];
     return c;
 }
 - (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip
 {
     [tv deselectRowAtIndexPath:ip animated:NO];
     NSDictionary *h = [_items objectAtIndex:ip.row];
-    FYBookDetailVC *d = [[FYBookDetailVC alloc] initWithBookId:[h objectForKey:@"bid"] name:[h objectForKey:@"name"] ?: @"未知"];
+    NSString *dn = FYResolvedBookName(FYStr([h objectForKey:@"bid"], @""), [h objectForKey:@"name"]);
+    FYBookDetailVC *d = [[FYBookDetailVC alloc] initWithBookId:[h objectForKey:@"bid"] name:(dn.length ? dn : @"书籍详情")];
     [self.navigationController pushViewController:d animated:NO];
     [d release];
 }

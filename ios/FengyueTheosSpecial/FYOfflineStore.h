@@ -42,6 +42,7 @@
 // 阅读历史（最近 50 本，按时间倒序）
 + (NSArray *)history;
 + (void)addHistory:(NSString *)bid name:(NSString *)name chapter:(NSString *)chapterTitle;
++ (void)rememberBookName:(NSString *)name forBook:(NSString *)bid;
 + (void)clearHistory;
 
 // 搜索历史

@@ -13,7 +13,10 @@
 
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)launchOptions
 {
-    self.window = [[[UIWindow alloc] initWithFrame:[[UIScreen mainScreen] applicationFrame]] autorelease];
+    // 坐标系归一：窗口铺满全屏，避免 iOS7+ 用 applicationFrame 时根视图高出 20pt 导致底部 dock 被裁；
+    // iOS6 根视图自动位于状态栏下方，iOS7+ 由 FYShellVC 钉到状态栏下方 20pt，全站统一「y=0 即内容区顶部」
+    self.window = [[[UIWindow alloc] initWithFrame:[[UIScreen mainScreen] bounds]] autorelease];
+    self.window.backgroundColor = [FYTheme canvas];
     // 默认直连番茄免费小说官方 API；开启体验优化后切换到代理 API
     // 307 跳转后的落地域名会动态变化，不写死跳转目标，交由请求自动跟随并按 path 缓存落地主机
     // iOS6 无法稳定直连官方 API：默认开启体验优化，直连 lyfl:9394 无 307 跳转

@@ -62,7 +62,7 @@ static NSString *FYMoreStr(id v, NSString *def) { return [v isKindOfClass:[NSStr
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tv { return 3; }
 - (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s
 {
-    return s == 0 ? 5 : (s == 1 ? 4 : 2);
+    return s == 0 ? 5 : (s == 1 ? 5 : 2);
 }
 - (CGFloat)tableView:(UITableView *)tv heightForHeaderInSection:(NSInteger)s { return 28; }
 - (UIView *)tableView:(UITableView *)tv viewForHeaderInSection:(NSInteger)s
@@ -87,7 +87,8 @@ static NSString *FYMoreStr(id v, NSString *def) { return [v isKindOfClass:[NSStr
     } else if (ip.section == 1) {
         if (ip.row == 0) { t = @"接口服务"; sub = @"307 落地缓存与连接测试"; }
         else if (ip.row == 1) { t = @"备份与导入"; sub = @"书架 / 进度 / 分组"; }
-        else if (ip.row == 2) { t = @"离线缓存"; sub = [NSString stringWithFormat:@"%lu 本已缓存",
+        else if (ip.row == 2) { t = @"元气地牢（复刻元气骑士）"; sub = @"在线安装原生版（IPA）/ 浏览器直接玩"; }
+        else if (ip.row == 3) { t = @"离线缓存"; sub = [NSString stringWithFormat:@"%lu 本已缓存",
             (unsigned long)[FYOfflineStore offlineBookIds].count]; }
         else { t = @"数据管理"; sub = @"备份 / 导入 / 本地数据统计"; }
     } else {
@@ -124,9 +125,11 @@ static NSString *FYMoreStr(id v, NSString *def) { return [v isKindOfClass:[NSStr
     } else if (ip.section == 1 && ip.row == 1) {
         [self performSelector:@selector(openBackup)];
     } else if (ip.section == 1 && ip.row == 2) {
+        [self openGameSheet];
+    } else if (ip.section == 1 && ip.row == 3) {
         FYOfflineBooksVC *v = [[FYOfflineBooksVC alloc] init];
         [self.navigationController pushViewController:v animated:NO]; [v release];
-    } else if (ip.section == 1 && ip.row == 3) {
+    } else if (ip.section == 1 && ip.row == 4) {
         FYDataManageVC *v = [[FYDataManageVC alloc] init];
         [self.navigationController pushViewController:v animated:NO]; [v release];
     } else if (ip.section == 2 && ip.row == 0) {
@@ -148,12 +151,45 @@ static NSString *FYMoreStr(id v, NSString *def) { return [v isKindOfClass:[NSStr
         }
     }
 }
+// 复刻元气骑士的「元气地牢」：设置页直接提供 在线安装(IPA) / 下载 IPA / 网页版试玩
+- (void)openGameSheet
+{
+    FYActionSheet *s = [[FYActionSheet alloc] initWithTitle:@"元气地牢 · 复刻元气骑士"
+        delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
+        otherButtonTitles:@"在线安装（IPA）", @"下载 IPA", @"浏览器直接玩网页版", nil];
+    s.tag = 7;
+    [s showInView:self.view];
+    [s release];
+}
+- (void)openGameURL:(NSString *)u
+{
+    NSURL *url = [NSURL URLWithString:u];
+    if (url && [[UIApplication sharedApplication] canOpenURL:url]) {
+        [[UIApplication sharedApplication] openURL:url];
+    } else {
+        [FYToast showInView:self.view text:@"无法打开链接，请检查网络"];
+    }
+}
 - (void)actionSheet:(UIActionSheet *)s clickedButtonAtIndex:(NSInteger)b
 {
     if (s.tag == 1 && b < 4) {
         [FYTheme setReadTheme:b];
         [[NSNotificationCenter defaultCenter] postNotificationName:@"FYReaderPrefsChanged" object:nil];
         [self.tableView reloadData];
+    } else if (s.tag == 7) {
+        NSString *base = [FYNetwork siteURL] ?: @"http://novel.148368.xyz";
+        if ([base hasSuffix:@"/"]) base = [base substringToIndex:base.length - 1];
+        if (b == 0) {
+            NSString *man = [NSString stringWithFormat:@"%@/manifest-game.plist?v=1.0.0", base];
+            NSString *enc = (NSString *)CFURLCreateStringByAddingPercentEscapes(
+                kCFAllocatorDefault, (CFStringRef)man, NULL, CFSTR(":/?#[]@!$&'()*+,;="), kCFStringEncodingUTF8);
+            [enc autorelease];
+            [self openGameURL:[NSString stringWithFormat:@"itms-services://?action=download-manifest&url=%@", enc]];
+        } else if (b == 1) {
+            [self openGameURL:[NSString stringWithFormat:@"%@/ipa/SoulDungeon-v1.0.0.ipa", base]];
+        } else if (b == 2) {
+            [self openGameURL:[NSString stringWithFormat:@"%@/game", base]];
+        }
     }
 }
 @end

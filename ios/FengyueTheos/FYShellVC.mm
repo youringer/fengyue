@@ -225,9 +225,27 @@
     return CGRectMake(cx, 0, cw, ch);
 }
 
+// 坐标系归一（iOS7+）：壳层钉到状态栏下方 20pt 并占满其余高度，
+// 让全站页面在 iOS6 / iOS7+ 共用「y=0 即内容区顶部」的布局约定，底部 dock 不再被裁
+- (void)pinBelowStatusBar
+{
+    if ([[[UIDevice currentDevice] systemVersion] floatValue] < 7.0) return;
+    UIView *sv = self.view.superview;
+    if (!sv) return;
+    CGRect b = sv.bounds;
+    if (b.size.height < 20) return;
+    CGRect f = self.view.frame;
+    if (fabs(f.origin.y - 20.0) > 0.5 || fabs(f.size.height - (b.size.height - 20.0)) > 0.5) {
+        f.origin.y = 20.0;
+        f.size.height = b.size.height - 20.0;
+        self.view.frame = f;
+    }
+}
+
 - (void)viewDidLayoutSubviews
 {
     [super viewDidLayoutSubviews];
+    [self pinBelowStatusBar];
     BOOL pad = [FYShellVC isPadLayout];
     CGFloat vw = self.view.bounds.size.width, vh = self.view.bounds.size.height;
     _dock.frame = CGRectMake(0, vh - 52, vw, 52);
