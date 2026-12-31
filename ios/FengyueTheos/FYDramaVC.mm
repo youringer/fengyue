@@ -565,6 +565,5 @@
     [_readyTimer invalidate]; _readyTimer = nil;
     [self saveDramaProgress];
     [_player pause];
-    self.navigationController.navigationBarHidden = NO;
 }
 @end

@@ -31,35 +31,52 @@
 - (void)drawRect:(CGRect)r
 {
     CGContextRef c = UIGraphicsGetCurrentContext();
-    CGContextSetLineWidth(c, 1.7);
+    CGContextSaveGState(c);
+    CGContextScaleCTM(c, r.size.width / 24.0, r.size.height / 24.0);
+    CGContextSetLineWidth(c, _on ? 2.0 : 1.7);
     CGContextSetLineCap(c, kCGLineCapRound);
     CGContextSetLineJoin(c, kCGLineJoinRound);
     UIColor *col = _on ? [FYTheme accent] : [FYTheme inkSub];
     CGContextSetStrokeColorWithColor(c, [col CGColor]);
+    CGContextSetFillColorWithColor(c, [col CGColor]);
     if (_kind == 0) {
-        CGContextMoveToPoint(c, 3, 11); CGContextAddLineToPoint(c, 11, 4); CGContextAddLineToPoint(c, 19, 11);
+        // 书城：摊开的书（此前误画成房子）
+        CGContextMoveToPoint(c, 12, 6.5);
+        CGContextAddCurveToPoint(c, 9.5, 5, 5.5, 5, 3.5, 6);
+        CGContextAddLineToPoint(c, 3.5, 18.5);
+        CGContextAddCurveToPoint(c, 5.5, 17.5, 9.5, 17.5, 12, 19);
+        CGContextAddCurveToPoint(c, 14.5, 17.5, 18.5, 17.5, 20.5, 18.5);
+        CGContextAddLineToPoint(c, 20.5, 6);
+        CGContextAddCurveToPoint(c, 18.5, 5, 14.5, 5, 12, 6.5);
         CGContextStrokePath(c);
-        CGContextMoveToPoint(c, 5.5, 9.5); CGContextAddLineToPoint(c, 5.5, 18.5);
-        CGContextAddLineToPoint(c, 16.5, 18.5); CGContextAddLineToPoint(c, 16.5, 9.5);
-        CGContextStrokeRect(c, CGRectMake(9, 13, 4, 5.5));
+        CGContextMoveToPoint(c, 12, 6.5);
+        CGContextAddLineToPoint(c, 12, 19);
+        CGContextStrokePath(c);
     } else if (_kind == 1) {
-        CGContextStrokeRect(c, CGRectMake(3, 8, 16, 12));
-        CGContextMoveToPoint(c, 3, 8); CGContextAddLineToPoint(c, 19, 5.5); CGContextAddLineToPoint(c, 18, 3); CGContextAddLineToPoint(c, 2, 5.5); CGContextClosePath(c);
-        CGContextStrokePath(c);
-        CGContextMoveToPoint(c, 7, 20); CGContextAddLineToPoint(c, 7, 21.5);
-        CGContextMoveToPoint(c, 15, 20); CGContextAddLineToPoint(c, 15, 21.5);
-        CGContextStrokePath(c);
+        // 短剧：胶片播放框 + 播放三角
+        CGContextStrokeRect(c, CGRectMake(3, 5, 18, 14));
+        CGContextMoveToPoint(c, 10, 8.8);
+        CGContextAddLineToPoint(c, 15.5, 12);
+        CGContextAddLineToPoint(c, 10, 15.2);
+        CGContextClosePath(c);
+        CGContextFillPath(c);
     } else if (_kind == 2) {
-        CGContextMoveToPoint(c, 4, 4); CGContextAddLineToPoint(c, 18, 4);
-        CGContextMoveToPoint(c, 4, 11); CGContextAddLineToPoint(c, 18, 11);
-        CGContextMoveToPoint(c, 4, 18); CGContextAddLineToPoint(c, 13, 18);
+        // 书架：三本书竖排
+        CGContextStrokeRect(c, CGRectMake(3.5, 4, 4.2, 16));
+        CGContextStrokeRect(c, CGRectMake(9.4, 4, 4.2, 16));
+        CGContextMoveToPoint(c, 16.2, 5.2);
+        CGContextAddLineToPoint(c, 20, 4.4);
+        CGContextAddLineToPoint(c, 21, 18.2);
+        CGContextAddLineToPoint(c, 17.3, 19);
+        CGContextAddLineToPoint(c, 16.2, 5.2);
         CGContextStrokePath(c);
-        CGContextFillRect(c, CGRectMake(15, 16, 4, 4));
     } else {
-        CGContextStrokeEllipseInRect(c, CGRectMake(5, 3.5, 12, 12));
-        CGContextMoveToPoint(c, 3, 20); CGContextAddCurveToPoint(c, 3, 16, 19, 16, 19, 20);
+        CGContextStrokeEllipseInRect(c, CGRectMake(5.5, 3.5, 12, 12));
+        CGContextMoveToPoint(c, 3.2, 20);
+        CGContextAddCurveToPoint(c, 3.2, 16, 19.8, 16, 19.8, 20);
         CGContextStrokePath(c);
     }
+    CGContextRestoreGState(c);
     (void)r;
 }
 @end
@@ -311,9 +328,38 @@
     [self selectTab:i];
 }
 
+- (void)animateIcon:(UIView *)ico selected:(BOOL)sel
+{
+    if (!ico) return;
+    if (![FYTheme animationsEnabled]) {
+        ico.transform = sel ? CGAffineTransformMakeScale(1.08, 1.08) : CGAffineTransformIdentity;
+        return;
+    }
+    CAKeyframeAnimation *pop = [CAKeyframeAnimation animationWithKeyPath:@"transform.scale"];
+    if (sel) {
+        pop.values = [NSArray arrayWithObjects:
+            [NSNumber numberWithFloat:1.0], [NSNumber numberWithFloat:1.28],
+            [NSNumber numberWithFloat:0.94], [NSNumber numberWithFloat:1.12],
+            [NSNumber numberWithFloat:1.06], nil];
+        pop.duration = 0.42;
+    } else {
+        pop.values = [NSArray arrayWithObjects:
+            [NSNumber numberWithFloat:1.06], [NSNumber numberWithFloat:0.92],
+            [NSNumber numberWithFloat:1.0], nil];
+        pop.duration = 0.24;
+    }
+    pop.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseOut];
+    pop.removedOnCompletion = NO;
+    pop.fillMode = kCAFillModeForwards;
+    [ico.layer addAnimation:pop forKey:@"fyDockPop"];
+    ico.transform = sel ? CGAffineTransformMakeScale(1.06, 1.06) : CGAffineTransformIdentity;
+}
+
 - (void)selectTab:(NSInteger)index
 {
     if (index < 0 || index >= (NSInteger)_vcs.count) return;
+    NSInteger oldSel = _sel;
+    BOOL slide = (oldSel >= 0 && oldSel != index && [FYTheme animationsEnabled]);
     _sel = index;
     BOOL pad = [FYShellVC isPadLayout];
     for (int i = 0; i < (int)_vcs.count; i++) {
@@ -345,19 +391,44 @@
             v.view.hidden = YES;
         }
     }
+    // 先算出指示条目标位置，再让旧位置缓动滑到新位置
+    CGFloat iw = _dock.bounds.size.width / MAX(1, (int)_vcs.count);
+    CGRect targetPill = CGRectMake(index * iw, _dock.bounds.size.height - 2, iw, 2);
+    CGRect oldPill = CGRectMake((oldSel >= 0 ? oldSel : index) * iw, _dock.bounds.size.height - 2, iw, 2);
+    CGRect targetRail = CGRectMake(0, 90 + index * 72 + 14, 3, 44);
+    CGRect oldRail = CGRectMake(0, 90 + (oldSel >= 0 ? oldSel : index) * 72 + 14, 3, 44);
     [self layoutTabIndicators];
+    if (slide) {
+        _pill.frame = oldPill;
+        _railPill.frame = oldRail;
+        [UIView animateWithDuration:0.32 delay:0 options:UIViewAnimationOptionCurveEaseInOut | UIViewAnimationOptionBeginFromCurrentState
+                         animations:^{
+            _pill.frame = targetPill;
+            _railPill.frame = targetRail;
+        } completion:nil];
+    }
     for (int i = 0; i < (int)_items.count; i++) {
         UIButton *b = [_items objectAtIndex:i];
-        [b setSelected:(i == index)];
-        b.backgroundColor = (i == index) ? [UIColor colorWithRed:1 green:.404 blue:.145 alpha:.07] : [UIColor clearColor];
+        BOOL on = (i == index);
+        [b setSelected:on];
+        UIColor *bg = on ? [UIColor colorWithRed:1 green:.404 blue:.145 alpha:.07] : [UIColor clearColor];
+        [UIView animateWithDuration:0.25 delay:0 options:UIViewAnimationOptionCurveEaseOut animations:^{
+            b.backgroundColor = bg;
+        } completion:nil];
         FYDockIconView *ico = (FYDockIconView *)[b viewWithTag:99];
-        if ([ico isKindOfClass:[FYDockIconView class]]) [ico setSelectedIcon:(i == index)];
+        if ([ico isKindOfClass:[FYDockIconView class]]) {
+            [ico setSelectedIcon:on];
+            [self animateIcon:ico selected:on];
+        }
         if (i < (int)_railItems.count) {
             UIButton *rb = [_railItems objectAtIndex:i];
-            [rb setSelected:(i == index)];
-            rb.backgroundColor = (i == index) ? [UIColor colorWithRed:1 green:.404 blue:.145 alpha:.09] : [UIColor clearColor];
+            [rb setSelected:on];
+            rb.backgroundColor = on ? [UIColor colorWithRed:1 green:.404 blue:.145 alpha:.09] : [UIColor clearColor];
             FYDockIconView *rico = (FYDockIconView *)[rb viewWithTag:99];
-            if ([rico isKindOfClass:[FYDockIconView class]]) [rico setSelectedIcon:(i == index)];
+            if ([rico isKindOfClass:[FYDockIconView class]]) {
+                [rico setSelectedIcon:on];
+                [self animateIcon:rico selected:on];
+            }
         }
     }
 }
@@ -366,7 +437,8 @@
 {
     NSString *cn = NSStringFromClass([vc class]);
     return [cn isEqualToString:@"FYReaderVC"] || [cn isEqualToString:@"FYComicReaderVC"] ||
-           [cn isEqualToString:@"FYDramaVC"] || [cn isEqualToString:@"FYAIVC"];
+           [cn isEqualToString:@"FYDramaVC"] || [cn isEqualToString:@"FYAIVC"] ||
+           [cn isEqualToString:@"FYAudioPlayerVC"];
 }
 
 // push/pop 过渡开始前就同步顶栏与底栏，避免动画期间出现空白或短暂重合

@@ -65,7 +65,7 @@ static NSString *FYMoreStr(id v, NSString *def) { return [v isKindOfClass:[NSStr
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tv { return 3; }
 - (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s
 {
-    return s == 0 ? 5 : (s == 1 ? 5 : 2);
+    return s == 0 ? 5 : (s == 1 ? 3 : 2);
 }
 - (CGFloat)tableView:(UITableView *)tv heightForHeaderInSection:(NSInteger)s { return 28; }
 - (UIView *)tableView:(UITableView *)tv viewForHeaderInSection:(NSInteger)s
@@ -88,14 +88,13 @@ static NSString *FYMoreStr(id v, NSString *def) { return [v isKindOfClass:[NSStr
         else if (ip.row == 3) { t = @"文本替换"; sub = @"自定义敏感词/错字替换"; }
         else { t = @"AI 阅读设置"; sub = @"提示词 / 用量 / 缓存 / 反馈"; }
     } else if (ip.section == 1) {
-        if (ip.row == 0) { t = @"接口服务"; sub = @"307 落地缓存与连接测试"; }
-        else if (ip.row == 1) { t = @"备份与导入"; sub = @"书架 / 进度 / 分组"; }
-        else if (ip.row == 2) { t = @"元气地牢（复刻元气骑士）"; sub = @"在线安装原生版（IPA）/ 浏览器直接玩"; }
-        else if (ip.row == 3) { t = @"离线缓存"; sub = [NSString stringWithFormat:@"%lu 本已缓存",
+        // 洋柿子版不提供「接口服务」与「元气地牢」入口
+        if (ip.row == 0) { t = @"备份与导入"; sub = @"书架 / 进度 / 分组"; }
+        else if (ip.row == 1) { t = @"离线缓存"; sub = [NSString stringWithFormat:@"%lu 本已缓存",
             (unsigned long)[FYOfflineStore offlineBookIds].count]; }
         else { t = @"数据管理"; sub = @"备份 / 导入 / 本地数据统计"; }
     } else {
-        if (ip.row == 0) { t = @"关于枫阅"; sub = [[[NSBundle mainBundle] infoDictionary] objectForKey:@"CFBundleShortVersionString"]; }
+        if (ip.row == 0) { t = @"关于洋柿子"; sub = [[[NSBundle mainBundle] infoDictionary] objectForKey:@"CFBundleShortVersionString"]; }
         else { t = @"检查更新"; sub = @"获取最新版本"; }
     }
     [c fySetTitle:t subtitle:sub accessory:YES];
@@ -121,16 +120,11 @@ static NSString *FYMoreStr(id v, NSString *def) { return [v isKindOfClass:[NSStr
         FYAISettingsVC *v = [[FYAISettingsVC alloc] init];
         [self.navigationController pushViewController:v animated:YES]; [v release];
     } else if (ip.section == 1 && ip.row == 0) {
-        FYServiceVC *v = [[FYServiceVC alloc] init];
-        [self.navigationController pushViewController:v animated:YES]; [v release];
-    } else if (ip.section == 1 && ip.row == 1) {
         [self performSelector:@selector(openBackup)];
-    } else if (ip.section == 1 && ip.row == 2) {
-        [self openGameSheet];
-    } else if (ip.section == 1 && ip.row == 3) {
+    } else if (ip.section == 1 && ip.row == 1) {
         FYOfflineBooksVC *v = [[FYOfflineBooksVC alloc] init];
         [self.navigationController pushViewController:v animated:YES]; [v release];
-    } else if (ip.section == 1 && ip.row == 4) {
+    } else if (ip.section == 1 && ip.row == 2) {
         FYDataManageVC *v = [[FYDataManageVC alloc] init];
         [self.navigationController pushViewController:v animated:YES]; [v release];
     } else if (ip.section == 2 && ip.row == 0) {
@@ -339,7 +333,7 @@ static NSString *FYMoreStr(id v, NSString *def) { return [v isKindOfClass:[NSStr
 }
 - (void)viewDidLoad { [super viewDidLoad]; FYMoreStyle(self); }
 - (void)viewWillAppear:(BOOL)a { [super viewWillAppear:a]; [FYTopBarView installOn:self]; [self.tableView reloadData]; }
-- (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s { return 6; }
+- (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s { return 7; }
 - (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip
 {
     static NSString *idn = @"fyreaderpref";
@@ -347,13 +341,15 @@ static NSString *FYMoreStr(id v, NSString *def) { return [v isKindOfClass:[NSStr
     if (!c) c = [[[FYBaseCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:idn] autorelease];
     NSString *t = @"", *sub = @"";
     if (ip.row == 0) { t = @"正文字号"; sub = [NSString stringWithFormat:@"%ld pt", (long)[FYTheme fontSize]]; }
-    else if (ip.row == 1) { t = @"行间距"; sub = [NSString stringWithFormat:@"%.1f 倍", [FYTheme lineSpacing]]; }
-    else if (ip.row == 2) { t = @"段首缩进"; sub = [FYTheme textAlignment] == 1 ? @"首行缩进两字" : @"左对齐"; }
-    else if (ip.row == 3) {
-        NSInteger mode = [[NSUserDefaults standardUserDefaults] integerForKey:@"fy_page_mode_v1_num"];
-        sub = mode == 1 ? @"滚动" : (mode == 2 ? @"平移" : @"仿真翻页（iOS6 原生）");
+    else if (ip.row == 1) { t = @"阅读字体"; sub = [FYTheme fontFamilyLabel]; }
+    else if (ip.row == 2) { t = @"行间距"; sub = [NSString stringWithFormat:@"%.1f 倍", [FYTheme lineSpacing]]; }
+    else if (ip.row == 3) { t = @"段首缩进"; sub = [FYTheme textAlignment] == 1 ? @"首行缩进两字" : @"左对齐"; }
+    else if (ip.row == 4) {
+        NSString *mode = [[NSUserDefaults standardUserDefaults] stringForKey:@"fy_page_mode_v1"];
+        if (!mode.length) mode = @"book";
+        sub = [mode isEqualToString:@"scroll"] ? @"上下滚动（无缝接章）" : ([mode isEqualToString:@"page"] ? @"平移（原生 Scroll）" : @"仿真翻页（iOS6 原生）");
         t = @"翻页方式";
-    } else if (ip.row == 4) { t = @"省电模式"; sub = [FYTheme powerSaveEnabled] ? @"已开启" : @"关闭"; }
+    } else if (ip.row == 5) { t = @"省电模式"; sub = [FYTheme powerSaveEnabled] ? @"已开启" : @"关闭"; }
     else { t = @"点击区域"; sub = [[NSArray arrayWithObjects:@"默认（左右28%）", @"扩大翻页区（38%）", @"仅中央唤出菜单", nil] objectAtIndex:MIN(2, MAX(0, [[NSUserDefaults standardUserDefaults] integerForKey:@"fy_tap_zone_v1"]))]; }
     [c fySetTitle:t subtitle:sub accessory:YES];
     c.backgroundColor = [FYTheme surface];
@@ -365,21 +361,25 @@ static NSString *FYMoreStr(id v, NSString *def) { return [v isKindOfClass:[NSStr
     FYActionSheet *s = nil;
     if (ip.row == 0) {
         s = [[FYActionSheet alloc] initWithTitle:@"正文字号" delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
-            otherButtonTitles:@"12", @"14", @"16", @"18", @"20", @"22", @"24", nil];
+            otherButtonTitles:@"14", @"16", @"18", @"20", @"22", @"24", @"26", @"28", @"30", nil];
         s.tag = 10;
     } else if (ip.row == 1) {
+        s = [[FYActionSheet alloc] initWithTitle:@"阅读字体" delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
+            otherButtonTitles:@"系统默认", @"宋体", @"楷体", @"黑体", nil];
+        s.tag = 15;
+    } else if (ip.row == 2) {
         s = [[FYActionSheet alloc] initWithTitle:@"行间距" delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
             otherButtonTitles:@"1.0", @"1.2", @"1.4", @"1.6", @"1.8", @"2.0", nil];
         s.tag = 11;
-    } else if (ip.row == 2) {
+    } else if (ip.row == 3) {
         s = [[FYActionSheet alloc] initWithTitle:@"段落排版" delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
             otherButtonTitles:@"左对齐", @"首行缩进两字", nil];
         s.tag = 12;
-    } else if (ip.row == 3) {
+    } else if (ip.row == 4) {
         s = [[FYActionSheet alloc] initWithTitle:@"翻页方式" delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
             otherButtonTitles:@"仿真翻页（原生 PageCurl）", @"平移（原生 Scroll）", @"上下滚动（无缝接章）", nil];
         s.tag = 13;
-    } else if (ip.row == 4) {
+    } else if (ip.row == 5) {
         s = [[FYActionSheet alloc] initWithTitle:@"省电模式" delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
             otherButtonTitles:([FYTheme powerSaveEnabled] ? @"关闭省电模式" : @"开启省电模式"), nil];
         s.tag = 14;
@@ -392,7 +392,8 @@ static NSString *FYMoreStr(id v, NSString *def) { return [v isKindOfClass:[NSStr
 }
 - (void)actionSheet:(UIActionSheet *)s clickedButtonAtIndex:(NSInteger)b
 {
-    if (s.tag == 10 && b < 7) [FYTheme setFontSize:12 + b * 2];
+    if (s.tag == 10 && b < 9) [FYTheme setFontSize:14 + b * 2];
+    else if (s.tag == 15 && b < 4) [FYTheme setFontFamilyIdx:b];
     else if (s.tag == 11 && b < 6) [FYTheme setLineSpacing:1.0 + b * 0.2];
     else if (s.tag == 12 && b < 2) [FYTheme setTextAlignment:b];
     else if (s.tag == 13 && b < 3) {
@@ -642,7 +643,7 @@ static NSString *FYMoreStr(id v, NSString *def) { return [v isKindOfClass:[NSStr
 - (id)init
 {
     self = [super initWithStyle:UITableViewStylePlain];
-    if (self) self.title = @"关于枫阅";
+    if (self) self.title = @"关于洋柿子";
     return self;
 }
 - (void)viewDidLoad { [super viewDidLoad]; FYMoreStyle(self); }

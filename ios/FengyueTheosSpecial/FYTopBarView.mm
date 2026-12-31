@@ -77,6 +77,7 @@
                       [cn isEqualToString:@"FYComicReaderVC"] ||
                       [cn isEqualToString:@"FYDramaVC"] ||
                       [cn isEqualToString:@"FYAIVC"] ||
+                      [cn isEqualToString:@"FYAudioPlayerVC"] ||
                       [cn isEqualToString:@"FYBookStoreVC"] ||
                       [cn isEqualToString:@"FYSearchVC"] ||
                       [cn isEqualToString:@"FYComicVC"] ||

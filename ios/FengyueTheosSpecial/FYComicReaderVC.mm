@@ -19,6 +19,7 @@
     BOOL _loading;
     BOOL _fitWidth;
     BOOL _night;
+    NSInteger _gen;
 }
 
 - (id)initWithBookId:(NSString *)bid chapters:(NSArray *)chapters index:(NSInteger)idx
@@ -77,12 +78,14 @@
     if (_loading || _idx + 1 >= (NSInteger)_chapters.count) return;
     _loading = YES;
     NSInteger ni = _idx + 1;
+    NSInteger gen = ++_gen;
     NSString *iid = [[_chapters objectAtIndex:ni] objectForKey:@"iid"] ?: @"";
     [[FYLoadingView showInView:self.view text:@"正在加载下一话…"] setProgress:0.12];
     [FYNetwork comicImages:iid bookId:_bid success:^(NSArray *urls) {
         [FYLoadingView hideInView:self.view];
+        if (gen != _gen) return;
         _loading = NO;
-        if (!urls.count) return;
+        if (!urls.count) { [FYToast showInView:self.view text:@"本章暂无图片"]; return; }
         _idx = ni;
         CGFloat vw = _scroll.bounds.size.width;
         for (NSString *u in urls) {
@@ -92,37 +95,44 @@
             iv.backgroundColor = _night ? [UIColor blackColor] : [FYTheme canvas];
             iv.tag = 1;
             [_scroll addSubview:iv];
-            [self loadImage:u into:iv width:vw];
+            [self loadImage:u into:iv width:vw gen:gen];
             _y += 360;
         }
         _scroll.contentSize = CGSizeMake(vw, _y + 48);
-    } failure:^(NSError *e) { [FYLoadingView hideInView:self.view]; _loading = NO; }];
+    } failure:^(NSError *e) {
+        [FYLoadingView hideInView:self.view];
+        if (gen != _gen) return;
+        _loading = NO;
+        [FYToast showInView:self.view text:@"漫画加载失败，请检查网络"];
+    }];
 }
 // 异步拉图并按真实比例重排（保持后续图片不重叠）
-- (void)loadImage:(NSString *)url into:(UIImageView *)iv width:(CGFloat)vw
+- (void)loadImage:(NSString *)url into:(UIImageView *)iv width:(CGFloat)vw gen:(NSInteger)gen
 {
+    NSString *u = url;
     dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
-        NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:url]
+        NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:u]
                                                        cachePolicy:NSURLRequestReturnCacheDataElseLoad timeoutInterval:20];
         [FYNetwork asyncRequest:req completion:^(NSData *data, NSError *err) {
             UIImage *img = (err || !data) ? nil : [UIImage imageWithData:data];
             dispatch_async(dispatch_get_main_queue(), ^{
+                if (gen != _gen) return;
                 if (!img) return;
                 CGFloat h = _fitWidth ? (vw * img.size.height / MAX(1, img.size.width)) : img.size.height;
                 if (h < 80) h = 80;
-            CGRect f = iv.frame;
-            CGFloat delta = h - f.size.height;
-            f.size.height = h;
-            iv.frame = f;
-            iv.image = img;
-            // 同章后续图片整体下移
-            for (UIView *v in _scroll.subviews) {
-                if ([v isKindOfClass:[UIImageView class]] && v.frame.origin.y > f.origin.y) {
-                    CGRect vf = v.frame; vf.origin.y += delta; v.frame = vf;
+                CGRect f = iv.frame;
+                CGFloat delta = h - f.size.height;
+                f.size.height = h;
+                iv.frame = f;
+                iv.image = img;
+                // 同章后续图片整体下移
+                for (UIView *v in _scroll.subviews) {
+                    if ([v isKindOfClass:[UIImageView class]] && v.frame.origin.y > f.origin.y) {
+                        CGRect vf = v.frame; vf.origin.y += delta; v.frame = vf;
+                    }
                 }
-            }
-            _y += delta;
-            _scroll.contentSize = CGSizeMake(vw, _y + 48);
+                _y += delta;
+                _scroll.contentSize = CGSizeMake(vw, _y + 48);
             });
         }];
     });
@@ -145,6 +155,7 @@
 }
 - (void)loadChapterAtIndex:(NSInteger)i
 {
+    _gen++;
     for (UIView *v in [_scroll subviews]) if (v.tag == 1) [v removeFromSuperview];
     _y = 0;
     _idx = i - 1;

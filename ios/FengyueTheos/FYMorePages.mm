@@ -339,7 +339,7 @@ static NSString *FYMoreStr(id v, NSString *def) { return [v isKindOfClass:[NSStr
 }
 - (void)viewDidLoad { [super viewDidLoad]; FYMoreStyle(self); }
 - (void)viewWillAppear:(BOOL)a { [super viewWillAppear:a]; [FYTopBarView installOn:self]; [self.tableView reloadData]; }
-- (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s { return 6; }
+- (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s { return 7; }
 - (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip
 {
     static NSString *idn = @"fyreaderpref";
@@ -347,13 +347,15 @@ static NSString *FYMoreStr(id v, NSString *def) { return [v isKindOfClass:[NSStr
     if (!c) c = [[[FYBaseCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:idn] autorelease];
     NSString *t = @"", *sub = @"";
     if (ip.row == 0) { t = @"正文字号"; sub = [NSString stringWithFormat:@"%ld pt", (long)[FYTheme fontSize]]; }
-    else if (ip.row == 1) { t = @"行间距"; sub = [NSString stringWithFormat:@"%.1f 倍", [FYTheme lineSpacing]]; }
-    else if (ip.row == 2) { t = @"段首缩进"; sub = [FYTheme textAlignment] == 1 ? @"首行缩进两字" : @"左对齐"; }
-    else if (ip.row == 3) {
-        NSInteger mode = [[NSUserDefaults standardUserDefaults] integerForKey:@"fy_page_mode_v1_num"];
-        sub = mode == 1 ? @"滚动" : (mode == 2 ? @"平移" : @"仿真翻页（iOS6 原生）");
+    else if (ip.row == 1) { t = @"阅读字体"; sub = [FYTheme fontFamilyLabel]; }
+    else if (ip.row == 2) { t = @"行间距"; sub = [NSString stringWithFormat:@"%.1f 倍", [FYTheme lineSpacing]]; }
+    else if (ip.row == 3) { t = @"段首缩进"; sub = [FYTheme textAlignment] == 1 ? @"首行缩进两字" : @"左对齐"; }
+    else if (ip.row == 4) {
+        NSString *mode = [[NSUserDefaults standardUserDefaults] stringForKey:@"fy_page_mode_v1"];
+        if (!mode.length) mode = @"book";
+        sub = [mode isEqualToString:@"scroll"] ? @"上下滚动（无缝接章）" : ([mode isEqualToString:@"page"] ? @"平移（原生 Scroll）" : @"仿真翻页（iOS6 原生）");
         t = @"翻页方式";
-    } else if (ip.row == 4) { t = @"省电模式"; sub = [FYTheme powerSaveEnabled] ? @"已开启" : @"关闭"; }
+    } else if (ip.row == 5) { t = @"省电模式"; sub = [FYTheme powerSaveEnabled] ? @"已开启" : @"关闭"; }
     else { t = @"点击区域"; sub = [[NSArray arrayWithObjects:@"默认（左右28%）", @"扩大翻页区（38%）", @"仅中央唤出菜单", nil] objectAtIndex:MIN(2, MAX(0, [[NSUserDefaults standardUserDefaults] integerForKey:@"fy_tap_zone_v1"]))]; }
     [c fySetTitle:t subtitle:sub accessory:YES];
     c.backgroundColor = [FYTheme surface];
@@ -365,21 +367,25 @@ static NSString *FYMoreStr(id v, NSString *def) { return [v isKindOfClass:[NSStr
     FYActionSheet *s = nil;
     if (ip.row == 0) {
         s = [[FYActionSheet alloc] initWithTitle:@"正文字号" delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
-            otherButtonTitles:@"12", @"14", @"16", @"18", @"20", @"22", @"24", nil];
+            otherButtonTitles:@"14", @"16", @"18", @"20", @"22", @"24", @"26", @"28", @"30", nil];
         s.tag = 10;
     } else if (ip.row == 1) {
+        s = [[FYActionSheet alloc] initWithTitle:@"阅读字体" delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
+            otherButtonTitles:@"系统默认", @"宋体", @"楷体", @"黑体", nil];
+        s.tag = 15;
+    } else if (ip.row == 2) {
         s = [[FYActionSheet alloc] initWithTitle:@"行间距" delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
             otherButtonTitles:@"1.0", @"1.2", @"1.4", @"1.6", @"1.8", @"2.0", nil];
         s.tag = 11;
-    } else if (ip.row == 2) {
+    } else if (ip.row == 3) {
         s = [[FYActionSheet alloc] initWithTitle:@"段落排版" delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
             otherButtonTitles:@"左对齐", @"首行缩进两字", nil];
         s.tag = 12;
-    } else if (ip.row == 3) {
+    } else if (ip.row == 4) {
         s = [[FYActionSheet alloc] initWithTitle:@"翻页方式" delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
             otherButtonTitles:@"仿真翻页（原生 PageCurl）", @"平移（原生 Scroll）", @"上下滚动（无缝接章）", nil];
         s.tag = 13;
-    } else if (ip.row == 4) {
+    } else if (ip.row == 5) {
         s = [[FYActionSheet alloc] initWithTitle:@"省电模式" delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
             otherButtonTitles:([FYTheme powerSaveEnabled] ? @"关闭省电模式" : @"开启省电模式"), nil];
         s.tag = 14;
@@ -392,7 +398,8 @@ static NSString *FYMoreStr(id v, NSString *def) { return [v isKindOfClass:[NSStr
 }
 - (void)actionSheet:(UIActionSheet *)s clickedButtonAtIndex:(NSInteger)b
 {
-    if (s.tag == 10 && b < 7) [FYTheme setFontSize:12 + b * 2];
+    if (s.tag == 10 && b < 9) [FYTheme setFontSize:14 + b * 2];
+    else if (s.tag == 15 && b < 4) [FYTheme setFontFamilyIdx:b];
     else if (s.tag == 11 && b < 6) [FYTheme setLineSpacing:1.0 + b * 0.2];
     else if (s.tag == 12 && b < 2) [FYTheme setTextAlignment:b];
     else if (s.tag == 13 && b < 3) {

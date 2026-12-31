@@ -1648,12 +1648,12 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
     sub.textColor = [UIColor colorWithWhite:1 alpha:0.8];
     sub.backgroundColor = [UIColor clearColor];
     [head addSubview:sub];
-    // 功能网格：5 个整块矩形入口（历史/统计/听书/AI/消息）
-    NSArray *gLabels = [NSArray arrayWithObjects:@"历史", @"统计", @"听书", @"AI", @"消息", nil];
-    SEL gSels[] = {@selector(goHistory), @selector(goStats), @selector(goListen), @selector(goAI), @selector(openMessages)};
-    CGFloat gGap = 5, gMargin = 10;
-    CGFloat gw = (self.view.bounds.size.width - gMargin * 2 - gGap * 4) / 5;
-    for (int i = 0; i < 5; i++) {
+    // 功能网格：4 个整块矩形入口（历史/统计/听书/AI；洋柿子版不提供消息页）
+    NSArray *gLabels = [NSArray arrayWithObjects:@"历史", @"统计", @"听书", @"AI", nil];
+    SEL gSels[] = {@selector(goHistory), @selector(goStats), @selector(goListen), @selector(goAI)};
+    CGFloat gGap = 6, gMargin = 10;
+    CGFloat gw = (self.view.bounds.size.width - gMargin * 2 - gGap * 3) / 4;
+    for (int i = 0; i < 4; i++) {
         UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
         b.frame = CGRectMake(gMargin + i * (gw + gGap), 66, gw, 40);
         b.backgroundColor = [FYTheme surface];
@@ -1993,7 +1993,8 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
 {
     NSString *nm = [name isKindOfClass:[NSString class]] && name.length ? name : @"书籍详情";
     _title.text = nm;
-    _cover.image = [FYTheme coverImageForName:nm index:0 size:CGSizeMake(64, 88)];
+    // 详情头卡此前只画纯色首字占位图，现改为加载真实书封（无封面时回退占位图）
+    [FYNetwork loadCoverInto:_cover url:[FYNetwork coverURLFromBook:info] placeholderName:nm index:0 size:CGSizeMake(128, 176)];
     NSString *au = FYStr([info objectForKey:@"author"], @"");
     NSString *cat = FYStr([info objectForKey:@"category"], @"");
     NSString *score = [info objectForKey:@"score"];

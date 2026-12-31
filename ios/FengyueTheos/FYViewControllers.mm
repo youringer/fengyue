@@ -2273,7 +2273,8 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
 {
     NSString *nm = [name isKindOfClass:[NSString class]] && name.length ? name : @"书籍详情";
     _title.text = nm;
-    _cover.image = [FYTheme coverImageForName:nm index:0 size:CGSizeMake(64, 88)];
+    // 详情头卡此前只画纯色首字占位图，现改为加载真实书封（无封面时回退占位图）
+    [FYNetwork loadCoverInto:_cover url:[FYNetwork coverURLFromBook:info] placeholderName:nm index:0 size:CGSizeMake(128, 176)];
     NSString *au = FYStr([info objectForKey:@"author"], @"");
     NSString *cat = FYStr([info objectForKey:@"category"], @"");
     NSString *score = [info objectForKey:@"score"];

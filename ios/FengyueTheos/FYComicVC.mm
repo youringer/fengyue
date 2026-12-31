@@ -14,6 +14,7 @@
     NSInteger _offset;
     BOOL _loading;
     UITextField *_sb;
+    UIView *_sbar;
 }
 
 - (id)init
@@ -36,7 +37,8 @@
     self.tableView.rowHeight = 98;
     CGFloat vw = self.view.bounds.size.width;
     UIView *sbar = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, vw, 52)] autorelease];
-    sbar.tag = 8894;
+    sbar.tag = 8889;
+    _sbar = [sbar retain];
     sbar.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     sbar.backgroundColor = [FYTheme canvas];
     UIView *box = [[[UIView alloc] initWithFrame:CGRectMake(12, 8, vw - 82, 36)] autorelease];
@@ -78,14 +80,12 @@
 - (void)viewWillAppear:(BOOL)animated
 {
     [super viewWillAppear:animated];
-    UIView *h = [self.navigationController.view viewWithTag:8894];
-    if (h) h.hidden = NO;
+    _sbar.hidden = NO;
 }
 - (void)viewWillDisappear:(BOOL)animated
 {
     [super viewWillDisappear:animated];
-    UIView *h = [self.navigationController.view viewWithTag:8894];
-    if (h) h.hidden = YES;
+    _sbar.hidden = YES;
 }
 - (void)loadMore
 {
@@ -179,5 +179,11 @@
     if (sv.contentSize.height - sv.contentOffset.y - sv.bounds.size.height > 200) return;
     [self loadMore];
 }
-- (void)dealloc { [_books release]; [_keyword release]; [_sb release]; [super dealloc]; }
+- (void)dealloc
+{
+    [_sbar removeFromSuperview];
+    [_sbar release];
+    [_books release]; [_keyword release]; [_sb release];
+    [super dealloc];
+}
 @end

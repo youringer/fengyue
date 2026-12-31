@@ -1,6 +1,8 @@
 #import "FYReaderVC.h"
 #import "FYDialog.h"
 #import <QuartzCore/QuartzCore.h>
+#import <CoreText/CoreText.h>
+#include <math.h>
 #import "FYViewControllers.h"
 #import "FYOfflineStore.h"
 #import "FYNetwork.h"
@@ -73,6 +75,7 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
 
 @interface FYReaderVC () <FYChapterListDelegate>
 - (void)renderPage;
+- (void)loadDirectoryAndOpen;
 - (void)applyPageModeLayout;
 - (NSString *)contentOfChapterAtIndex:(NSInteger)i;
 @end
@@ -143,7 +146,7 @@ static CGFloat FYReaderColumnX(CGFloat vw) { return (vw - FYReaderColumnWidth(vw
     _tv.backgroundColor = [UIColor clearColor];
     _tv.editable = NO;
     _tv.scrollEnabled = NO;
-    _tv.font = [UIFont systemFontOfSize:_fontSize];
+    _tv.font = [FYTheme readerFontOfSize:_fontSize];
     if (_pendingText) [_tv setAttributedText:_pendingText];
     UILongPressGestureRecognizer *lp = [[[UILongPressGestureRecognizer alloc] initWithTarget:_owner
                                                           action:@selector(longPressPara:)] autorelease];
@@ -181,7 +184,7 @@ static CGFloat FYReaderColumnX(CGFloat vw) { return (vw - FYReaderColumnWidth(vw
     [_footerText release]; _footerText = [footer copy];
     if (_tv) {
         self.view.backgroundColor = _bgColor;
-        _tv.font = [UIFont systemFontOfSize:_fontSize];
+        _tv.font = [FYTheme readerFontOfSize:_fontSize];
         [_tv setAttributedText:_pendingText];
         _headerL.text = _headerText;
         _footerL.text = _footerText;
@@ -196,6 +199,19 @@ static CGFloat FYReaderColumnX(CGFloat vw) { return (vw - FYReaderColumnWidth(vw
     [super dealloc];
 }
 @end
+
+
+// 用 CoreText 精确测量富文本切片高度：iOS6 上 NSAttributedString boundingRectWithSize 对
+// 中文换行 + 行距测量偏大，导致每页只排十几行、下方大片空白；CoreText 与 UITextView 同源，分页能填满。
+static CGFloat FYMeasureAttributedHeight(NSAttributedString *sub, CGFloat width)
+{
+    if (!sub || !sub.length || width < 20) return 0;
+    CTFramesetterRef fs = CTFramesetterCreateWithAttributedString((CFAttributedStringRef)sub);
+    if (!fs) return 0;
+    CGSize fit = CTFramesetterSuggestFrameSizeWithConstraints(fs, CFRangeMake(0, 0), NULL, CGSizeMake(width, 20000), NULL);
+    CFRelease(fs);
+    return ceil(fit.height);
+}
 
 @implementation FYReaderVC
 {
@@ -313,7 +329,7 @@ static CGFloat FYReaderColumnX(CGFloat vw) { return (vw - FYReaderColumnWidth(vw
                 }
             }
         }
-        _fontSize = MAX(14, MIN(40, [FYTheme fontSize]));
+        _fontSize = MAX(13, MIN(30, [FYTheme fontSize]));
         _joinedNext = -1;
         _lineSpacing = [FYTheme lineSpacing];
         _night = [FYTheme nightMode];
@@ -342,7 +358,7 @@ static CGFloat FYReaderColumnX(CGFloat vw) { return (vw - FYReaderColumnWidth(vw
     _text.delegate = self;
     _text.backgroundColor = [UIColor clearColor];
     _text.editable = NO;
-    _text.font = [UIFont systemFontOfSize:_fontSize];
+    _text.font = [FYTheme readerFontOfSize:_fontSize];
     [self.view addSubview:_text];
 
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(prefsChanged)
@@ -464,7 +480,9 @@ static CGFloat FYReaderColumnX(CGFloat vw) { return (vw - FYReaderColumnWidth(vw
     NSString *bname = [self knownBookName];
     if (bname.length) [FYOfflineStore addHistory:_bid name:bname chapter:ctitle];
 
-    if (!_offline && !content.length) {
+    if (!_offline && !_chapters.count) {
+        [self loadDirectoryAndOpen];
+    } else if (!_offline && !content.length) {
         [self loadChapterAtIndex:_idx];
     } else {
         [self renderPage];
@@ -505,6 +523,37 @@ static CGFloat FYReaderColumnX(CGFloat vw) { return (vw - FYReaderColumnWidth(vw
             [me uploadCurrentProgress];
         } failure:^(NSError *e) { [me uploadCurrentProgress]; }];
     }
+}
+
+// 「继续阅读」等入口可能只有书 id 没有目录：自动拉取目录并按上次进度定位
+- (void)loadDirectoryAndOpen
+{
+    if (_offline || !_bid.length) return;
+    [[FYLoadingView showInView:self.view text:@"正在加载目录…"] setProgress:0.1];
+    FYReaderVC *me = self;
+    [FYNetwork getData:[NSString stringWithFormat:@"/api/v1/books/%@/directory", _bid] params:nil
+               success:^(id d) {
+        [FYLoadingView hideInView:me.view];
+        NSArray *its = [FYNetwork extractDirectoryItems:d];
+        NSMutableArray *chs = [NSMutableArray arrayWithCapacity:its.count];
+        for (NSDictionary *it in its) {
+            NSString *iid = [it objectForKey:@"item_id"];
+            if (![iid isKindOfClass:[NSString class]] || !iid.length) continue;
+            NSString *tt = [it objectForKey:@"title"];
+            [chs addObject:@{@"iid": iid,
+                             @"title": ([tt isKindOfClass:[NSString class]] && tt.length) ? tt : @"正文"}];
+        }
+        if (!chs.count) { me->_text.text = @"目录加载失败，请返回重试"; return; }
+        NSInteger idx = 0;
+        NSString *last = [FYOfflineStore lastChapterOfBook:me->_bid];
+        for (NSInteger i = 0; i < (NSInteger)chs.count; i++) {
+            if ([[[chs objectAtIndex:i] objectForKey:@"iid"] isEqual:last]) { idx = i; break; }
+        }
+        [me updateChapters:chs index:idx];
+    } failure:^(NSError *e) {
+        [FYLoadingView hideInView:me.view];
+        me->_text.text = @"目录加载失败，请返回重试";
+    }];
 }
 
 - (void)uploadCurrentProgress
@@ -643,7 +692,7 @@ static CGFloat FYReaderColumnX(CGFloat vw) { return (vw - FYReaderColumnWidth(vw
     ps.alignment = NSTextAlignmentLeft;
     ps.lineBreakMode = NSLineBreakByWordWrapping;
     NSDictionary *attrs = [NSDictionary dictionaryWithObjectsAndKeys:
-                           [UIFont systemFontOfSize:_fontSize], UITextAttributeFont,
+                           [FYTheme readerFontOfSize:_fontSize], UITextAttributeFont,
                            [self pageForeground], UITextAttributeTextColor, ps, NSParagraphStyleAttributeName, nil];
     return [[[NSAttributedString alloc] initWithString:text attributes:attrs] autorelease];
 }
@@ -670,10 +719,8 @@ static CGFloat FYReaderColumnX(CGFloat vw) { return (vw - FYReaderColumnWidth(vw
         while (lo <= hi) {
             NSInteger mid = (lo + hi) / 2;
             NSAttributedString *sub = [attr attributedSubstringFromRange:NSMakeRange((NSUInteger)pos, (NSUInteger)(mid - pos))];
-            CGRect r = [sub boundingRectWithSize:CGSizeMake(tw, 20000)
-                                         options:(NSStringDrawingOptions)(NSStringDrawingUsesLineFragmentOrigin | NSStringDrawingUsesFontLeading)
-                                         context:nil];
-            if (ceil(r.size.height) <= th + 0.5) { best = mid; lo = mid + 1; }
+            CGFloat mh = FYMeasureAttributedHeight(sub, tw);
+            if (mh <= th + 0.5) { best = mid; lo = mid + 1; }
             else hi = mid - 1;
         }
         if (best <= pos) best = pos + 1;
@@ -686,7 +733,7 @@ static CGFloat FYReaderColumnX(CGFloat vw) { return (vw - FYReaderColumnWidth(vw
 
 - (void)renderScrollAll
 {
-    _text.font = [UIFont systemFontOfSize:_fontSize];
+    _text.font = [FYTheme readerFontOfSize:_fontSize];
     [_text setAttributedText:[self chapterAttributedString]];
 }
 
@@ -716,7 +763,7 @@ static CGFloat FYReaderColumnX(CGFloat vw) { return (vw - FYReaderColumnWidth(vw
     if (_page < 0) _page = 0;
     _pagesCount = MAX(1, (NSInteger)_pageStrings.count);
     [_chapterRail reloadData];
-    _text.font = [UIFont systemFontOfSize:_fontSize];
+    _text.font = [FYTheme readerFontOfSize:_fontSize];
 
     UIPageViewControllerTransitionStyle ts = [_pageMode isEqualToString:@"book"]
         ? UIPageViewControllerTransitionStylePageCurl
@@ -984,7 +1031,7 @@ static CGFloat FYReaderColumnX(CGFloat vw) { return (vw - FYReaderColumnWidth(vw
         _loadTimer = [NSTimer scheduledTimerWithTimeInterval:0.2 target:self selector:@selector(loadTick) userInfo:nil repeats:YES];
         [[FYLoadingView showInView:self.view text:@"正在加载本章…"] setProgress:0.08];
         NSString *iid = [c objectForKey:@"iid"] ?: @"";
-        __block FYReaderVC *me = self;
+        FYReaderVC *me = self;  // 强捕获，避免退出页面后回调访问已释放对象
         [FYNetwork getData:@"/api/v1/chapters/full" params:@{@"book_id": _bid, @"item_ids": iid}
                    success:^(id d) {
             [me->_loadTimer invalidate]; me->_loadTimer = nil;
@@ -992,11 +1039,14 @@ static CGFloat FYReaderColumnX(CGFloat vw) { return (vw - FYReaderColumnWidth(vw
             NSDictionary *body = [d isKindOfClass:[NSDictionary class]] ? d : @{};
             NSDictionary *wrapped = [body objectForKey:@"data"];
             if ([wrapped isKindOfClass:[NSDictionary class]]) body = wrapped;
-            NSDictionary *infos = [body objectForKey:@"item_infos"] ?: @{};
-            NSDictionary *ch = [infos objectForKey:iid] ?: @{};
-            NSString *cv = [ch objectForKey:@"content"] ?: @"";
+            NSDictionary *infos = [body objectForKey:@"item_infos"];
+            if (![infos isKindOfClass:[NSDictionary class]]) infos = @{};
+            NSDictionary *ch = [infos objectForKey:iid];
+            if (![ch isKindOfClass:[NSDictionary class]]) ch = @{};
+            NSString *cv = [ch objectForKey:@"content"];
+            if (![cv isKindOfClass:[NSString class]]) cv = @"";
             if (me && i == me->_idx) {
-                if (cv.length) {
+                if (cv.length && i >= 0 && i < (NSInteger)me->_chapters.count) {
                     NSMutableDictionary *m = [NSMutableDictionary dictionaryWithDictionary:[me->_chapters objectAtIndex:i]];
                     [m setObject:cv forKey:@"content"];
                     [me->_chapters replaceObjectAtIndex:i withObject:m];
@@ -1074,7 +1124,7 @@ static CGFloat FYReaderColumnX(CGFloat vw) { return (vw - FYReaderColumnWidth(vw
 }
 - (void)prefsChanged
 {
-    _fontSize = MAX(14, MIN(40, [FYTheme fontSize]));
+    _fontSize = MAX(13, MIN(30, [FYTheme fontSize]));
     _lineSpacing = [FYTheme lineSpacing];
     NSString *m = [[NSUserDefaults standardUserDefaults] stringForKey:kPageModeKey];
     if (m.length) {
@@ -1181,6 +1231,7 @@ static UILabel *FYSettingLabel(CGRect r, NSString *t)
     else if (k == 932) { [self closeSettings]; [self openParaComment]; return; }
     else if (k == 933) { [self closeSettings]; [self showBookIntro]; return; }
     else if (k == 934) [FYTheme setTextAlignment:[FYTheme textAlignment] == 0 ? 1 : 0];
+    else if (k >= 940 && k <= 943) [FYTheme setFontFamilyIdx:k - 940];
     else if (k == 999) return;   // 字号数字只读
     _fontSize = MAX(13, MIN(30, [FYTheme fontSize]));
     _lineSpacing = [FYTheme lineSpacing];
@@ -1195,7 +1246,7 @@ static UILabel *FYSettingLabel(CGRect r, NSString *t)
     if (_settingsPanel) { [self closeSettings]; return; }
     if ([_pageMode isEqualToString:@"scroll"]) [self renderScrollAll];
     CGFloat vw = self.view.bounds.size.width, vh = self.view.bounds.size.height;
-    CGFloat ph = 272;
+    CGFloat ph = 314;
     UIView *mask = [[UIView alloc] initWithFrame:self.view.bounds];
     mask.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     mask.backgroundColor = [UIColor colorWithWhite:0 alpha:.45];
@@ -1229,8 +1280,17 @@ static UILabel *FYSettingLabel(CGRect r, NSString *t)
     [p addSubview:FYSettingBtn(CGRectMake(x0 + lw + 4, 92, bw, 32), @"紧凑", 910, _lineSpacing < 1.55)];
     [p addSubview:FYSettingBtn(CGRectMake(x0 + lw + 8 + bw, 92, bw, 32), @"适中", 911, _lineSpacing >= 1.55 && _lineSpacing <= 1.8)];
     [p addSubview:FYSettingBtn(CGRectMake(x0 + lw + 12 + bw * 2, 92, bw, 32), @"宽松", 912, _lineSpacing > 1.8)];
+    // 字体族（系统/宋体/楷体/黑体）——此前只有字号没有字体切换，用户反馈「字体设置不起作用」
+    [p addSubview:FYSettingLabel(CGRectMake(x0, 136, lw, 30), @"字体")];
+    CGFloat swF = (vw - x0 * 2 - lw - 24 - 18) / 4;
+    NSArray *ffNames = [NSArray arrayWithObjects:@"系统", @"宋体", @"楷体", @"黑体", nil];
+    for (int i = 0; i < 4; i++) {
+        BOOL fsel = ([FYTheme fontFamilyIdx] == i);
+        [p addSubview:FYSettingBtn(CGRectMake(x0 + lw + 4 + i * (swF + 6), 134, swF, 32),
+                                   [ffNames objectAtIndex:i], 940 + i, fsel)];
+    }
     // 背景 4 主题
-    [p addSubview:FYSettingLabel(CGRectMake(x0, 136, lw, 30), @"背景")];
+    [p addSubview:FYSettingLabel(CGRectMake(x0, 178, lw, 30), @"背景")];
     NSArray *bgs = [NSArray arrayWithObjects:@"纸白", @"夜间", @"羊皮", @"护眼", nil];
     UIColor *bcols[4] = {
         [UIColor colorWithRed:0xF4/255.0 green:0xF3/255.0 blue:0xEF/255.0 alpha:1],
@@ -1244,7 +1304,7 @@ static UILabel *FYSettingLabel(CGRect r, NSString *t)
     CGFloat sw = (vw - x0 * 2 - lw - 24 - 18) / 4;
     for (int i = 0; i < 4; i++) {
         BOOL sel = ([FYTheme readTheme] == i);
-        UIButton *b = FYSettingBtn(CGRectMake(x0 + lw + 4 + i * (sw + 6), 134, sw, 32),
+        UIButton *b = FYSettingBtn(CGRectMake(x0 + lw + 4 + i * (sw + 6), 176, sw, 32),
                                    [bgs objectAtIndex:i], 920 + i, sel);
         b.backgroundColor = bcols[i];
         [b setTitleColor:tcols[i] forState:UIControlStateNormal];
@@ -1253,16 +1313,16 @@ static UILabel *FYSettingLabel(CGRect r, NSString *t)
         [p addSubview:b];
     }
     // 翻页 + 对齐
-    [p addSubview:FYSettingLabel(CGRectMake(x0, 178, lw, 30), @"翻页")];
+    [p addSubview:FYSettingLabel(CGRectMake(x0, 220, lw, 30), @"翻页")];
     NSString *pm = [_pageMode isEqualToString:@"scroll"] ? @"滚动" : ([_pageMode isEqualToString:@"page"] ? @"平移" : @"仿真");
-    [p addSubview:FYSettingBtn(CGRectMake(x0 + lw + 4, 176, bw, 32), pm, 930, YES)];
-    [p addSubview:FYSettingBtn(CGRectMake(x0 + lw + 8 + bw, 176, bw, 32),
+    [p addSubview:FYSettingBtn(CGRectMake(x0 + lw + 4, 218, bw, 32), pm, 930, YES)];
+    [p addSubview:FYSettingBtn(CGRectMake(x0 + lw + 8 + bw, 218, bw, 32),
         [FYTheme textAlignment] == 0 ? @"左对齐" : @"首行缩进", 934, NO)];
-    [p addSubview:FYSettingBtn(CGRectMake(x0 + lw + 12 + bw * 2, 176, bw, 32), @"自动滚动", 931, NO)];
+    [p addSubview:FYSettingBtn(CGRectMake(x0 + lw + 12 + bw * 2, 218, bw, 32), @"自动滚动", 931, NO)];
     // 快捷
-    [p addSubview:FYSettingBtn(CGRectMake(x0 + 4, 220, (vw - 24) / 3 - 4, 34), @"段评", 932, NO)];
-    [p addSubview:FYSettingBtn(CGRectMake(x0 + 10 + (vw - 24) / 3, 220, (vw - 24) / 3 - 4, 34), @"书籍简介", 933, NO)];
-    [p addSubview:FYSettingBtn(CGRectMake(x0 + 16 + ((vw - 24) / 3) * 2, 220, (vw - 24) / 3 - 4, 34), @"关闭", 900, NO)];
+    [p addSubview:FYSettingBtn(CGRectMake(x0 + 4, 262, (vw - 24) / 3 - 4, 34), @"段评", 932, NO)];
+    [p addSubview:FYSettingBtn(CGRectMake(x0 + 10 + (vw - 24) / 3, 262, (vw - 24) / 3 - 4, 34), @"书籍简介", 933, NO)];
+    [p addSubview:FYSettingBtn(CGRectMake(x0 + 16 + ((vw - 24) / 3) * 2, 262, (vw - 24) / 3 - 4, 34), @"关闭", 900, NO)];
 
     for (UIView *v in p.subviews) {
         if ([v isKindOfClass:[UIButton class]]) [(UIButton *)v addTarget:self action:@selector(settingsAction:) forControlEvents:UIControlEventTouchUpInside];
@@ -1367,7 +1427,7 @@ static UILabel *FYSettingLabel(CGRect r, NSString *t)
         else if (b == 9) { [self toggleAutoScroll]; return; }
         else return;
         [[NSUserDefaults standardUserDefaults] synchronize];
-        _fontSize = MAX(14, MIN(40, [FYTheme fontSize]));
+        _fontSize = MAX(13, MIN(30, [FYTheme fontSize]));
         _lineSpacing = [FYTheme lineSpacing];
         _night = [FYTheme nightMode];
         self.view.backgroundColor = [self pageBackground];

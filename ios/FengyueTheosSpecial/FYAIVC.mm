@@ -6,6 +6,7 @@
 #import "FYTheme.h"
 #import "FYNetwork.h"
 #import "FYOfflineStore.h"
+#import "FYTopBarView.h"
 
 // 洋柿子AI 内置 AI 页：专业对话，与 ChatBox 共用账号
 #define FYAI_SHARED_BASE [FYNetwork siteURL]
@@ -215,6 +216,81 @@ static NSString *FYAIBase64(NSData *data)
     }
 }
 - (void)dealloc { [_bubble release]; [_avatar release]; [_img release]; [_reasonL release]; [_sourcesL release]; [super dealloc]; }
+@end
+
+
+// 模型选择页：独立列表（可滚动，标注视觉/推理/免费，当前模型打勾），替代过长的 UIActionSheet
+@interface FYModelPickerVC : UITableViewController
+@property (nonatomic, copy) void (^onPick)(NSString *model);
+@property (nonatomic, copy) NSString *current;
+@end
+
+@implementation FYModelPickerVC
+@synthesize onPick = _onPick;
+@synthesize current = _current;
+- (id)init
+{
+    self = [super initWithStyle:UITableViewStylePlain];
+    if (self) self.title = @"选择模型";
+    return self;
+}
+- (void)viewDidLoad
+{
+    [super viewDidLoad];
+    self.view.backgroundColor = [FYTheme canvas];
+    self.tableView.backgroundColor = [FYTheme canvas];
+    self.tableView.rowHeight = 58;
+    self.tableView.separatorColor = [FYTheme line];
+}
+- (void)viewWillAppear:(BOOL)a
+{
+    [super viewWillAppear:a];
+    [FYTopBarView installOn:self];
+    [self.tableView reloadData];
+}
+- (NSInteger)numberOfSectionsInTableView:(UITableView *)tv { return 1; }
+- (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s
+{
+    return (NSInteger)[FYAI_MODELS count];
+}
+- (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip
+{
+    static NSString *idn = @"fymodelcell";
+    UITableViewCell *c = [tv dequeueReusableCellWithIdentifier:idn];
+    if (!c) c = [[[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:idn] autorelease];
+    NSString *m = [FYAI_MODELS objectAtIndex:ip.row];
+    BOOL vis = [FYAI_VISION containsObject:m];
+    BOOL rsn = [FYAI_REASON containsObject:m];
+    NSMutableArray *tags = [NSMutableArray array];
+    if (vis) [tags addObject:@"支持视觉"];
+    if (rsn) [tags addObject:@"支持推理"];
+    [tags addObject:@"免费"];
+    c.textLabel.text = m;
+    c.textLabel.font = [UIFont systemFontOfSize:14];
+    c.textLabel.textColor = [FYTheme ink];
+    c.textLabel.lineBreakMode = NSLineBreakByTruncatingMiddle;
+    c.detailTextLabel.text = [tags componentsJoinedByString:@" · "];
+    c.detailTextLabel.font = [UIFont systemFontOfSize:11];
+    c.detailTextLabel.textColor = [FYTheme inkSub];
+    c.backgroundColor = [FYTheme surface];
+    BOOL on = (self.current.length && [m isEqualToString:self.current]);
+    c.accessoryType = on ? UITableViewCellAccessoryCheckmark : UITableViewCellAccessoryNone;
+    c.selectionStyle = UITableViewCellSelectionStyleGray;
+    return c;
+}
+- (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip
+{
+    [tv deselectRowAtIndexPath:ip animated:NO];
+    if (ip.row < 0 || ip.row >= (NSInteger)[FYAI_MODELS count]) return;
+    NSString *m = [FYAI_MODELS objectAtIndex:ip.row];
+    if (self.onPick) self.onPick(m);
+    [self.navigationController popViewControllerAnimated:YES];
+}
+- (void)dealloc { [_onPick release]; [_current release]; [super dealloc]; }
+@end
+
+@interface FYAIVC ()
+- (void)applyModelString:(NSString *)m;
 @end
 
 @implementation FYAIVC
@@ -590,17 +666,25 @@ static NSString *FYAIBase64(NSData *data)
 }
 - (void)pickModel
 {
-    FYActionSheet *s = [[FYActionSheet alloc] initWithTitle:@"选择模型（标注支持视觉 / 推理）" delegate:self
-                                    cancelButtonTitle:@"取消" destructiveButtonTitle:nil otherButtonTitles:nil];
-    for (NSString *m in FYAI_MODELS) {
-        BOOL vis = [FYAI_VISION containsObject:m];
-        BOOL rsn = [FYAI_REASON containsObject:m];
-        NSString *tag = (vis && rsn) ? @"[视觉·推理] " : (vis ? @"[视觉] " : (rsn ? @"[推理] " : @""));
-        [s addButtonWithTitle:[NSString stringWithFormat:@"%@%@", tag, m]];
+    FYModelPickerVC *vc = [[FYModelPickerVC alloc] init];
+    vc.current = _model;
+    FYAIVC *me = self;
+    vc.onPick = ^(NSString *m) { [me applyModelString:m]; };
+    [self.navigationController pushViewController:vc animated:YES];
+    [vc release];
+}
+- (void)applyModelString:(NSString *)m
+{
+    if (![m isKindOfClass:[NSString class]] || !m.length) return;
+    [_model release];
+    _model = [m copy];
+    _modelL.text = [NSString stringWithFormat:@"%@ ›", _model];
+    if (_cur >= 0 && _cur < (NSInteger)_sessions.count) {
+        NSMutableDictionary *d = [NSMutableDictionary dictionaryWithDictionary:[_sessions objectAtIndex:_cur]];
+        [d setObject:_model forKey:@"model"];
+        [_sessions replaceObjectAtIndex:_cur withObject:d];
+        [self saveSessions];
     }
-    s.tag = 1;
-    [s showInView:self.view];
-    [s release];
 }
 - (void)toggleDrawer
 {

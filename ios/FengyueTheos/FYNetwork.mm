@@ -323,11 +323,15 @@ static UIImage *FYDownsample(NSData *data, CGSize targetSize)
         NSDictionary *d = [j isKindOfClass:[NSDictionary class]] ? j : @{};
         NSDictionary *wrapped = [d objectForKey:@"data"];
         if ([wrapped isKindOfClass:[NSDictionary class]]) d = wrapped;
+        NSString *site = [self siteURL];
         NSArray *imgs = [d objectForKey:@"images"];
         if ([imgs isKindOfClass:[NSArray class]]) {
             for (id u in imgs) {
-                NSString *s = [u isKindOfClass:[NSDictionary class]] ? ([u objectForKey:@"url"] ?: [u objectForKey:@"src"]) : u;
-                if ([s isKindOfClass:[NSString class]] && [s hasPrefix:@"http"]) [urls addObject:s];
+                NSString *s = [u isKindOfClass:[NSDictionary class]]
+                    ? ([u objectForKey:@"url"] ?: [u objectForKey:@"src"] ?: [u objectForKey:@"picUrl"]) : u;
+                if (![s isKindOfClass:[NSString class]] || !s.length) continue;
+                if ([s hasPrefix:@"http"]) [urls addObject:s];
+                else if ([s hasPrefix:@"/"]) [urls addObject:[site stringByAppendingString:s]];
             }
         }
         if (!urls.count) {
@@ -344,7 +348,9 @@ static UIImage *FYDownsample(NSData *data, CGSize targetSize)
                 [sc scanString:@"src=\"" intoString:nil];
                 NSString *u = nil;
                 [sc scanUpToString:@"\"" intoString:&u];
-                if (u.length) [urls addObject:u];
+                if (!u.length) continue;
+                if ([u hasPrefix:@"http"]) [urls addObject:u];
+                else if ([u hasPrefix:@"/"]) [urls addObject:[site stringByAppendingString:u]];
             }
         }
         if (success) success(urls);
@@ -416,6 +422,19 @@ static UIImage *FYDownsample(NSData *data, CGSize targetSize)
         if (err || !data) { if (failure) failure(err); return; }
         if (success) success();
     });
+}
+
+
++ (void)loadCoverInto:(UIImageView *)iv url:(NSString *)url placeholderName:(NSString *)name index:(NSInteger)idx size:(CGSize)size
+{
+    if (![iv isKindOfClass:[UIImageView class]]) return;
+    NSString *pn = [name isKindOfClass:[NSString class]] && [(NSString *)name length] ? name : @"书";
+    iv.image = [FYTheme coverImageForName:pn index:idx size:size];
+    if (![url isKindOfClass:[NSString class]] || ![(NSString *)url length]) return;
+    UIImageView *target = iv;
+    [self loadCover:url targetSize:size completion:^(UIImage *img) {
+        if (img) target.image = img;
+    }];
 }
 
 + (void)loadCover:(NSString *)url targetSize:(CGSize)size
@@ -891,10 +910,15 @@ static UIImage *FYDownsample(NSData *data, CGSize targetSize)
             return;
         }
         NSString *code = [NSString stringWithFormat:@"%@", [json objectForKey:@"code"] ?: @"-1"];
-        NSString *url = [json objectForKey:@"url"];
+        id uv = [json objectForKey:@"url"];
+        NSString *url = [uv isKindOfClass:[NSString class]] ? uv : nil;
         if ([code isEqualToString:@"0"] && url.length && success) success(json);
-        else if (failure) failure([NSError errorWithDomain:@"FYNetwork" code:[code intValue]
-                                                 userInfo:@{NSLocalizedDescriptionKey: [json objectForKey:@"msg"] ?: @"听书失败"}]);
+        else if (failure) {
+            id mv = [json objectForKey:@"msg"];
+            NSString *msg = [mv isKindOfClass:[NSString class]] && [(NSString *)mv length] ? mv : @"听书失败";
+            failure([NSError errorWithDomain:@"FYNetwork" code:[code intValue]
+                                    userInfo:[NSDictionary dictionaryWithObject:msg forKey:NSLocalizedDescriptionKey]]);
+        }
     } failure:failure];
 }
 

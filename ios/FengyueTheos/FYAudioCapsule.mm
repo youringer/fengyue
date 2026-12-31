@@ -1,5 +1,7 @@
 #import "FYAudioCapsule.h"
 #import "FYAudioManager.h"
+#import "FYNetwork.h"
+#import "FYOfflineStore.h"
 #import "FYAudioPlayerVC.h"
 #import "FYTheme.h"
 #import "FYIconView.h"
@@ -29,6 +31,7 @@ static UIViewController *FYTopVC(UIViewController *vc)
     UILabel *_title, *_sub;
     UIButton *_playB;
     BOOL _readerChrome;
+    NSString *_coverURL;
 }
 - (void)refresh;
 @end
@@ -137,7 +140,14 @@ static UIViewController *FYTopVC(UIViewController *vc)
     if (!show) return;
     _title.text = m.bookName.length ? m.bookName : @"听书";
     _sub.text = m.chapterTitle.length ? m.chapterTitle : m.status;
-    _cover.image = [FYTheme coverImageForName:_title.text index:0 size:CGSizeMake(34, 40)];
+    // 真实封面：记住的封面/收藏封面，缺失时保持占位图并等详情回填
+    NSString *cu = [FYOfflineStore coverOfBook:m.bid];
+    if (![cu isKindOfClass:[NSString class]]) cu = nil;
+    if (![cu isEqualToString:_coverURL]) {
+        [_coverURL release];
+        _coverURL = [cu copy];
+        [FYNetwork loadCoverInto:_cover url:cu placeholderName:_title.text index:0 size:CGSizeMake(68, 80)];
+    }
     NSString *pt = m.active ? @"暂停" : @"播放";
     [_playB setTitle:pt forState:UIControlStateNormal];
     [_playB.titleLabel setFont:[UIFont systemFontOfSize:12]];
@@ -172,7 +182,7 @@ static UIViewController *FYTopVC(UIViewController *vc)
 - (void)dealloc
 {
     [[NSNotificationCenter defaultCenter] removeObserver:self];
-    [_cover release]; [_title release]; [_sub release];
+    [_cover release]; [_title release]; [_sub release]; [_coverURL release];
     [super dealloc];
 }
 @end

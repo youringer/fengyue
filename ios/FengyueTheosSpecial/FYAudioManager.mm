@@ -21,6 +21,7 @@ static NSString *FYMgrStr(id v, NSString *def) { return [v isKindOfClass:[NSStri
     NSTimer *_tickTimer, *_sleepTimer;
     UIBackgroundTaskIdentifier _bgTask;
     NSInteger _nowPlayingTick;
+    NSInteger _reqGen;
 }
 - (void)playCurrent;
 - (void)refreshNowPlaying;
@@ -101,8 +102,9 @@ static NSString *FYMgrStr(id v, NSString *def) { return [v isKindOfClass:[NSStri
 {
     [_chapters release]; _chapters = [chapters copy];
     _index = MAX(0, MIN((NSInteger)_chapters.count - 1, idx));
-    if (_index < (NSInteger)_chapters.count) {
+    if (_index >= 0 && _index < (NSInteger)_chapters.count) {
         NSDictionary *ch = [_chapters objectAtIndex:_index];
+        if (![ch isKindOfClass:[NSDictionary class]]) ch = @{};
         [_chapterTitle release]; _chapterTitle = [FYMgrStr([ch objectForKey:@"title"], @"正文") copy];
         if (!_iid.length) {
             [_iid release]; _iid = [FYMgrStr([ch objectForKey:@"item_id"], @"") copy];
@@ -156,16 +158,28 @@ static NSString *FYMgrStr(id v, NSString *def) { return [v isKindOfClass:[NSStri
     [_status release]; _status = @"正在打开听书…";
     [_subtitle release]; _subtitle = @"正在打开听书…";
     [self notify];
+    _reqGen++;
+    NSInteger myGen = _reqGen;
     __block FYAudioManager *me = self;
     [FYNetwork audioForBook:_bid chapter:_iid tone:_tone ?: @"4" success:^(NSDictionary *audio) {
-        NSString *url = [audio objectForKey:@"url"];
+        if (myGen != me->_reqGen || !me->_player) return;   // 已切书/切章/退出，丢弃过期回调，避免野指针/错播崩溃
+        id uv = [audio isKindOfClass:[NSDictionary class]] ? [audio objectForKey:@"url"] : nil;
+        NSString *url = [uv isKindOfClass:[NSString class]] ? uv : nil;
         if (!url.length) {
             me->_loading = NO;
+            me->_active = NO;
             [me setStatus:@"音频地址为空，请重试"];
             return;
         }
         NSString *local = [[FYStreamProxy sharedProxy] proxyURLForRemote:url];
-        AVPlayerItem *it = [AVPlayerItem playerItemWithURL:[NSURL URLWithString:local]];
+        NSURL *lu = [local isKindOfClass:[NSString class]] && local.length ? [NSURL URLWithString:local] : nil;
+        AVPlayerItem *it = lu ? [AVPlayerItem playerItemWithURL:lu] : nil;
+        if (!it) {
+            me->_loading = NO;
+            me->_active = NO;
+            [me setStatus:@"音频地址无效，请重试"];
+            return;
+        }
         [me->_player replaceCurrentItemWithPlayerItem:it];
         [me->_player play];
         me->_player.rate = me->_rate;
@@ -176,9 +190,11 @@ static NSString *FYMgrStr(id v, NSString *def) { return [v isKindOfClass:[NSStri
         [me refreshNowPlaying];
         [me notify];
     } failure:^(NSError *e) {
+        if (myGen != me->_reqGen) return;
         me->_loading = NO;
         me->_active = NO;
-        [me setStatus:(e.localizedDescription.length ? e.localizedDescription : @"音频获取失败，请重试")];
+        NSString *msg = [e isKindOfClass:[NSError class]] ? e.localizedDescription : nil;
+        [me setStatus:(msg.length ? msg : @"音频获取失败，请重试")];
     }];
 }
 
@@ -255,6 +271,7 @@ static NSString *FYMgrStr(id v, NSString *def) { return [v isKindOfClass:[NSStri
     [_player pause];
     _index = idx;
     NSDictionary *ch = [_chapters objectAtIndex:_index];
+    if (![ch isKindOfClass:[NSDictionary class]]) ch = @{};
     [_chapterTitle release]; _chapterTitle = [FYMgrStr([ch objectForKey:@"title"], @"正文") copy];
     [_iid release]; _iid = [FYMgrStr([ch objectForKey:@"item_id"], @"") copy];
     [self playCurrent];

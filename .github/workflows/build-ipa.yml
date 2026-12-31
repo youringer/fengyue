@@ -79,6 +79,7 @@ jobs:
             -framework UIKit -framework Foundation -framework CoreGraphics \
             -framework QuartzCore -framework CoreFoundation -framework ImageIO \
             -framework MediaPlayer -framework AVFoundation -framework CoreMedia \
+            -framework CoreText \
             *.o -L"$LNK/prebuilt/lib/armv7" -lcurl -lssl -lcrypto -lz -lobjc -lc++ -o Fengyue
           file Fengyue
           echo "FY_BUILD=$OUT" >> "$GITHUB_ENV"

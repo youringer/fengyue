@@ -469,6 +469,19 @@ static id FYPlistSafe(id v)
     [d synchronize];
 }
 
+
++ (NSString *)coverOfBook:(NSString *)bid
+{
+    if (![bid isKindOfClass:[NSString class]] || !bid.length) return nil;
+    NSDictionary *m = [[NSUserDefaults standardUserDefaults] dictionaryForKey:@"fy_book_covers_v1"];
+    id c = [m isKindOfClass:[NSDictionary class]] ? [m objectForKey:bid] : nil;
+    if ([c isKindOfClass:[NSString class]] && [(NSString *)c length]) return (NSString *)c;
+    NSDictionary *fav = [self favoriteInfo:bid];
+    id fc = [fav isKindOfClass:[NSDictionary class]] ? [fav objectForKey:@"cover"] : nil;
+    if ([fc isKindOfClass:[NSString class]] && [(NSString *)fc length]) return (NSString *)fc;
+    return nil;
+}
+
 + (void)rememberCover:(NSString *)cover forBook:(NSString *)bid
 {
     if (![bid isKindOfClass:[NSString class]] || !bid.length) return;

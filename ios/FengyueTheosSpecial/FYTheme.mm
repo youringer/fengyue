@@ -30,10 +30,40 @@ static NSString *kReadThemeKey = @"fy_read_theme_v1";
 {
     NSInteger v = [[NSUserDefaults standardUserDefaults] integerForKey:kFontSizeKey];
     if (v <= 0) return [self defaultFontSize];
-    if (v > 26) v = 22;   // 旧版默认字号过大（320 宽下 27pt，一页只能放一段），自动回落到舒适字号
+    // 仅做上下限裁剪，不再把 >26 的值重置为 22（旧逻辑导致 A+ 到 27 后突然跳回 22，看起来像设置无效）
     return MAX(13, MIN(30, v));
 }
 + (void)setFontSize:(NSInteger)s { [[NSUserDefaults standardUserDefaults] setInteger:MAX(13, MIN(30,s)) forKey:kFontSizeKey]; [[NSUserDefaults standardUserDefaults] synchronize]; }
++ (NSInteger)fontFamilyIdx
+{
+    NSInteger v = [[NSUserDefaults standardUserDefaults] integerForKey:@"fy_font_family_v1"];
+    return MAX(0, MIN(3, v));
+}
++ (void)setFontFamilyIdx:(NSInteger)i
+{
+    [[NSUserDefaults standardUserDefaults] setInteger:MAX(0, MIN(3, i)) forKey:@"fy_font_family_v1"];
+    [[NSUserDefaults standardUserDefaults] synchronize];
+}
++ (NSString *)fontFamilyLabel
+{
+    NSArray *names = [NSArray arrayWithObjects:@"系统", @"宋体", @"楷体", @"黑体", nil];
+    return [names objectAtIndex:MIN(3, MAX(0, [self fontFamilyIdx]))];
+}
++ (UIFont *)readerFontOfSize:(CGFloat)s
+{
+    NSInteger idx = [self fontFamilyIdx];
+    if (idx == 0) return [UIFont systemFontOfSize:s];
+    NSArray *cands = nil;
+    if (idx == 1) cands = [NSArray arrayWithObjects:@"STSongti-SC-Regular", @"Songti SC", @"STSong", nil];
+    else if (idx == 2) cands = [NSArray arrayWithObjects:@"STKaitiSC-Regular", @"Kaiti SC", @"STKaiti", nil];
+    else cands = [NSArray arrayWithObjects:@"STHeitiSC-Medium", @"Heiti SC", @"STHeitiSC-Light", nil];
+    for (NSString *n in cands) {
+        UIFont *f = [UIFont fontWithName:n size:s];
+        if (f && f.fontName && ![f.fontName isEqualToString:@".SFUI-Regular"]) return f;
+    }
+    if (idx == 3) return [UIFont boldSystemFontOfSize:s];
+    return [UIFont systemFontOfSize:s];
+}
 + (CGFloat)lineSpacing { return [[NSUserDefaults standardUserDefaults] floatForKey:kLineKey] ?: 1.7; }
 + (void)setLineSpacing:(CGFloat)s { [[NSUserDefaults standardUserDefaults] setFloat:MAX(1.2, MIN(3.0,s)) forKey:kLineKey]; [[NSUserDefaults standardUserDefaults] synchronize]; }
 + (NSUInteger)textAlignment { return [[NSUserDefaults standardUserDefaults] integerForKey:kAlignKey] ?: 1; }

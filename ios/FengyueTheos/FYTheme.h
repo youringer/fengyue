@@ -9,6 +9,11 @@
 // 阅读偏好（持久化到 NSUserDefaults）
 + (NSInteger)fontSize;
 + (void)setFontSize:(NSInteger)s;
+// 阅读字体：0=系统 1=宋体 2=楷体 3=黑体
++ (NSInteger)fontFamilyIdx;
++ (void)setFontFamilyIdx:(NSInteger)i;
++ (NSString *)fontFamilyLabel;
++ (UIFont *)readerFontOfSize:(CGFloat)s;
 + (CGFloat)lineSpacing;
 + (void)setLineSpacing:(CGFloat)s;
 + (NSUInteger)textAlignment; // 0 左对齐 1 首行缩进
