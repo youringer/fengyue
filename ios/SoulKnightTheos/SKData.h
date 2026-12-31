@@ -357,7 +357,7 @@ static const SKHero SKHeroes[] = {
     {"圣骑士","paladin","能量护盾","吸收伤害并震退弹幕",2,9,140,0,0xb0b0b0},
 };
 
-typedef struct { const char *name,*kind,*ef; int rare,d,cd,cost,sp,b,arc; float spread; } SKWeapon;
+typedef struct { const char *name; int rare; const char *kind,*ef; int d,cd,cost,sp,b,arc; float spread; } SKWeapon;
 static const SKWeapon SKWeapons[] = {
     {"破旧的手枪",0,"gun","",3,280,1,340,1,0,.05},
     {"崭新的手枪",1,"gun","",4,220,1,380,1,0,.04},
