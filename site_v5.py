@@ -1685,7 +1685,7 @@ def pc_page(title, body, tab, user):
     # 对齐 fqapp desktop_app_frame.dart：左侧 NavigationRail（4 主项 + 底部设置）+ 顶部 48 工具条
     rail_nav = [('/', '书城', 'search', '⌂'), ('/drama', '短剧', 'drama', '▣'),
                 ('/shelf', '书架', 'shelf', '▤'), ('/app', '我的', 'app', '◉')]
-    more_nav = [('/comic', '漫画'), ('/rank', '排行'), ('/history', '历史'),
+    more_nav = [('/comic', '漫画'), ('/game', '元气地牢'), ('/rank', '排行'), ('/history', '历史'),
                 ('/settings', '设置'), ('/feedback', '反馈'),
                 ('/qq', 'QQ OneBot 安装'), ('/install', '安装 IPA'), ('/install-special', '安装洋柿子小说'),
                 ('/installremote', '远程安装 IPA'), ('/browsers', 'iOS6 浏览器'),
@@ -2092,7 +2092,7 @@ def home(user='', pc=False):
                     f'{" class=\"on\"" if i == 0 else ""}'
                     f' onclick="switchChannel(\'{html.escape(c)}\',this)">{html.escape(c)}</a>'
                     for i, c in enumerate(channels))
-    chips += '<a href="/comic" class="chip-cm">漫画 ›</a><a href="/rank" class="chip-cm">排行 ›</a>'
+    chips += '<a href="/comic" class="chip-cm">漫画 ›</a><a href="/game" class="chip-cm">游戏 ›</a><a href="/rank" class="chip-cm">排行 ›</a>'
     # 首屏服务端渲染第一批（channel=推荐, offset=0），后续 JS 续载
     first = feed_data('推荐', 0)
     cards = ''.join(feed_card_html(b) for b in first['books'])
