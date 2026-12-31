@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>元气地牢 · Soul Dungeon</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#14131a;font-family:-webkit-system-font,"Helvetica Neue",Arial,sans-serif;color:#fff;touch-action:none;}
+#g{display:block;width:100%;height:100%;}
+#touch{position:fixed;left:0;right:0;bottom:0;height:44%;pointer-events:none;display:none;z-index:10;}
+#joy{position:absolute;left:18px;bottom:22px;width:116px;height:116px;border-radius:58px;background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.22);pointer-events:auto;}
+#joyK{position:absolute;left:36px;top:36px;width:44px;height:44px;border-radius:22px;background:rgba(255,196,64,.85);box-shadow:0 2px 8px rgba(0,0,0,.35);}
+#acts{position:absolute;right:16px;bottom:22px;width:168px;height:150px;pointer-events:none;}
+.btn{position:absolute;border-radius:50%;border:2px solid rgba(255,255,255,.3);background:rgba(255,255,255,.14);color:#fff;text-align:center;font-size:12px;line-height:1.2;font-weight:bold;pointer-events:auto;}
+#bFire{right:0;bottom:6px;width:74px;height:74px;background:rgba(239,80,56,.78);font-size:15px;line-height:70px;}
+#bDash{right:82px;bottom:6px;width:52px;height:52px;line-height:48px;}
+#bSkill{right:38px;bottom:86px;width:56px;height:56px;line-height:52px;background:rgba(64,156,255,.68);}
+#bSwap{right:110px;bottom:72px;width:44px;height:44px;line-height:40px;font-size:11px;}
+#bUse{right:0;bottom:96px;width:52px;height:44px;border-radius:12px;line-height:40px;font-size:11px;display:none;}
+</style>
+</head>
+<body>
+<canvas id="g"></canvas>
+<div id="touch">
+  <div id="joy"><div id="joyK"></div></div>
+  <div id="acts">
+    <div class="btn" id="bFire">攻击</div>
+    <div class="btn" id="bDash">翻滚</div>
+    <div class="btn" id="bSkill">护盾</div>
+    <div class="btn" id="bSwap">换枪</div>
+    <div class="btn" id="bUse">购买</div>
+  </div>
+</div>
+<script>
+(function(){
+'use strict';
+var cv=document.getElementById('g'),cx=cv.getContext('2d');
+var W=480,H=320,DPR=1,isTouch=('ontouchstart' in window)||(navigator.maxTouchPoints>0);
+var touchUI=document.getElementById('touch');
+var joy=document.getElementById('joy'),joyK=document.getElementById('joyK');
+var bFire=document.getElementById('bFire'),bDash=document.getElementById('bDash'),bSkill=document.getElementById('bSkill'),bSwap=document.getElementById('bSwap'),bUse=document.getElementById('bUse');
+
+function resize(){
+  DPR=Math.min(window.devicePixelRatio||1,2);
+  W=window.innerWidth||480; H=window.innerHeight||320;
+  cv.width=Math.floor(W*DPR); cv.height=Math.floor(H*DPR);
+  cv.style.width=W+'px'; cv.style.height=H+'px';
+  cx.setTransform(DPR,0,0,DPR,0,0);
+}
+window.addEventListener('resize',resize,false); resize();
+if(isTouch) touchUI.style.display='block';
+
+/* ---------- 工具 ---------- */
+function rnd(a,b){return a+Math.random()*(b-a);}
+function ri(a,b){return Math.floor(rnd(a,b+1));}
+function clamp(v,a,b){return v<a?a:(v>b?b:v);}
+function dist(x1,y1,x2,y2){var dx=x2-x1,dy=y2-y1;return Math.sqrt(dx*dx+dy*dy);}
+function lerp(a,b,t){return a+(b-a)*t;}
+function pick(arr){return arr[Math.floor(Math.random()*arr.length)];}
+function oval(x,y,rx,ry){cx.save();cx.translate(x,y);cx.scale(1,ry/Math.max(1,rx));cx.beginPath();cx.arc(0,0,rx,0,6.283);cx.fill();cx.restore();}
+function rr(g,x,y,w,h,r){cx.beginPath();cx.moveTo(x+r,y);cx.lineTo(x+w-r,y);cx.quadraticCurveTo(x+w,y,x+w,y+r);cx.lineTo(x+w,y+h-r);cx.quadraticCurveTo(x+w,y+h,x+w-r,y+h);cx.lineTo(x+r,y+h);cx.quadraticCurveTo(x,y+h,x,y+h-r);cx.lineTo(x,y+r);cx.quadraticCurveTo(x,y,x+r,y);cx.closePath();}
+
+/* ---------- 音效（WebAudio，失败忽略） ---------- */
+var AC=null;
+function beep(f,d,type,vol){
+  try{
+    if(!AC){var A=window.AudioContext||window.webkitAudioContext;if(!A)return;AC=new A();}
+    if(AC.state==='suspended'&&AC.resume)AC.resume();
+    var o=AC.createOscillator(),g=AC.createGain();
+    o.type=type||'square';o.frequency.value=f;
+    g.gain.setValueAtTime(vol||0.05,AC.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001,AC.currentTime+(d||0.08));
+    o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+(d||0.08));
+  }catch(e){}
+}
+
+/* ---------- 武器库 ---------- */
+var WEAPONS=[
+ {id:'pistol',n:'小手枪',dmg:9,cd:.26,spd:460,cnt:1,spread:0,en:0,col:'#ffd84d',r:4,knock:40,tier:1},
+ {id:'shotgun',n:'霰弹枪',dmg:7,cd:.62,spd:410,cnt:6,spread:.30,en:1,col:'#ff9c4d',r:4,knock:90,tier:1},
+ {id:'rifle',n:'步枪',dmg:8,cd:.12,spd:560,cnt:1,spread:.09,en:1,col:'#8fe8ff',r:3,knock:25,tier:2},
+ {id:'laser',n:'激光枪',dmg:22,cd:.48,spd:760,cnt:1,spread:0,en:2,col:'#ff5ed2',r:5,pierce:2,knock:50,tier:3},
+ {id:'flame',n:'火焰喷射器',dmg:6,cd:.08,spd:260,cnt:2,spread:.26,en:1,col:'#ff6b3d',r:6,life:.42,knock:15,tier:2},
+ {id:'sniper',n:'狙击枪',dmg:42,cd:.95,spd:920,cnt:1,spread:0,en:3,col:'#fff08a',r:5,pierce:3,knock:130,tier:3},
+ {id:'sword',n:'光剑',dmg:20,cd:.30,melee:1,range:64,arc:1.4,en:0,col:'#7df9ff',knock:130,tier:1},
+ {id:'hammer',n:'雷神锤',dmg:38,cd:.72,melee:1,range:78,arc:1.9,en:0,col:'#c59bff',knock:240,tier:2},
+ {id:'orbit',n:'追踪飞弹',dmg:14,cd:.55,spd:300,cnt:2,spread:.2,en:2,col:'#7cff9b',r:5,homing:1,knock:40,tier:3}
+];
+function randWeapon(maxTier){
+  var pool=[];for(var i=0;i<WEAPONS.length;i++)if(WEAPONS[i].tier<=(maxTier||3))pool.push(WEAPONS[i]);
+  return pick(pool);
+}
+
+/* ---------- 敌人库 ---------- */
+var ETYPES={
+ slime:{n:'史莱姆',hp:24,spd:48,r:14,col:'#67d97a',dmg:7,score:20},
+ bat:{n:'蝙蝠',hp:14,spd:112,r:11,col:'#b58cff',dmg:6,score:25},
+ archer:{n:'骷髅弓手',hp:30,spd:62,r:13,col:'#e8e2d0',dmg:8,score:35,shoot:1.5},
+ robot:{n:'机械兵',hp:52,spd:46,r:16,col:'#79c9ff',dmg:11,score:55,shoot:1.1,burst:3},
+ elite:{n:'精英怪',hp:96,spd:72,r:20,col:'#ff7a59',dmg:14,score:110,shoot:1.0,burst:5,elite:1},
+ boss:{n:'地牢领主',hp:300,spd:58,r:32,col:'#ff3d5a',dmg:18,score:500,shoot:.85,burst:8,boss:1}
+};
+
+/* ---------- 状态 ---------- */
+var S={},state='menu',keys={},mouse={x:0,y:0,down:false},touchIn={x:0,y:0,fire:false},joyId=null;
+var best=0;
+try{best=parseInt(localStorage.getItem('sk_best')||'0',10)||0;}catch(e){}
+
+function newGame(seed){
+  S={
+    floor:1,rooms:[],map:{},cur:'0,0',room:null,
+    p:{x:0,y:0,r:13,hp:100,maxhp:100,armor:30,maxarmor:60,energy:100,maxenergy:100,
+       coins:30,ang:0,fireT:0,inv:0,dashT:0,dashCD:0,dashVX:0,dashVY:0,shieldT:0,shieldCD:0,
+       buffs:{dmg:0,spd:0,rate:0},weapons:[WEAPONS[0],WEAPONS[6]],wi:0,recoil:0},
+    bullets:[],enemies:[],parts:[],floats:[],drops:[],obs:[],shop:[],
+    kills:0,score:0,shake:0,hitFlash:0,time:0,over:false,msg:'',msgT:0,wave:0
+  };
+  genFloor(1);
+  enterRoom('0,0');
+  state='play';
+  msg('第 1 层 · 击败敌人解锁出口',2.6);
+  beep(520,.12,'sine',.06);
+}
+function msg(t,d){S.msg=t;S.msgT=d||2;}
+function key(k){return (k[0]+','+k[1]);}
+function genFloor(floor){
+  S.rooms=[];S.map={};
+  var needed=6+floor,pts=[[0,0]],seen={'0,0':1},guard=0;
+  while(pts.length<needed&&guard++<400){
+    var base=pick(pts),dirs=[[1,0],[-1,0],[0,1],[0,-1]],d=pick(dirs);
+    var nx=base[0]+d[0],ny=base[1]+d[1],k=key([nx,ny]);
+    if(seen[k])continue;
+    seen[k]=1;pts.push([nx,ny]);
+  }
+  for(var i=0;i<pts.length;i++){
+    var x=pts[i][0],y=pts[i][1],k=key([x,y]);
+    var type=(i===0?'start':(i===pts.length-1?'boss':(Math.random()<.16?'shop':(Math.random()<.20?'treasure':'combat'))));
+    S.map[k]={x:x,y:y,type:type,cleared:(type==='start'||type==='shop'||type==='treasure'),visited:0,
+              doors:{N:!!seen[key([x,y-1])],S:!!seen[key([x,y+1])],E:!!seen[key([x+1,y])],W:!!seen[key([x-1,y])]}};
+  }
+  S.floor=floor;
+}
+function enterRoom(k){
+  var r=S.map[k];if(!r)return;
+  S.cur=k;S.room=r;r.visited=1;
+  S.bullets=[];S.enemies=[];S.parts=[];S.floats=[];S.drops=[];S.obs=[];S.shop=[];
+  S.p.x=W/2;S.p.y=H/2+30;S.p.dashT=0;S.p.inv=.6;
+  // 障碍柱
+  var n=ri(2,4);
+  for(var i=0;i<n;i++){
+    var ox=rnd(70,W-110),oy=rnd(70,H-120);
+    if(dist(ox,oy,W/2,H/2+30)<70)continue;
+    S.obs.push({x:ox,y:oy,w:rnd(26,44),h:rnd(26,44)});
+  }
+  if(r.type==='combat'||r.type==='boss'){
+    var count=r.type==='boss'?1:ri(3,5)+Math.min(4,S.floor);
+    for(var j=0;j<count;j++){
+      var t;
+      if(r.type==='boss')t='boss';
+      else{
+        var pool=['slime','bat','archer','robot'];
+        if(S.floor>=2)pool.push('elite');
+        t=pick(pool);
+      }
+      spawnEnemy(t,rnd(50,W-50),rnd(50,H-100));
+    }
+    if(r.type==='boss')msg('BOSS 出现：地牢领主！',3);
+  }else if(r.type==='shop'){
+    r.cleared=true;
+    S.shop=[
+      {x:W/2-70,y:H/2-20,price:28+ri(0,10),kind:'weapon',w:randWeapon(Math.min(3,S.floor+1)),bought:0,label:'武器'},
+      {x:W/2,y:H/2-20,price:18,kind:'potion',bought:0,label:'生命药水'},
+      {x:W/2+70,y:H/2-20,price:22,kind:'armor',bought:0,label:'护甲'}
+    ];
+    msg('商店：靠近货架按“购买”或点右下按钮',3.2);
+    bUse.style.display='block';
+  }else if(r.type==='treasure'){
+    r.cleared=true;
+    S.drops.push({x:W/2,y:H/2-20,kind:'weapon',w:randWeapon(Math.min(3,S.floor+1)),t:0});
+    S.drops.push({x:W/2+36,y:H/2-20,kind:'coin',v:20,t:0});
+    msg('宝箱房：拾取免费武器与金币',2.6);
+  }else if(r.type==='start'){
+    bUse.style.display='none';
+  }else bUse.style.display='none';
+}
+function spawnEnemy(t,x,y){
+  var d=ETYPES[t],hp=Math.round(d.hp*(1+(S.floor-1)*.22));
+  S.enemies.push({t:t,x:x,y:y,r:d.r,hp:hp,maxhp:hp,spd:d.spd*(1+(S.floor-1)*.05),dmg:d.dmg,
+    cd:rnd(.6,1.6),ang:0,hit:0,phase:0,sway:rnd(0,6.28),col:d.col});
+}
+
+/* ---------- 操作 ---------- */
+window.addEventListener('keydown',function(e){
+  keys[e.keyCode]=1;
+  if(e.keyCode===32||e.keyCode===38||e.keyCode===37||e.keyCode===40||e.keyCode===39)e.preventDefault();
+  if(state==='play'){
+    if(e.keyCode===32)doDash();
+    if(e.keyCode===81)doSkill();
+    if(e.keyCode===69||e.keyCode===88)swapWeapon();
+    if(e.keyCode===70||e.keyCode===101)doUse();
+    if(e.keyCode===27)state='pause';
+  }else if(state==='pause'&&e.keyCode===27)state='play';
+  else if((state==='menu'||state==='over')&&(e.keyCode===13||e.keyCode===32))newGame();
+},false);
+window.addEventListener('keyup',function(e){keys[e.keyCode]=0;},false);
+cv.addEventListener('mousemove',function(e){var b=cv.getBoundingClientRect();mouse.x=e.clientX-b.left;mouse.y=e.clientY-b.top;},false);
+cv.addEventListener('mousedown',function(e){if(e.button===0)mouse.down=true;if(state==='menu'||state==='over')newGame();},false);
+window.addEventListener('mouseup',function(){mouse.down=false;},false);
+cv.addEventListener('contextmenu',function(e){e.preventDefault();},false);
+
+function bindHold(el,on){el.addEventListener('touchstart',function(e){e.preventDefault();on(true);},false);
+  el.addEventListener('touchend',function(e){e.preventDefault();on(false);},false);
+  el.addEventListener('touchcancel',function(){on(false);},false);
+  el.addEventListener('mousedown',function(e){e.preventDefault();on(true);},false);
+  window.addEventListener('mouseup',function(){on(false);},false);}
+bindHold(bFire,function(v){touchIn.fire=v;});
+bindHold(bDash,function(v){if(v)doDash();});
+bindHold(bSkill,function(v){if(v)doSkill();});
+bindHold(bSwap,function(v){if(v)swapWeapon();});
+bindHold(bUse,function(v){if(v)doUse();});
+
+joy.addEventListener('touchstart',function(e){
+  e.preventDefault();var t=e.changedTouches[0];joyId=t.identifier;moveJoy(t.clientX,t.clientY);
+},false);
+joy.addEventListener('touchmove',function(e){
+  e.preventDefault();for(var i=0;i<e.changedTouches.length;i++){var t=e.changedTouches[i];if(t.identifier===joyId)moveJoy(t.clientX,t.clientY);}
+},false);
+function endJoy(e){for(var i=0;i<e.changedTouches.length;i++){if(e.changedTouches[i].identifier===joyId){joyId=null;touchIn.x=0;touchIn.y=0;joyK.style.left='36px';joyK.style.top='36px';}}}
+joy.addEventListener('touchend',endJoy,false);joy.addEventListener('touchcancel',endJoy,false);
+function moveJoy(cx0,cy0){
+  var b=joy.getBoundingClientRect(),dx=cx0-(b.left+b.width/2),dy=cy0-(b.top+b.height/2),d=Math.sqrt(dx*dx+dy*dy),m=Math.min(38,d);
+  var a=Math.atan2(dy,dx);touchIn.x=Math.cos(a)*(d>4?1:0);touchIn.y=Math.sin(a)*(d>4?1:0);
+  joyK.style.left=(36+Math.cos(a)*m)+'px';joyK.style.top=(36+Math.sin(a)*m)+'px';
+}
+
+function swapWeapon(){if(!S||state!=='play')return;S.p.wi=(S.p.wi+1)%S.p.weapons.length;beep(660,.05,'triangle',.04);}
+function doDash(){var p=S.p;if(state!=='play'||p.dashCD>0)return;
+  var v=moveVec();var a=(v.x||v.y)?Math.atan2(v.y,v.x):p.ang;
+  p.dashVX=Math.cos(a)*480;p.dashVY=Math.sin(a)*480;p.dashT=.16;p.dashCD=1.6;p.inv=.28;
+  burst(p.x,p.y,'#ffffff',10,110);beep(240,.09,'sawtooth',.05);}
+function doSkill(){var p=S.p;if(state!=='play'||p.shieldCD>0)return;p.shieldT=3.0;p.shieldCD=9;msg('能量护盾开启',1.2);beep(780,.18,'sine',.06);}
+function doUse(){
+  if(state!=='play'||!S.room||S.room.type!=='shop')return;
+  var p=S.p;
+  for(var i=0;i<S.shop.length;i++){
+    var it=S.shop[i];if(it.bought||dist(p.x,p.y,it.x,it.y)>56)continue;
+    if(p.coins<it.price){msg('金币不足',1.2);beep(160,.1);return;}
+    p.coins-=it.price;it.bought=1;
+    if(it.kind==='weapon'){
+      if(p.weapons.length<2)p.weapons.push(it.w);else p.weapons[p.wi]=it.w;
+      msg('获得武器：'+it.w.n,1.6);
+    }else if(it.kind==='potion'){p.hp=Math.min(p.maxhp,p.hp+45);msg('生命 +45',1.2);}
+    else{p.armor=Math.min(p.maxarmor,p.armor+40);msg('护甲 +40',1.2);}
+    beep(880,.12,'sine',.06);burst(it.x,it.y,'#ffd84d',14,140);return;
+  }
+  msg('走近货架再购买',1.1);
+}
+function moveVec(){
+  var x=0,y=0;
+  if(keys[65]||keys[37])x-=1;if(keys[68]||keys[39])x+=1;
+  if(keys[87]||keys[38])y-=1;if(keys[83]||keys[40])y+=1;
+  if(touchIn.x||touchIn.y){x+=touchIn.x;y+=touchIn.y;}
+  var d=Math.sqrt(x*x+y*y);if(d>1){x/=d;y/=d;}
+  return {x:x,y:y};
+}
+
+/* ---------- 战斗 ---------- */
+function burst(x,y,col,n,spd){
+  for(var i=0;i<n&&S.parts.length<240;i++){
+    var a=rnd(0,6.283),v=rnd(spd*.3,spd);
+    S.parts.push({x:x,y:y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:rnd(.18,.45),max:.45,col:col,r:rnd(1.5,3.5)});
+  }
+}
+function floatTxt(x,y,t,col){S.floats.push({x:x,y:y,t:t,col:col||'#fff',life:.7});}
+function fire(){
+  var p=S.p,w=p.weapons[p.wi];
+  if(p.fireT>0||p.energy<w.en)return;
+  p.fireT=w.cd*(1-p.buffs.rate*.18);p.energy-=w.en;p.recoil=1;
+  var aim=aimAngle();p.ang=aim;
+  if(w.melee){
+    for(var i=0;i<S.enemies.length;i++){
+      var e=S.enemies[i],d=dist(p.x,p.y,e.x,e.y),a=Math.atan2(e.y-p.y,e.x-p.x),diff=Math.abs(norm(a-aim));
+      if(d<w.range+e.r&&diff<w.arc){
+        hurtEnemy(e,w.dmg*(1+p.buffs.dmg*.22),aim,w.knock);
+        burst(e.x,e.y,w.col,6,120);
+      }
+    }
+    beep(180,.06,'sawtooth',.04);
+    return;
+  }
+  for(var j=0;j<w.cnt;j++){
+    var a=aim+(w.cnt>1?rnd(-w.spread,w.spread):rnd(-w.spread,w.spread)*.5);
+    S.bullets.push({x:p.x+Math.cos(aim)*16,y:p.y+Math.sin(aim)*16,
+      vx:Math.cos(a)*w.spd,vy:Math.sin(a)*w.spd,r:w.r,dmg:w.dmg*(1+p.buffs.dmg*.22),
+      col:w.col,life:w.life||1.15,enemy:0,pierce:w.pierce||0,knock:w.knock,homing:w.homing||0});
+  }
+  beep(w.id==='shotgun'?120:(w.id==='laser'?900:480),.05,'square',.035);
+}
+function norm(a){while(a>Math.PI)a-=6.283185;while(a<-Math.PI)a+=6.283185;return a;}
+function aimAngle(){
+  if(isTouch){
+    var nearest=null,nd=1e9;
+    for(var i=0;i<S.enemies.length;i++){var d=dist(S.p.x,S.p.y,S.enemies[i].x,S.enemies[i].y);if(d<nd){nd=d;nearest=S.enemies[i];}}
+    if(nearest)return Math.atan2(nearest.y-S.p.y,nearest.x-S.p.x);
+    var v=moveVec();return (v.x||v.y)?Math.atan2(v.y,v.x):S.p.ang;
+  }
+  return Math.atan2(mouse.y-S.p.y,mouse.x-S.p.x);
+}
+function hurtEnemy(e,dmg,ang,knock){
+  e.hp-=dmg;e.hit=.12;
+  e.x+=Math.cos(ang)*(knock||40)*.08;e.y+=Math.sin(ang)*(knock||40)*.08;
+  floatTxt(e.x,e.y-e.r,'-'+Math.round(dmg),'#ffe082');
+  if(e.hp<=0){
+    S.kills++;S.score+=ETYPES[e.t].score;
+    burst(e.x,e.y,e.col,e.boss?40:14,e.boss?240:150);
+    beep(e.boss?110:320,.16,'sawtooth',.06);
+    dropLoot(e);
+    var idx=S.enemies.indexOf(e);if(idx>=0)S.enemies.splice(idx,1);
+    if(S.enemies.length===0&&!S.room.cleared){
+      S.room.cleared=true;msg('房间清空，出口已开启！',2);beep(760,.16,'sine',.07);
+      if(S.room.type==='boss'){S.score+=200*S.floor;msg('击败领主！进入下一层',2.4);}
+    }
+  }
+}
+function dropLoot(e){
+  var x=e.x,y=e.y;
+  S.drops.push({x:x,y:y,kind:'coin',v:ri(3,7)+S.floor*2,t:0});
+  if(Math.random()<.20)S.drops.push({x:x+12,y:y,kind:'heart',v:ri(12,22),t:0});
+  if(Math.random()<.16)S.drops.push({x:x-12,y:y,kind:'energy',v:ri(18,30),t:0});
+  if(Math.random()<.12)S.drops.push({x:x,y:y+12,kind:'armor',v:ri(8,18),t:0});
+  if(Math.random()<(e.boss?1:(e.elite?.35:.06)))S.drops.push({x:x+18,y:y+8,kind:'weapon',w:randWeapon(Math.min(3,S.floor+1)),t:0});
+}
+function hurtPlayer(dmg){
+  var p=S.p;if(p.inv>0||p.shieldT>0||state!=='play')return;
+  p.inv=.45;S.shake=7;S.hitFlash=.22;
+  if(p.armor>0){var a=Math.min(p.armor,dmg);p.armor-=a;dmg-=a;}
+  p.hp-=dmg;floatTxt(p.x,p.y-20,'-'+Math.round(dmg),'#ff5c5c');
+  burst(p.x,p.y,'#ff5c5c',8,120);beep(140,.12,'sawtooth',.07);
+  if(p.hp<=0){p.hp=0;state='over';if(S.score>best){best=S.score;try{localStorage.setItem('sk_best',String(best));}catch(e){}}beep(90,.5,'sawtooth',.08);}
+}
+
+/* ---------- 更新 ---------- */
+function update(dt){
+  S.time+=dt;S.msgT=Math.max(0,S.msgT-dt);S.shake=Math.max(0,S.shake-dt*24);S.hitFlash=Math.max(0,S.hitFlash-dt);
+  var p=S.p;
+  p.fireT=Math.max(0,p.fireT-dt);p.inv=Math.max(0,p.inv-dt);p.dashCD=Math.max(0,p.dashCD-dt);
+  p.shieldCD=Math.max(0,p.shieldCD-dt);p.shieldT=Math.max(0,p.shieldT-dt);p.recoil=Math.max(0,p.recoil-dt*6);
+  p.energy=Math.min(p.maxenergy,p.energy+dt*7);
+  var v=moveVec();
+  if(p.dashT>0){p.dashT-=dt;p.x+=p.dashVX*dt;p.y+=p.dashVY*dt;if(Math.random()<.6)burst(p.x,p.y,'rgba(255,255,255,.5)',1,20);}
+  else{var sp=225*(1+p.buffs.spd*.18);p.x+=v.x*sp*dt;p.y+=v.y*sp*dt;}
+  p.x=clamp(p.x,22,W-22);p.y=clamp(p.y,22,H-22);
+  // 柱子碰撞
+  for(var i=0;i<S.obs.length;i++){
+    var o=S.obs[i],nx=clamp(p.x,o.x,o.x+o.w),ny=clamp(p.y,o.y,o.y+o.h);
+    if(dist(p.x,p.y,nx,ny)<p.r){var a=Math.atan2(p.y-ny,p.x-nx);p.x=nx+Math.cos(a)*p.r;p.y=ny+Math.sin(a)*p.r;}
+  }
+  // 攻击
+  if(mouse.down||touchIn.fire)fire();
+  // 敌人
+  for(var ei=0;ei<S.enemies.length;ei++){
+    var e=S.enemies[ei],d=ETYPES[e.t];
+    e.hit=Math.max(0,e.hit-dt);e.sway+=dt*3;e.cd-=dt;
+    var dx=p.x-e.x,dy=p.y-e.y,dd=Math.max(1,Math.sqrt(dx*dx+dy*dy)),ang=Math.atan2(dy,dx);
+    var mv=e.spd;
+    if(d.shoot&&dd<180){mv*=.35;if(e.cd<=0){
+      e.cd=d.shoot*(1+(e.boss?-.15*Math.min(2,e.phase):0));
+      var cnt=d.burst||1;
+      for(var k=0;k<cnt;k++){
+        var ba=e.boss?(e.phase%2?ang+Math.PI*2*k/cnt+k*.12:rnd(0,6.283)):(ang+rnd(-.18,.18)+(k-(cnt-1)/2)*.16);
+        S.bullets.push({x:e.x,y:e.y,vx:Math.cos(ba)*(e.boss?215:195),vy:Math.sin(ba)*(e.boss?215:195),
+          r:e.boss?6:4,dmg:e.dmg,col:e.boss?'#ff3d5a':'#ff9c6b',life:2.6,enemy:1,pierce:0,knock:0,homing:0});
+      }
+      if(e.boss){e.phase++;S.shake=4;beep(160,.1,'sawtooth',.05);}
+    }}
+    if(e.t==='bat'){ang+=Math.sin(e.sway)*.8;}
+    e.x+=Math.cos(ang)*mv*dt;e.y+=Math.sin(ang)*mv*dt;
+    e.x=clamp(e.x,20,W-20);e.y=clamp(e.y,20,H-20);
+    if(dd<e.r+p.r)hurtPlayer(e.dmg);
+  }
+  // 子弹
+  for(var bi=S.bullets.length-1;bi>=0;bi--){
+    var b=S.bullets[bi];b.life-=dt;
+    if(b.homing){
+      var tan=null,td=1e9;for(var ti=0;ti<S.enemies.length;ti++){var td0=dist(b.x,b.y,S.enemies[ti].x,S.enemies[ti].y);if(td0<td){td=td0;tan=S.enemies[ti];}}
+      if(tan){var ta=Math.atan2(tan.y-b.y,tan.x-b.x),cur=Math.atan2(b.vy,b.vx),sp=Math.sqrt(b.vx*b.vx+b.vy*b.vy);cur+=clamp(norm(ta-cur),-3*dt,3*dt);b.vx=Math.cos(cur)*sp;b.vy=Math.sin(cur)*sp;}
+    }
+    b.x+=b.vx*dt;b.y+=b.vy*dt;
+    var kill=false;
+    if(b.life<=0||b.x<0||b.x>W||b.y<0||b.y>H)kill=true;
+    if(!kill){
+      for(var oi=0;oi<S.obs.length;oi++){
+        var ob=S.obs[oi];if(b.x>ob.x&&b.x<ob.x+ob.w&&b.y>ob.y&&b.y<ob.y+ob.h){burst(b.x,b.y,b.col,3,60);kill=true;break;}
+      }
+    }
+    if(!kill&&b.enemy){
+      if(dist(b.x,b.y,p.x,p.y)<b.r+p.r){hurtPlayer(b.dmg);kill=true;}
+    }else if(!kill){
+      for(var ei2=0;ei2<S.enemies.length;ei2++){
+        var e2=S.enemies[ei2];
+        if(dist(b.x,b.y,e2.x,e2.y)<b.r+e2.r){
+          hurtEnemy(e2,b.dmg,Math.atan2(b.vy,b.vx),b.knock);
+          if(b.pierce>0){b.pierce--;}else kill=true;
+          break;
+        }
+      }
+    }
+    if(kill)S.bullets.splice(bi,1);
+  }
+  // 掉落
+  for(var di=S.drops.length-1;di>=0;di--){
+    var dr=S.drops[di];dr.t+=dt;
+    if(dist(dr.x,dr.y,p.x,p.y)<26){
+      if(dr.kind==='coin'){p.coins+=dr.v;floatTxt(dr.x,dr.y,'+'+dr.v+'金币','#ffd84d');}
+      else if(dr.kind==='heart'){p.hp=Math.min(p.maxhp,p.hp+dr.v);floatTxt(dr.x,dr.y,'+'+dr.v+'生命','#7cff9b');}
+      else if(dr.kind==='energy'){p.energy=Math.min(p.maxenergy,p.energy+dr.v);floatTxt(dr.x,dr.y,'+'+dr.v+'能量','#8fe8ff');}
+      else if(dr.kind==='armor'){p.armor=Math.min(p.maxarmor,p.armor+dr.v);floatTxt(dr.x,dr.y,'+'+dr.v+'护甲','#c59bff');}
+      else if(dr.kind==='weapon'){
+        if(p.weapons.length<2)p.weapons.push(dr.w);else p.weapons[p.wi]=dr.w;
+        floatTxt(dr.x,dr.y,'获得 '+dr.w.n,'#ffe082');msg('获得武器：'+dr.w.n+'（点“换枪”切换）',2);
+      }
+      beep(720,.06,'sine',.04);S.drops.splice(di,1);
+    }
+  }
+  // 粒子 / 飘字
+  for(var pi=S.parts.length-1;pi>=0;pi--){var pt=S.parts[pi];pt.life-=dt;pt.x+=pt.vx*dt;pt.y+=pt.vy*dt;pt.vx*=.94;pt.vy*=.94;if(pt.life<=0)S.parts.splice(pi,1);}
+  for(var fi=S.floats.length-1;fi>=0;fi--){var f=S.floats[fi];f.life-=dt;f.y-=26*dt;if(f.life<=0)S.floats.splice(fi,1);}
+  // 出入口
+  var r=S.room;
+  if(r.cleared){
+    var doorDir='';
+    if(p.y<26&&r.doors.N)doorDir='N';
+    else if(p.y>H-26&&r.doors.S)doorDir='S';
+    else if(p.x<26&&r.doors.W)doorDir='W';
+    else if(p.x>W-26&&r.doors.E)doorDir='E';
+    if(doorDir){
+      var nx=r.x+(doorDir==='E'?1:(doorDir==='W'?-1:0)),ny=r.y+(doorDir==='S'?1:(doorDir==='N'?-1:0)),nk=key([nx,ny]);
+      if(S.map[nk]){enterRoom(nk);beep(420,.08,'sine',.05);}
+      else if(r.type==='boss'){
+        genFloor(S.floor+1);enterRoom('0,0');msg('进入第 '+S.floor+' 层',2.4);beep(660,.2,'sine',.07);
+      }
+    }
+  }
+}
+
+/* ---------- 绘制 ---------- */
+function drawBG(){
+  cx.fillStyle='#1b1924';cx.fillRect(0,0,W,H);
+  var tile=40;
+  for(var y=0;y<H;y+=tile)for(var x=0;x<W;x+=tile){
+    cx.fillStyle=((Math.floor(x/tile)+Math.floor(y/tile))%2)?'#242131':'#211e2c';
+    cx.fillRect(x+1,y+1,tile-2,tile-2);
+    cx.fillStyle='rgba(255,255,255,.02)';cx.fillRect(x+4,y+4,3,3);
+  }
+  // 墙
+  cx.fillStyle='#3a3348';cx.fillRect(0,0,W,18);cx.fillRect(0,H-18,W,18);cx.fillRect(0,0,18,H);cx.fillRect(W-18,0,18,H);
+  cx.fillStyle='#4c435c';cx.fillRect(0,16,W,3);cx.fillRect(0,H-19,W,3);cx.fillRect(16,0,3,H);cx.fillRect(W-19,0,3,H);
+  // 门
+  var r=S.room,open=r.cleared;
+  function door(x,y,w,h){
+    cx.fillStyle=open?'#5ef2a0':'#ff5368';cx.fillRect(x,y,w,h);
+    cx.fillStyle='rgba(0,0,0,.35)';cx.fillRect(x+2,y+2,w-4,h-4);
+  }
+  if(r.doors.N)door(W/2-28,0,56,22);
+  if(r.doors.S)door(W/2-28,H-22,56,22);
+  if(r.doors.W)door(0,H/2-28,22,56);
+  if(r.doors.E)door(W-22,H/2-28,22,56);
+  // 障碍
+  for(var i=0;i<S.obs.length;i++){
+    var o=S.obs[i];
+    cx.fillStyle='rgba(0,0,0,.25)';rr(cx,o.x+3,o.y+4,o.w,o.h,6);cx.fill();
+    cx.fillStyle='#4d455f';rr(cx,o.x,o.y,o.w,o.h,6);cx.fill();
+    cx.strokeStyle='#6b6080';cx.lineWidth=2;cx.stroke();
+  }
+}
+function drawPlayer(){
+  var p=S.p;
+  cx.save();cx.translate(p.x,p.y);
+  if(p.shieldT>0){cx.strokeStyle='rgba(110,200,255,.85)';cx.lineWidth=3;cx.beginPath();cx.arc(0,0,p.r+8,0,6.283);cx.stroke();}
+  if(p.inv>0&&Math.floor(S.time*20)%2===0)cx.globalAlpha=.5;
+  cx.fillStyle='rgba(0,0,0,.3)';oval(0,9,13,5);
+  cx.rotate(p.ang);
+  var w=p.weapons[p.wi];
+  cx.fillStyle='#3a3a4a';cx.fillRect(6,-3,w.melee?26:20,6);
+  cx.fillStyle=w.col;cx.fillRect(w.melee?18:20,-2,w.melee?16:8,4);
+  cx.fillStyle='#ffd54f';cx.beginPath();cx.arc(0,0,p.r,0,6.283);cx.fill();
+  cx.fillStyle='#3b6fe8';cx.beginPath();cx.arc(-2,0,p.r-4,0,6.283);cx.fill();
+  cx.fillStyle='#fff';cx.fillRect(3,-5,5,3);cx.fillRect(3,2,5,3);
+  cx.restore();
+}
+function drawEnemy(e){
+  cx.save();cx.translate(e.x,e.y);
+  cx.fillStyle='rgba(0,0,0,.28)';oval(0,e.r*.7,e.r*.95,e.r*.35);
+  cx.fillStyle=e.hit>0?'#fff':e.col;
+  if(e.t==='boss'){
+    cx.beginPath();cx.arc(0,0,e.r,0,6.283);cx.fill();
+    cx.fillStyle='#3a0820';cx.beginPath();cx.arc(-10,-6,6,0,6.283);cx.arc(10,-6,6,0,6.283);cx.fill();
+    cx.fillStyle='#ffd84d';cx.beginPath();cx.arc(-10,-6,3,0,6.283);cx.arc(10,-6,3,0,6.283);cx.fill();
+    cx.strokeStyle='#ffd84d';cx.lineWidth=2;cx.beginPath();cx.arc(0,0,e.r+5,0,6.283);cx.stroke();
+  }else if(e.t==='bat'){
+    cx.beginPath();cx.arc(0,0,e.r,0,6.283);cx.fill();
+    cx.beginPath();cx.moveTo(-e.r,0);cx.lineTo(-e.r-8,-8);cx.lineTo(-e.r+2,5);cx.moveTo(e.r,0);cx.lineTo(e.r+8,-8);cx.lineTo(e.r-2,5);cx.fill();
+  }else{
+    rr(cx,-e.r,-e.r,e.r*2,e.r*2,e.t==='slime'?8:3);cx.fill();
+    cx.fillStyle='#241a25';cx.fillRect(-e.r*.5,-4,4,4);cx.fillRect(e.r*.5-4,-4,4,4);
+  }
+  cx.restore();
+  if(e.hp<e.maxhp){
+    var bw=e.r*2;
+    cx.fillStyle='rgba(0,0,0,.6)';cx.fillRect(e.x-bw/2,e.y-e.r-10,bw,4);
+    cx.fillStyle='#ff5c5c';cx.fillRect(e.x-bw/2,e.y-e.r-10,bw*Math.max(0,e.hp/e.maxhp),4);
+  }
+}
+function drawHUD(){
+  var p=S.p;
+  cx.fillStyle='rgba(12,11,18,.72)';rr(cx,8,8,190,62,8);cx.fill();
+  cx.fillStyle='#ff5c5c';cx.fillRect(18,18,168,10);
+  cx.fillStyle='#7cff9b';cx.fillRect(18,18,168*Math.max(0,p.hp/p.maxhp),10);
+  cx.fillStyle='#fff';cx.font='bold 10px sans-serif';cx.fillText('生命 '+Math.ceil(p.hp)+'/'+p.maxhp,22,27);
+  cx.fillStyle='#b58cff';cx.fillRect(18,32,168,7);
+  cx.fillStyle='#d5b8ff';cx.fillRect(18,32,168*Math.max(0,p.armor/p.maxarmor),7);
+  cx.fillStyle='#8fe8ff';cx.fillRect(18,43,168,7);
+  cx.fillStyle='#54d8ff';cx.fillRect(18,43,168*Math.max(0,p.energy/p.maxenergy),7);
+  cx.fillStyle='#ffd84d';cx.font='bold 12px sans-serif';cx.fillText('金币 '+p.coins+'   第 '+S.floor+' 层',18,64);
+  // 右上分数 + 小地图
+  cx.fillStyle='rgba(12,11,18,.72)';rr(cx,W-92,8,84,84,8);cx.fill();
+  cx.fillStyle='#fff';cx.font='bold 11px sans-serif';cx.fillText('击杀 '+S.kills,W-84,22);
+  cx.fillText('分数 '+S.score,W-84,36);
+  var mx=W-48,my=62;
+  for(var k in S.map){var rm=S.map[k];
+    cx.fillStyle=rm===S.room?'#ffd84d':(rm.type==='boss'?'#ff5c5c':(rm.type==='shop'?'#5ef2a0':(rm.visited?'#8b80a8':'#4a435c')));
+    cx.fillRect(mx+rm.x*9,my+rm.y*9,7,7);
+  }
+  // 武器栏
+  cx.fillStyle='rgba(12,11,18,.72)';rr(cx,8,H-42,168,34,8);cx.fill();
+  for(var i=0;i<2;i++){
+    var w=p.weapons[i];
+    cx.fillStyle=(i===p.wi)?'rgba(255,216,77,.28)':'rgba(255,255,255,.06)';
+    rr(cx,12+i*80,H-38,76,26,6);cx.fill();
+    cx.fillStyle=(i===p.wi)?'#ffd84d':'#aaa';cx.font='bold 10px sans-serif';
+    cx.fillText(w?w.n:'空',18+i*80,H-21);
+  }
+  // 技能 CD
+  cx.fillStyle='rgba(12,11,18,.72)';rr(cx,W-150,H-42,142,34,8);cx.fill();
+  cx.font='bold 10px sans-serif';cx.fillStyle=p.dashCD>0?'#888':'#fff';cx.fillText('翻滚 '+(p.dashCD>0?p.dashCD.toFixed(1)+'s':'就绪'),W-142,H-28);
+  cx.fillStyle=p.shieldCD>0?'#888':'#8fe8ff';cx.fillText('护盾 '+(p.shieldCD>0?p.shieldCD.toFixed(1)+'s':'就绪'),W-60,H-28);
+  if(S.msgT>0){
+    cx.font='bold 14px sans-serif';var tw=cx.measureText(S.msg).width;
+    cx.fillStyle='rgba(0,0,0,.65)';rr(cx,W/2-tw/2-14,44,tw+28,28,8);cx.fill();
+    cx.fillStyle='#ffd84d';cx.textAlign='center';cx.fillText(S.msg,W/2,63);cx.textAlign='left';
+  }
+}
+function render(){
+  cx.save();
+  if(S.shake>0)cx.translate(rnd(-S.shake,S.shake),rnd(-S.shake,S.shake));
+  drawBG();
+  for(var i=0;i<S.drops.length;i++){
+    var d=S.drops[i],yy=d.y+Math.sin(S.time*4+d.t)*3;
+    cx.fillStyle=d.kind==='coin'?'#ffd84d':(d.kind==='heart'?'#ff5c7a':(d.kind==='energy'?'#8fe8ff':(d.kind==='armor'?'#c59bff':'#fff08a')));
+    cx.beginPath();cx.arc(d.x,yy,d.kind==='weapon'?9:6,0,6.283);cx.fill();
+    if(d.kind==='weapon'){cx.fillStyle='#262030';cx.font='bold 8px sans-serif';cx.textAlign='center';cx.fillText('武',d.x,yy+3);cx.textAlign='left';}
+  }
+  if(S.room&&S.room.type==='shop'){
+    for(var si=0;si<S.shop.length;si++){
+      var it=S.shop[si];
+      cx.fillStyle=it.bought?'rgba(90,90,90,.5)':'rgba(255,216,77,.18)';
+      rr(cx,it.x-24,it.y-24,48,48,8);cx.fill();cx.strokeStyle='#ffd84d';cx.lineWidth=1;cx.stroke();
+      cx.fillStyle='#fff';cx.font='bold 9px sans-serif';cx.textAlign='center';cx.fillText(it.label,it.x,it.y-4);
+      cx.fillStyle='#ffd84d';cx.fillText(it.bought?'已购':it.price+'金',it.x,it.y+10);cx.textAlign='left';
+    }
+  }
+  for(var ei=0;ei<S.enemies.length;ei++)drawEnemy(S.enemies[ei]);
+  for(var bi=0;bi<S.bullets.length;bi++){
+    var b=S.bullets[bi];
+    cx.fillStyle=b.col;cx.beginPath();cx.arc(b.x,b.y,b.r,0,6.283);cx.fill();
+    cx.fillStyle='rgba(255,255,255,.65)';cx.beginPath();cx.arc(b.x,b.y,b.r*.45,0,6.283);cx.fill();
+  }
+  drawPlayer();
+  for(var pi=0;pi<S.parts.length;pi++){var pt=S.parts[pi];cx.globalAlpha=clamp(pt.life/pt.max,0,1);cx.fillStyle=pt.col;cx.fillRect(pt.x,pt.y,pt.r,pt.r);}
+  cx.globalAlpha=1;
+  cx.font='bold 11px sans-serif';
+  for(var fi=0;fi<S.floats.length;fi++){var f=S.floats[fi];cx.globalAlpha=clamp(f.life/.7,0,1);cx.fillStyle=f.col;cx.fillText(f.t,f.x,f.y);}
+  cx.globalAlpha=1;
+  if(S.hitFlash>0){cx.fillStyle='rgba(255,40,40,'+(S.hitFlash*.7)+')';cx.fillRect(0,0,W,H);}
+  drawHUD();
+  cx.restore();
+}
+function drawMenu(){
+  cx.fillStyle='#14131a';cx.fillRect(0,0,W,H);
+  for(var i=0;i<40;i++){cx.fillStyle='rgba(255,255,255,.06)';cx.fillRect((i*97)%W,(i*61)%H,3,3);}
+  cx.textAlign='center';
+  cx.fillStyle='#ffd84d';cx.font='bold '+(W<400?30:42)+'px sans-serif';cx.fillText('元气地牢',W/2,H/2-70);
+  cx.fillStyle='#8fe8ff';cx.font='bold 15px sans-serif';cx.fillText('SOUL DUNGEON',W/2,H/2-40);
+  cx.fillStyle='#ccc';cx.font='12px sans-serif';
+  cx.fillText('WASD / 方向键移动 · 鼠标瞄准射击 · 空格翻滚 · Q护盾 · E换枪 · F购买',W/2,H/2+2);
+  cx.fillText('手机：左摇杆移动 · 右侧按钮攻击/翻滚/护盾/换枪',W/2,H/2+22);
+  cx.fillText('清空房间解锁出口，击败 BOSS 进入下一层',W/2,H/2+42);
+  cx.fillStyle='#ef5038';rr(cx,W/2-80,H/2+62,160,44,10);cx.fill();
+  cx.fillStyle='#fff';cx.font='bold 17px sans-serif';cx.fillText('开始游戏',W/2,H/2+90);
+  cx.fillStyle='#ffd84d';cx.font='12px sans-serif';cx.fillText('最高分 '+best,W/2,H/2+130);
+  cx.textAlign='left';
+}
+function drawPause(){
+  cx.fillStyle='rgba(0,0,0,.62)';cx.fillRect(0,0,W,H);
+  cx.textAlign='center';cx.fillStyle='#fff';cx.font='bold 28px sans-serif';cx.fillText('已暂停',W/2,H/2-16);
+  cx.fillStyle='#ffd84d';cx.font='14px sans-serif';cx.fillText(W<500?'点按屏幕继续':'按 ESC 或点按屏幕继续',W/2,H/2+18);
+  cx.textAlign='left';
+}
+function drawOver(){
+  cx.fillStyle='rgba(20,8,10,.82)';cx.fillRect(0,0,W,H);
+  cx.textAlign='center';cx.fillStyle='#ff5c5c';cx.font='bold 32px sans-serif';cx.fillText('冒险结束',W/2,H/2-64);
+  cx.fillStyle='#fff';cx.font='15px sans-serif';
+  cx.fillText('得分 '+S.score+'   击杀 '+S.kills+'   抵达第 '+S.floor+' 层',W/2,H/2-24);
+  cx.fillStyle='#ffd84d';cx.fillText('最高分 '+best,W/2,H/2+2);
+  cx.fillStyle='#ef5038';rr(cx,W/2-80,H/2+30,160,44,10);cx.fill();
+  cx.fillStyle='#fff';cx.font='bold 17px sans-serif';cx.fillText('再来一局',W/2,H/2+58);
+  cx.textAlign='left';
+}
+cv.addEventListener('click',function(){
+  if(state==='pause'){state='play';return;}
+  if(state==='menu'||state==='over'){newGame();return;}
+  if(state==='play'&&isTouch&&S.room&&S.room.type==='shop')doUse();
+},false);
+
+/* ---------- 主循环 ---------- */
+var last=0,raf=window.requestAnimationFrame||window.webkitRequestAnimationFrame||function(f){setTimeout(function(){f(new Date().getTime());},16);};
+function loop(ts){
+  var dt=last?Math.min(.05,(ts-last)/1000):.016;last=ts;
+  if(state==='play')update(dt);
+  if(state==='play'||state==='pause'||state==='over')render();
+  if(state==='menu')drawMenu();
+  else if(state==='pause')drawPause();
+  else if(state==='over')drawOver();
+  raf(loop);
+}
+raf(loop);
+})();
+</script>
+</body>
+</html>

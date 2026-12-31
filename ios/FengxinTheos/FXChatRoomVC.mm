@@ -84,7 +84,7 @@
                                                  name:UIKeyboardWillShowNotification object:nil];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(kbHide:)
                                                  name:UIKeyboardWillHideNotification object:nil];
-    _timer = [NSTimer scheduledTimerWithTimeInterval:3 target:self selector:@selector(pull)
+    _timer = [NSTimer scheduledTimerWithTimeInterval:4 target:self selector:@selector(pull)
                                             userInfo:nil repeats:YES];
     [self pull];
 }

@@ -74,6 +74,8 @@
     NSArray *_rows;
     NSArray *_botGroups;
     NSTimer *_timer;
+    NSTimeInterval _lastGroupSync;
+    NSString *_rowsSig;
 }
 - (id)init
 {
@@ -116,13 +118,23 @@
             if (!err) [[FXCache shared] setContacts:items];
         }];
     }
-    // QQ 式会话列表：导入机器人全部群聊
+    // 群列表变化慢：60 秒同步一次，避免每 5 秒拉取 48 个群对象；
+    // 首屏或切换回来超过 60 秒才刷新，并在无变化时跳过整表重载
+    NSTimeInterval now = [[NSDate date] timeIntervalSince1970];
+    if (now - _lastGroupSync < 60 && _botGroups.count) return;
+    _lastGroupSync = now;
     [FXNetwork botGroupsWithCompletion:^(NSArray *items, NSError *err) {
-        if (!err) {
-            [_botGroups release];
-            _botGroups = [items copy];
-            [self rebuildRows];
+        if (err || !items) return;
+        BOOL changed = (items.count != _botGroups.count);
+        if (!changed && items.count && _botGroups.count) {
+            NSDictionary *a = [items objectAtIndex:0], *b = [_botGroups objectAtIndex:0];
+            changed = ![[a objectForKey:@"group_id"] isEqual:[b objectForKey:@"group_id"]] ||
+                      ![[a objectForKey:@"updated_at"] isEqual:[b objectForKey:@"updated_at"]];
         }
+        if (!changed) return;
+        [_botGroups release];
+        _botGroups = [items copy];
+        [self rebuildRows];
     }];
 }
 - (void)rebuildRows
@@ -164,6 +176,12 @@
     NSMutableArray *all = [NSMutableArray arrayWithCapacity:groups.count + sortedContacts.count];
     [all addObjectsFromArray:groups];
     [all addObjectsFromArray:sortedContacts];
+    NSMutableString *sig = [NSMutableString string];
+    for (NSDictionary *g in groups) [sig appendFormat:@"g%@;", [g objectForKey:@"group_id"] ?: @""];
+    for (NSDictionary *d in sortedContacts) [sig appendFormat:@"c%@:%@;", [d objectForKey:@"peer"] ?: @"", [d objectForKey:@"last_text"] ?: @""];
+    if (_rowsSig && [_rowsSig isEqualToString:sig]) return;  // 无变化不重载整表
+    [_rowsSig release];
+    _rowsSig = [sig copy];
     [_rows release];
     _rows = [all copy];
     [self.tableView reloadData];
@@ -317,6 +335,7 @@
     [[NSNotificationCenter defaultCenter] removeObserver:self];
     [_timer invalidate];
     [_rows release];
+    [_rowsSig release];
     [_botGroups release];
     [super dealloc];
 }

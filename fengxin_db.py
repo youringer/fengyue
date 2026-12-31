@@ -159,6 +159,14 @@ def init():
             c.execute('ALTER TABLE fengxin_group_messages ADD COLUMN image_b64 TEXT DEFAULT ""')
         except sqlite3.OperationalError:
             pass
+        try:
+            c.execute('ALTER TABLE fengxin_group_messages ADD COLUMN msg_id TEXT DEFAULT ""')
+        except sqlite3.OperationalError:
+            pass
+        try:
+            c.execute('CREATE UNIQUE INDEX IF NOT EXISTS idx_fx_gmsg_ext ON fengxin_group_messages(group_id, msg_id) WHERE msg_id != ""')
+        except sqlite3.OperationalError:
+            pass
         c.commit()
         _INITED = True
     return True
@@ -436,20 +444,27 @@ def account_login(user, password):
 
 
 def group_msg_add(group_id, sender_user='', sender_qq='', sender_name='', source='qq',
-                  text='', raw='', status='done', image_b64=''):
+                  text='', raw='', status='done', image_b64='', msg_id=''):
     text = str(text or '').strip()
     if not text:
         return None
     init()
     c = _conn()
     now = int(time.time())
+    gid = str(group_id or FX_DEFAULT_GROUP)
+    ext = str(msg_id or '')[:64]
+    if ext:
+        dup = _row(c.execute('SELECT * FROM fengxin_group_messages WHERE group_id=? AND msg_id=?',
+                             (gid, ext)).fetchone())
+        if dup:
+            return dup  # WS 重连重放同一 message_id 时直接幂等返回，避免刷屏重复入库
     sql = ('INSERT INTO fengxin_group_messages '
-           '(group_id,sender_user,sender_qq,sender_name,source,text,raw,status,created_at,image_b64) '
-           'VALUES (?,?,?,?,?,?,?,?,?,?)')
+           '(group_id,sender_user,sender_qq,sender_name,source,text,raw,status,created_at,image_b64,msg_id) '
+           'VALUES (?,?,?,?,?,?,?,?,?,?,?)')
     with _WLOCK:
-        cur = c.execute(sql, (str(group_id or FX_DEFAULT_GROUP), str(sender_user or ''),
+        cur = c.execute(sql, (gid, str(sender_user or ''),
                               str(sender_qq or ''), str(sender_name or '')[:40], source,
-                              text[:2000], str(raw or '')[:2000], status, now, str(image_b64 or '')[:400000]))
+                              text[:2000], str(raw or '')[:2000], status, now, str(image_b64 or '')[:400000], ext))
         mid = cur.lastrowid
         c.commit()
     return _row(c.execute('SELECT * FROM fengxin_group_messages WHERE id=?', (mid,)).fetchone())

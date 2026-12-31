@@ -179,6 +179,7 @@ def handle_event(ev):
     name = sender.get('card') or sender.get('nickname') or uid
     payload = {'message_type': mt, 'user_id': uid, 'group_id': gid or DEFAULT_GROUP,
                'group_name': ev.get('group_name') or '',
+               'msg_id': str(ev.get('message_id') or ''),
                'self_id': str(ev.get('self_id') or BOT_QQ),
                'sender_name': name, 'text': text, 'raw': ev.get('raw_message') or text,
                'image': image_of(ev)}
