@@ -78,7 +78,7 @@
         if (ip.row == 0) {
             c.textLabel.numberOfLines = 0;
             c.textLabel.font = [FYTheme fontSub];
-            c.textLabel.text = [NSString stringWithFormat:@"给机器人 QQ %@ 发「加好友 QQ号」（对方须是机器人好友），即可在 App 里给他发消息，显示为「%@: 内容」，对方回复同步回来。",
+            c.textLabel.text = [NSString stringWithFormat:@"机器人 QQ %@ 的好友已自动同步到下方列表，点选即可直接发消息（显示为「%@: 内容」，对方回复自动同步）。如需新增好友，给机器人发「加好友 QQ号」。",
                                 [FXStore botQQ], [FXStore user]];
         } else if (ip.row == 1) {
             c.textLabel.text = @"QQ";
@@ -103,7 +103,7 @@
         }
     } else {
         if (!_friends.count) {
-            c.textLabel.text = @"暂无 QQ 好友，先给机器人发「加好友 QQ号」";
+            c.textLabel.text = @"暂无 QQ 好友，请确认已登录枫信账号并给机器人添加好友";
             c.textLabel.font = [FYTheme fontSub];
         } else {
             NSDictionary *f = [_friends objectAtIndex:ip.row];

@@ -231,7 +231,9 @@
         NSDictionary *m = [json objectForKey:@"message"];
         if (err || ![m isKindOfClass:[NSDictionary class]]) {
             _input.text = txt;
-            [FYToast showInView:self.view text:[NSString stringWithFormat:@"%@%@", @"发送失败", @"请检查网络后重试" ?: @""]];
+            NSString *reason = [json objectForKey:@"msg"];
+            if (!reason.length) reason = @"请检查网络或重新登录";
+            [FYToast showInView:self.view text:[NSString stringWithFormat:@"发送失败：%@", reason]];
             return;
         }
         [[FXCache shared] addMessages:[NSArray arrayWithObject:m]];

@@ -74,7 +74,18 @@ static void FXAsyncRequest(NSURLRequest *req, void (^done)(NSHTTPURLResponse *re
 
 static NSString *FXEncode(NSString *s)
 {
-    return [[s description] stringByAddingPercentEscapesUsingEncoding:NSUTF8StringEncoding];
+    // stringByAddingPercentEscapesUsingEncoding 不会转义 & = + / ? 等表单分隔符，
+    // 消息/密码里出现这些字符就会被截断导致「发送失败」；这里按 RFC3986 严格转义。
+    NSString *raw = [s description] ?: @"";
+    CFStringRef escaped = CFURLCreateStringByAddingPercentEscapes(
+        kCFAllocatorDefault,
+        (CFStringRef)raw,
+        NULL,
+        (CFStringRef)@"!*'();:@&=+$,/?%#[]",
+        kCFStringEncodingUTF8);
+    NSString *out = [(NSString *)escaped stringByReplacingOccurrencesOfString:@"%20" withString:@"+"];
+    if (escaped) CFRelease(escaped);
+    return out;
 }
 
 + (void)request:(NSString *)path
@@ -101,7 +112,7 @@ static NSString *FXEncode(NSString *s)
     NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:urlStr]
                                                        cachePolicy:NSURLRequestReloadIgnoringLocalCacheData
                                                    timeoutInterval:20];
-    [req setValue:@"Fengxin/0.1.40 (iOS6)" forHTTPHeaderField:@"User-Agent"];
+    [req setValue:@"Fengxin/0.1.41 (iOS6)" forHTTPHeaderField:@"User-Agent"];
     if ([method isEqualToString:@"POST"]) {
         [req setHTTPMethod:@"POST"];
         [req setHTTPBody:[body dataUsingEncoding:NSUTF8StringEncoding]];
@@ -326,7 +337,7 @@ static NSString *FXEncode(NSString *s)
 + (void)qqFriends:(NSString *)user completion:(void (^)(NSArray *items, NSError *err))completion
 {
     [self request:@"/api/fengxin/qq_friends" method:@"GET"
-           params:[NSDictionary dictionaryWithObject:user ?: @"" forKey:@"user"]
+           params:[NSDictionary dictionaryWithObjectsAndKeys:user ?: @"", @"user", @"1", @"refresh", nil]
        completion:^(NSDictionary *json, NSError *err) {
         if (completion) completion([[json objectForKey:@"friends"] isKindOfClass:[NSArray class]]
                                    ? [json objectForKey:@"friends"] : [NSArray array], err);

@@ -146,7 +146,7 @@
     if (!c) c = [[[FYBookCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:idn] autorelease];
     NSDictionary *b = [_books objectAtIndex:ip.row];
     [c setName:[b objectForKey:@"book_name"] author:[b objectForKey:@"author"]
-         index:ip.row progress:@"点击进入漫画 ›" coverURL:[b objectForKey:@"cover"]];
+         index:ip.row progress:@"点击进入漫画 ›" coverURL:[FYNetwork coverURLFromBook:b]];
     return c;
 }
 - (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip

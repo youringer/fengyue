@@ -1,4 +1,5 @@
 #import "FYComicReaderVC.h"
+#import <QuartzCore/QuartzCore.h>
 #import "FYDialog.h"
 #import "FYIconView.h"
 #import "FYNetwork.h"
@@ -25,7 +26,9 @@
     NSMutableArray *_imgQueue;   // 待下载图片任务
     NSInteger _imgActive;        // 正在进行中的图片下载数
     NSInteger _imgDone, _imgTotal; // 当前话图片加载进度
-    UIProgressView *_tipProg;    // 内容末尾非模态加载条（非弹窗）
+    UIView *_tipTrack;           // 手绘加载条底板（不用原生 UIProgressView）
+    UIView *_tipFill;            // 手绘加载条填充
+    float _tipProgress;
     NSTimer *_progTimer;         // 拉取章节列表阶段的流动进度
     NSMutableArray *_imgViews;   // 按排版顺序保存所有已加入的图片视图
     NSInteger _prefetchIdx;      // 已预热下一话图片列表的章节下标
@@ -84,9 +87,11 @@
     }
     [self.view addSubview:_bar];
 
-    // 内容末尾的状态条：非模态、不拦截滚动，失败时可直接点它重试
+    // 贴底工具条上方的非模态状态条：一直可见、不拦截画面触摸，失败时可直接点它重试
+    // 进度条完全手绘（与全站手绘风格一致），不再使用原生 UIProgressView
     _tipBtn = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
-    _tipBtn.frame = CGRectMake(0, 0, vw, 52);
+    _tipBtn.frame = CGRectMake(0, vh - 100, vw, 52);
+    _tipBtn.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleTopMargin;
     _tipBtn.backgroundColor = [UIColor clearColor];
     _tipBtn.titleLabel.font = [FYTheme fontSub];
     _tipBtn.hidden = YES;
@@ -102,27 +107,40 @@
     [tipBg addSubview:tipLine];
     [_tipBtn addSubview:tipBg];
     _tipBtn.titleEdgeInsets = UIEdgeInsetsMake(0, 0, 10, 0);
-    _tipProg = [[UIProgressView alloc] initWithProgressViewStyle:UIProgressViewStyleDefault];
-    _tipProg.frame = CGRectMake(14, 40, vw - 28, 4);
-    _tipProg.autoresizingMask = UIViewAutoresizingFlexibleWidth;
-    _tipProg.progress = 0;
-    [_tipBtn addSubview:_tipProg];
-    [_scroll addSubview:_tipBtn];
+    UIView *track = [[[UIView alloc] initWithFrame:CGRectMake(14, 40, vw - 28, 5)] autorelease];
+    track.backgroundColor = [UIColor colorWithRed:0xE2/255.0 green:0xDE/255.0 blue:0xD6/255.0 alpha:1];
+    track.layer.cornerRadius = 2.5;
+    track.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    track.userInteractionEnabled = NO;
+    [_tipBtn addSubview:track];
+    _tipTrack = [track retain];
+    UIView *fill = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, 8, 5)] autorelease];
+    fill.backgroundColor = [FYTheme accent];
+    fill.layer.cornerRadius = 2.5;
+    [track addSubview:fill];
+    _tipFill = [fill retain];
+    [self.view addSubview:_tipBtn];
 
     [self loadNextChapter];
 }
 - (void)back { [self.navigationController popViewControllerAnimated:YES]; }
 
+- (void)setTipProgress:(float)p
+{
+    _tipProgress = MAX(0.0f, MIN(1.0f, p));
+    CGFloat tw = _tipTrack.bounds.size.width;
+    _tipFill.frame = CGRectMake(0, 0, MAX(4.0f, MIN(tw, tw * _tipProgress)), _tipTrack.bounds.size.height);
+}
 - (void)startProgAnim
 {
     [_progTimer invalidate]; _progTimer = nil;
-    _tipProg.progress = 0.06;
+    [self setTipProgress:0.06];
     _progTimer = [NSTimer scheduledTimerWithTimeInterval:0.25 target:self selector:@selector(progTick:) userInfo:nil repeats:YES];
 }
 - (void)progTick:(NSTimer *)t
 {
-    float p = _tipProg.progress + 0.035;
-    _tipProg.progress = (p > 0.88 ? 0.12 : p);
+    float p = _tipProgress + 0.035;
+    [self setTipProgress:(p > 0.88 ? 0.12 : p)];
 }
 - (void)stopProgAnim
 {
@@ -135,8 +153,9 @@
     _tipBtn.enabled = retry;
     [_tipBtn setTitle:text forState:UIControlStateNormal];
     [_tipBtn setTitleColor:(retry ? [FYTheme accent] : [FYTheme inkSub]) forState:UIControlStateNormal];
-    [_tipProg setHidden:retry];  // 加载中显示进度条；失败时隐藏并提示点击重试
+    [_tipTrack setHidden:retry];  // 加载中显示手绘进度条；失败时隐藏并提示点击重试
     if (retry) [self stopProgAnim];
+    [self.view bringSubviewToFront:_tipBtn];
     [self refreshContentSize];
 }
 - (void)hideTip
@@ -150,7 +169,7 @@
 {
     if (_imgTotal <= 0 || _tipBtn.hidden) return;
     NSInteger done = MIN(_imgDone, _imgTotal);
-    _tipProg.progress = (float)done / (float)_imgTotal;
+    [self setTipProgress:(float)done / (float)_imgTotal];
     [_tipBtn setTitle:[NSString stringWithFormat:@"正在加载图片 %ld/%ld…", (long)done, (long)_imgTotal]
                forState:UIControlStateNormal];
     if (_imgDone >= _imgTotal && !_loading) [self hideTip];
@@ -158,12 +177,7 @@
 - (void)refreshContentSize
 {
     CGFloat vw = _scroll.bounds.size.width;
-    if (!_tipBtn.hidden) {
-        _tipBtn.frame = CGRectMake(0, _y, vw, 52);
-        _scroll.contentSize = CGSizeMake(vw, _y + 52);
-    } else {
-        _scroll.contentSize = CGSizeMake(vw, _y + 48);
-    }
+    _scroll.contentSize = CGSizeMake(vw, _y + 48);
 }
 - (void)retryTapped
 {
@@ -197,7 +211,7 @@
         me->_imgTotal = (NSInteger)urls.count;
         [me stopProgAnim];   // 停止流动进度，改显示真实图片下载进度
         [me showTip:[NSString stringWithFormat:@"正在加载图片 0/%lu…", (unsigned long)urls.count] retry:NO];
-        [me->_tipProg setProgress:0.05 animated:NO];
+        [me setTipProgress:0.05];
         [me prefetchChapterListAfter:ni];
         CGFloat vw = me->_scroll.bounds.size.width;
         for (NSString *u in urls) {
@@ -429,7 +443,7 @@
 {
     [_bid release]; [_chapters release]; [_scroll release]; [_bar release];
     [self stopProgAnim];
-    [_tipBtn release]; [_tipProg release]; [_imgQueue release]; [_imgViews release];
+    [_tipBtn release]; [_tipTrack release]; [_tipFill release]; [_imgQueue release]; [_imgViews release];
     [super dealloc];
 }
 @end

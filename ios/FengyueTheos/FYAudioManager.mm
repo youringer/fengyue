@@ -24,6 +24,7 @@ static NSString *FYMgrStr(id v, NSString *def) { return [v isKindOfClass:[NSStri
     NSInteger _reqGen;
     NSString *_curRemoteURL;
     BOOL _fallbackTried;
+    BOOL _audioRetry;
 }
 - (void)playCurrent;
 - (void)playLocalFallback;
@@ -121,6 +122,7 @@ static NSString *FYMgrStr(id v, NSString *def) { return [v isKindOfClass:[NSStri
 - (void)startBook:(NSString *)bid chapter:(NSString *)iid tone:(NSString *)tone
 {
     _reqGen++;   // 切书/切章代次，丢弃过期目录与音频回调
+    _audioRetry = NO;
     NSInteger myGen = _reqGen;
     BOOL changed = ![bid isEqualToString:_bid];
     [_bid release]; _bid = [bid copy];
@@ -205,10 +207,25 @@ static NSString *FYMgrStr(id v, NSString *def) { return [v isKindOfClass:[NSStri
         [me notify];
     } failure:^(NSError *e) {
         if (myGen != me->_reqGen) return;
+        NSString *msg = [e isKindOfClass:[NSError class]] ? e.localizedDescription : nil;
+        // 旧网络库偶发连接被重置（"Failure when receiving data from the peer"）先自动重试一次，
+        // 仍失败则给中文提示，不再把底层英文报错直接甩给用户
+        BOOL networkErr = (e.code == -1005 || e.code == -1001 || e.code == -1009 ||
+                           [msg rangeOfString:@"peer" options:NSCaseInsensitiveSearch].location != NSNotFound ||
+                           [msg rangeOfString:@"timed out" options:NSCaseInsensitiveSearch].location != NSNotFound ||
+                           [msg rangeOfString:@"connection" options:NSCaseInsensitiveSearch].location != NSNotFound);
+        if (networkErr && !me->_audioRetry) {
+            me->_audioRetry = YES;
+            [me setStatus:@"网络波动，正在重试听书…"];
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.8 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                if (myGen == me->_reqGen) [me playCurrent];
+            });
+            return;
+        }
         me->_loading = NO;
         me->_active = NO;
-        NSString *msg = [e isKindOfClass:[NSError class]] ? e.localizedDescription : nil;
-        [me setStatus:(msg.length ? msg : @"音频获取失败，请重试")];
+        [me setStatus:(networkErr ? @"听书网络中断，请稍后点播放重试"
+                                 : (msg.length ? msg : @"音频获取失败，请重试"))];
     }];
 }
 

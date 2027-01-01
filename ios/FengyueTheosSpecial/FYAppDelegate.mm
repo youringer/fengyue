@@ -8,6 +8,81 @@
 #import "FYTopBarView.h"
 #import "FYAudioCapsule.h"
 #import "FYAudioManager.h"
+#import <QuartzCore/QuartzCore.h>
+
+// 启动过场：与 Default.png 启动图同构的纸页动画（进度条展开→淡出），
+// 消除启动瞬间黑屏与启动图切到首页的跳变；不挂任何导航栏，不产生双层顶栏。
+@interface FYSplashOverlay : UIView
+{
+    UIView *_line;
+    UIView *_book;
+}
+- (void)play;
+@end
+
+@implementation FYSplashOverlay
+- (id)initWithFrame:(CGRect)frame
+{
+    self = [super initWithFrame:frame];
+    if (self) {
+        self.backgroundColor = [FYTheme canvas];
+        self.userInteractionEnabled = NO;
+        CGFloat cx = frame.size.width / 2, cy = frame.size.height * 0.38;
+        UIView *halo = [[[UIView alloc] initWithFrame:CGRectMake(cx - 74, cy - 74, 148, 148)] autorelease];
+        halo.backgroundColor = [UIColor colorWithRed:0xFA/255.0 green:0xE6/255.0 blue:0xDF/255.0 alpha:1];
+        halo.layer.cornerRadius = 74;
+        [self addSubview:halo];
+        UIView *book = [[[UIView alloc] initWithFrame:CGRectMake(cx - 42, cy - 52, 84, 104)] autorelease];
+        book.backgroundColor = [FYTheme accent];
+        book.layer.cornerRadius = 9;
+        [self addSubview:book];
+        UIView *spine = [[[UIView alloc] initWithFrame:CGRectMake(12, 0, 6, 104)] autorelease];
+        spine.backgroundColor = [FYTheme accentStrong];
+        [book addSubview:spine];
+        for (int i = 0; i < 3; i++) {
+            UIView *ln = [[[UIView alloc] initWithFrame:CGRectMake(26, 34 + i * 16, 46, 5)] autorelease];
+            ln.backgroundColor = [UIColor colorWithRed:1 green:0.94 blue:0.92 alpha:1];
+            ln.layer.cornerRadius = 2;
+            [book addSubview:ln];
+        }
+        _book = [book retain];
+        NSString *appName = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"CFBundleDisplayName"] ?: @"枫阅";
+        UILabel *nameL = [[[UILabel alloc] initWithFrame:CGRectMake(0, cy + 70, frame.size.width, 38)] autorelease];
+        nameL.text = appName;
+        nameL.textAlignment = NSTextAlignmentCenter;
+        nameL.font = [UIFont boldSystemFontOfSize:30];
+        nameL.textColor = [FYTheme ink];
+        nameL.backgroundColor = [UIColor clearColor];
+        [self addSubview:nameL];
+        UIView *track = [[[UIView alloc] initWithFrame:CGRectMake(cx - 60, frame.size.height - 64, 120, 4)] autorelease];
+        track.backgroundColor = [UIColor colorWithRed:0xE2/255.0 green:0xDE/255.0 blue:0xD6/255.0 alpha:1];
+        track.layer.cornerRadius = 2;
+        [self addSubview:track];
+        _line = [[UIView alloc] initWithFrame:CGRectMake(cx - 60, frame.size.height - 64, 8, 4)];
+        _line.backgroundColor = [FYTheme accent];
+        _line.layer.cornerRadius = 2;
+        [self addSubview:_line];
+    }
+    return self;
+}
+- (void)play
+{
+    CGRect full = _line.frame;
+    _line.frame = CGRectMake(full.origin.x, full.origin.y, 8, full.size.height);
+    _book.transform = CGAffineTransformMakeScale(0.92, 0.92);
+    [UIView animateWithDuration:0.42 delay:0 options:UIViewAnimationOptionCurveEaseOut animations:^{
+        _line.frame = CGRectMake(full.origin.x, full.origin.y, full.size.width, full.size.height);
+        _book.transform = CGAffineTransformIdentity;
+    } completion:^(BOOL finished) {
+        [UIView animateWithDuration:0.26 delay:0.06 options:UIViewAnimationOptionCurveEaseInOut animations:^{
+            self.alpha = 0;
+        } completion:^(BOOL finished) {
+            [self removeFromSuperview];
+        }];
+    }];
+}
+- (void)dealloc { [_line release]; [_book release]; [super dealloc]; }
+@end
 
 @implementation FYAppDelegate
 
@@ -49,6 +124,9 @@
     self.window.rootViewController = self.shell;
     [self.window makeKeyAndVisible];
     [FYAudioCapsule installInWindow:self.window];
+    FYSplashOverlay *splash = [[[FYSplashOverlay alloc] initWithFrame:self.window.bounds] autorelease];
+    [self.window addSubview:splash];
+    [splash play];
     return YES;
 }
 

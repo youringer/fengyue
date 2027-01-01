@@ -94,6 +94,7 @@ jobs:
           cp Fengyue Payload/Fengyue.app/Fengyue
           cp "$SRC/Resources/Info.plist" Payload/Fengyue.app/Info.plist
           cp "$SRC/Resources"/Icon*.png Payload/Fengyue.app/ 2>/dev/null || true
+          cp "$SRC/Resources"/Default*.png Payload/Fengyue.app/ 2>/dev/null || true
           cp "$GITHUB_WORKSPACE/ios/legacy-network-kit/resources/ca-bundle.crt" Payload/Fengyue.app/
           chmod +x Payload/Fengyue.app/Fengyue
           VERSION=$(python3 -c "import plistlib; print(plistlib.load(open('Payload/Fengyue.app/Info.plist','rb'))['CFBundleVersion'])")
