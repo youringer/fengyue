@@ -80,21 +80,24 @@ def _fetch_one(pic, key_bytes):
     hit = _find_cached(md5)
     if hit:
         return hit
-    try:
-        req = urllib.request.Request(url, headers={'User-Agent': UA})
-        with urllib.request.urlopen(req, timeout=30, context=_SSL) as r:
-            enc = r.read()
-        if len(enc) < 28:
-            return None
-        data = AESGCM(key_bytes).decrypt(enc[:12], enc[12:], None)
-        name = 'img_%s.%s' % (md5, _ext(data))
-        tmp = os.path.join(CACHE, name + '.%d.part' % os.getpid())
-        with open(tmp, 'wb') as f:
-            f.write(data)
-        os.replace(tmp, os.path.join(CACHE, name))
-        return name
-    except Exception:
-        return None
+    last_err = None
+    for _ in range(2):
+        try:
+            req = urllib.request.Request(url, headers={'User-Agent': UA})
+            with urllib.request.urlopen(req, timeout=20, context=_SSL) as r:
+                enc = r.read()
+            if len(enc) < 28:
+                raise ValueError('ciphertext too short')
+            data = AESGCM(key_bytes).decrypt(enc[:12], enc[12:], None)
+            name = 'img_%s.%s' % (md5, _ext(data))
+            tmp = os.path.join(CACHE, name + '.%d.part' % os.getpid())
+            with open(tmp, 'wb') as f:
+                f.write(data)
+            os.replace(tmp, os.path.join(CACHE, name))
+            return name
+        except Exception as e:
+            last_err = e
+    return None
 
 
 def main():

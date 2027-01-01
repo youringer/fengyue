@@ -27,6 +27,7 @@
     NSInteger _imgDone, _imgTotal; // 当前话图片加载进度
     UIProgressView *_tipProg;    // 内容末尾非模态加载条（非弹窗）
     NSTimer *_progTimer;         // 拉取章节列表阶段的流动进度
+    NSMutableArray *_imgViews;   // 按排版顺序保存所有已加入的图片视图
     NSInteger _prefetchIdx;      // 已预热下一话图片列表的章节下标
 }
 
@@ -41,6 +42,7 @@
         _idx = idx - 1;
         _fitWidth = YES;
         _imgQueue = [[NSMutableArray alloc] init];
+        _imgViews = [[NSMutableArray alloc] init];
         _prefetchIdx = -1;
     }
     return self;
@@ -193,6 +195,7 @@
         me->_idx = ni;
         me->_imgDone = 0;
         me->_imgTotal = (NSInteger)urls.count;
+        [me stopProgAnim];   // 停止流动进度，改显示真实图片下载进度
         [me showTip:[NSString stringWithFormat:@"正在加载图片 0/%lu…", (unsigned long)urls.count] retry:NO];
         [me->_tipProg setProgress:0.05 animated:NO];
         [me prefetchChapterListAfter:ni];
@@ -203,7 +206,9 @@
             iv.contentMode = me->_fitWidth ? UIViewContentModeScaleAspectFit : UIViewContentModeCenter;
             iv.backgroundColor = me->_night ? [UIColor blackColor] : [FYTheme canvas];
             iv.tag = 1;
+            iv.userInteractionEnabled = NO;
             [me->_scroll addSubview:iv];
+            [me->_imgViews addObject:iv];
             me->_y += 360;
             [me enqueueImage:u into:iv width:vw gen:gen];
         }
@@ -307,24 +312,24 @@
         else dispatch_async(dispatch_get_main_queue(), done);
     }];
 }
-// 按真实比例重排，保持后续图片不重叠
+// 按真实比例整体重排：原实现用增量 delta 顺移后续视图，乱序完成与负 delta 会累积错位，
+// 表现为「加载完但漫画不显示/图片互相压住」。这里每次按已加载高度重新计算全部 y 坐标。
 - (void)applyImage:(UIImage *)img toView:(UIImageView *)iv width:(CGFloat)vw
 {
     if (!img || !iv) return;
-    CGFloat h = _fitWidth ? (vw * img.size.height / MAX(1.0, img.size.width)) : img.size.height;
-    if (h < 80) h = 80;
-    CGRect f = iv.frame;
-    CGFloat delta = h - f.size.height;
-    f.size.height = h;
-    iv.frame = f;
     iv.image = img;
-    if (fabs(delta) < 0.5) return;
-    for (UIView *v in _scroll.subviews) {
-        if ([v isKindOfClass:[UIImageView class]] && v != iv && v.frame.origin.y > f.origin.y - 0.5) {
-            CGRect vf = v.frame; vf.origin.y += delta; v.frame = vf;
+    CGFloat y = 0;
+    for (UIImageView *v in _imgViews) {
+        CGFloat h = 360;
+        if (v.image) {
+            h = _fitWidth ? (vw * v.image.size.height / MAX(1.0, v.image.size.width)) : v.image.size.height;
+            if (h < 80) h = 80;
+            if (h > vw * 6) h = vw * 6;
         }
+        v.frame = CGRectMake(0, y, vw, h);
+        y += h;
     }
-    _y += delta;
+    _y = y;
     [self refreshContentSize];
     [self refreshTipProgress];
 }
@@ -371,6 +376,7 @@
 {
     _gen++;
     [_imgQueue removeAllObjects];
+    [_imgViews removeAllObjects];
     _imgActive = 0;
     for (UIView *v in [_scroll subviews]) if (v.tag == 1) [v removeFromSuperview];
     _y = 0;
@@ -423,7 +429,7 @@
 {
     [_bid release]; [_chapters release]; [_scroll release]; [_bar release];
     [self stopProgAnim];
-    [_tipBtn release]; [_tipProg release]; [_imgQueue release];
+    [_tipBtn release]; [_tipProg release]; [_imgQueue release]; [_imgViews release];
     [super dealloc];
 }
 @end

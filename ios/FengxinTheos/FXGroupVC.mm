@@ -106,6 +106,22 @@
     _timer = [NSTimer scheduledTimerWithTimeInterval:3 target:self selector:@selector(pull)
                                             userInfo:nil repeats:YES];
     [self pull];
+    [self loadRecentHistory];
+}
+// 首次进入群聊时即使本地游标已很大（升级/清缓存后）也要显示最近聊天，
+// 否则画面一片空白、看起来像「用不了」
+- (void)loadRecentHistory
+{
+    [FXNetwork groupHistory:[FXStore defaultGroup] since:0 completion:^(NSArray *items, NSError *err) {
+        if (err || !items.count) return;
+        NSArray *tail = items.count > 60 ? [items subarrayWithRange:NSMakeRange(items.count - 60, 60)] : items;
+        [_msgs removeAllObjects];
+        [_msgs addObjectsFromArray:tail];
+        _lastId = [[[tail lastObject] objectForKey:@"id"] integerValue];
+        [FXStore setLastGroupMsgId:_lastId];
+        [_tv reloadData];
+        [self scrollBottom];
+    }];
 }
 - (void)kbShow:(NSNotification *)n
 {
@@ -213,9 +229,14 @@
         [FYLoadingView hideInView:self.view];
         NSDictionary *m = [json objectForKey:@"message"];
         if (err || [[json objectForKey:@"code"] integerValue] != 0 || ![m isKindOfClass:[NSDictionary class]]) {
-            [FYToast showInView:self.view text:[NSString stringWithFormat:@"%@%@", @"发送失败", [json objectForKey:@"msg"] ?: @"请检查网络或重新登录" ?: @""]];
+            // 失败时保留输入框内容，用户可直接点「发送」重试，并展示服务端真实原因
+            if (txt.length && ![_input.text isEqualToString:txt]) _input.text = txt;
+            NSString *reason = [json objectForKey:@"msg"];
+            if (!reason.length) reason = err.localizedDescription.length ? err.localizedDescription : @"请检查网络或重新登录";
+            [FYToast showInView:self.view text:[NSString stringWithFormat:@"发送失败：%@", reason]];
             return;
         }
+        _input.text = @"";
         NSInteger mid = [[m objectForKey:@"id"] integerValue];
         if (mid > _lastId) {
             [_msgs addObject:m];
@@ -223,6 +244,8 @@
             [FXStore setLastGroupMsgId:_lastId];
             [_tv reloadData];
             [self scrollBottom];
+        } else {
+            [self loadRecentHistory];
         }
     }];
 }

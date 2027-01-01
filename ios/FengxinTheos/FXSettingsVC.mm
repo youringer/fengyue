@@ -50,7 +50,7 @@
 }
 - (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s
 {
-    return s == 0 ? 4 : (s == 1 ? 2 : 2);
+    return s == 0 ? 5 : (s == 1 ? 2 : 2);
 }
 - (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip
 {
@@ -76,6 +76,10 @@
             c.detailTextLabel.text = @"youring 直联此账号；其余账号发消息带用户名前缀";
         } else if (ip.row == 2) {
             c.textLabel.text = [NSString stringWithFormat:@"群号：%@", [FXStore groupQQ].length ? [FXStore groupQQ] : @"未设置"];
+            c.detailTextLabel.text = @"默认群 175622735（枫系列软件交流群）";
+        } else if (ip.row == 3) {
+            c.textLabel.text = @"默认群：iOSIPA软件网 1 群";
+            c.detailTextLabel.text = @"群号 930643297 · 注册即自动加入，可在消息页打开";
         } else {
             c.textLabel.text = @"应用内注册 / 切换账号";
             c.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
@@ -83,7 +87,7 @@
     } else if (ip.section == 1) {
         if (ip.row == 0) {
             c.textLabel.text = @"检查更新";
-            c.detailTextLabel.text = @"当前 v0.1.38";
+            c.detailTextLabel.text = @"当前 v0.1.40";
             c.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
         } else {
             c.textLabel.text = [NSString stringWithFormat:@"服务器：%@", [FXStore serverURL]];
@@ -99,20 +103,20 @@
 - (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip
 {
     [tv deselectRowAtIndexPath:ip animated:NO];
-    if (ip.section == 0 && ip.row == 3) {
+    if (ip.section == 0 && ip.row == 4) {
         [FXStore clearSession];
         [[FXCache shared] clear];
         [[NSNotificationCenter defaultCenter] postNotificationName:@"FXNeedOnboard" object:nil];
     } else if (ip.section == 1 && ip.row == 0) {
         [[FYLoadingView showInView:self.view text:@"正在检查…"] setProgress:0.2];
         [FXNetwork request:@"/api/update" method:@"GET"
-                    params:[NSDictionary dictionaryWithObjectsAndKeys:@"fengxin", @"app", @"0.1.38", @"current", nil]
+                    params:[NSDictionary dictionaryWithObjectsAndKeys:@"fengxin", @"app", @"0.1.40", @"current", nil]
                 completion:^(NSDictionary *json, NSError *err) {
             [FYLoadingView hideInView:self.view];
             NSString *nv = [json objectForKey:@"new_version"];
             FYAlertView *a = [[FYAlertView alloc] initWithTitle:(nv ? @"发现新版本" : @"已是最新")
                 message:(nv ? [NSString stringWithFormat:@"枫信 v%@ 可更新，前往官网安装页下载：\n%@", nv, [json objectForKey:@"ipa_url"] ?: @""]
-                        : @"当前 v0.1.38 已是最新版本")
+                        : @"当前 v0.1.40 已是最新版本")
                 delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
             [a show]; [a release];
         }];
@@ -133,7 +137,7 @@
         [s showInView:self.view];
         [s release];
     } else {
-        FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"关于枫信 v0.1.38"
+        FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"关于枫信 v0.1.40"
             message:[NSString stringWithFormat:@"应用内直接注册用户名与密码即可登录；机器人 QQ %@ 的全部群聊已导入，默认置顶 %@（枫系列软件交流群）与 930643297（iOSIPA软件网 1 群）。youring 账号直联机器人账号，无发送者前缀；其余账号发消息显示「用户名: 内容」。最低支持 iOS 6.0。", [FXStore botQQ], [FXStore defaultGroup]]
             delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
         [a show]; [a release];

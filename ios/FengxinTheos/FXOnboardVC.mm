@@ -42,7 +42,7 @@
     t.backgroundColor = [UIColor clearColor];
     [head addSubview:t];
     UILabel *sub = [[[UILabel alloc] initWithFrame:CGRectMake(16, 76, vw - 32, 92)] autorelease];
-    sub.text = [NSString stringWithFormat:@"应用内直接注册用户名与密码即可登录，无需给 QQ 机器人发指令。\n登录后自动导入机器人全部群聊（含枫系列软件交流群与 iOSIPA软件网 1 群）。\n注册 youring 会自动直联机器人账号，消息不带发送者前缀。"];
+    sub.text = [NSString stringWithFormat:@"应用内直接注册用户名与密码即可登录，无需给 QQ 机器人发指令。\n注册即默认加入 175622735（枫系列软件交流群）与 930643297（iOSIPA软件网 1 群），并导入机器人全部群聊。\n注册 youring 会自动直联机器人账号，消息不带发送者前缀。"];
     (void)[FXStore botQQ]; (void)[FXStore defaultGroup];
     sub.font = [FYTheme fontSub];
     sub.textColor = [UIColor whiteColor];
@@ -161,7 +161,7 @@
             return;
         }
         [FXStore setToken:@"fx_ok"];
-        [FYToast showInView:self.view text:(b.tag == 150 ? @"注册成功，已导入全部机器人群聊" : @"登录成功，已导入全部机器人群聊")];
+        [FYToast showInView:self.view text:(b.tag == 150 ? @"注册成功，已加入枫系列群与 iOSIPA 群" : @"登录成功，已导入全部机器人群聊")];
         if ([_delegate respondsToSelector:@selector(onboardDidRegister)])
             [_delegate onboardDidRegister];
     };

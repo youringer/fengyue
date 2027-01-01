@@ -417,6 +417,8 @@ def account_register(user, password, qq=''):
     if any(ch in user for ch in ' \t\r\n:'):
         return None, '用户名不能包含空格或冒号'
     init()
+    # 注册即默认加入两个置顶群（175622735 枫系列软件交流群 + 930643297 iOSIPA软件网 1 群）
+    ensure_default_groups()
     c = _conn()
     ex = account_get(user)
     if ex:
@@ -648,6 +650,14 @@ def default_group_ids():
     return [FX_DEFAULT_GROUP, IOSIPA_GROUP]
 
 
+def ensure_default_groups():
+    """保证两个默认群（枫系列软件交流群、iOSIPA软件网 1 群）始终存在且置顶。"""
+    return bot_group_upsert_many([
+        {'group_id': FX_DEFAULT_GROUP, 'group_name': '枫系列软件交流群', 'member_count': 0},
+        {'group_id': IOSIPA_GROUP, 'group_name': 'iOSIPA软件网 1 群', 'member_count': 0},
+    ])
+
+
 def is_direct_bot_user(user):
     return str(user or '').strip() == DIRECT_BOT_USER
 
@@ -712,6 +722,7 @@ def bot_group_mark_sync(gid, ts=0):
 def ensure_direct_bot_account():
     """注册唯一的直联 bot 账号 youring（已存在则仅绑定 bot QQ，不改密码）。"""
     init()
+    ensure_default_groups()
     bqq = str(config_get('bot_qq', '3870092769') or '3870092769')
     acc = account_get(DIRECT_BOT_USER)
     if not acc:

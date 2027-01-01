@@ -181,9 +181,13 @@
         [FYLoadingView hideInView:self.view];
         NSDictionary *m = [json objectForKey:@"message"];
         if (err || [[json objectForKey:@"code"] integerValue] != 0 || ![m isKindOfClass:[NSDictionary class]]) {
-            [FYToast showInView:self.view text:[NSString stringWithFormat:@"%@%@", @"发送失败", [json objectForKey:@"msg"] ?: @"请检查网络或重新登录" ?: @""]];
+            if (txt.length && ![_input.text isEqualToString:txt]) _input.text = txt;
+            NSString *reason = [json objectForKey:@"msg"];
+            if (!reason.length) reason = err.localizedDescription.length ? err.localizedDescription : @"请检查网络或重新登录";
+            [FYToast showInView:self.view text:[NSString stringWithFormat:@"发送失败：%@", reason]];
             return;
         }
+        _input.text = @"";
         NSInteger mid = [[m objectForKey:@"id"] integerValue];
         if (mid > _lastId) {
             [_msgs addObject:m];

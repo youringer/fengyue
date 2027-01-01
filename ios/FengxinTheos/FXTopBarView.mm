@@ -14,7 +14,29 @@
 {
     UIView *h = vc.view;
     while (h && h.tag != FX_SHELL_TAG) h = h.superview;
-    return h ?: vc.view;
+    if (h) return h;
+    // push 早期 vc.view 尚未挂进导航栈，沿导航控制器视图继续向上找壳层
+    UIView *nh = vc.navigationController.view;
+    while (nh && nh.tag != FX_SHELL_TAG) nh = nh.superview;
+    if (nh) return nh;
+    UIView *root = [[UIApplication sharedApplication] keyWindow].rootViewController.view;
+    if (root && root.tag == FX_SHELL_TAG) return root;
+    return vc.view;
+}
+
+// 递归清掉壳层/页面里的历史残留顶栏（联系人页出现两行「枫信 联系人 +」的根因：
+// 早期把顶栏装进未挂壳的 vc.view，随后壳层又装了一根，旧栏没有被移除）
++ (void)removeStaleBarsInView:(UIView *)root keep:(UIView *)keep
+{
+    if (!root) return;
+    for (UIView *v in [root.subviews copy]) {
+        if (v == keep) continue;
+        if (v.tag == FX_BAR_TAG && [v isKindOfClass:[FXTopBarView class]]) {
+            [v removeFromSuperview];
+        } else if (![v isKindOfClass:[UIScrollView class]] && ![v isKindOfClass:[FXTopBarView class]]) {
+            [self removeStaleBarsInView:v keep:keep];
+        }
+    }
 }
 
 + (void)installOn:(UIViewController *)vc
@@ -25,15 +47,12 @@
     if (!host) host = vc.view;
     vc.navigationController.navigationBarHidden = YES;
 
-    // 顶栏必须直接挂在壳层一级子视图上并置顶（push 早期 vc.view 还没挂进 nav 时，
-    // 旧实现会把顶栏插进 vc.view 的 index 0 被表格盖住，导致二级页顶部空白、没有返回与标题）
+    // 顶栏唯一挂在壳层一级子视图上并置顶
     FXTopBarView *bar = nil;
     for (UIView *v in host.subviews) {
         if (v.tag == FX_BAR_TAG && [v isKindOfClass:[FXTopBarView class]]) { bar = (FXTopBarView *)v; break; }
     }
     if (!bar) {
-        UIView *stale = [host viewWithTag:FX_BAR_TAG];
-        if (stale) [stale removeFromSuperview];
         bar = [[[FXTopBarView alloc] initWithFrame:CGRectMake(0, 0, host.bounds.size.width, 44)] autorelease];
         bar.tag = FX_BAR_TAG;
         bar.autoresizingMask = UIViewAutoresizingFlexibleWidth;
@@ -43,6 +62,9 @@
         [bar removeFromSuperview];
         [host addSubview:bar];
     }
+    [self removeStaleBarsInView:host keep:bar];
+    [self removeStaleBarsInView:vc.view keep:bar];
+    [self removeStaleBarsInView:vc.navigationController.view keep:bar];
     bar.frame = CGRectMake(0, 0, host.bounds.size.width, 44);
     [bar configureFor:vc];
     [host bringSubviewToFront:bar];
