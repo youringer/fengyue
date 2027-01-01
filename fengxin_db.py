@@ -19,6 +19,7 @@ import hashlib
 BASE = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.path.join(BASE, 'fengxin.db')
 FX_DEFAULT_GROUP = '175622735'  # 默认群：枫系列软件交流群
+HISTORY_FIRST = 50              # 每个用户/会话首次加载同步的历史消息条数
 _WLOCK = threading.RLock()
 _CONN = None
 _INITED = False
@@ -153,6 +154,14 @@ def init():
             pinned INTEGER DEFAULT 0,
             last_sync INTEGER DEFAULT 0,
             updated_at INTEGER DEFAULT 0
+        );
+        CREATE TABLE IF NOT EXISTS fengxin_sync_state (
+            user TEXT NOT NULL,
+            conv_key TEXT NOT NULL,
+            last_id INTEGER DEFAULT 0,
+            init_synced INTEGER DEFAULT 0,
+            updated_at INTEGER DEFAULT 0,
+            PRIMARY KEY (user, conv_key)
         );
         ''')
         try:
@@ -322,7 +331,7 @@ def send(from_qq, to_qq, text):
     return d
 
 
-def pull(qq, since=0):
+def pull(qq, since=0, limit=0):
     init()
     c = _conn()
     qq = str(qq)
@@ -330,10 +339,19 @@ def pull(qq, since=0):
         since = int(since or 0)
     except ValueError:
         since = 0
-    rows = c.execute('''SELECT m.*, u.nick AS from_nick FROM fengxin_messages m
-                        LEFT JOIN fengxin_users u ON u.qq=m.from_qq
-                        WHERE (m.to_qq=? OR m.from_qq=?) AND m.id>?
-                        ORDER BY m.id ASC LIMIT 100''', (qq, qq, since)).fetchall()
+    lim = max(1, min(200, int(limit or (HISTORY_FIRST if since <= 0 else 100))))
+    if since <= 0:
+        # 首次加载：同步最近的 HISTORY_FIRST 条历史消息（而非最早的一批）
+        rows = c.execute('''SELECT * FROM (
+                            SELECT m.*, u.nick AS from_nick FROM fengxin_messages m
+                            LEFT JOIN fengxin_users u ON u.qq=m.from_qq
+                            WHERE (m.to_qq=? OR m.from_qq=?) ORDER BY m.id DESC LIMIT ?)
+                            ORDER BY id ASC''', (qq, qq, lim)).fetchall()
+    else:
+        rows = c.execute('''SELECT m.*, u.nick AS from_nick FROM fengxin_messages m
+                            LEFT JOIN fengxin_users u ON u.qq=m.from_qq
+                            WHERE (m.to_qq=? OR m.from_qq=?) AND m.id>?
+                            ORDER BY m.id ASC LIMIT ?''', (qq, qq, since, lim)).fetchall()
     out = []
     for r in rows:
         d = dict(r)
@@ -472,15 +490,24 @@ def group_msg_add(group_id, sender_user='', sender_qq='', sender_name='', source
     return _row(c.execute('SELECT * FROM fengxin_group_messages WHERE id=?', (mid,)).fetchone())
 
 
-def group_messages(group_id=FX_DEFAULT_GROUP, since=0, limit=100):
+def group_messages(group_id=FX_DEFAULT_GROUP, since=0, limit=0):
     init()
     try:
         since = int(since or 0)
     except ValueError:
         since = 0
-    rows = _conn().execute(
-        'SELECT * FROM fengxin_group_messages WHERE group_id=? AND id>? ORDER BY id ASC LIMIT ?',
-        (str(group_id or FX_DEFAULT_GROUP), since, max(1, min(200, int(limit or 100))))).fetchall()
+    gid = str(group_id or FX_DEFAULT_GROUP)
+    c = _conn()
+    if since <= 0:
+        lim = max(1, min(200, int(limit or HISTORY_FIRST)))
+        rows = c.execute(
+            'SELECT * FROM (SELECT * FROM fengxin_group_messages WHERE group_id=? '
+            'ORDER BY id DESC LIMIT ?) ORDER BY id ASC', (gid, lim)).fetchall()
+    else:
+        lim = max(1, min(200, int(limit or 100)))
+        rows = c.execute(
+            'SELECT * FROM fengxin_group_messages WHERE group_id=? AND id>? ORDER BY id ASC LIMIT ?',
+            (gid, since, lim)).fetchall()
     return [dict(r) for r in rows]
 
 
@@ -565,15 +592,25 @@ def app_group_msg_add(code, sender_user, text='', image_b64=''):
     return _row(c.execute('SELECT * FROM fengxin_app_group_messages WHERE id=?', (mid,)).fetchone())
 
 
-def app_group_messages(code, since=0, limit=100):
+def app_group_messages(code, since=0, limit=0):
     init()
     try:
         since = int(since or 0)
     except ValueError:
         since = 0
-    return [dict(r) for r in _conn().execute(
-        'SELECT * FROM fengxin_app_group_messages WHERE group_code=? AND id>? ORDER BY id ASC LIMIT ?',
-        (str(code), since, max(1, min(200, int(limit or 100))))).fetchall()]
+    cd = str(code)
+    c = _conn()
+    if since <= 0:
+        lim = max(1, min(200, int(limit or HISTORY_FIRST)))
+        rows = c.execute(
+            'SELECT * FROM (SELECT * FROM fengxin_app_group_messages WHERE group_code=? '
+            'ORDER BY id DESC LIMIT ?) ORDER BY id ASC', (cd, lim)).fetchall()
+    else:
+        lim = max(1, min(200, int(limit or 100)))
+        rows = c.execute(
+            'SELECT * FROM fengxin_app_group_messages WHERE group_code=? AND id>? ORDER BY id ASC LIMIT ?',
+            (cd, since, lim)).fetchall()
+    return [dict(r) for r in rows]
 
 
 # ===== QQ 好友（bot 好友）与 App 私聊 =====
@@ -623,15 +660,25 @@ def qq_dm_add(owner_user, peer_qq, sender_user='', sender_qq='', sender_name='',
     return _row(c.execute('SELECT * FROM fengxin_qq_dm WHERE id=?', (mid,)).fetchone())
 
 
-def qq_dm_messages(owner_user, peer_qq, since=0, limit=100):
+def qq_dm_messages(owner_user, peer_qq, since=0, limit=0):
     init()
     try:
         since = int(since or 0)
     except ValueError:
         since = 0
-    return [dict(r) for r in _conn().execute(
-        'SELECT * FROM fengxin_qq_dm WHERE owner_user=? AND peer_qq=? AND id>? ORDER BY id ASC LIMIT ?',
-        (str(owner_user), str(peer_qq), since, max(1, min(200, int(limit or 100))))).fetchall()]
+    ow, pq = str(owner_user), str(peer_qq)
+    c = _conn()
+    if since <= 0:
+        lim = max(1, min(200, int(limit or HISTORY_FIRST)))
+        rows = c.execute(
+            'SELECT * FROM (SELECT * FROM fengxin_qq_dm WHERE owner_user=? AND peer_qq=? '
+            'ORDER BY id DESC LIMIT ?) ORDER BY id ASC', (ow, pq, lim)).fetchall()
+    else:
+        lim = max(1, min(200, int(limit or 100)))
+        rows = c.execute(
+            'SELECT * FROM fengxin_qq_dm WHERE owner_user=? AND peer_qq=? AND id>? ORDER BY id ASC LIMIT ?',
+            (ow, pq, since, lim)).fetchall()
+    return [dict(r) for r in rows]
 
 
 def qq_dm_owners_for_peer(peer_qq):
@@ -733,6 +780,59 @@ def ensure_direct_bot_account():
             c.execute('UPDATE fengxin_accounts SET qq=? WHERE user=?', (bqq, DIRECT_BOT_USER))
             c.commit()
     return account_get(DIRECT_BOT_USER)
+
+
+# ===== 每用户首次加载历史同步与已读游标 =====
+
+def sync_get(user, conv_key):
+    """读取指定用户/会话的历史同步状态（init_synced、last_id）。"""
+    init()
+    r = _conn().execute('SELECT * FROM fengxin_sync_state WHERE user=? AND conv_key=?',
+                        (str(user or ''), str(conv_key))).fetchone()
+    return dict(r) if r else {'user': str(user or ''), 'conv_key': str(conv_key),
+                              'last_id': 0, 'init_synced': 0, 'updated_at': 0}
+
+
+def sync_set(user, conv_key, last_id=None, init_synced=None):
+    """更新指定用户/会话的首次同步标记与已读游标。"""
+    init()
+    user, conv_key = str(user or ''), str(conv_key)
+    if not user or not conv_key:
+        return None
+    c = _conn()
+    with _WLOCK:
+        cur = c.execute('SELECT last_id,init_synced FROM fengxin_sync_state WHERE user=? AND conv_key=?',
+                        (user, conv_key)).fetchone()
+        old_lid = int(cur['last_id'] or 0) if cur else 0
+        old_init = int(cur['init_synced'] or 0) if cur else 0
+        lid = old_lid if last_id is None else max(0, int(last_id or 0))
+        ini = old_init if init_synced is None else (1 if init_synced else 0)
+        c.execute('INSERT OR REPLACE INTO fengxin_sync_state '
+                  '(user,conv_key,last_id,init_synced,updated_at) VALUES (?,?,?,?,?)',
+                  (user, conv_key, lid, ini, int(time.time())))
+        c.commit()
+    return sync_get(user, conv_key)
+
+
+def sync_state(user):
+    """读取一个用户的全部会话同步状态。"""
+    init()
+    return [dict(r) for r in _conn().execute(
+        'SELECT * FROM fengxin_sync_state WHERE user=?', (str(user or ''),)).fetchall()]
+
+
+def bridge_status():
+    """QQ 桥接实时同步状态：供网页端展示「别人的消息是否同步回来」。"""
+    init()
+    c = _conn()
+    r = c.execute('SELECT MAX(id) AS mid, MAX(created_at) AS mts, COUNT(*) AS cnt '
+                  'FROM fengxin_group_messages').fetchone()
+    recent = c.execute('SELECT COUNT(*) AS cnt FROM fengxin_group_messages WHERE created_at>?',
+                       (int(time.time()) - 300,)).fetchone()['cnt']
+    return {'last_id': int(r['mid'] or 0), 'last_sync': int(r['mts'] or 0),
+            'total': int(r['cnt'] or 0), 'recent_5m': int(recent or 0),
+            'active_groups': int(c.execute('SELECT COUNT(DISTINCT group_id) FROM fengxin_group_messages '
+                                           'WHERE created_at>?', (int(time.time()) - 3600,)).fetchone()[0] or 0)}
 
 
 # 单连接 + 可重入全局锁：消除多线程并发下 WAL 写锁竞争

@@ -35,6 +35,75 @@ NERONET_HTTP = 'http://127.0.0.1:3000'
 NERONET_TOKEN = 'Hi03VDYw4rXSmfmnQ6mOTEtXewSqR1_sfYZICYzGeSw'
 FX_DEFAULT_GROUP = fengxin_db.FX_DEFAULT_GROUP  # 175622735
 FX_REG_CMD = '注册枫信'
+FX_WEB_TOKENS = {}  # 枫信网页版登录令牌 token -> {user, qq, ts}
+
+
+def fx_web_auth(tok):
+    """校验枫信网页版令牌（30 天有效，访问自动续期）。"""
+    d = FX_WEB_TOKENS.get(str(tok or ''))
+    if not d or time.time() - d.get('ts', 0) > 30 * 86400:
+        return None
+    d['ts'] = time.time()
+    return d
+
+
+def fx_web_session_user(handler):
+    """读取枫阅站点 cookie 对应的已登录用户名。"""
+    ck = handler.headers.get('Cookie', '')
+    for part in ck.split(';'):
+        part = part.strip()
+        if part.startswith('fy_sess='):
+            return SESSIONS.get(part.split('=', 1)[1], '') or ''
+    return ''
+
+
+def fx_web_send(user, kind, cid, text, image_b64=''):
+    """枫信网页版统一发送入口：QQ 群 / QQ 好友私聊 / App 内建群 / 原生枫信消息。"""
+    acc = fengxin_db.account_get(user)
+    if not acc:
+        return {'code': -1, 'msg': '请先登录枫信'}
+    qq = str(acc.get('qq') or fengxin_db.config_get('bot_qq', '3870092769'))
+    text = str(text or '').strip()
+    img = fx_clean_b64(image_b64)
+    if not text and not img:
+        return {'code': -1, 'msg': '内容不能为空'}
+    body = text or ('[图片]' if img else '')
+    if kind == 'group':
+        gid = str(cid or FX_DEFAULT_GROUP)
+        content = body if fengxin_db.is_direct_bot_user(user) else ('%s: %s' % (user, body))
+        try:
+            nr = neronet_action('send_group_msg', {'group_id': int(gid),
+                                                   'message': fx_msg_segments(content, img)})
+            if isinstance(nr, dict) and (nr.get('status') == 'failed' or nr.get('retcode') not in (None, 0)):
+                reason = (nr.get('wording') or nr.get('message') or '机器人未能发到该群')
+                fengxin_db.group_msg_add(gid, sender_user=user, source='app',
+                                         text=text, raw=content, status='failed', image_b64=img)
+                return {'code': -1, 'msg': str(reason)[:160], 'retry': True}
+            m = fengxin_db.group_msg_add(gid, sender_user=user, source='app',
+                                         text=text, raw=content, status='done', image_b64=img)
+            return {'code': 0, 'message': m}
+        except Exception as ex:
+            return {'code': -1, 'msg': '群消息发送失败：%s' % ex, 'retry': True}
+    if kind == 'qq_dm':
+        peer = str(cid or '').strip()
+        if not fengxin_db.qq_friend_get(user, peer):
+            return {'code': -1, 'msg': '请先通过 QQ 给机器人发「加好友 %s」' % peer}
+        content = body if fengxin_db.is_direct_bot_user(user) else ('%s: %s' % (user, body))
+        try:
+            neronet_action('send_private_msg', {'user_id': int(peer),
+                                                'message': fx_msg_segments(content, img)})
+            m = fengxin_db.qq_dm_add(user, peer, sender_user=user, source='app',
+                                     text=text, image_b64=img)
+            return {'code': 0, 'message': m}
+        except Exception as ex:
+            return {'code': -1, 'msg': '私聊发送失败：%s' % ex, 'retry': True}
+    if kind == 'app_group':
+        m = fengxin_db.app_group_msg_add(str(cid or ''), user, text=text, image_b64=img)
+        return {'code': 0, 'message': m} if m else {'code': -1, 'msg': '群号无效或你不在该群'}
+    if kind == 'native':
+        m = fengxin_db.send(qq, str(cid or ''), text)
+        return {'code': 0, 'message': m} if m else {'code': -1, 'msg': '发送失败，请确认对方 QQ 号'}
+    return {'code': -1, 'msg': '未知会话类型'}
 
 
 def neronet_action(action, params):
@@ -1780,6 +1849,7 @@ def page(title, body, tab='', user='', pc=False, show_userbar=False, immersive=F
             '<a href="/shelf">书架</a>'
             '<a href="/settings">阅读设置</a>'
             '<a href="/messages">消息中心</a>'
+            '<a href="/fxweb">枫信网页版</a>'
             '<a href="/feedback">意见反馈</a>'
             '<a href="/install">安装枫阅 IPA</a>'
             '<a href="/qq">QQ 客户端</a>'
@@ -1866,6 +1936,7 @@ def pc_page(title, body, tab, user):
                 ('/shelf', '书架', 'shelf', '▤'), ('/app', '我的', 'app', '◉')]
     more_nav = [('/comic', '漫画'), ('/game', '元气地牢'), ('/rank', '排行'), ('/history', '历史'),
                 ('/settings', '设置'), ('/feedback', '反馈'),
+                ('/fxweb', '枫信网页版'), ('/fengxin', '枫信说明'),
                 ('/qq', 'QQ OneBot 安装'), ('/install', '安装 IPA'), ('/install-special', '安装洋柿子小说'),
                 ('/installremote', '远程安装 IPA'), ('/browsers', 'iOS6 浏览器'),
                 ('/dl/FinkReader-1.0.4-x64.Setup.exe', '桌面端下载')]
@@ -4111,6 +4182,57 @@ class Handler(BaseHTTPRequestHandler):
                     sub = path[len('/api/fengxin/'):]
                     ctype = 'application/json; charset=utf-8'
                     g = lambda k, d='': data.get(k, [d])[0]
+                    # ===== 枫信网页版登录/发送/已读 =====
+                    if sub == 'web_login':
+                        user, pw = g('user').strip(), g('password')
+                        acc = fengxin_db.account_login(user, pw) if (user and pw) else None
+                        if not acc:
+                            su = fx_web_session_user(self)
+                            if su and fengxin_db.account_get(su):
+                                acc = fengxin_db.ensure_direct_bot_account() if su == fengxin_db.DIRECT_BOT_USER else fengxin_db.account_get(su)
+                        if not acc:
+                            self.resp(json.dumps({'code': -1, 'msg': '用户名或密码错误'}, ensure_ascii=False), ctype)
+                            return
+                        tok = secrets.token_urlsafe(24)
+                        FX_WEB_TOKENS[tok] = {'user': acc['user'], 'qq': acc.get('qq', ''), 'ts': time.time()}
+                        self.resp(json.dumps({'code': 0, 'token': tok, 'user': acc['user'],
+                                              'qq': acc.get('qq', ''),
+                                              'default_groups': fengxin_db.default_group_ids(),
+                                              'direct_bot_user': fengxin_db.DIRECT_BOT_USER},
+                                             ensure_ascii=False), ctype)
+                        return
+                    if sub in ('web_send', 'web_read', 'web_group_create', 'web_group_join'):
+                        auth = fx_web_auth(g('token'))
+                        if not auth:
+                            self.resp(json.dumps({'code': -1, 'msg': '登录已过期，请重新进入枫信网页版'},
+                                                 ensure_ascii=False), ctype)
+                            return
+                        user = auth['user']
+                        if sub == 'web_send':
+                            res = fx_web_send(user, g('kind', 'group'), g('id'),
+                                              g('text'), fx_clean_b64(g('image_b64')))
+                            self.resp(json.dumps(res, ensure_ascii=False), ctype)
+                            return
+                        if sub == 'web_read':
+                            try:
+                                upto = max(0, int(g('upto', '0') or 0))
+                            except ValueError:
+                                upto = 0
+                            st = fengxin_db.sync_set(user, g('kind', 'group') + ':' + str(g('id')),
+                                                     last_id=upto, init_synced=1)
+                            self.resp(json.dumps({'code': 0, 'state': st}, ensure_ascii=False), ctype)
+                            return
+                        if sub == 'web_group_create':
+                            grp = fengxin_db.app_group_create(g('name'), user)
+                            self.resp(json.dumps({'code': 0 if grp else -1, 'group': grp,
+                                                  'msg': '建群成功' if grp else '请填写群名'},
+                                                 ensure_ascii=False), ctype)
+                            return
+                        grp = fengxin_db.app_group_join(g('code'), user)
+                        self.resp(json.dumps({'code': 0 if grp else -1, 'group': grp,
+                                              'msg': '已加入群' if grp else '群号不存在或不是 App 用户'},
+                                             ensure_ascii=False), ctype)
+                        return
                     if sub == 'register':
                         u = fengxin_db.register(g('qq'), g('nick'), g('bot_qq'), g('group_qq'))
                         self.resp(json.dumps({'code': 0 if u else -1, 'user': u,
@@ -4591,6 +4713,85 @@ class Handler(BaseHTTPRequestHandler):
             elif path.startswith('/api/fengxin/'):
                 sub = path[len('/api/fengxin/'):]
                 ctype = 'application/json; charset=utf-8'
+                # ===== 枫信网页版：首次 50 条历史同步 + 实时拉取他人消息 =====
+                if sub in ('web_bootstrap', 'web_messages', 'web_state'):
+                    auth = fx_web_auth(qs.get('token', [''])[0])
+                    if not auth:
+                        self.resp(json.dumps({'code': -1, 'msg': '登录已过期，请重新进入枫信网页版'},
+                                             ensure_ascii=False), ctype)
+                        return
+                    user = auth['user']
+                    if sub == 'web_bootstrap':
+                        if not fengxin_db.bot_groups():
+                            fx_bot_groups_sync()
+                        fx_bot_friends_sync(user)
+                        fengxin_db.ensure_default_groups()
+                        st = fengxin_db.sync_get(user, 'init')
+                        first = not st.get('init_synced')
+                        groups = fengxin_db.bot_groups()
+                        defs = fengxin_db.default_group_ids()
+                        groups.sort(key=lambda g: (-(1 if str(g['group_id']) in defs else 0),
+                                                   -(int(g.get('pinned') or 0))))
+                        convs = {}
+                        limit = fengxin_db.HISTORY_FIRST
+                        # 每个用户首次加载：把默认群最近的 50 条历史消息同步进去
+                        gids = defs if first else [defs[0] if defs else FX_DEFAULT_GROUP]
+                        for gid in gids:
+                            ms = fengxin_db.group_messages(gid, 0, limit)
+                            key = 'group:' + str(gid)
+                            convs[key] = ms
+                            last_id = max([int(m['id']) for m in ms], default=0)
+                            fengxin_db.sync_set(user, key, last_id=last_id, init_synced=1)
+                        if first:
+                            fengxin_db.sync_set(user, 'init', init_synced=1)
+                        self.resp(json.dumps({
+                            'code': 0, 'account': {'user': user, 'qq': auth.get('qq', ''),
+                                                   'direct_bot_user': fengxin_db.DIRECT_BOT_USER},
+                            'init_sync': bool(first), 'history_limit': limit,
+                            'groups': groups, 'default_groups': defs,
+                            'friends': fengxin_db.qq_friends(user),
+                            'app_groups': fengxin_db.app_group_list(user),
+                            'conversations': convs, 'sync_state': fengxin_db.sync_state(user),
+                            'bridge': fengxin_db.bridge_status(), 'server_time': int(time.time())
+                        }, ensure_ascii=False), ctype)
+                        return
+                    if sub == 'web_messages':
+                        kind = qs.get('kind', ['group'])[0]
+                        cid = qs.get('id', [''])[0]
+                        try:
+                            since = max(0, int(qs.get('since', ['0'])[0] or 0))
+                        except ValueError:
+                            since = 0
+                        try:
+                            lim = max(0, min(200, int(qs.get('limit', ['0'])[0] or 0)))
+                        except ValueError:
+                            lim = 0
+                        if kind == 'group':
+                            cid = cid or (fengxin_db.default_group_ids()[0] if fengxin_db.default_group_ids() else FX_DEFAULT_GROUP)
+                            msgs = fengxin_db.group_messages(cid, since, lim)
+                        elif kind == 'qq_dm':
+                            msgs = fengxin_db.qq_dm_messages(user, cid, since, lim)
+                        elif kind == 'app_group':
+                            msgs = fengxin_db.app_group_messages(cid, since, lim)
+                        elif kind == 'native':
+                            msgs = fengxin_db.pull(auth.get('qq') or user, since, lim)
+                            cid = str(auth.get('qq') or user)
+                        else:
+                            msgs = []
+                        key = kind + ':' + str(cid)
+                        latest = max([int(m.get('id') or 0) for m in msgs], default=0)
+                        st = fengxin_db.sync_get(user, key)
+                        fengxin_db.sync_set(user, key, last_id=max(latest, int(st.get('last_id') or 0)),
+                                            init_synced=1)
+                        self.resp(json.dumps({'code': 0, 'kind': kind, 'id': cid,
+                                              'messages': msgs, 'latest_id': latest,
+                                              'conv_key': key, 'server_time': int(time.time())},
+                                             ensure_ascii=False), ctype)
+                        return
+                    self.resp(json.dumps({'code': 0, 'sync_state': fengxin_db.sync_state(user),
+                                          'bridge': fengxin_db.bridge_status(),
+                                          'server_time': int(time.time())}, ensure_ascii=False), ctype)
+                    return
                 if sub == 'status':
                     self.resp(json.dumps({'code': 0, **fengxin_db.status(qs.get('qq', [''])[0])}, ensure_ascii=False), ctype)
                 elif sub == 'contacts':
@@ -4657,10 +4858,10 @@ class Handler(BaseHTTPRequestHandler):
                 elif sub == 'group_history':
                     gid = qs.get('group_id', [FX_DEFAULT_GROUP])[0]
                     if not fengxin_db.bot_group_last_sync(gid):
-                        fx_group_history_sync(gid, 30)
+                        fx_group_history_sync(gid, 50)
                     self.resp(json.dumps({'code': 0, 'group_id': gid,
                                           'messages': fengxin_db.group_messages(
-                                              gid, qs.get('since', ['0'])[0], qs.get('limit', ['100'])[0])},
+                                              gid, qs.get('since', ['0'])[0], qs.get('limit', ['50'])[0])},
                                          ensure_ascii=False), ctype)
                 elif sub == 'config':
                     self.resp(json.dumps({'code': 0,
@@ -4784,7 +4985,7 @@ class Handler(BaseHTTPRequestHandler):
                 LATEST_READER = '0.8.76'
                 LATEST_AI = '0.3.21'
                 LATEST_SPECIAL = '1.0.64'
-                LATEST_FENGXIN = '0.1.42'
+                LATEST_FENGXIN = '0.1.43'
                 LATEST_GAME = '1.0.2'
                 app = qs.get('app', ['reader'])[0].strip()
                 cur = qs.get('current', [''])[0].strip()
@@ -4810,8 +5011,8 @@ class Handler(BaseHTTPRequestHandler):
                 elif app == 'fengxin':
                     LATEST = LATEST_FENGXIN
                     cur = cur or LATEST_FENGXIN
-                    ipa_name = 'Fengxin-v0.1.42.ipa'
-                    release_tag = 'fengxin-v0.1.42'
+                    ipa_name = 'Fengxin-v0.1.43.ipa'
+                    release_tag = 'fengxin-v0.1.43'
                     app_name = '枫信'
                 else:
                     LATEST = LATEST_READER
@@ -5379,6 +5580,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.resp(install_fengxin_page(user, pc, base))
             elif path == '/fengxin':
                 self.resp(fengxin_intro_page(user, pc, base))
+            elif path in ('/fxweb', '/fengxin-web'):
+                self.resp(fengxin_web_page(user, pc))
             elif path == '/installremote':
                 self.resp(install_remote_page(user, pc, base))
             elif path == '/installqq':
@@ -5439,11 +5642,11 @@ class Handler(BaseHTTPRequestHandler):
                 self.resp(manifest_plist(ipa_url, bundle_id=bid, bundle_version=bver, title=ttl),
                           ctype='application/xml; charset=utf-8')
             elif path == '/manifest-fengxin.plist':
-                ipa_url = qs.get('url', ['/ipa/Fengxin-v0.1.42.ipa'])[0]
+                ipa_url = qs.get('url', ['/ipa/Fengxin-v0.1.43.ipa'])[0]
                 if ipa_url.startswith('/'):
                     ipa_url = base + ipa_url
                 self.resp(manifest_plist(ipa_url, bundle_id='com.yl.com.fengxin.messenger',
-                                         bundle_version='0.1.42', title='枫信'),
+                                         bundle_version='0.1.43', title='枫信'),
                           ctype='application/xml; charset=utf-8')
             elif path == '/manifest-special.plist':
                 ipa_url = qs.get('url', ['/ipa/FengyueSpecial-v1.0.64.ipa'])[0]
@@ -5555,17 +5758,261 @@ def lan_links(path):
 
 
 
+def fengxin_web_page(user='', pc=False):
+    """枫信网页版：群聊 / QQ 好友私聊 / App 内建群，首次加载同步每人最近 50 条历史，
+    定时轮询 QQ 桥接回传的他人消息，支持文字与图片、未读提醒、群搜索与建群加群。"""
+    css = r'''<style>
+.fxw{display:flex;flex-direction:column;height:calc(100vh - 130px);min-height:460px;background:#f7f4ef;border:1px solid #e6e0d8;border-radius:10px;overflow:hidden;color:#2f2a25;font-size:13px;}
+.fxw-login{max-width:340px;margin:36px auto;padding:22px;background:#fff;border:1px solid #e6e0d8;border-radius:10px;text-align:center;}
+.fxw-login h2{margin:0 0 6px;font-size:19px;color:#ef5038;}
+.fxw-login .fxw-desc{color:#8b8278;font-size:12px;line-height:1.6;margin-bottom:16px;}
+.fxw-login input{display:block;width:100%;box-sizing:border-box;margin:8px 0;padding:10px;border:1px solid #ddd5ca;border-radius:6px;font-size:14px;background:#fdfbf8;}
+.fxw-login button,.fxw-btn{display:inline-block;padding:9px 14px;border:0;border-radius:6px;background:#ef5038;color:#fff;font-size:13px;cursor:pointer;margin:4px 2px;}
+.fxw-login button.ghost,.fxw-btn.ghost{background:#eae4dc;color:#4a423a;}
+.fxw-err{color:#c0392b;font-size:12px;min-height:18px;}
+.fxw-body{display:flex;flex:1;min-height:0;}
+.fxw-side{width:230px;flex-shrink:0;border-right:1px solid #e6e0d8;background:#fbf9f5;display:flex;flex-direction:column;}
+.fxw-side-h{padding:10px 12px;border-bottom:1px solid #ece6dd;background:#f3eee7;}
+.fxw-side-h b{color:#ef5038;font-size:14px;}
+.fxw-sync{font-size:11px;color:#8b8278;margin-top:4px;line-height:1.4;}
+.fxw-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#48a868;margin-right:4px;}
+.fxw-tabs{display:flex;border-bottom:1px solid #ece6dd;}
+.fxw-tabs a{flex:1;text-align:center;padding:8px 0;color:#7c7268;text-decoration:none;font-size:12px;}
+.fxw-tabs a.on{color:#ef5038;border-bottom:2px solid #ef5038;background:#fff;font-weight:bold;}
+.fxw-find{width:calc(100% - 16px);margin:8px;padding:7px 9px;border:1px solid #e2dad0;border-radius:6px;font-size:12px;background:#fff;}
+.fxw-list{flex:1;overflow-y:auto;}
+.fxw-item{padding:9px 12px;border-bottom:1px solid #efeae2;cursor:pointer;position:relative;}
+.fxw-item.on{background:#fff3ef;border-left:3px solid #ef5038;padding-left:9px;}
+.fxw-item-n{font-weight:bold;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.fxw-item-p{font-size:11px;color:#9a9085;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px;}
+.fxw-badge{position:absolute;right:10px;top:10px;min-width:17px;height:17px;line-height:17px;text-align:center;border-radius:9px;background:#ef5038;color:#fff;font-size:10px;padding:0 4px;}
+.fxw-side-f{padding:8px;border-top:1px solid #ece6dd;background:#f7f3ed;}
+.fxw-side-f .fxw-btn{padding:6px 8px;font-size:11px;}
+.fxw-main{flex:1;display:flex;flex-direction:column;min-width:0;background:#fff;}
+.fxw-h{padding:10px 14px;border-bottom:1px solid #ece6dd;background:#faf7f2;}
+.fxw-h b{font-size:14px;color:#2f2a25;}
+.fxw-h span{font-size:11px;color:#9a9085;margin-left:8px;}
+.fxw-msgs{flex:1;overflow-y:auto;padding:12px;background:#fdfbf8;}
+.fxw-row{margin:0 0 12px;}
+.fxw-row.me{text-align:right;}
+.fxw-who{font-size:11px;color:#9a9085;margin:0 0 3px;}
+.fxw-bub{display:inline-block;max-width:78%;padding:8px 11px;border-radius:8px;background:#fff;border:1px solid #e8e1d7;text-align:left;line-height:1.55;word-break:break-word;white-space:pre-wrap;}
+.fxw-row.me .fxw-bub{background:#ef5038;border-color:#ef5038;color:#fff;}
+.fxw-bub img{max-width:100%;max-height:220px;border-radius:5px;display:block;margin-top:5px;}
+.fxw-meta{font-size:10px;color:#b0a79c;margin-top:2px;}
+.fxw-bar{display:flex;gap:6px;padding:9px;border-top:1px solid #ece6dd;background:#f7f3ed;}
+.fxw-bar input[type=text]{flex:1;min-width:0;padding:9px;border:1px solid #ddd5ca;border-radius:6px;font-size:13px;background:#fff;}
+.fxw-bar label.fxw-pick{padding:9px 10px;border:1px solid #ddd5ca;border-radius:6px;background:#fff;cursor:pointer;color:#ef5038;}
+.fxw-bar .fxw-btn{padding:9px 14px;}
+.fxw-tip{padding:18px;text-align:center;color:#a09589;font-size:12px;line-height:1.8;}
+.fxw-toast{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);background:rgba(47,42,37,.92);color:#fff;padding:9px 16px;border-radius:18px;font-size:12px;display:none;z-index:999;}
+@media(max-width:640px){.fxw{height:auto;min-height:calc(100vh - 130px);}.fxw-body{flex-direction:column;}.fxw-side{width:100%;height:190px;border-right:0;border-bottom:1px solid #e6e0d8;}.fxw-main{height:calc(100vh - 330px);min-height:340px;}.fxw-tabs a{padding:6px 0;}}
+</style>'''
+    js = r'''<script>
+var FXW={tok:"",user:"",qq:"",groups:[],friends:[],appGroups:[],convs:{},cur:"",tab:"group",find:"",lastPoll:0,busy:false};
+function fxwEsc(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
+function fxwToast(t){var e=document.getElementById("fxwToast");if(!e)return;e.textContent=t;e.style.display="block";setTimeout(function(){e.style.display="none";},2600);}
+function fxwApi(method,sub,obj,cb){
+  var x=new XMLHttpRequest(),p=[],k;
+  if(FXW.tok)p.push("token="+encodeURIComponent(FXW.tok));
+  if(method==="GET"){for(k in obj){if(obj.hasOwnProperty(k))p.push(k+"="+encodeURIComponent(obj[k]));}}
+  x.open(method,"/api/fengxin/"+sub+(p.length?"?"+p.join("&"):""),true);
+  if(method==="POST"){x.setRequestHeader("Content-Type","application/json");var d={};for(k in obj){if(obj.hasOwnProperty(k))d[k]=obj[k];}d.token=FXW.tok;x.send(JSON.stringify(d));}else x.send();
+  x.onreadystatechange=function(){if(x.readyState!==4)return;var j={};try{j=JSON.parse(x.responseText);}catch(e){cb({code:-1,msg:"服务响应异常"});return;}cb(j);};
+}
+function fxwKey(kind,id){return kind+":"+String(id);}
+function fxwConv(kind,id,name){var k=fxwKey(kind,id);if(!FXW.convs[k])FXW.convs[k]={kind:kind,id:String(id),name:name||id,msgs:[],lastId:0,unread:0};return FXW.convs[k];}
+function fxwName(m){
+  return m.sender_name||m.from_nick||m.sender_user||m.from_qq||m.sender_qq||m.nick||"QQ好友";
+}
+function fxwMine(m){
+  var s=String(m.sender_user||m.from_qq||m.sender_qq||"");
+  return !!(s&&(s===FXW.user||s===FXW.qq));
+}
+function fxwBody(m){
+  var t=String(m.text||""),img=m.image_b64?"<img src=\"data:image/jpeg;base64,"+m.image_b64+"\">":"";
+  return fxwEsc(t).replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target="_blank">$1</a>')+img;
+}
+function fxwlogin(){
+  var u=document.getElementById("fxwUser").value.replace(/^\s+|\s+$/g,"");
+  var p=document.getElementById("fxwPass").value;
+  var err=document.getElementById("fxwErr");err.textContent="";
+  var x=new XMLHttpRequest();x.open("POST","/api/fengxin/web_login",true);x.setRequestHeader("Content-Type","application/json");
+  x.onreadystatechange=function(){if(x.readyState!==4)return;var j={};try{j=JSON.parse(x.responseText);}catch(e){err.textContent="登录失败";return;}
+    if(j.code===0){FXW.tok=j.token;FXW.user=j.user;FXW.qq=j.qq||"";try{localStorage.setItem("fxw_tok",FXW.tok);localStorage.setItem("fxw_user",FXW.user);}catch(e){}fxwBoot();}
+    else err.textContent=j.msg||"登录失败";};
+  x.send(JSON.stringify({user:u,password:p}));
+}
+function fxwLogout(){FXW.tok="";FXW.convs={};FXW.cur="";try{localStorage.removeItem("fxw_tok");}catch(e){}
+  document.getElementById("fxwLogin").style.display="block";document.getElementById("fxwMain").style.display="none";}
+function fxwBoot(){
+  fxwApi("GET","web_bootstrap",{},function(j){
+    if(j.code!==0){fxwToast(j.msg||"同步失败");return;}
+    document.getElementById("fxwLogin").style.display="none";
+    document.getElementById("fxwMain").style.display="flex";
+    FXW.groups=j.groups||[];FXW.friends=j.friends||[];FXW.appGroups=j.app_groups||[];
+    var cvs=j.conversations||{},k,ms,c,last;
+    for(k in cvs){if(!cvs.hasOwnProperty(k))continue;ms=cvs[k];var parts=k.split(":"),kind=parts[0],id=parts.slice(1).join(":");
+      c=fxwConv(kind,id,fxwGroupName(id));c.msgs=ms;last=0;for(var i=0;i<ms.length;i++){if(Number(ms[i].id)>last)last=Number(ms[i].id);}c.lastId=last;}
+    fxwRenderSync(j.bridge);fxwRenderList();
+    var defs=j.default_groups||["175622735"];
+    var firstKey=fxwKey("group",defs[0]||"175622735");
+    if(FXW.convs[firstKey])fxwSelect(firstKey);else fxwLoad("group",defs[0]||"175622735",fxwGroupName(defs[0]));
+    if(j.init_sync)fxwToast("已同步最近 "+j.history_limit+" 条历史消息，并开启他人消息实时回传");
+    FXW.lastPoll=Date.now();
+  });
+}
+function fxwGroupName(id){for(var i=0;i<FXW.groups.length;i++){if(String(FXW.groups[i].group_id)===String(id))return FXW.groups[i].group_name||id;}
+  if(String(id)==="175622735")return "枫系列软件交流群";if(String(id)==="930643297")return "iOSIPA软件网 1 群";return "群 "+id;}
+function fxwRenderSync(b){
+  var e=document.getElementById("fxwSync");if(!e)return;
+  if(!b){e.innerHTML='<span class="fxw-dot"></span>QQ 桥接同步中…';return;}
+  var t=b.last_sync?new Date(b.last_sync*1000):new Date();
+  e.innerHTML='<span class="fxw-dot"></span>QQ 桥接在线 · 5分钟内 '+b.recent_5m+' 条 · 最新 #'+(b.last_id||0)+' ('+("0"+t.getHours()).slice(-2)+":"+("0"+t.getMinutes()).slice(-2)+")";
+}
+function fxwListItems(){
+  var out=[],k,c,last,i,item,hit;
+  for(k in FXW.convs){if(!FXW.convs.hasOwnProperty(k))continue;c=FXW.convs[k];
+    if(c.kind!==FXW.tab)continue;
+    last=c.msgs.length?c.msgs[c.msgs.length-1]:"";
+    var prev=last?fxwName(last)+"："+String(last.text||(last.image_b64?"[图片]":"")):"暂无消息，点我开始聊天";
+    hit=!FXW.find||(String(c.name).toLowerCase().indexOf(FXW.find)>=0)||(prev.toLowerCase().indexOf(FXW.find)>=0);
+    if(!hit)continue;
+    out.push('<div class="fxw-item'+(FXW.cur===k?" on":"")+'" onclick="fxwSelect(\''+k.replace(/'/g,"\\'")+'\')"><div class="fxw-item-n">'+fxwEsc(c.name)+'</div><div class="fxw-item-p">'+fxwEsc(prev.slice(0,60))+'</div>'+(c.unread?'<span class="fxw-badge">'+c.unread+'</span>':'')+'</div>');
+  }
+  if(FXW.tab==="qq_dm")for(i=0;i<FXW.friends.length;i++){var fr=FXW.friends[i],fk=fxwKey("qq_dm",fr.peer_qq);if(!FXW.convs[fk])fxwConv("qq_dm",fr.peer_qq,fr.peer_name||fr.peer_qq);if(!FXW.find||String(fr.peer_name||fr.peer_qq).toLowerCase().indexOf(FXW.find)>=0){if(!document.getElementById("fxwItem_"+fr.peer_qq))out.push('<div class="fxw-item" id="fxwItem_'+fr.peer_qq+'" onclick="fxwSelect(\''+fk+'\')"><div class="fxw-item-n">'+fxwEsc(fr.peer_name||fr.peer_qq)+'</div><div class="fxw-item-p">QQ 好友 · 点击加载聊天记录</div></div>');}}
+  return out.join("");
+}
+function fxwRenderList(){
+  var l=document.getElementById("fxwList");if(!l)return;
+  var tabs=document.getElementById("fxwTabs").getElementsByTagName("a");
+  for(var i=0;i<tabs.length;i++){tabs[i].className=(tabs[i].getAttribute("data-tab")===FXW.tab)?"on":"";}
+  var h=fxwListItems();l.innerHTML=h||'<div class="fxw-tip">没有匹配的会话</div>';
+}
+function fxwRenderMsgs(){
+  var box=document.getElementById("fxwMsgs"),t=document.getElementById("fxwTitle"),s=document.getElementById("fxwSub");
+  var c=FXW.convs[FXW.cur];
+  if(!c){box.innerHTML='<div class="fxw-tip">选择一个群或好友开始聊天<br>历史消息会在首次进入时自动同步最近 50 条</div>';t.textContent="枫信网页版";s.textContent="";return;}
+  t.textContent=c.name;s.textContent=(c.kind==="qq_dm"?"QQ 好友私聊":(c.kind==="app_group"?"App 内建群":"QQ 群同步"))+" · "+c.msgs.length+" 条";
+  if(!c.msgs.length){box.innerHTML='<div class="fxw-tip">暂无消息，发一条试试<br>群里其他人发的消息会自动同步回来</div>';return;}
+  var h="",i,m,tm,cls;
+  for(i=0;i<c.msgs.length;i++){m=c.msgs[i];tm=m.created_at?new Date(m.created_at*1000):new Date();
+    cls=fxwMine(m)?"fxw-row me":"fxw-row";
+    h+='<div class="'+cls+'"><div class="fxw-who">'+fxwEsc(fxwName(m))+'</div><div class="fxw-bub">'+fxwBody(m)+'</div>'
+      +'<div class="fxw-meta">'+("0"+tm.getHours()).slice(-2)+":"+("0"+tm.getMinutes()).slice(-2)+(m.status==="failed"?" · 发送失败":"")+'</div></div>';}
+  box.innerHTML=h;box.scrollTop=box.scrollHeight;
+}
+function fxwSelect(k){FXW.cur=k;FXW.convs[k].unread=0;fxwRenderList();fxwRenderMsgs();
+  var c=FXW.convs[k];fxwApi("GET","web_messages",{kind:c.kind,id:c.id,since:c.lastId},function(j){
+    if(j.code!==0)return;fxwMerge(c,j.messages||[]);fxwRenderMsgs();fxwRenderList();});
+  fxwApi("POST","web_read",{kind:c.kind,id:c.id,upto:c.lastId},function(){});}
+function fxwLoad(kind,id,name){
+  var c=fxwConv(kind,id,name);FXW.cur=c.kind+":"+c.id;c.unread=0;fxwRenderList();fxwRenderMsgs();
+  fxwApi("GET","web_messages",{kind:kind,id:id,since:0,limit:50},function(j){
+    if(j.code!==0){fxwToast(j.msg||"加载失败");return;}c.msgs=[];c.lastId=0;fxwMerge(c,j.messages||[]);fxwRenderMsgs();fxwRenderList();});
+}
+function fxwMerge(c,ms){var seen={},i,m,id,fresh=false;for(i=0;i<c.msgs.length;i++)seen[String(c.msgs[i].id)]=1;
+  for(i=0;i<ms.length;i++){m=ms[i];id=String(m.id);if(!id||seen[id])continue;seen[id]=1;c.msgs.push(m);fresh=true;if(Number(id)>c.lastId)c.lastId=Number(id);}
+  if(fresh){c.msgs.sort(function(a,b){return Number(a.id)-Number(b.id);});fxwApi("POST","web_read",{kind:c.kind,id:c.id,upto:c.lastId},function(){});}return fresh;}
+function fxwTab(t){FXW.tab=t;fxwRenderList();}
+function fxwFindChange(v){FXW.find=String(v||"").toLowerCase().replace(/^\s+|\s+$/g,"");fxwRenderList();}
+function fxwPoll(){
+  if(!FXW.tok)return;
+  var k,c,n=0;
+  for(k in FXW.convs){if(!FXW.convs.hasOwnProperty(k))continue;c=FXW.convs[k];
+    (function(cc){fxwApi("GET","web_messages",{kind:cc.kind,id:cc.id,since:cc.lastId},function(j){
+      if(j.code!==0)return;var fresh=fxwMerge(cc,j.messages||[]);
+      if(fresh&&FXW.cur!==cc.kind+":"+cc.id)cc.unread+=1;
+      if(fresh){fxwRenderList();if(FXW.cur===cc.kind+":"+cc.id)fxwRenderMsgs();}
+    });})(c);n++;if(n>12)break;}
+  fxwApi("GET","web_state",{},function(j){if(j.code===0)fxwRenderSync(j.bridge);});
+}
+function fxwCompress(file,cb){try{var fr=new FileReader();fr.onload=function(){var img=new Image();img.onload=function(){try{var mw=900,mh=900,w=img.width,h=img.height;
+  if(w>mw||h>mh){var r=Math.min(mw/w,mh/h);w=Math.round(w*r);h=Math.round(h*r);}
+  var cv=document.createElement("canvas");cv.width=w;cv.height=h;cv.getContext("2d").drawImage(img,0,0,w,h);
+  var d=cv.toDataURL("image/jpeg",0.72);if(d.length>600000)d=cv.toDataURL("image/jpeg",0.45);
+  cb(d.split(",")[1]||"");}catch(e){cb("");}};img.onerror=function(){cb("");};img.src=fr.result;};fr.onerror=function(){cb("");};fr.readAsDataURL(file);}catch(e){cb("");}}
+function fxwPick(inp){var fs=inp.files||[];if(!fs.length)return;var w=document.getElementById("fxwWait");if(w)w.textContent="图片处理中…";
+  fxwCompress(fs[0],function(b64){if(w)w.textContent="";if(b64)FXW.pendingImg=b64;else fxwToast("图片读取失败");});try{inp.value="";}catch(e){}}
+function fxwSend(){
+  if(!FXW.cur){fxwToast("请先选择会话");return;}
+  var c=FXW.convs[FXW.cur],i=document.getElementById("fxwText"),txt=i?i.value.replace(/^\s+|\s+$/g,""):"",img=FXW.pendingImg||"";
+  if(!txt&&!img)return;if(FXW.busy)return;FXW.busy=true;if(i)i.value="";FXW.pendingImg="";
+  var w=document.getElementById("fxwWait");if(w)w.textContent="发送中…";
+  fxwApi("POST","web_send",{kind:c.kind,id:c.id,text:txt,image_b64:img},function(j){
+    FXW.busy=false;if(w)w.textContent="";
+    if(j.code===0){if(j.message){fxwMerge(c,[j.message]);fxwRenderMsgs();fxwRenderList();}else fxwPoll();}
+    else{if(i&&!i.value)i.value=txt;fxwToast(j.msg||"发送失败，可重试");}});
+}
+function fxwNewGroup(){var n=prompt("输入 App 内建群名称：","");if(!n||!n.replace(/\s/g,""))return;
+  fxwApi("POST","web_group_create",{name:n},function(j){if(j.code===0){fxwToast("建群成功："+n);fxwApi("GET","web_bootstrap",{},function(b){if(b.code===0){FXW.appGroups=b.app_groups||[];fxwLoad("app_group",j.group.group_code,j.group.name);}});}else fxwToast(j.msg||"建群失败");});}
+function fxwJoinGroup(){var c=prompt("输入好友的 App 群号（6 位数字）：","");if(!c)return;
+  fxwApi("POST","web_group_join",{code:c},function(j){if(j.code===0){fxwToast("已加入群");fxwLoad("app_group",j.group.group_code,j.group.name);}else fxwToast(j.msg||"加群失败");});}
+function fxwSearchAll(){var q=prompt("搜索已同步的聊天记录（关键词）：","");if(!q)return;q=q.toLowerCase();
+  var h="",k,c,i,m,hit=0;
+  for(k in FXW.convs){if(!FXW.convs.hasOwnProperty(k))continue;c=FXW.convs[k];
+    for(i=0;i<c.msgs.length;i++){m=c.msgs[i];if(String(m.text||"").toLowerCase().indexOf(q)>=0){
+      var tm=m.created_at?new Date(m.created_at*1000):new Date();
+      h+='<div class="fxw-row"><div class="fxw-who">['+fxwEsc(c.name)+'] '+fxwEsc(fxwName(m))+'</div><div class="fxw-bub">'+fxwBody(m)+'</div><div class="fxw-meta">'+("0"+tm.getHours()).slice(-2)+":"+("0"+tm.getMinutes()).slice(-2)+'</div></div>';hit++;}}}
+  document.getElementById("fxwMsgs").innerHTML=h?'<div class="fxw-tip">找到 '+hit+' 条包含「'+fxwEsc(q)+'」的记录</div>'+h:'<div class="fxw-tip">没有找到包含「'+fxwEsc(q)+'」的记录</div>';
+  document.getElementById("fxwTitle").textContent="搜索结果";}
+(function(){
+  try{var t=localStorage.getItem("fxw_tok");if(t){FXW.tok=t;FXW.user=localStorage.getItem("fxw_user")||"";fxwBoot();}}catch(e){}
+  setInterval(fxwPoll,3500);
+})();
+</script>'''
+    body = (f'<div class="fxw" id="fxwRoot">'
+            '<div class="fxw-login" id="fxwLogin" style="display:none">'
+            '<h2>枫信 · 网页版</h2>'
+            '<div class="fxw-desc">与 iOS 枫信共用同一账号与 QQ 机器人桥接<br>首次加载自动同步每人最近 50 条历史，他人消息实时回传</div>'
+            '<input id="fxwUser" placeholder="枫信用户名" autocapitalize="off">'
+            '<input id="fxwPass" type="password" placeholder="密码">'
+            '<button onclick="fxwlogin()">登录并进入</button>'
+            '<button class="ghost" onclick="fxwlogin()">用已登录枫阅身份进入</button>'
+            '<div class="fxw-err" id="fxwErr"></div>'
+            '</div>'
+            '<div class="fxw-body" id="fxwMain" style="display:none">'
+            '<div class="fxw-side">'
+            '<div class="fxw-side-h"><b>枫信 Web</b> <span id="fxwWait" style="color:#ef5038;font-size:11px;"></span>'
+            f'<div class="fxw-sync" id="fxwSync">正在连接 QQ 桥接…</div>'
+            f'<div class="fxw-sync">账号：{html.escape(user or "未登录")} · <a href="javascript:fxwLogout()">切换账号</a></div></div>'
+            '<div class="fxw-tabs" id="fxwTabs">'
+            '<a href="javascript:fxwTab(\'group\')" data-tab="group" class="on">群聊</a>'
+            '<a href="javascript:fxwTab(\'qq_dm\')" data-tab="qq_dm">QQ好友</a>'
+            '<a href="javascript:fxwTab(\'app_group\')" data-tab="app_group">App群</a></div>'
+            '<input class="fxw-find" id="fxwFind" placeholder="筛选会话…" oninput="fxwFindChange(this.value)">'
+            '<div class="fxw-list" id="fxwList"></div>'
+            '<div class="fxw-side-f">'
+            '<input type="button" class="fxw-btn" value="建群" onclick="fxwNewGroup()">'
+            '<input type="button" class="fxw-btn ghost" value="加群" onclick="fxwJoinGroup()">'
+            '<input type="button" class="fxw-btn ghost" value="搜记录" onclick="fxwSearchAll()">'
+            '</div></div>'
+            '<div class="fxw-main">'
+            '<div class="fxw-h"><b id="fxwTitle">枫信网页版</b><span id="fxwSub"></span></div>'
+            '<div class="fxw-msgs" id="fxwMsgs"></div>'
+            '<div class="fxw-bar">'
+            '<label class="fxw-pick" for="fxwImg">图</label>'
+            '<input type="file" id="fxwImg" accept="image/*" style="display:none" onchange="fxwPick(this)">'
+            '<input type="text" id="fxwText" placeholder="输入消息，Enter 发送…" onkeydown="if(event.keyCode===13){fxwSend();}">'
+            '<input type="button" class="fxw-btn" value="发送" onclick="fxwSend()">'
+            '</div></div></div></div><div class="fxw-toast" id="fxwToast"></div>' + css + js)
+    if pc:
+        return pc_page('枫信网页版 - 枫阅', f'<h2 class="pc-head">枫信网页版</h2>{body}', 'app', user)
+    return page('枫信网页版 - 枫阅', body, tab='app', user=user)
+
+
 def install_fengxin_page(user='', pc=False, base=''):
     """枫信安装页：QQ 机器人转达 + 原生聊天双模式。"""
-    ipa_url = '/ipa/Fengxin-v0.1.42.ipa'
+    ipa_url = '/ipa/Fengxin-v0.1.43.ipa'
     inst_base = base or OTA_BASE
     plist_url = inst_base + '/manifest-fengxin.plist?url=' + urllib.parse.quote(inst_base + ipa_url, safe='')
     install_link = f'itms-services://?action=download-manifest&url={urllib.parse.quote(plist_url, safe="")}'
     body = ('<div class="art">'
-            '<h2>枫信 v0.1.42</h2>'
-            '<div class="meta">v0.1.42 · iPhone / iPad 通用 · armv7 · iOS 6.0 - 9.3.6</div>'
+            '<h2>枫信 v0.1.43</h2>'
+            '<div class="meta">v0.1.43 · iPhone / iPad 通用 · armv7 · iOS 6.0 - 9.3.6</div>'
             '<div class="tip" style="margin-top:12px;">'
-            '加 QQ / 群后向机器人注册 · 机器人代为加好友与转达消息 · 好友也用枫信即可原生聊天'
+            '加 QQ / 群后向机器人注册 · 机器人代为加好友与转达消息 · 好友也用枫信即可原生聊天<br>'
+            '也可以直接用 <a href="/fxweb" style="color:#EF5038;"><b>枫信网页版</b></a> 收发消息（自动同步最近 50 条历史与他人消息）'
             '</div>'
             f'<a class="nav pc-btn red" href="{install_link}" style="display:block;width:220px;margin:16px auto;text-align:center;">一键安装 枫信</a>'
             f'<a class="nav pc-btn gray" href="{ipa_url}" style="display:block;width:220px;margin:0 auto;text-align:center;">直接下载 IPA 文件</a>'
@@ -5608,8 +6055,9 @@ def fengxin_intro_page(user='', pc=False, base=''):
             '<code>/api/fengxin/friend_req</code>、<code>/api/fengxin/send</code>、'
             '<code>/api/fengxin/pull?qq=&amp;since=</code>'
             '</div>'
-            f'<a class="nav pc-btn red" href="/install-fengxin" style="display:block;width:220px;margin:16px auto;text-align:center;">安装 枫信</a>'
-            '<a class="nav pc-btn gray" href="/" style="display:block;width:220px;margin:0 auto;text-align:center;">返回首页</a>'
+            f'<a class="nav pc-btn red" href="/fxweb" style="display:block;width:220px;margin:16px auto;text-align:center;">打开 枫信网页版</a>'
+            f'<a class="nav pc-btn gray" href="/install-fengxin" style="display:block;width:220px;margin:10px auto 0;text-align:center;">安装 枫信 iOS 客户端</a>'
+            '<a class="nav pc-btn gray" href="/" style="display:block;width:220px;margin:10px auto 0;text-align:center;">返回首页</a>'
             '</div>')
     if pc:
         return pc_page('枫信 · 说明', f'<div class="pc-art">{body}</div>', 'app', user)

@@ -108,17 +108,25 @@
     [self pull];
     [self loadRecentHistory];
 }
-// 首次进入群聊时即使本地游标已很大（升级/清缓存后）也要显示最近聊天，
-// 否则画面一片空白、看起来像「用不了」
+// 每个用户首次加载同步最近 50 条群历史；之后进入只补最近 30 条，
+// 避免本地游标偏大或清缓存后画面空白，也不重复拉全量历史
 - (void)loadRecentHistory
 {
+    NSString *u = [FXStore user];
+    NSString *flagKey = [NSString stringWithFormat:@"fx_init_synced_%@", u.length ? u : @"guest"];
+    BOOL first = ![[NSUserDefaults standardUserDefaults] boolForKey:flagKey];
     [FXNetwork groupHistory:[FXStore defaultGroup] since:0 completion:^(NSArray *items, NSError *err) {
         if (err || !items.count) return;
-        NSArray *tail = items.count > 60 ? [items subarrayWithRange:NSMakeRange(items.count - 60, 60)] : items;
+        NSInteger cap = first ? 50 : 30;
+        NSArray *tail = items.count > cap ? [items subarrayWithRange:NSMakeRange(items.count - cap, cap)] : items;
         [_msgs removeAllObjects];
         [_msgs addObjectsFromArray:tail];
         _lastId = [[[tail lastObject] objectForKey:@"id"] integerValue];
         [FXStore setLastGroupMsgId:_lastId];
+        if (first) {
+            [[NSUserDefaults standardUserDefaults] setBool:YES forKey:flagKey];
+            [[NSUserDefaults standardUserDefaults] synchronize];
+        }
         [_tv reloadData];
         [self scrollBottom];
     }];
