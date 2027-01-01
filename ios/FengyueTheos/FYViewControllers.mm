@@ -807,8 +807,8 @@ static NSString *FYResolvedBookName(NSString *bid, id rawName)
 // 番茄/iReader 风格热搜榜行：彩色前三名次 + 热搜词 + 标签徽章 + 热度副标题
 @interface FYHotWordCell : UITableViewCell
 {
-    UILabel *_rank, *_word, *_badge, *_hot;
-    UIView *_badgeBg;
+    UILabel *_fyhRank, *_fyhWord, *_fyhBadge, *_fyhHot;
+    UIView *_fyhBadgeBg;
 }
 - (void)setRank:(NSInteger)r word:(NSString *)w badge:(NSString *)b hot:(NSString *)h;
 @end
@@ -819,32 +819,32 @@ static NSString *FYResolvedBookName(NSString *bid, id rawName)
     if (self) {
         self.backgroundColor = [FYTheme surface];
         self.selectionStyle = UITableViewCellSelectionStyleNone;
-        _rank = [[UILabel alloc] initWithFrame:CGRectMake(12, 12, 26, 22)];
-        _rank.textAlignment = NSTextAlignmentCenter;
-        _rank.font = [UIFont boldSystemFontOfSize:15];
-        _rank.backgroundColor = [UIColor clearColor];
-        [self.contentView addSubview:_rank];
-        _word = [[UILabel alloc] initWithFrame:CGRectMake(44, 8, 180, 20)];
-        _word.font = [UIFont systemFontOfSize:15];
-        _word.textColor = [FYTheme ink];
-        _word.backgroundColor = [UIColor clearColor];
-        _word.lineBreakMode = NSLineBreakByTruncatingTail;
-        [self.contentView addSubview:_word];
-        _badgeBg = [[UIView alloc] initWithFrame:CGRectZero];
-        _badgeBg.layer.cornerRadius = 4;
-        [self.contentView addSubview:_badgeBg];
-        _badge = [[UILabel alloc] initWithFrame:CGRectZero];
-        _badge.font = [UIFont systemFontOfSize:10];
-        _badge.textColor = [UIColor whiteColor];
-        _badge.textAlignment = NSTextAlignmentCenter;
-        _badge.backgroundColor = [UIColor clearColor];
-        [self.contentView addSubview:_badge];
-        _hot = [[UILabel alloc] initWithFrame:CGRectMake(44, 30, 220, 14)];
-        _hot.font = [FYTheme fontCaption];
-        _hot.textColor = [FYTheme inkSub];
-        _hot.backgroundColor = [UIColor clearColor];
-        _hot.lineBreakMode = NSLineBreakByTruncatingTail;
-        [self.contentView addSubview:_hot];
+        _fyhRank = [[UILabel alloc] initWithFrame:CGRectMake(12, 12, 26, 22)];
+        _fyhRank.textAlignment = NSTextAlignmentCenter;
+        _fyhRank.font = [UIFont boldSystemFontOfSize:15];
+        _fyhRank.backgroundColor = [UIColor clearColor];
+        [self.contentView addSubview:_fyhRank];
+        _fyhWord = [[UILabel alloc] initWithFrame:CGRectMake(44, 8, 180, 20)];
+        _fyhWord.font = [UIFont systemFontOfSize:15];
+        _fyhWord.textColor = [FYTheme ink];
+        _fyhWord.backgroundColor = [UIColor clearColor];
+        _fyhWord.lineBreakMode = NSLineBreakByTruncatingTail;
+        [self.contentView addSubview:_fyhWord];
+        _fyhBadgeBg = [[UIView alloc] initWithFrame:CGRectZero];
+        _fyhBadgeBg.layer.cornerRadius = 4;
+        [self.contentView addSubview:_fyhBadgeBg];
+        _fyhBadge = [[UILabel alloc] initWithFrame:CGRectZero];
+        _fyhBadge.font = [UIFont systemFontOfSize:10];
+        _fyhBadge.textColor = [UIColor whiteColor];
+        _fyhBadge.textAlignment = NSTextAlignmentCenter;
+        _fyhBadge.backgroundColor = [UIColor clearColor];
+        [self.contentView addSubview:_fyhBadge];
+        _fyhHot = [[UILabel alloc] initWithFrame:CGRectMake(44, 30, 220, 14)];
+        _fyhHot.font = [FYTheme fontCaption];
+        _fyhHot.textColor = [FYTheme inkSub];
+        _fyhHot.backgroundColor = [UIColor clearColor];
+        _fyhHot.lineBreakMode = NSLineBreakByTruncatingTail;
+        [self.contentView addSubview:_fyhHot];
     }
     return self;
 }
@@ -852,27 +852,27 @@ static NSString *FYResolvedBookName(NSString *bid, id rawName)
 {
     [super layoutSubviews];
     CGFloat w = self.contentView.bounds.size.width;
-    _word.frame = CGRectMake(44, 8, MAX(60, w - 128), 20);
-    _hot.frame = CGRectMake(44, 30, MAX(60, w - 60), 14);
-    CGFloat bw = _badge.text.length ? (_badge.text.length * 12 + 12) : 0;
-    _badgeBg.frame = CGRectMake(w - bw - 14, 10, bw, 17);
-    _badge.frame = _badgeBg.frame;
+    _fyhWord.frame = CGRectMake(44, 8, MAX(60, w - 128), 20);
+    _fyhHot.frame = CGRectMake(44, 30, MAX(60, w - 60), 14);
+    CGFloat bw = _fyhBadge.text.length ? (_fyhBadge.text.length * 12 + 12) : 0;
+    _fyhBadgeBg.frame = CGRectMake(w - bw - 14, 10, bw, 17);
+    _fyhBadge.frame = _fyhBadgeBg.frame;
 }
 - (void)setRank:(NSInteger)r word:(NSString *)w badge:(NSString *)b hot:(NSString *)h
 {
-    _rank.text = [NSString stringWithFormat:@"%ld", (long)r];
+    _fyhRank.text = [NSString stringWithFormat:@"%ld", (long)r];
     UIColor *col = (r <= 3) ? [FYTheme accent]
                  : ((r <= 10) ? [UIColor colorWithRed:0xF2/255.0 green:0x8A/255.0 blue:0x35/255.0 alpha:1]
                               : [FYTheme inkSub]);
-    _rank.textColor = col;
-    _word.text = w;
-    _badge.text = b ?: @"";
-    _badgeBg.hidden = !b.length;
-    _badgeBg.backgroundColor = col;
-    _hot.text = h ?: @"";
+    _fyhRank.textColor = col;
+    _fyhWord.text = w;
+    _fyhBadge.text = b ?: @"";
+    _fyhBadgeBg.hidden = !b.length;
+    _fyhBadgeBg.backgroundColor = col;
+    _fyhHot.text = h ?: @"";
     [self setNeedsLayout];
 }
-- (void)dealloc { [_rank release]; [_word release]; [_badge release]; [_hot release]; [_badgeBg release]; [super dealloc]; }
+- (void)dealloc { [_fyhRank release]; [_fyhWord release]; [_fyhBadge release]; [_fyhHot release]; [_fyhBadgeBg release]; [super dealloc]; }
 @end
 
 // ===== 搜索 =====
@@ -1039,7 +1039,8 @@ static NSString *FYResolvedBookName(NSString *bid, id rawName)
         NSArray *cells = [d isKindOfClass:[NSArray class]] ? d : @[];
         NSDictionary *c = cells.count ? [cells objectAtIndex:0] : nil;
         NSString *alias = [c isKindOfClass:[NSDictionary class]] ? [c objectForKey:@"cell_alias"] : nil;
-        [_hotAlias release]; _hotAlias = ([alias isKindOfClass:[NSString class]] ? alias : @"") ?: @"" copy;
+        NSString *al = ([alias isKindOfClass:[NSString class]] && [(NSString *)alias length]) ? (NSString *)alias : @"";
+        [_hotAlias release]; _hotAlias = [al copy];
         if (!_searching) [self.tableView reloadData];
     } failure:^(NSError *e) { }];
 }
