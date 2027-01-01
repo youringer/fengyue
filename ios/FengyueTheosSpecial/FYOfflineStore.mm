@@ -1,6 +1,10 @@
 #import "FYOfflineStore.h"
 #import "FYNetwork.h"
 
+@interface FYOfflineStore (FYPrivate)
++ (void)evictAutoCacheKeepingBook:(NSString *)keepBid iid:(NSString *)keepIid;
+@end
+
 static NSString *FYStoreStr(id v, NSString *def) {
     return [v isKindOfClass:[NSString class]] ? v : (def ?: @"");
 }
@@ -32,7 +36,12 @@ static NSString *FYStoreStr(id v, NSString *def) {
 
 + (BOOL)hasOfflineBook:(NSString *)bid
 {
-    return [[NSFileManager defaultManager] fileExistsAtPath:[self metaPathForBook:bid]];
+    // 只有「整本可用」才返回 YES：旧整本缓存没有 partial 标记，视为整本；
+    // 阅读中自动预取只写目录 + 部分章节（partial=YES），不算整本离线书，避免书架点书进入残缺的离线模式。
+    NSDictionary *meta = [NSDictionary dictionaryWithContentsOfFile:[self metaPathForBook:bid]];
+    if (![meta isKindOfClass:[NSDictionary class]]) return NO;
+    if ([[meta objectForKey:@"partial"] boolValue]) return NO;
+    return [[meta objectForKey:@"chapters"] isKindOfClass:[NSArray class]] && [(NSArray *)[meta objectForKey:@"chapters"] count] > 0;
 }
 
 + (void)saveBook:(NSString *)bid title:(NSString *)title chapters:(NSArray *)chapters
@@ -44,14 +53,322 @@ static NSString *FYStoreStr(id v, NSString *def) {
         NSString *fn = [iid stringByAppendingPathExtension:@"txt"];
         NSString *content = [c objectForKey:@"content"] ?: @"";
         [content writeToFile:[dir stringByAppendingPathComponent:fn] atomically:YES encoding:NSUTF8StringEncoding error:nil];
-        [index addObject:@{@"iid": iid,
-                           @"title": [c objectForKey:@"title"] ?: @"未命名",
-                           @"file": fn}];
+        [index addObject:[NSMutableDictionary dictionaryWithObjectsAndKeys:
+                          iid, @"iid",
+                          ([c objectForKey:@"title"] ?: @"未命名"), @"title",
+                          fn, @"file",
+                          [NSNumber numberWithBool:YES], @"pinned",
+                          [NSNumber numberWithLongLong:(long long)[[NSDate date] timeIntervalSince1970]], @"at", nil]];
     }
     NSMutableDictionary *meta = [NSMutableDictionary dictionary];
     [meta setObject:title ?: @"未知" forKey:@"title"];
     [meta setObject:index forKey:@"chapters"];
     [meta writeToFile:[self metaPathForBook:bid] atomically:YES];
+}
+
+// ===== 自动缓存 / 目录 / 单章写入 =====
+
+static NSString *FYCachedFileForIid(NSString *iid)
+{
+    NSMutableString *safe = [NSMutableString string];
+    for (NSUInteger i = 0; i < iid.length; i++) {
+        unichar c = [iid characterAtIndex:i];
+        if ((c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_' || c == '-') [safe appendFormat:@"%C", c];
+        else [safe appendString:@"_"];
+    }
+    if (!safe.length) [safe appendString:@"chapter"];
+    return [safe stringByAppendingPathExtension:@"txt"];
+}
+
+static NSMutableDictionary *FYReadMeta(NSString *bid)
+{
+    NSString *path = [[FYOfflineStore docsDir] stringByAppendingPathComponent:[bid stringByAppendingPathComponent:@"meta.plist"]];
+    NSDictionary *d = [NSDictionary dictionaryWithContentsOfFile:path];
+    if (![d isKindOfClass:[NSDictionary class]]) return nil;
+    NSMutableDictionary *m = [NSMutableDictionary dictionaryWithDictionary:d];
+    id chs = [m objectForKey:@"chapters"];
+    NSMutableArray *arr = [NSMutableArray array];
+    if ([chs isKindOfClass:[NSArray class]]) {
+        for (id e in (NSArray *)chs) if ([e isKindOfClass:[NSDictionary class]]) [arr addObject:[NSMutableDictionary dictionaryWithDictionary:(NSDictionary *)e]];
+    }
+    [m setObject:arr forKey:@"chapters"];
+    return m;
+}
+
+static BOOL FYEntryHasFile(NSString *bid, NSDictionary *e)
+{
+    NSString *fn = [e objectForKey:@"file"];
+    if (![fn isKindOfClass:[NSString class]] || !fn.length) fn = FYCachedFileForIid([NSString stringWithFormat:@"%@", [e objectForKey:@"iid"] ?: @""]);
+    NSString *path = [[[FYOfflineStore docsDir] stringByAppendingPathComponent:bid] stringByAppendingPathComponent:fn];
+    NSDictionary *attr = [[NSFileManager defaultManager] attributesOfItemAtPath:path error:nil];
+    return attr && [[attr objectForKey:NSFileSize] longLongValue] > 0;
+}
+
++ (void)saveCatalogue:(NSString *)bid title:(NSString *)title chapters:(NSArray *)chapters
+{
+    if (!bid.length || !chapters.count) return;
+    NSMutableDictionary *meta = FYReadMeta(bid);
+    if (!meta) {
+        meta = [NSMutableDictionary dictionary];
+        [meta setObject:[NSNumber numberWithBool:YES] forKey:@"partial"];
+    }
+    if (title.length && ![title isEqualToString:@"未知"]) [meta setObject:title forKey:@"title"];
+    else if (![meta objectForKey:@"title"]) [meta setObject:@"未知" forKey:@"title"];
+    NSMutableDictionary *old = [NSMutableDictionary dictionary];
+    for (NSDictionary *e in (NSArray *)[meta objectForKey:@"chapters"]) {
+        NSString *iid = [NSString stringWithFormat:@"%@", [e objectForKey:@"iid"] ?: @""];
+        if (iid.length) [old setObject:e forKey:iid];
+    }
+    NSMutableArray *out = [NSMutableArray array];
+    NSMutableSet *seen = [NSMutableSet set];
+    for (NSDictionary *it in chapters) {
+        NSString *iid = [NSString stringWithFormat:@"%@", [it objectForKey:@"iid"] ?: @""];
+        if (!iid.length || [seen containsObject:iid]) continue;
+        [seen addObject:iid];
+        NSString *tt = [it objectForKey:@"title"];
+        if (![tt isKindOfClass:[NSString class]] || !tt.length) tt = @"正文";
+        NSDictionary *prev = [old objectForKey:iid];
+        NSMutableDictionary *e = [NSMutableDictionary dictionary];
+        [e setObject:iid forKey:@"iid"];
+        [e setObject:tt forKey:@"title"];
+        if (prev && FYEntryHasFile(bid, prev)) {
+            NSString *pf = [prev objectForKey:@"file"];
+            if (pf.length) [e setObject:pf forKey:@"file"];
+            else [e setObject:FYCachedFileForIid(iid) forKey:@"file"];
+            if ([prev objectForKey:@"pinned"]) [e setObject:[prev objectForKey:@"pinned"] forKey:@"pinned"];
+            if ([prev objectForKey:@"at"]) [e setObject:[prev objectForKey:@"at"] forKey:@"at"];
+        }
+        [out addObject:e];
+    }
+    // 目录里没有但已经缓存过的章节也保留，避免目录接口少返回时丢失本地正文
+    for (NSString *iid in old) {
+        if ([seen containsObject:iid]) continue;
+        NSDictionary *prev = [old objectForKey:iid];
+        if (FYEntryHasFile(bid, prev)) [out addObject:[NSMutableDictionary dictionaryWithDictionary:prev]];
+    }
+    [meta setObject:out forKey:@"chapters"];
+    [meta writeToFile:[self metaPathForBook:bid] atomically:YES];
+}
+
++ (void)cacheChapter:(NSString *)bid bookTitle:(NSString *)bt iid:(NSString *)iid
+               title:(NSString *)ct content:(NSString *)content pinned:(BOOL)pinned
+{
+    if (!bid.length || !iid.length || !content.length) return;
+    NSMutableDictionary *meta = FYReadMeta(bid);
+    if (!meta) {
+        meta = [NSMutableDictionary dictionary];
+        [meta setObject:[NSNumber numberWithBool:YES] forKey:@"partial"];
+        [meta setObject:(bt.length ? bt : @"未知") forKey:@"title"];
+        [meta setObject:[NSMutableArray array] forKey:@"chapters"];
+    }
+    id curTitle = [meta objectForKey:@"title"];
+    if (bt.length && (![curTitle isKindOfClass:[NSString class]] || ![(NSString *)curTitle length] || [(NSString *)curTitle isEqualToString:@"未知"]))
+        [meta setObject:bt forKey:@"title"];
+    NSString *dir = [self dirForBook:bid];
+    NSString *fn = FYCachedFileForIid(iid);
+    NSString *path = [dir stringByAppendingPathComponent:fn];
+    if (![content writeToFile:path atomically:YES encoding:NSUTF8StringEncoding error:nil]) return;
+    NSMutableArray *chs = [NSMutableArray arrayWithArray:(NSArray *)[meta objectForKey:@"chapters"]];
+    BOOL found = NO;
+    for (id obj in chs) {
+        if (![obj isKindOfClass:[NSDictionary class]]) continue;
+        NSDictionary *e = (NSDictionary *)obj;
+        if ([[NSString stringWithFormat:@"%@", [e objectForKey:@"iid"] ?: @""] isEqualToString:iid]) {
+            NSMutableDictionary *m = [NSMutableDictionary dictionaryWithDictionary:e];
+            [m setObject:fn forKey:@"file"];
+            if (ct.length) [m setObject:ct forKey:@"title"];
+            if (pinned) [m setObject:[NSNumber numberWithBool:YES] forKey:@"pinned"];
+            [m setObject:[NSNumber numberWithLongLong:(long long)[[NSDate date] timeIntervalSince1970]] forKey:@"at"];
+            NSUInteger idx = [chs indexOfObjectIdenticalTo:obj];
+            if (idx != NSNotFound) [chs replaceObjectAtIndex:idx withObject:m];
+            found = YES;
+            break;
+        }
+    }
+    if (!found) {
+        NSMutableDictionary *e = [NSMutableDictionary dictionary];
+        [e setObject:iid forKey:@"iid"];
+        [e setObject:(ct.length ? ct : @"正文") forKey:@"title"];
+        [e setObject:fn forKey:@"file"];
+        [e setObject:[NSNumber numberWithLongLong:(long long)[[NSDate date] timeIntervalSince1970]] forKey:@"at"];
+        if (pinned) [e setObject:[NSNumber numberWithBool:YES] forKey:@"pinned"];
+        [chs addObject:e];
+    }
+    [meta setObject:chs forKey:@"chapters"];
+    [meta writeToFile:[self metaPathForBook:bid] atomically:YES];
+    if (!pinned) [self evictAutoCacheKeepingBook:bid iid:iid];
+}
+
+// 自动缓存预算（对齐 fqapp ChapterCache：自动缓存有上限，用户主动下载的 pinned 章节不计入且不会被淘汰）
++ (void)evictAutoCacheKeepingBook:(NSString *)keepBid iid:(NSString *)keepIid
+{
+    NSInteger perBookMax = 30;
+    NSInteger globalMax = 80;
+    long long globalBytesMax = 20LL * 1024 * 1024;
+    NSFileManager *fm = [NSFileManager defaultManager];
+    NSMutableArray *all = [NSMutableArray array];  // @{bid, iid, at, bytes}
+    long long totalBytes = 0;
+    for (NSString *bid in [self offlineBookIds]) {
+        NSMutableDictionary *meta = FYReadMeta(bid);
+        if (!meta) continue;
+        NSArray *chs = (NSArray *)[meta objectForKey:@"chapters"];
+        NSMutableArray *autoList = [NSMutableArray array];
+        for (NSUInteger i = 0; i < chs.count; i++) {
+            NSDictionary *e = [chs objectAtIndex:i];
+            if (![e isKindOfClass:[NSDictionary class]]) continue;
+            if ([[e objectForKey:@"pinned"] boolValue]) continue;
+            if (!FYEntryHasFile(bid, e)) continue;
+            NSString *ii = [NSString stringWithFormat:@"%@", [e objectForKey:@"iid"] ?: @""];
+            [autoList addObject:[NSDictionary dictionaryWithObjectsAndKeys:
+                                 ii, @"iid",
+                                 [e objectForKey:@"at"] ?: [NSNumber numberWithInt:0], @"at", nil]];
+        }
+        if ((NSInteger)autoList.count > perBookMax) {
+            NSArray *sorted = [autoList sortedArrayUsingComparator:^NSComparisonResult(id a, id b) {
+                return [[a objectForKey:@"at"] compare:[b objectForKey:@"at"]];
+            }];
+            NSInteger need = (NSInteger)sorted.count - perBookMax;
+            NSMutableSet *drop = [NSMutableSet set];
+            for (NSInteger k = 0; k < need && k < (NSInteger)sorted.count; k++) {
+                NSDictionary *it = [sorted objectAtIndex:k];
+                if ([bid isEqualToString:keepBid] && [[it objectForKey:@"iid"] isEqualToString:keepIid]) continue;
+                [drop addObject:[it objectForKey:@"iid"]];
+            }
+            if (drop.count) {
+                NSMutableArray *kept = [NSMutableArray array];
+                for (NSDictionary *e in chs) {
+                    NSString *ii = [NSString stringWithFormat:@"%@", [e objectForKey:@"iid"] ?: @""];
+                    if ([drop containsObject:ii] && ![[e objectForKey:@"pinned"] boolValue]) {
+                        NSString *fn = [e objectForKey:@"file"] ?: FYCachedFileForIid(ii);
+                        [fm removeItemAtPath:[[self dirForBook:bid] stringByAppendingPathComponent:fn] error:nil];
+                        continue;
+                    }
+                    [kept addObject:e];
+                }
+                [meta setObject:kept forKey:@"chapters"];
+                [meta writeToFile:[self metaPathForBook:bid] atomically:YES];
+                chs = (NSArray *)[meta objectForKey:@"chapters"];
+            }
+        }
+        // 重新统计
+        for (NSDictionary *e in chs) {
+            if (![e isKindOfClass:[NSDictionary class]]) continue;
+            if ([[e objectForKey:@"pinned"] boolValue]) continue;
+            if (!FYEntryHasFile(bid, e)) continue;
+            NSString *ii = [NSString stringWithFormat:@"%@", [e objectForKey:@"iid"] ?: @""];
+            NSString *fn = [e objectForKey:@"file"] ?: FYCachedFileForIid(ii);
+            NSDictionary *attr = [fm attributesOfItemAtPath:[[self dirForBook:bid] stringByAppendingPathComponent:fn] error:nil];
+            long long bytes = [[attr objectForKey:NSFileSize] longLongValue];
+            totalBytes += bytes;
+            [all addObject:[NSDictionary dictionaryWithObjectsAndKeys:
+                            bid, @"bid", ii, @"iid",
+                            [e objectForKey:@"at"] ?: [NSNumber numberWithInt:0], @"at",
+                            [NSNumber numberWithLongLong:bytes], @"bytes", nil]];
+        }
+    }
+    if ((NSInteger)all.count <= globalMax && totalBytes <= globalBytesMax) return;
+    NSArray *sorted = [all sortedArrayUsingComparator:^NSComparisonResult(id a, id b) {
+        return [[a objectForKey:@"at"] compare:[b objectForKey:@"at"]];
+    }];
+    NSInteger excessCount = MAX(0, (NSInteger)sorted.count - globalMax);
+    long long excessBytes = MAX(0, totalBytes - globalBytesMax);
+    NSMutableDictionary *removedByBook = [NSMutableDictionary dictionary];
+    for (NSDictionary *it in sorted) {
+        if (excessCount <= 0 && excessBytes <= 0) break;
+        NSString *bid = [it objectForKey:@"bid"];
+        NSString *ii = [it objectForKey:@"iid"];
+        if ([bid isEqualToString:keepBid] && [ii isEqualToString:keepIid]) continue;
+        NSMutableSet *rm = [removedByBook objectForKey:bid];
+        if (!rm) { rm = [NSMutableSet set]; [removedByBook setObject:rm forKey:bid]; }
+        if ([rm containsObject:ii]) continue;
+        [rm addObject:ii];
+        excessCount--;
+        excessBytes -= [[it objectForKey:@"bytes"] longLongValue];
+    }
+    for (NSString *bid in removedByBook) {
+        NSMutableDictionary *meta = FYReadMeta(bid);
+        if (!meta) continue;
+        NSArray *chs = (NSArray *)[meta objectForKey:@"chapters"];
+        NSMutableArray *kept = [NSMutableArray array];
+        for (NSDictionary *e in chs) {
+            NSString *ii = [NSString stringWithFormat:@"%@", [e objectForKey:@"iid"] ?: @""];
+            if ([[removedByBook objectForKey:bid] containsObject:ii] && ![[e objectForKey:@"pinned"] boolValue]) {
+                NSString *fn = [e objectForKey:@"file"] ?: FYCachedFileForIid(ii);
+                [fm removeItemAtPath:[[self dirForBook:bid] stringByAppendingPathComponent:fn] error:nil];
+                continue;
+            }
+            [kept addObject:e];
+        }
+        [meta setObject:kept forKey:@"chapters"];
+        [meta writeToFile:[self metaPathForBook:bid] atomically:YES];
+    }
+}
+
++ (BOOL)hasCachedChapter:(NSString *)bid iid:(NSString *)iid
+{
+    if (!bid.length || !iid.length) return NO;
+    NSDictionary *meta = [NSDictionary dictionaryWithContentsOfFile:[self metaPathForBook:bid]];
+    for (NSDictionary *e in [meta objectForKey:@"chapters"]) {
+        if (![e isKindOfClass:[NSDictionary class]]) continue;
+        if ([[NSString stringWithFormat:@"%@", [e objectForKey:@"iid"] ?: @""] isEqualToString:iid])
+            return FYEntryHasFile(bid, e);
+    }
+    return NO;
+}
+
++ (NSInteger)cachedChapterCountForBook:(NSString *)bid
+{
+    NSDictionary *meta = [NSDictionary dictionaryWithContentsOfFile:[self metaPathForBook:bid]];
+    NSInteger n = 0;
+    for (NSDictionary *e in [meta objectForKey:@"chapters"]) {
+        if (![e isKindOfClass:[NSDictionary class]]) continue;
+        if (FYEntryHasFile(bid, e)) n++;
+    }
+    return n;
+}
+
++ (long long)totalCachedBytes
+{
+    long long total = 0;
+    NSFileManager *fm = [NSFileManager defaultManager];
+    for (NSString *bid in [self offlineBookIds]) {
+        NSDictionary *meta = [NSDictionary dictionaryWithContentsOfFile:[self metaPathForBook:bid]];
+        for (NSDictionary *e in [meta objectForKey:@"chapters"]) {
+            if (![e isKindOfClass:[NSDictionary class]]) continue;
+            NSString *fn = [e objectForKey:@"file"] ?: FYCachedFileForIid([NSString stringWithFormat:@"%@", [e objectForKey:@"iid"] ?: @""]);
+            NSDictionary *attr = [fm attributesOfItemAtPath:[[self dirForBook:bid] stringByAppendingPathComponent:fn] error:nil];
+            total += [[attr objectForKey:NSFileSize] longLongValue];
+        }
+    }
+    return total;
+}
+
++ (void)clearAutoCache
+{
+    for (NSString *bid in [self offlineBookIds]) {
+        NSMutableDictionary *meta = FYReadMeta(bid);
+        if (!meta) continue;
+        BOOL partial = [[meta objectForKey:@"partial"] boolValue];
+        NSArray *chs = (NSArray *)[meta objectForKey:@"chapters"];
+        NSMutableArray *kept = [NSMutableArray array];
+        for (NSDictionary *e in chs) {
+            if (![e isKindOfClass:[NSDictionary class]]) continue;
+            if ([[e objectForKey:@"pinned"] boolValue]) { [kept addObject:e]; continue; }
+            NSString *fn = [e objectForKey:@"file"] ?: FYCachedFileForIid([NSString stringWithFormat:@"%@", [e objectForKey:@"iid"] ?: @""]);
+            [[NSFileManager defaultManager] removeItemAtPath:[[self dirForBook:bid] stringByAppendingPathComponent:fn] error:nil];
+            if (!partial) { /* 整本书里未 pinned 的不常见，也清掉正文 */ }
+        }
+        if (partial) {
+            if (!kept.count) { [self removeBook:bid]; continue; }
+            [meta setObject:kept forKey:@"chapters"];
+            [meta writeToFile:[self metaPathForBook:bid] atomically:YES];
+        } else if (kept.count) {
+            [meta setObject:kept forKey:@"chapters"];
+            [meta writeToFile:[self metaPathForBook:bid] atomically:YES];
+        } else {
+            [self removeBook:bid];
+        }
+    }
 }
 
 // 章节索引：只含 iid/title/file，不含正文（离线阅读器不再把整本书读入内存）
@@ -117,7 +434,13 @@ static NSString *FYStoreStr(id v, NSString *def) {
     NSMutableArray *out = [NSMutableArray array];
     NSArray *all = [[NSFileManager defaultManager] contentsOfDirectoryAtPath:[self docsDir] error:nil];
     for (NSString *d in all) {
-        if ([self hasOfflineBook:d]) [out addObject:d];
+        NSDictionary *meta = [NSDictionary dictionaryWithContentsOfFile:[self metaPathForBook:d]];
+        if (![meta isKindOfClass:[NSDictionary class]]) continue;
+        BOOL any = NO;
+        for (NSDictionary *e in [meta objectForKey:@"chapters"]) {
+            if ([e isKindOfClass:[NSDictionary class]] && FYEntryHasFile(d, e)) { any = YES; break; }
+        }
+        if (any) [out addObject:d];
     }
     return out;
 }
@@ -604,8 +927,7 @@ static NSString *FYParaKey(NSString *bid, NSString *iid, NSInteger para)
 {
     NSInteger n = 0;
     for (NSString *bid in [self offlineBookIds]) {
-        NSDictionary *meta = [NSDictionary dictionaryWithContentsOfFile:[self metaPathForBook:bid]];
-        n += ((NSArray *)[meta objectForKey:@"chapters"] ?: @[]).count;
+        n += [self cachedChapterCountForBook:bid];
     }
     return n;
 }

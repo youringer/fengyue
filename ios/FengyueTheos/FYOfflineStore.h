@@ -18,6 +18,21 @@
 + (NSArray *)offlineBookIds;
 + (void)removeBook:(NSString *)bid;
 
+// ===== 阅读中自动缓存 / 整本缓存（fqapp ChapterCache 思路）=====
+// 保存整本书的目录（即使正文还没下载），供离线缓存页和离线阅读器列出全部章节
++ (void)saveCatalogue:(NSString *)bid title:(NSString *)title chapters:(NSArray *)chapters;
+// 写入单章正文；pinned=YES 为用户主动下载的整本/指定章节，不会被自动缓存淘汰
++ (void)cacheChapter:(NSString *)bid bookTitle:(NSString *)bt iid:(NSString *)iid
+               title:(NSString *)ct content:(NSString *)content pinned:(BOOL)pinned;
+// 章节正文是否已落盘（文件存在且非空）
++ (BOOL)hasCachedChapter:(NSString *)bid iid:(NSString *)iid;
+// 已缓存正文章节数（只数真正有文件的章节）
++ (NSInteger)cachedChapterCountForBook:(NSString *)bid;
+// 所有书籍缓存正文占用的字节数
++ (long long)totalCachedBytes;
+// 清除阅读中自动缓存（未 pinned）的章节，保留用户主动下载的整本缓存
++ (void)clearAutoCache;
+
 // 阅读进度
 + (void)setProgress:(NSString *)iid forBook:(NSString *)bid chapterTitle:(NSString *)t;
 + (NSArray *)allProgressForSync;

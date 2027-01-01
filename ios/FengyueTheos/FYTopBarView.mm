@@ -24,31 +24,47 @@
     return [host viewWithTag:kFYTopBarTag];
 }
 
+// 递归清掉挂在子视图（例如 vc.view）里的残留顶栏，只保留壳层一级的那一根
+static void FYRemoveStrayTopBars(UIView *v, UIView *keep, Class barClass)
+{
+    for (UIView *sub in [v.subviews copy]) {
+        if (sub.tag == kFYTopBarTag && [sub isKindOfClass:barClass]) {
+            if (sub != keep) [sub removeFromSuperview];
+            else continue;
+        }
+        FYRemoveStrayTopBars(sub, keep, barClass);
+    }
+}
+
 + (void)installOn:(UIViewController *)vc
 {
     if (!vc) return;
     [vc view];  // 强制加载 root view，避免首次安装顶栏时 isViewLoaded=NO 直接返回导致顶部空白
-    UIView *host = [self shellHostFor:vc];
-    if (!host) host = vc.view;
-    vc.navigationController.navigationBarHidden = YES;
+    if (vc.navigationController) vc.navigationController.navigationBarHidden = YES;
 
-    // 顶栏必须直接挂在 host（壳层）一级子视图上并置顶。
-    // 旧实现用 [host viewWithTag:] 递归查找：push 早期 vc.view 还没挂进 nav 时 host 退化成 vc.view，
-    // 顶栏被插到 vc.view 的 index 0（表格下面），之后即使重新 install 也会把旧栏当成有效顶栏，
-    // 结果就是二级页顶部 44pt 空白、没有返回按钮与标题、内容整体下移。
+    // 顶栏只能挂在壳层（tag 8898）一级子视图上。
+    // 若此时 vc.view 还没挂进壳层（push 动画早期），直接返回，等壳层 didShow / viewDidLayoutSubviews 再装，
+    // 绝不能退化成装到 vc.view 上——否则之后壳层又装一根，就会出现「双层顶栏」（设置页等二级页）。
+    UIView *host = [self shellHostFor:vc];
+    if (!host || host == vc.view) return;
+
     FYTopBarView *bar = nil;
-    for (UIView *v in host.subviews) {
-        if (v.tag == kFYTopBarTag && [v isKindOfClass:[FYTopBarView class]]) { bar = (FYTopBarView *)v; break; }
+    for (UIView *v in [host.subviews copy]) {
+        if (v.tag == kFYTopBarTag && [v isKindOfClass:[FYTopBarView class]]) {
+            if (!bar) bar = (FYTopBarView *)v;
+            else [v removeFromSuperview];   // 同级重复也清掉
+        }
     }
     if (!bar) {
-        UIView *stale = [host viewWithTag:kFYTopBarTag];
-        if (stale) [stale removeFromSuperview];   // 清掉之前挂错层级的旧栏
         bar = [[[FYTopBarView alloc] initWithFrame:CGRectMake(0, 0, host.bounds.size.width, 44)] autorelease];
         bar.tag = kFYTopBarTag;
         bar.autoresizingMask = UIViewAutoresizingFlexibleWidth;
         bar.backgroundColor = [FYTheme surface];
         bar.opaque = YES;
+        [host addSubview:bar];
     }
+    // 清掉之前历史版本挂错到 vc.view / nav 子视图里的所有残留顶栏
+    FYRemoveStrayTopBars(host, bar, [FYTopBarView class]);
     if (bar.superview != host) {
         [bar removeFromSuperview];
         [host addSubview:bar];

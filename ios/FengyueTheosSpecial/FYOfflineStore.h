@@ -18,6 +18,15 @@
 + (NSArray *)offlineBookIds;
 + (void)removeBook:(NSString *)bid;
 
+// ===== 阅读中自动缓存 / 整本缓存（fqapp ChapterCache 思路）=====
++ (void)saveCatalogue:(NSString *)bid title:(NSString *)title chapters:(NSArray *)chapters;
++ (void)cacheChapter:(NSString *)bid bookTitle:(NSString *)bt iid:(NSString *)iid
+               title:(NSString *)ct content:(NSString *)content pinned:(BOOL)pinned;
++ (BOOL)hasCachedChapter:(NSString *)bid iid:(NSString *)iid;
++ (NSInteger)cachedChapterCountForBook:(NSString *)bid;
++ (long long)totalCachedBytes;
++ (void)clearAutoCache;
+
 // 阅读进度
 + (void)setProgress:(NSString *)iid forBook:(NSString *)bid chapterTitle:(NSString *)t;
 + (NSArray *)allProgressForSync;

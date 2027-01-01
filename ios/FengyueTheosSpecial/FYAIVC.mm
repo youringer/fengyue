@@ -73,11 +73,103 @@ static NSString *FYAIBase64(NSData *data)
     return out;
 }
 
+
+// ===== 多图输入：图片以文件形式存 Documents/fyai_images，消息里只记文件名（不把 base64 塞进 NSUserDefaults）=====
+#define FYAI_MAX_IMGS 6
+static NSCache *FYAIThumbCache(void)
+{
+    static NSCache *c = nil;
+    if (!c) { c = [[NSCache alloc] init]; [c setCountLimit:16]; }
+    return c;
+}
+static NSString *FYAIImageDir(void)
+{
+    NSString *dir = [[FYOfflineStore docsDir] stringByAppendingPathComponent:@"fyai_images"];
+    if (![[NSFileManager defaultManager] fileExistsAtPath:dir])
+        [[NSFileManager defaultManager] createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:nil];
+    return dir;
+}
+static BOOL FYAIIsFileRef(NSString *ref)
+{
+    return [ref rangeOfString:@"."].location != NSNotFound;
+}
+static NSString *FYAISaveImage(UIImage *im)
+{
+    if (!im) return @"";
+    static NSInteger seq = 0;
+    CGFloat maxSide = 900;
+    CGFloat w = im.size.width, h = im.size.height;
+    if (w > maxSide || h > maxSide) {
+        CGFloat s = maxSide / MAX(w, h);
+        CGSize nz = CGSizeMake(MAX(1, floor(w * s)), MAX(1, floor(h * s)));
+        UIGraphicsBeginImageContextWithOptions(nz, NO, 1.0);
+        [im drawInRect:CGRectMake(0, 0, nz.width, nz.height)];
+        UIImage *small = UIGraphicsGetImageFromCurrentImageContext();
+        UIGraphicsEndImageContext();
+        if (small) im = small;
+    }
+    NSData *jpg = UIImageJPEGRepresentation(im, 0.62);
+    if (!jpg.length) return @"";
+    NSString *fn = [NSString stringWithFormat:@"ai_%lld_%ld.jpg",
+                    (long long)[[NSDate date] timeIntervalSince1970] * 1000 + (long long)(seq++), (long)(seq % 97)];
+    if (![jpg writeToFile:[FYAIImageDir() stringByAppendingPathComponent:fn] atomically:YES]) return @"";
+    return fn;
+}
+static UIImage *FYAIDisplayImage(NSString *ref)
+{
+    if (!ref.length) return nil;
+    UIImage *hit = [FYAIThumbCache() objectForKey:ref];
+    if (hit) return hit;
+    UIImage *im = nil;
+    if (FYAIIsFileRef(ref)) im = [UIImage imageWithContentsOfFile:[FYAIImageDir() stringByAppendingPathComponent:ref]];
+    else im = [UIImage imageWithData:FYAIBase64Decode(ref)];
+    if (!im) return nil;
+    // 展示用缩略图限最大边 360，避免 4s 上多图占满内存
+    CGFloat m = 360;
+    if (im.size.width > m || im.size.height > m) {
+        CGFloat s = m / MAX(im.size.width, im.size.height);
+        CGSize nz = CGSizeMake(MAX(1, floor(im.size.width * s)), MAX(1, floor(im.size.height * s)));
+        UIGraphicsBeginImageContextWithOptions(nz, NO, 1.0);
+        [im drawInRect:CGRectMake(0, 0, nz.width, nz.height)];
+        UIImage *small = UIGraphicsGetImageFromCurrentImageContext();
+        UIGraphicsEndImageContext();
+        if (small) im = small;
+    }
+    [FYAIThumbCache() setObject:im forKey:ref];
+    return im;
+}
+static NSString *FYAIImageBase64(NSString *ref)
+{
+    if (!ref.length) return @"";
+    if (!FYAIIsFileRef(ref)) return ref;   // 旧会话里直接存的是 base64
+    NSData *d = [NSData dataWithContentsOfFile:[FYAIImageDir() stringByAppendingPathComponent:ref]];
+    return d.length ? FYAIBase64(d) : @"";
+}
+static NSArray *FYAIMsgImageRefs(NSDictionary *m)
+{
+    NSMutableArray *a = [NSMutableArray array];
+    id arr = [m objectForKey:@"imgs"];
+    if ([arr isKindOfClass:[NSArray class]]) {
+        for (id x in (NSArray *)arr) if ([x isKindOfClass:[NSString class]] && [(NSString *)x length]) [a addObject:x];
+    }
+    NSString *legacy = FYAIStr([m objectForKey:@"img"], @"");
+    if (!a.count && legacy.length) [a addObject:legacy];
+    return a;
+}
+static CGFloat FYAIImageGridHeight(NSInteger n, CGFloat maxW)
+{
+    if (n <= 0) return 0;
+    if (n == 1) return MIN(150, maxW * 0.75);
+    CGFloat side = MIN(96, floor((maxW - 8) / 3));
+    NSInteger rows = (n + 2) / 3;
+    return rows * side + (rows - 1) * 4;
+}
+
 @interface FYAIBubbleCell : UITableViewCell
 {
     UILabel *_bubble;
     UILabel *_avatar;
-    UIImageView *_img;
+    NSMutableArray *_imgViews;
     UITextView *_reasonL;
     UILabel *_sourcesL;
     BOOL _mine;
@@ -123,11 +215,7 @@ static NSString *FYAIBase64(NSData *data)
         _sourcesL.textColor = [FYTheme accent];
         _sourcesL.backgroundColor = [UIColor clearColor];
         [self.contentView addSubview:_sourcesL];
-        _img = [[UIImageView alloc] initWithFrame:CGRectZero];
-        _img.contentMode = UIViewContentModeScaleAspectFit;
-        _img.layer.cornerRadius = 10;
-        _img.layer.masksToBounds = YES;
-        [self.contentView addSubview:_img];
+        _imgViews = [[NSMutableArray alloc] init];
     }
     return self;
 }
@@ -136,14 +224,14 @@ static NSString *FYAIBase64(NSData *data)
     NSString *text = FYAIStr([m objectForKey:@"text"], @"");
     NSString *reason = FYAIStr([m objectForKey:@"reason"], @"");
     NSString *sources = FYAIStr([m objectForKey:@"sources"], @"");
-    NSString *b64 = FYAIStr([m objectForKey:@"img"], @"");
+    NSArray *refs = FYAIMsgImageRefs(m);
     CGFloat maxW = width - 92;
     CGFloat h = 10;
     if (reason.length) {
         // 深度思考固定区域 112pt，内部可滚动查看完整思考内容
         h += 112 + 6;
     }
-    if (b64.length) h += MIN(150, maxW * 0.75) + 6;
+    if (refs.count) h += FYAIImageGridHeight((NSInteger)refs.count, maxW) + 6;
     if (text.length) {
         NSString *plain = [FYRichText plainText:text];
         CGSize s = [plain sizeWithFont:[FYTheme fontBody] constrainedToSize:CGSizeMake(maxW - 24, 3000)
@@ -164,7 +252,7 @@ static NSString *FYAIBase64(NSData *data)
     NSString *text = FYAIStr([m objectForKey:@"text"], @"");
     NSString *reason = FYAIStr([m objectForKey:@"reason"], @"");
     NSString *sources = FYAIStr([m objectForKey:@"sources"], @"");
-    NSString *b64 = FYAIStr([m objectForKey:@"img"], @"");
+    NSArray *refs = FYAIMsgImageRefs(m);
     CGFloat maxW = width - 92;
     CGFloat y = 10;
     if (!_mine && reason.length) {
@@ -176,18 +264,41 @@ static NSString *FYAIBase64(NSData *data)
         _reasonL.hidden = YES;
         _reasonL.text = nil;
     }
-    if (b64.length) {
-        NSData *d = FYAIBase64Decode(b64);
-        UIImage *im = [UIImage imageWithData:d];
-        CGFloat ih = MIN(150, maxW * 0.75);
-        CGFloat iw = MIN(maxW, ih * im.size.width / MAX(1, im.size.height));
-        _img.frame = CGRectMake(_mine ? width - 12 - iw : 44, y, iw, ih);
-        _img.image = im;
-        _img.hidden = NO;
-        y += ih + 6;
-    } else {
-        _img.hidden = YES;
-        _img.image = nil;
+    for (UIView *ov in _imgViews) [ov removeFromSuperview];
+    [_imgViews removeAllObjects];
+    NSInteger nimg = (NSInteger)refs.count;
+    if (nimg == 1) {
+        UIImage *im = FYAIDisplayImage([refs objectAtIndex:0]);
+        if (im) {
+            CGFloat ih = MIN(150, maxW * 0.75);
+            CGFloat iw = MIN(maxW, ih * im.size.width / MAX(1, im.size.height));
+            UIImageView *iv = [[UIImageView alloc] initWithFrame:CGRectMake(_mine ? width - 12 - iw : 44, y, iw, ih)];
+            iv.contentMode = UIViewContentModeScaleAspectFit;
+            iv.layer.cornerRadius = 10;
+            iv.layer.masksToBounds = YES;
+            iv.image = im;
+            [self.contentView addSubview:iv];
+            [_imgViews addObject:iv];
+            [iv release];
+        }
+        y += FYAIImageGridHeight(1, maxW) + 6;
+    } else if (nimg > 1) {
+        CGFloat side = MIN(96, floor((maxW - 8) / 3));
+        CGFloat x0 = _mine ? (width - 12 - 3 * side - 8) : 44;
+        for (NSInteger i = 0; i < nimg; i++) {
+            NSInteger row = i / 3, col = i % 3;
+            UIImageView *iv = [[UIImageView alloc] initWithFrame:CGRectMake(x0 + col * (side + 4), y + row * (side + 4), side, side)];
+            iv.contentMode = UIViewContentModeScaleAspectFill;
+            iv.clipsToBounds = YES;
+            iv.layer.cornerRadius = 8;
+            iv.layer.masksToBounds = YES;
+            iv.backgroundColor = [FYTheme canvas];
+            iv.image = FYAIDisplayImage([refs objectAtIndex:i]);
+            [self.contentView addSubview:iv];
+            [_imgViews addObject:iv];
+            [iv release];
+        }
+        y += FYAIImageGridHeight(nimg, maxW) + 6;
     }
     if (text.length) {
         NSString *plain = [FYRichText plainText:text];
@@ -215,7 +326,7 @@ static NSString *FYAIBase64(NSData *data)
         _sourcesL.text = nil;
     }
 }
-- (void)dealloc { [_bubble release]; [_avatar release]; [_img release]; [_reasonL release]; [_sourcesL release]; [super dealloc]; }
+- (void)dealloc { [_bubble release]; [_avatar release]; [_imgViews release]; [_reasonL release]; [_sourcesL release]; [super dealloc]; }
 @end
 
 
@@ -311,9 +422,9 @@ static NSString *FYAIBase64(NSData *data)
     BOOL _search;
     UIButton *_deepB;
     UIButton *_searchB;
-    NSString *_pendingImg;
+    NSMutableArray *_pendingImgs;   // 待发送图片（文件名数组，最多 6 张）
     FYInlineProgress *_streamBar;
-    UIImageView *_pendingPreview;
+    UIScrollView *_pendingStrip;    // 待发送图片缩略条
     CGFloat _kbH;
     CGFloat _top;
 }
@@ -331,6 +442,7 @@ static NSString *FYAIBase64(NSData *data)
         _model = [[_sessions objectAtIndex:0] objectForKey:@"model"] ?: @"kilo-auto/free";
         _model = [_model copy];
         _msgs = [[[_sessions objectAtIndex:0] objectForKey:@"msgs"] mutableCopy];
+        _pendingImgs = [[NSMutableArray alloc] init];
         _kbH = 0;
     }
     return self;
@@ -480,7 +592,7 @@ static NSString *FYAIBase64(NSData *data)
     [bar addSubview:_searchB];
     [self refreshToolButtons];
 
-    // 图片入口唯一：左下角加号；选图后原地显示缩略图并出现 × 清除按钮
+    // 图片入口：左下角加号，可多次点选追加多张（最多 6 张）；已选图片在上方缩略条显示，点缩略图可移除
     UIButton *pic = [UIButton buttonWithType:UIButtonTypeCustom];
     pic.frame = CGRectMake(8, 48, 40, 40);
     pic.backgroundColor = [FYTheme canvas];
@@ -489,24 +601,11 @@ static NSString *FYAIBase64(NSData *data)
     [pic addSubview:[FYIconView icon:FYIconPlus tint:[FYTheme accent] frame:CGRectMake(10, 10, 20, 20)]];
     [pic addTarget:self action:@selector(pickImage) forControlEvents:UIControlEventTouchUpInside];
     [bar addSubview:pic];
-    _pendingPreview = [[UIImageView alloc] initWithFrame:CGRectMake(2, 2, 36, 36)];
-    _pendingPreview.contentMode = UIViewContentModeScaleAspectFill;
-    _pendingPreview.layer.cornerRadius = 18;
-    _pendingPreview.layer.masksToBounds = YES;
-    _pendingPreview.hidden = YES;
-    _pendingPreview.userInteractionEnabled = NO;
-    [pic addSubview:_pendingPreview];
-    UIButton *clearPic = [UIButton buttonWithType:UIButtonTypeCustom];
-    clearPic.frame = CGRectMake(36, 44, 20, 20);
-    clearPic.backgroundColor = [UIColor colorWithWhite:0.2 alpha:0.85];
-    clearPic.layer.cornerRadius = 10;
-    [clearPic setTitle:@"×" forState:UIControlStateNormal];
-    [clearPic setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
-    clearPic.titleLabel.font = [UIFont boldSystemFontOfSize:13];
-    clearPic.hidden = YES;
-    clearPic.tag = 966;
-    [clearPic addTarget:self action:@selector(clearPendingImage) forControlEvents:UIControlEventTouchUpInside];
-    [bar addSubview:clearPic];
+    _pendingStrip = [[UIScrollView alloc] initWithFrame:CGRectMake(216, 4, vw - 224, 30)];
+    _pendingStrip.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    _pendingStrip.showsHorizontalScrollIndicator = NO;
+    _pendingStrip.backgroundColor = [UIColor clearColor];
+    [bar addSubview:_pendingStrip];
     _input = [[UITextView alloc] initWithFrame:CGRectMake(56, 46, vw - 122, 44)];
     _input.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     _input.font = [FYTheme fontBody];
@@ -699,6 +798,10 @@ static NSString *FYAIBase64(NSData *data)
 }
 - (void)pickImage
 {
+    if (_pendingImgs.count >= FYAI_MAX_IMGS) {
+        [FYToast showInView:self.view text:[NSString stringWithFormat:@"最多一次发送 %d 张图片", FYAI_MAX_IMGS]];
+        return;
+    }
     if (![UIImagePickerController isSourceTypeAvailable:UIImagePickerControllerSourceTypePhotoLibrary]) return;
     UIImagePickerController *p = [[[UIImagePickerController alloc] init] autorelease];
     p.sourceType = UIImagePickerControllerSourceTypePhotoLibrary;
@@ -708,21 +811,49 @@ static NSString *FYAIBase64(NSData *data)
 - (void)imagePickerController:(UIImagePickerController *)picker didFinishPickingMediaWithInfo:(NSDictionary *)info
 {
     UIImage *im = [info objectForKey:UIImagePickerControllerOriginalImage];
-    NSData *jpg = UIImageJPEGRepresentation(im, 0.5);
-    [_pendingImg release];
-    _pendingImg = [FYAIBase64(jpg) copy];
+    NSString *ref = FYAISaveImage(im);
+    if (ref.length && _pendingImgs.count < FYAI_MAX_IMGS) [_pendingImgs addObject:ref];
+    [self refreshPendingStrip];
     [self dismissViewControllerAnimated:NO completion:nil];
-    _pendingPreview.image = im;
-    _pendingPreview.hidden = NO;
-    [[self.view viewWithTag:966] setHidden:NO];
-    [FYToast showInView:self.view text:@"已选图片 · 点发送即可，× 可取消"];
+    [FYToast showInView:self.view text:[NSString stringWithFormat:@"已选 %lu/%d 张 · 可再点＋添加 · 点缩略图移除", (unsigned long)_pendingImgs.count, FYAI_MAX_IMGS]];
 }
-- (void)clearPendingImage
+- (void)refreshPendingStrip
 {
-    [_pendingImg release]; _pendingImg = nil;
-    _pendingPreview.image = nil;
-    _pendingPreview.hidden = YES;
-    [[self.view viewWithTag:966] setHidden:YES];
+    if (!_pendingStrip) return;
+    for (UIView *v in [_pendingStrip.subviews copy]) [v removeFromSuperview];
+    CGFloat x = 0;
+    for (NSUInteger i = 0; i < _pendingImgs.count; i++) {
+        NSString *ref = [_pendingImgs objectAtIndex:i];
+        UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
+        b.frame = CGRectMake(x, 1, 28, 28);
+        b.backgroundColor = [FYTheme canvas];
+        b.layer.cornerRadius = 6;
+        b.layer.masksToBounds = YES;
+        UIImage *im = FYAIDisplayImage(ref);
+        if (im) [b setBackgroundImage:im forState:UIControlStateNormal];
+        b.tag = 1200 + (NSInteger)i;
+        [b addTarget:self action:@selector(tapPendingThumb:) forControlEvents:UIControlEventTouchUpInside];
+        [_pendingStrip addSubview:b];
+        UILabel *xL = [[[UILabel alloc] initWithFrame:CGRectMake(18, -1, 11, 11)] autorelease];
+        xL.text = @"×";
+        xL.font = [UIFont boldSystemFontOfSize:9];
+        xL.textAlignment = NSTextAlignmentCenter;
+        xL.textColor = [UIColor whiteColor];
+        xL.backgroundColor = [UIColor colorWithWhite:0.15 alpha:0.85];
+        xL.layer.cornerRadius = 5;
+        xL.layer.masksToBounds = YES;
+        xL.userInteractionEnabled = NO;
+        [b addSubview:xL];
+        x += 32;
+    }
+    _pendingStrip.contentSize = CGSizeMake(MAX(0, x), 30);
+}
+- (void)tapPendingThumb:(UIButton *)b
+{
+    NSInteger i = b.tag - 1200;
+    if (i < 0 || i >= (NSInteger)_pendingImgs.count) return;
+    [_pendingImgs removeObjectAtIndex:(NSUInteger)i];
+    [self refreshPendingStrip];
 }
 - (void)aiGoBack
 {
@@ -737,20 +868,24 @@ static NSString *FYAIBase64(NSData *data)
 {
     if (_streaming) return;
     NSString *text = [_input.text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-    if (!text.length && !_pendingImg.length) return;
+    NSArray *imgs = [NSArray arrayWithArray:_pendingImgs ?: @[]];
+    if (!text.length && !imgs.count) return;
+    if (imgs.count && ![FYAI_VISION containsObject:_model ?: @""]) {
+        [FYToast showInView:self.view text:@"当前模型不支持图片，请在顶部切换带「支持视觉」的模型" duration:2.6];
+        return;
+    }
     [_input resignFirstResponder];
     NSMutableDictionary *um = [NSMutableDictionary dictionaryWithObjectsAndKeys:
-                               @"user", @"role", text, @"text", _pendingImg ?: @"", @"img", nil];
+                               @"user", @"role", text, @"text", @"", @"img",
+                               imgs, @"imgs", nil];
     [_msgs addObject:um];
     if (_msgs.count == 1) {
         NSMutableDictionary *s = [NSMutableDictionary dictionaryWithDictionary:[_sessions objectAtIndex:_cur]];
         [s setObject:[text length] ? [text substringToIndex:MIN(20, text.length)] : @"图片对话" forKey:@"title"];
         [_sessions replaceObjectAtIndex:_cur withObject:s];
     }
-    [_pendingImg release]; _pendingImg = nil;
-    _pendingPreview.image = nil;
-    _pendingPreview.hidden = YES;
-    [[self.view viewWithTag:966] setHidden:YES];
+    [_pendingImgs removeAllObjects];
+    [self refreshPendingStrip];
     _input.text = @"";
     NSMutableDictionary *am = [NSMutableDictionary dictionaryWithObjectsAndKeys:
                                @"assistant", @"role", (_deep ? @"正在深度思考…" : @"正在回答…"), @"text",
@@ -804,14 +939,23 @@ static NSString *FYAIBase64(NSData *data)
     for (NSDictionary *m in _msgs) {
         NSString *role = [m objectForKey:@"role"];
         NSString *tx = [m objectForKey:@"text"] ?: @"";
-        NSString *b64 = [m objectForKey:@"img"] ?: @"";
         if ([role isEqualToString:@"assistant"]) continue;
-        if (b64.length && [FYAI_VISION containsObject:_model]) {
-            NSString *uri = [NSString stringWithFormat:@"data:image/jpeg;base64,%@", b64];
-            [apiMsgs addObject:@{@"role": role, @"content": @[@{@"type": @"text", @"text": tx},
-                                                             @{@"type": @"image_url", @"image_url": @{@"url": uri}}]}];
+        NSArray *refs = FYAIMsgImageRefs(m);
+        if (refs.count && [FYAI_VISION containsObject:_model ?: @""]) {
+            NSMutableArray *parts = [NSMutableArray array];
+            [parts addObject:@{@"type": @"text", @"text": tx.length ? tx : @"请看图片"}];
+            NSInteger n = 0;
+            for (NSString *ref in refs) {
+                if (n++ >= FYAI_MAX_IMGS) break;
+                NSString *b64 = FYAIImageBase64(ref);
+                if (!b64.length) continue;
+                NSString *uri = [NSString stringWithFormat:@"data:image/jpeg;base64,%@", b64];
+                [parts addObject:@{@"type": @"image_url", @"image_url": @{@"url": uri}}];
+            }
+            if (parts.count > 1) [apiMsgs addObject:@{@"role": role, @"content": parts}];
+            else [apiMsgs addObject:@{@"role": role, @"content": tx}];
         } else {
-            [apiMsgs addObject:@{@"role": role, @"content": tx}];
+            [apiMsgs addObject:@{@"role": role, @"content": tx.length ? tx : (refs.count ? @"[图片]" : @"")}];
         }
     }
     _streaming = YES;
@@ -927,9 +1071,9 @@ static NSString *FYAIBase64(NSData *data)
 {
     [[NSNotificationCenter defaultCenter] removeObserver:self];
     [_sessions release]; [_msgs release]; [_model release]; [_tv release]; [_input release];
-    [_modelL release]; [_drawer release]; [_drawerTV release]; [_mask release]; [_pendingImg release];
+    [_modelL release]; [_drawer release]; [_drawerTV release]; [_mask release]; [_pendingImgs release];
     [_deepB release]; [_searchB release];
-        [_streamBar release]; [_pendingPreview release];
+        [_streamBar release]; [_pendingStrip release];
     [super dealloc];
 }
 @end

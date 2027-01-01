@@ -133,7 +133,8 @@ static NSString *FYHeaderValue(NSString *request, NSString *name)
 
     __block BOOL started = NO;
     __block id stream = nil;
-    [FYNetwork mediaStreamForURL:remote range:range
+    __block BOOL closed = NO;
+    stream = [[FYNetwork mediaStreamForURL:remote range:range
         onResponse:^(LNKMediaResponse *resp) {
             NSInteger status = resp.statusCode;
             NSString *ct = resp.contentType.length ? resp.contentType : @"audio/mp4";
@@ -155,8 +156,11 @@ static NSString *FYHeaderValue(NSString *request, NSString *name)
         }
         onComplete:^(NSError *error) {
             (void)error;
-            close(fd);
-        }];
+            if (!closed) { closed = YES; close(fd); }
+            id st = stream;
+            stream = nil;
+            [st release];
+        }] retain];
 }
 
 - (void)dealloc

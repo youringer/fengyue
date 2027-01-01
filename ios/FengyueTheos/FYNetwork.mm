@@ -1060,27 +1060,31 @@ static void FYGetConnDone(FYGetConn *c)
                                   completion:^(LNKResponse *resp, NSData *data, NSError *error) {
             if (keep->_done) return;
             keep->_done = YES;
+            // LNK 回调在后台线程：统一在主线程派发 success/failure（所有调用方都在里面刷 UI/操作 AVPlayer），
+            // 同时保证失败分支也会 FYGetConnDone，不再把连接池对象永久留在线程池里。
+            FYGetConn *c = [keep retain];
+            NSError *err = nil;
+            id safe = nil;
             if (error || !data) {
-                if (keep->_failure) keep->_failure(error ?: [NSError errorWithDomain:@"FYNetwork" code:-1 userInfo:nil]);
-                return;
+                err = error ?: [NSError errorWithDomain:@"FYNetwork" code:-1 userInfo:nil];
+            } else if (resp.statusCode < 200 || resp.statusCode >= 300) {
+                err = [NSError errorWithDomain:@"FYHTTP" code:resp.statusCode userInfo:nil];
+            } else {
+                // 缓存 307/302 跳转后的落地主机前缀（scheme://host:port），下次同路径直连
+                if (resp.finalURL.length && c->_cacheKey.length) {
+                    NSString *prefix = FYURLBasePrefix([NSURL URLWithString:resp.finalURL]);
+                    if (prefix.length) { [RedirectCache() setObject:prefix forKey:c->_cacheKey]; RedirectCacheSave(); }
+                }
+                id json = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
+                if (json) safe = FYJSONSafe(json) ?: json;
+                else err = [NSError errorWithDomain:@"FYNetwork" code:-2 userInfo:nil];
             }
-            if (resp.statusCode < 200 || resp.statusCode >= 300) {
-                if (keep->_failure) keep->_failure([NSError errorWithDomain:@"FYHTTP" code:resp.statusCode userInfo:nil]);
-                return;
-            }
-            // 缓存 307/302 跳转后的落地主机前缀（scheme://host:port），下次同路径直连
-            if (resp.finalURL.length && keep->_cacheKey.length) {
-                NSString *prefix = FYURLBasePrefix([NSURL URLWithString:resp.finalURL]);
-                if (prefix.length) { [RedirectCache() setObject:prefix forKey:keep->_cacheKey]; RedirectCacheSave(); }
-            }
-            id json = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
-            if (json) {
-                id safe = FYJSONSafe(json);
-                if (keep->_success) keep->_success(safe ?: json);
-            } else if (keep->_failure) {
-                keep->_failure([NSError errorWithDomain:@"FYNetwork" code:-2 userInfo:nil]);
-            }
-            FYGetConnDone(keep);
+            dispatch_async(dispatch_get_main_queue(), ^{
+                if (err) { if (c->_failure) c->_failure(err); }
+                else if (safe) { if (c->_success) c->_success(safe); }
+                FYGetConnDone(c);
+                [c release];
+            });
             keep = nil;
         }] retain];
         if (!_task) {
