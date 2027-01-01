@@ -21,10 +21,10 @@ static NSString * const kFYImageAttrURL = @"FYInlineImageURL";
 static NSString * const kFYImageAttrW   = @"FYInlineImageW";
 static NSString * const kFYImageAttrH   = @"FYInlineImageH";
 typedef struct { CGFloat width; CGFloat height; } FYImgMetrics;
-static CGFloat FYImgGetAscent(const void *ref)  { return ((FYImgMetrics *)ref)->height; }
-static CGFloat FYImgGetDescent(const void *ref) { return 0; }
-static CGFloat FYImgGetWidth(const void *ref)   { return ((FYImgMetrics *)ref)->width; }
-static void FYImgDealloc(const void *ref)       { free((void *)ref); }
+static CGFloat FYImgGetAscent(void *ref)  { return ((FYImgMetrics *)ref)->height; }
+static CGFloat FYImgGetDescent(void *ref) { return 0; }
+static CGFloat FYImgGetWidth(void *ref)   { return ((FYImgMetrics *)ref)->width; }
+static void FYImgDealloc(void *ref)       { free(ref); }
 static const CTRunDelegateCallbacks kFYImgCallbacks = {
     kCTRunDelegateVersion1, FYImgDealloc, FYImgGetAscent, FYImgGetDescent, FYImgGetWidth
 };
