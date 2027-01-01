@@ -219,6 +219,9 @@ COMIC_CACHE = os.path.join(BASE, 'comic_cache')
 COMIC_FETCH = os.path.join(BASE, 'comic_fetch.py')
 COMIC_PY = r'C:\Users\admin\AppData\Local\Programs\Python\Python313\python.exe'
 COMIC_MEM = {}
+COMIC_ROUTE_MEM = {}          # iid -> (ts, [图片绝对地址])：/api/v1/manga 路由级缓存
+COMIC_BACKEND_BLOCK = {'until': 0.0}   # lite-api 上游失败后的冷却截止时间
+COMIC_MEM_TTL = 1800          # 章节图列表缓存 30 分钟（图片名按内容 hash，不会变）
 os.makedirs(COMIC_CACHE, exist_ok=True)
 
 
@@ -229,7 +232,7 @@ def comic_chapter_images(iid, bid=''):
         return []
     now = time.time()
     c = COMIC_MEM.get(iid)
-    if c and now - c[0] < 600:
+    if c and now - c[0] < COMIC_MEM_TTL:
         return c[1]
     try:
         py = COMIC_PY if os.path.exists(COMIC_PY) else sys.executable
@@ -247,8 +250,11 @@ def comic_chapter_images(iid, bid=''):
     return []
 
 
-def comic_backend_images(iid, bid='', timeout=12):
+def comic_backend_images(iid, bid='', timeout=6):
     """优先走 lite-api /api/v1/manga（上游可用时由后端解密并返回 /src/...）。"""
+    # 上游失败后冷却 120 秒直接走本机解密，避免每章都先白等一次上游超时（原 12s + 解密 8s+ 会超过 App 25s 超时）
+    if time.time() < COMIC_BACKEND_BLOCK.get('until', 0.0):
+        return []
     url = API + '/api/v1/manga/' + urllib.parse.quote(str(iid), safe='')
     if bid:
         url += '?book_id=' + urllib.parse.quote(str(bid), safe='')
@@ -272,7 +278,7 @@ def comic_backend_images(iid, bid='', timeout=12):
             if isinstance(c, str) and '<img' in c.lower():
                 return re.findall(r'<img[^>]+src=["\']([^"\']+)["\']', c, re.I)
     except Exception:
-        pass
+        COMIC_BACKEND_BLOCK['until'] = time.time() + 120
     return []
 
 # API 重定向地址缓存：path -> {'url': 重定向后的最终地址, 'ts': 缓存时间戳}
@@ -3524,7 +3530,8 @@ def comic_reader_page(bid='', iid='', user='', pc=False):
     else:
         body += '<div class="bk-intro">本章暂无可显示图片</div>'
     body += (
-        '</div><div class="cm-dir" id="cmDirBox" style="display:none">章节加载中…</div>'
+        '</div><div id="cmEnd" style="text-align:center;padding:16px 10px 24px;color:#8A6A52;font-size:13px;cursor:pointer;">上拉自动加载下一话</div>'
+        '<div class="cm-dir" id="cmDirBox" style="display:none">章节加载中…</div>'
         '<style>'
         '.cm-bar{position:fixed;top:0;left:0;right:0;height:44px;background:#FFFFFF;border-bottom:1px solid #EDE9E2;'
         'display:-webkit-box;-webkit-box-align:center;-webkit-box-pack:justify;padding:0 12px;z-index:20;font-size:14px;}'
@@ -3542,6 +3549,26 @@ def comic_reader_page(bid='', iid='', user='', pc=False):
         'try{var j=JSON.parse(x.responseText),h="";var cs=j.items||[];'
         'for(var i=0;i<cs.length;i++){h+=\'<a href="/comic/read/\'+bid+"/"+cs[i].iid+\'">\'+cs[i].title+\'</a>\';}'
         'b.innerHTML=h||"暂无目录";}catch(e){b.innerHTML="目录加载失败";}};x.send();}};'
+        '})();</script>'
+        '<script>(function(){var bid=' + json.dumps(bid) + ',cid=' + json.dumps(iid) + ';'
+        'var items=[],idx=-1,busy=false,done=false;'
+        'var end=document.getElementById("cmEnd"),pages=document.getElementById("cmPages");'
+        'function loadDir(cb){if(items.length){cb();return;}'
+        'var x=new XMLHttpRequest();x.open("GET","/api/dir?bid="+encodeURIComponent(bid),true);'
+        'x.onreadystatechange=function(){if(x.readyState!=4)return;try{var j=JSON.parse(x.responseText);items=(j&&j.items)||[];}catch(e){items=[];}'
+        'for(var i=0;i<items.length;i++){if(String(items[i].iid)===String(cid)){idx=i;break;}}cb();};x.send();}'
+        'function cmNext(){if(busy||done)return;busy=true;end.textContent="正在加载下一话…";'
+        'loadDir(function(){if(idx<0||idx+1>=items.length){done=true;busy=false;end.textContent="已是最新一话";return;}'
+        'var ni=items[idx+1];var x=new XMLHttpRequest();'
+        'x.open("GET","/api/v1/manga/"+encodeURIComponent(ni.iid)+"?book_id="+encodeURIComponent(bid),true);'
+        'x.onreadystatechange=function(){if(x.readyState!=4)return;busy=false;'
+        'try{var j=JSON.parse(x.responseText);var imgs=(j&&j.data&&j.data.images)||[];'
+        'if(!imgs.length){end.textContent="加载失败，点击重试";return;}'
+        'for(var k=0;k<imgs.length;k++){var im=new Image();im.className="cm-img";im.src=imgs[k];im.alt="";pages.appendChild(im);}'
+        'idx++;cid=ni.iid;end.textContent="上拉自动加载下一话";}catch(e){end.textContent="加载失败，点击重试";}};x.send();});}'
+        'end.onclick=function(){if(!busy&&end.textContent.indexOf("失败")>=0)cmNext();};'
+        'window.addEventListener("scroll",function(){if(done||busy)return;var d=document.documentElement||document.body;'
+        'if(d.scrollTop+d.clientHeight>=d.scrollHeight-500)cmNext();},false);'
         '})();</script>'
     )
     return page('漫画阅读 - 枫阅', body, user=user, pc=pc, immersive=True)
@@ -3615,7 +3642,7 @@ def settings_page(user='', pc=False):
              '</div></div>'
              '<div class="set-group"><div class="set-title">关于</div>'
              '<div class="readset"><div class="row"><span>版本</span><div class="btns">'
-             '<a class="sel">枫阅 v0.8.71</a></div></div></div></div>'
+             '<a class="sel">枫阅 v0.8.72</a></div></div></div></div>'
              '<script>'
              'function togglePowerSave(){var b=document.getElementById("psbtn");'
              'var on=b.textContent==="开启";b.textContent=on?"关闭":"开启";'
@@ -4612,10 +4639,10 @@ class Handler(BaseHTTPRequestHandler):
                         self.resp(json.dumps({'code': -2, 'msg': '语音生成失败'}), ctype='application/json; charset=utf-8')
             elif path == '/api/update':
                 # 原生 App / 网页 追更更新检测：客户端传 ?current=&app= 版本号，低于最新则提示升级
-                # app: 'reader' (枫阅 v0.8.71) / 'ai' (枫灵Ai v0.3.21) / 'special' (特供版独立渠道)
-                LATEST_READER = '0.8.71'
+                # app: 'reader' (枫阅 v0.8.72) / 'ai' (枫灵Ai v0.3.21) / 'special' (特供版独立渠道)
+                LATEST_READER = '0.8.72'
                 LATEST_AI = '0.3.21'
-                LATEST_SPECIAL = '1.0.59'
+                LATEST_SPECIAL = '1.0.60'
                 LATEST_FENGXIN = '0.1.39'
                 LATEST_GAME = '1.0.2'
                 app = qs.get('app', ['reader'])[0].strip()
@@ -4630,8 +4657,8 @@ class Handler(BaseHTTPRequestHandler):
                     # 特供版独立更新渠道，不与主版本混用
                     LATEST = LATEST_SPECIAL
                     cur = cur or LATEST_SPECIAL
-                    ipa_name = 'FengyueSpecial-v1.0.59.ipa'
-                    release_tag = 'fengyue-special-v1.0.59'
+                    ipa_name = 'FengyueSpecial-v1.0.60.ipa'
+                    release_tag = 'fengyue-special-v1.0.60'
                     app_name = '洋柿子小说'
                 elif app == 'game':
                     LATEST = LATEST_GAME
@@ -4648,8 +4675,8 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     LATEST = LATEST_READER
                     cur = cur or LATEST_READER
-                    ipa_name = 'Fengyue-v0.8.71.ipa'
-                    release_tag = 'v0.8.71'
+                    ipa_name = 'Fengyue-v0.8.72.ipa'
+                    release_tag = 'v0.8.72'
                     app_name = '枫阅'
                 def _vt(s):
                     try:
@@ -4922,13 +4949,19 @@ class Handler(BaseHTTPRequestHandler):
                 bid = qs.get('book_id', [''])[0]
                 base = self._base_url().rstrip('/')
                 imgs = []
-                for u in comic_backend_images(iid, bid):
-                    if u.startswith('http'):
-                        imgs.append(u)
-                    else:
-                        imgs.append(base + '/' + u.lstrip('/'))
-                if not imgs:
-                    imgs = [base + p for p in comic_chapter_images(iid, bid)]
+                _rc = COMIC_ROUTE_MEM.get(iid)
+                if _rc and time.time() - _rc[0] < COMIC_MEM_TTL:
+                    imgs = _rc[1]
+                else:
+                    for u in comic_backend_images(iid, bid):
+                        if u.startswith('http'):
+                            imgs.append(u)
+                        else:
+                            imgs.append(base + '/' + u.lstrip('/'))
+                    if not imgs:
+                        imgs = [base + p for p in comic_chapter_images(iid, bid)]
+                    if imgs:
+                        COMIC_ROUTE_MEM[iid] = (time.time(), imgs)
                 if imgs:
                     self.resp(json.dumps({'code': 0, 'data': {'images': imgs}}, ensure_ascii=False),
                               ctype='application/json; charset=utf-8')
@@ -5248,12 +5281,12 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     self.send_error(404)
             elif path == '/manifest.plist':
-                ipa_url = qs.get('url', ['/ipa/Fengyue-v0.8.71.ipa'])[0]
+                ipa_url = qs.get('url', ['/ipa/Fengyue-v0.8.72.ipa'])[0]
                 if ipa_url.startswith('/'):
                     ipa_url = base + ipa_url
                 fname = urllib.parse.unquote(ipa_url.split('?')[0].rsplit('/', 1)[-1])
                 mv = re.search(r'v?(\d+\.\d+\.\d+(?:\.\d+)?)', fname)
-                bver = qs.get('version', [mv.group(1) if mv else '0.8.71'])[0]
+                bver = qs.get('version', [mv.group(1) if mv else '0.8.72'])[0]
                 bid = qs.get('bid', ['com.yl.com.fengyue.special' if 'Special' in fname
                                      else 'com.yl.com.fengyue.reader'])[0]
                 ttl = qs.get('title', ['洋柿子小说' if 'Special' in fname else '枫阅'])[0]
@@ -5267,11 +5300,11 @@ class Handler(BaseHTTPRequestHandler):
                                          bundle_version='0.1.39', title='枫信'),
                           ctype='application/xml; charset=utf-8')
             elif path == '/manifest-special.plist':
-                ipa_url = qs.get('url', ['/ipa/FengyueSpecial-v1.0.59.ipa'])[0]
+                ipa_url = qs.get('url', ['/ipa/FengyueSpecial-v1.0.60.ipa'])[0]
                 if ipa_url.startswith('/'):
                     ipa_url = base + ipa_url
                 self.resp(manifest_plist(ipa_url, bundle_id='com.yl.com.fengyue.special',
-                                         bundle_version='1.0.59', title='洋柿子小说'),
+                                         bundle_version='1.0.60', title='洋柿子小说'),
                           ctype='application/xml; charset=utf-8')
             elif path == '/manifestchatbox.plist':
                 ipa_url = qs.get('url', ['/ipa/ChatBox-v0.3.21.ipa'])[0]
@@ -5438,12 +5471,12 @@ def fengxin_intro_page(user='', pc=False, base=''):
 
 def install_page(user='', pc=False, base=''):
     """IPA 安装页：类 88ipa 一键安装，iOS 通过 itms-services 协议下载安装。"""
-    ipa_url = '/ipa/Fengyue-v0.8.71.ipa'
+    ipa_url = '/ipa/Fengyue-v0.8.72.ipa'
     # iOS itms-services 要求 plist 与 IPA 均为绝对 URL
     inst_base = base or OTA_BASE
-    plist_url = inst_base + '/manifest.plist?v=0.8.71&url=' + urllib.parse.quote(inst_base + ipa_url, safe='')
+    plist_url = inst_base + '/manifest.plist?v=0.8.72&url=' + urllib.parse.quote(inst_base + ipa_url, safe='')
     install_link = f'itms-services://?action=download-manifest&url={urllib.parse.quote(plist_url, safe="")}'
-    direct_link = '/ipa/Fengyue-v0.8.71.ipa'
+    direct_link = '/ipa/Fengyue-v0.8.72.ipa'
     desktop_link = '/dl/FinkReader-1.0.4-x64.Setup.exe'
     desktop_block = (
         '<div style="margin-top:16px;padding:14px;background:#f4f1ee;border-radius:8px;">'
@@ -5464,7 +5497,7 @@ def install_page(user='', pc=False, base=''):
     special_block = (
         '<div style="margin-top:16px;padding:14px;background:#FFF1EE;border-radius:8px;">'
         '<h3 style="font-size:15px;margin-bottom:8px;">洋柿子小说 · 原生版</h3>'
-        '<div class="meta">v1.0.59 · 本地阅读 · iPhone / iPad 通用 · armv7 · iOS 6.0 - 9.3.6</div>'
+        '<div class="meta">v1.0.60 · 本地阅读 · iPhone / iPad 通用 · armv7 · iOS 6.0 - 9.3.6</div>'
         + (f'<a class="nav pc-btn red" href="/install-special" style="display:block;width:220px;margin:10px auto 0;text-align:center;">前往安装 洋柿子小说</a>'
            if not pc else f'<a class="nav pc-btn red" href="/install-special?pc=1" style="display:block;width:220px;margin:10px auto 0;text-align:center;">前往安装 洋柿子小说</a>')
         + '</div>')
@@ -5491,7 +5524,7 @@ def install_page(user='', pc=False, base=''):
         '</div>')
     body = ('<div class="art">'
             '<h2>枫阅 iOS 安装</h2>'
-            '<div class="meta">枫阅 · v0.8.71 · iPhone / iPad 通用 · armv7 · iOS 6.0+ · 竖屏</div>'
+            '<div class="meta">枫阅 · v0.8.72 · iPhone / iPad 通用 · armv7 · iOS 6.0+ · 竖屏</div>'
             '<div class="meta">兼容：iPhone 4s/5/5s/SE、iPad 2/3/4/mini/Air（32 位 ARMv7，iPad 为兼容布局）</div>'
             f'<a class="nav pc-btn red" href="{install_link}" style="display:block;width:220px;margin:16px auto;text-align:center;">一键安装 IPA（iPhone/iPad）</a>'
             f'<a class="nav pc-btn gray" href="{direct_link}" style="display:block;width:220px;margin:0 auto;text-align:center;">直接下载 IPA 文件</a>'
@@ -5519,13 +5552,13 @@ def install_page(user='', pc=False, base=''):
 
 def install_special_page(user='', pc=False, base=''):
     """特供版独立更新渠道安装页：无账号同步、无服务器转发、不留痕迹。"""
-    ipa_url = '/ipa/FengyueSpecial-v1.0.59.ipa'
+    ipa_url = '/ipa/FengyueSpecial-v1.0.60.ipa'
     inst_base = base or OTA_BASE
     plist_url = inst_base + '/manifest-special.plist?url=' + urllib.parse.quote(inst_base + ipa_url, safe='')
     install_link = f'itms-services://?action=download-manifest&url={urllib.parse.quote(plist_url, safe="")}'
     body = ('<div class="art">'
-            '<h2>洋柿子小说 v1.0.59</h2>'
-            '<div class="meta">v1.0.59 · iPhone / iPad 通用 · armv7 · iOS 6.0 - 9.3.6</div>'
+            '<h2>洋柿子小说 v1.0.60</h2>'
+            '<div class="meta">v1.0.60 · iPhone / iPad 通用 · armv7 · iOS 6.0 - 9.3.6</div>'
             '<div class="tip" style="margin-top:12px;">'
             'iPhone / iPad 原生版 · 本地阅读'
             '</div>'
@@ -5573,7 +5606,7 @@ def install_qq_page(user='', pc=False, base=''):
     return page('安装 QQ 客户端 - 枫阅', body, tab='app', user=user, pc=pc)
 
 
-def manifest_plist(ipa_url, bundle_id='com.yl.com.fengyue.reader', bundle_version='0.8.71', title='枫阅'):
+def manifest_plist(ipa_url, bundle_id='com.yl.com.fengyue.reader', bundle_version='0.8.72', title='枫阅'):
     """itms-services manifest.plist，供 iOS 一键安装读取。"""
     return f'''<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -5610,7 +5643,7 @@ def install_remote_page(user='', pc=False, base=''):
             '<div class="readset" style="padding:14px;">'
             '<div class="row"><span>IPA 安装地址</span></div>'
             '<div class="row" style="-webkit-box-orient:vertical;-webkit-box-align:start;">'
-            '<input type="text" id="remoteUrl" placeholder="例如 https://你的域名/ipa/Fengyue-v0.8.71.ipa" '
+            '<input type="text" id="remoteUrl" placeholder="例如 https://你的域名/ipa/Fengyue-v0.8.72.ipa" '
             'style="width:92%;padding:10px;border:1px solid #d8cabc;border-radius:8px;font-size:15px;margin-bottom:10px;">'
             '<a class="nav pc-btn red" href="javascript:installRemote()" style="width:100%;margin-top:6px;">生成一键安装链接</a>'
             '</div></div>'
@@ -5621,7 +5654,7 @@ def install_remote_page(user='', pc=False, base=''):
             '2. 点「生成一键安装链接」，将出现 itms-services 安装地址。<br>'
             '3. 在 iPhone/iPad Safari 点击该地址，即可一键下载安装该 IPA。<br>'
             '<b>内置 IPA 地址：</b><br>'
-            f'<a class="nav pc-btn gray" href="https://v4.gh-proxy.org/https://github.com/youringer/fengyue/releases/download/v0.8.71/Fengyue.ipa" style="display:inline-block;margin:6px 6px 0 0;">枫阅 v0.8.71 IPA 直链</a>'
+            f'<a class="nav pc-btn gray" href="https://v4.gh-proxy.org/https://github.com/youringer/fengyue/releases/download/v0.8.72/Fengyue.ipa" style="display:inline-block;margin:6px 6px 0 0;">枫阅 v0.8.72 IPA 直链</a>'
             '</div>'
             '<script>'
             'function installRemote(){'

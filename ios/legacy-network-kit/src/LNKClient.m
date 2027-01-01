@@ -1463,9 +1463,16 @@ static BOOL LNKParseContentRange(NSString *cr, long long *start, long long *end,
 	} else if (t.mode == LNKModeStream) {
 		// Streaming callbacks stay on the network thread on purpose: an SSE
 		// consumer wants the chunks as they arrive, not queued behind UI work.
+		// HTTP 4xx/5xx 也必须以 NSError 报给调用方（此前只对下载/媒体流判状态码，
+		// 流式请求收到 429/503 时回调 error=nil + 空正文，上层无法区分「无回复」和「失败」）。
+		NSError *serr = error;
+		if (!serr && st->status >= 400) {
+			serr = [self lnk_makeError:LNKErrorCodeHTTPStatus
+				message:[NSString stringWithFormat:@"HTTP %ld", (long)st->status]];
+		}
 		if (t.onStreamComplete) {
 			void (^cb)(NSError *) = t.onStreamComplete;
-			cb(error);
+			cb(serr);
 		}
 	} else if (t.completion) {
 		// Completion blocks always run on the main thread, so callers can touch

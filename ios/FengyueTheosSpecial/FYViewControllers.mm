@@ -27,10 +27,15 @@ static UIView *FYHeaderView(NSString *title, CGFloat width);
 #define kFYStoreHeadTag 8895
 #define kFYSearchHeadTag 8896
 #define kFYShelfHeadTag 8894
+static const char kFYHeadOwnerKey;
 static void FYPinFixedHead(UIView *head, UITableViewController *vc, NSInteger tag)
 {
     if (!head) return;
     head.tag = tag;
+    // 记录固定头归属的页面：旧页面 viewWillDisappear 时只隐藏不属于新页面的头。
+    // UIKit push 时新页 viewWillAppear 先于旧页 viewWillDisappear，此前一并隐藏会把
+    // 搜索页刚挂上的搜索栏（同为 kFYSearchHeadTag）关掉，表现就是「搜索页没有搜索框、搜不了」。
+    objc_setAssociatedObject(head, &kFYHeadOwnerKey, vc, OBJC_ASSOCIATION_ASSIGN);
     UIView *host = vc.navigationController.view;
     if (!host) host = vc.view;
     if (head.superview != host) {
@@ -40,16 +45,24 @@ static void FYPinFixedHead(UIView *head, UITableViewController *vc, NSInteger ta
     head.hidden = NO;
     [host bringSubviewToFront:head];
 }
+static void FYHideFixedHeadsExcept(UINavigationController *nc, UIViewController *owner)
+{
+    if (!nc) return;
+    NSArray *tags = [NSArray arrayWithObjects:
+                     [NSNumber numberWithInteger:kFYStoreHeadTag],
+                     [NSNumber numberWithInteger:kFYSearchHeadTag],
+                     [NSNumber numberWithInteger:kFYShelfHeadTag],
+                     [NSNumber numberWithInteger:8893], nil];
+    for (UIView *v in [nc.view.subviews copy]) {
+        if (![tags containsObject:[NSNumber numberWithInteger:v.tag]]) continue;
+        id h = objc_getAssociatedObject(v, &kFYHeadOwnerKey);
+        if (owner && h == owner) continue;   // 新页面自己的固定头，不能误隐藏
+        v.hidden = YES;
+    }
+}
 static void FYHideFixedHeads(UINavigationController *nc)
 {
-    UIView *a = [nc.view viewWithTag:kFYStoreHeadTag];
-    if (a) a.hidden = YES;
-    UIView *b = [nc.view viewWithTag:kFYSearchHeadTag];
-    if (b) b.hidden = YES;
-    UIView *c = [nc.view viewWithTag:kFYShelfHeadTag];
-    if (c) c.hidden = YES;
-    UIView *d = [nc.view viewWithTag:8893];
-    if (d) d.hidden = YES;
+    FYHideFixedHeadsExcept(nc, nil);
 }
 
 static UIColor *FYAccent(void) { return [FYTheme accent]; }
@@ -375,7 +388,7 @@ static NSString *FYResolvedBookName(NSString *bid, id rawName)
 - (void)viewWillDisappear:(BOOL)animated
 {
     [super viewWillDisappear:animated];
-    FYHideFixedHeads(self.navigationController);
+    FYHideFixedHeadsExcept(self.navigationController, self);
 }
 - (void)applyHomeData:(NSDictionary *)s cache:(BOOL)save
 {
@@ -738,6 +751,8 @@ static NSString *FYResolvedBookName(NSString *bid, id rawName)
     NSInteger _searchOffset;  // 无限滚动分页偏移
     BOOL _loadingMore;
     NSString *_lastKeyword;
+    UIView *_sbar;            // 固定搜索头（重新挂回导航视图用）
+    NSString *_errorText;     // 空结果/失败提示
 }
 - (id)init
 {
@@ -812,7 +827,8 @@ static NSString *FYResolvedBookName(NSString *bid, id rawName)
     cancel.titleLabel.font = [FYTheme fontSub];
     [cancel addTarget:self action:@selector(goSearchBack) forControlEvents:UIControlEventTouchUpInside];
     [sbar addSubview:cancel];
-    FYPinFixedHead(sbar, self, kFYSearchHeadTag);
+    _sbar = [sbar retain];
+    FYPinFixedHead(_sbar, self, kFYSearchHeadTag);
     self.tableView.contentInset = UIEdgeInsetsMake(44, 0, 52, 0);
     // 热搜
     [FYNetwork hotSearch:^(NSArray *items) {
@@ -832,37 +848,53 @@ static NSString *FYResolvedBookName(NSString *bid, id rawName)
 - (void)viewWillAppear:(BOOL)animated
 {
     [super viewWillAppear:animated];
-    FYPinFixedHead([self.navigationController.view viewWithTag:kFYSearchHeadTag], self, kFYSearchHeadTag);
+    FYPinFixedHead(_sbar, self, kFYSearchHeadTag);
     [self.tableView reloadData];
+}
+- (void)viewDidAppear:(BOOL)animated
+{
+    [super viewDidAppear:animated];
+    // push 顺序上旧页面 viewWillDisappear 可能晚于本页 viewWillAppear，这里再钉一次确保搜索栏可见
+    FYPinFixedHead(_sbar, self, kFYSearchHeadTag);
 }
 - (void)viewWillDisappear:(BOOL)animated
 {
     [super viewWillDisappear:animated];
-    FYHideFixedHeads(self.navigationController);
+    FYHideFixedHeadsExcept(self.navigationController, self);
 }
 - (void)searchBarSearchButtonClicked:(UITextField *)sb
 {
     [sb resignFirstResponder];
-    if (!sb.text.length) return;
+    NSString *kw = [sb.text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    if (!kw.length) return;
     _searching = YES;
     _suggesting = NO;
     _searchOffset = 0;
-    [_lastKeyword release]; _lastKeyword = [sb.text copy];
-    [FYOfflineStore addSearchHistory:sb.text];
+    [_errorText release]; _errorText = [@"正在搜索…" copy];
+    [_lastKeyword release]; _lastKeyword = [kw copy];
+    [_results release]; _results = [[NSArray alloc] init];
+    [self.tableView reloadData];
+    [FYOfflineStore addSearchHistory:kw];
     [[FYLoadingView showInView:self.view text:@"正在搜索…"] setProgress:0.15];
-    [FYNetwork search:sb.text success:^(NSArray *books) {
+    [FYNetwork search:kw success:^(NSArray *books) {
         [FYLoadingView hideInView:self.view];
         [_results release]; _results = [books copy];
         _searchOffset = books.count;
+        NSString *msg = books.count ? nil : @"没有找到相关书籍，换个关键词试试";
+        [_errorText release]; _errorText = [msg copy];
         [self.tableView reloadData];
     } failure:^(NSError *e) {
         [FYLoadingView hideInView:self.view];
+        [_results release]; _results = [[NSArray alloc] init];
+        [_errorText release]; _errorText = [@"搜索失败，请检查网络后重试" copy];
+        [self.tableView reloadData];
+        [FYToast showInView:self.view text:@"搜索失败，请检查网络"];
     }];
 }
 // 无限滚动：滚到底部阈值内自动加载下一页（fqapp 风格）
 - (void)scrollViewDidScroll:(UIScrollView *)sv
 {
-    if (!_searching || _loadingMore || !_lastKeyword.length) return;
+    if (!_searching || _loadingMore || !_lastKeyword.length || !_results.count) return;
     CGFloat th = 200;
     if (sv.contentSize.height - sv.contentOffset.y - sv.bounds.size.height > th) return;
     _loadingMore = YES;
@@ -894,7 +926,7 @@ static NSString *FYResolvedBookName(NSString *bid, id rawName)
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tv { return _searching ? 1 : 1; }
 - (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s
 {
-    if (_searching) return (NSInteger)_results.count;
+    if (_searching) return _results.count ? (NSInteger)_results.count : 1;
     NSInteger n = _suggesting ? (NSInteger)_suggestWords.count : (NSInteger)_hotWords.count;
     return n + 1;
 }
@@ -921,6 +953,19 @@ static NSString *FYResolvedBookName(NSString *bid, id rawName)
         }
         c.backgroundColor = [FYTheme surface];
         c.selectionStyle = UITableViewCellSelectionStyleNone;
+        return c;
+    }
+    if (!_results.count) {
+        // 搜索失败 / 无结果：明确告诉用户，避免只有一片空白像「搜不了」
+        static NSString *emptyId = @"fysearchempty";
+        UITableViewCell *c = [tv dequeueReusableCellWithIdentifier:emptyId];
+        if (!c) c = [[[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:emptyId] autorelease];
+        c.selectionStyle = UITableViewCellSelectionStyleNone;
+        c.textLabel.text = _errorText.length ? _errorText : @"没有找到相关书籍";
+        c.textLabel.font = [FYTheme fontSub];
+        c.textLabel.textAlignment = NSTextAlignmentCenter;
+        c.textLabel.textColor = _errorText.length ? [FYTheme accent] : [FYTheme inkSub];
+        c.backgroundColor = [FYTheme surface];
         return c;
     }
     static NSString *idn = @"fybookcell";
@@ -954,6 +999,7 @@ static NSString *FYResolvedBookName(NSString *bid, id rawName)
         if (word.length) { _sb.text = word; [self searchBarSearchButtonClicked:_sb]; }
         return;
     }
+    if (!_results.count) return;
     NSDictionary *b = [_results objectAtIndex:ip.row];
     FYBookDetailVC *d = [[FYBookDetailVC alloc] initWithBookId:[NSString stringWithFormat:@"%@", [b objectForKey:@"book_id"] ?: @""]
                                                           name:[b objectForKey:@"book_name"] ?: @"未知" info:b];
@@ -973,7 +1019,7 @@ static NSString *FYResolvedBookName(NSString *bid, id rawName)
         }
     }
 }
-- (void)dealloc { [_results release]; [_hotWords release]; [_suggestWords release]; [_sb release]; [_lastKeyword release]; [super dealloc]; }
+- (void)dealloc { [_results release]; [_hotWords release]; [_suggestWords release]; [_sb release]; [_lastKeyword release]; [_errorText release]; [_sbar release]; [super dealloc]; }
 @end
 
 // ===== 书架 =====

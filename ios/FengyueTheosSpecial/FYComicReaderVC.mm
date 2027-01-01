@@ -20,7 +20,14 @@
     BOOL _fitWidth;
     BOOL _night;
     NSInteger _gen;
+    UIButton *_tipBtn;    // 贴在内容末尾的状态条（加载中 / 点击重试），绝不覆盖全屏拦截手势
+    BOOL _tipRetry;
+    NSMutableArray *_imgQueue;   // 待下载图片任务
+    NSInteger _imgActive;        // 正在进行中的图片下载数
+    NSInteger _prefetchIdx;      // 已预热下一话图片列表的章节下标
 }
+
+#define kFYComicMaxImgConcurrent 4
 
 - (id)initWithBookId:(NSString *)bid chapters:(NSArray *)chapters index:(NSInteger)idx
 {
@@ -30,6 +37,8 @@
         _chapters = [chapters copy];
         _idx = idx - 1;
         _fitWidth = YES;
+        _imgQueue = [[NSMutableArray alloc] init];
+        _prefetchIdx = -1;
     }
     return self;
 }
@@ -69,79 +78,217 @@
         [_bar addSubview:b];
     }
     [self.view addSubview:_bar];
+
+    // 内容末尾的状态条：非模态、不拦截滚动，失败时可直接点它重试
+    _tipBtn = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _tipBtn.frame = CGRectMake(0, 0, vw, 52);
+    _tipBtn.backgroundColor = [UIColor clearColor];
+    _tipBtn.titleLabel.font = [FYTheme fontSub];
+    _tipBtn.hidden = YES;
+    _tipBtn.enabled = NO;
+    [_tipBtn addTarget:self action:@selector(retryTapped) forControlEvents:UIControlEventTouchUpInside];
+    [_scroll addSubview:_tipBtn];
+
     [self loadNextChapter];
 }
 - (void)back { [self.navigationController popViewControllerAnimated:YES]; }
 
+- (void)showTip:(NSString *)text retry:(BOOL)retry
+{
+    _tipRetry = retry;
+    _tipBtn.hidden = NO;
+    _tipBtn.enabled = retry;
+    [_tipBtn setTitle:text forState:UIControlStateNormal];
+    [_tipBtn setTitleColor:(retry ? [FYTheme accent] : [FYTheme inkSub]) forState:UIControlStateNormal];
+    [self refreshContentSize];
+}
+- (void)hideTip
+{
+    _tipRetry = NO;
+    _tipBtn.hidden = YES;
+    [self refreshContentSize];
+}
+- (void)refreshContentSize
+{
+    CGFloat vw = _scroll.bounds.size.width;
+    if (!_tipBtn.hidden) {
+        _tipBtn.frame = CGRectMake(0, _y, vw, 52);
+        _scroll.contentSize = CGSizeMake(vw, _y + 52);
+    } else {
+        _scroll.contentSize = CGSizeMake(vw, _y + 48);
+    }
+}
+- (void)retryTapped
+{
+    if (!_tipRetry || _loading) return;
+    [self hideTip];
+    [self loadNextChapter];
+}
+
+// 自动/手动加载下一话：不在屏幕上盖模态 loading（原实现用 FYLoadingView 铺满全屏，加载期间
+// 所有触摸都被挡住，服务端解密稍慢就表现为「卡在加载下一章」），只在内容末尾显示状态条。
 - (void)loadNextChapter
 {
     if (_loading || _idx + 1 >= (NSInteger)_chapters.count) return;
     _loading = YES;
     NSInteger ni = _idx + 1;
-    NSInteger gen = ++_gen;
+    NSInteger gen = _gen;
     NSString *iid = [[_chapters objectAtIndex:ni] objectForKey:@"iid"] ?: @"";
-    [[FYLoadingView showInView:self.view text:@"正在加载下一话…"] setProgress:0.12];
+    [self showTip:@"正在加载下一话…" retry:NO];
+    FYComicReaderVC *me = self;
     [FYNetwork comicImages:iid bookId:_bid success:^(NSArray *urls) {
-        [FYLoadingView hideInView:self.view];
-        if (gen != _gen) return;
-        _loading = NO;
-        if (!urls.count) { [FYToast showInView:self.view text:@"本章暂无图片"]; return; }
-        _idx = ni;
-        CGFloat vw = _scroll.bounds.size.width;
+        if (gen != me->_gen) return;
+        me->_loading = NO;
+        if (!urls.count) { [me showTip:@"图片获取失败，点击重试" retry:YES]; return; }
+        me->_idx = ni;
+        [me hideTip];
+        [me prefetchChapterListAfter:ni];
+        CGFloat vw = me->_scroll.bounds.size.width;
         for (NSString *u in urls) {
-            // 用异步加载的 UIImageView，避免同步下载阻塞 4s 主线程
-            UIImageView *iv = [[[UIImageView alloc] initWithFrame:CGRectMake(0, _y, vw, 360)] autorelease];
-            iv.contentMode = _fitWidth ? UIViewContentModeScaleAspectFit : UIViewContentModeCenter;
-            iv.backgroundColor = _night ? [UIColor blackColor] : [FYTheme canvas];
+            // 用异步加载的 UIImageView，避免同步下载阻塞主线程
+            UIImageView *iv = [[[UIImageView alloc] initWithFrame:CGRectMake(0, me->_y, vw, 360)] autorelease];
+            iv.contentMode = me->_fitWidth ? UIViewContentModeScaleAspectFit : UIViewContentModeCenter;
+            iv.backgroundColor = me->_night ? [UIColor blackColor] : [FYTheme canvas];
             iv.tag = 1;
-            [_scroll addSubview:iv];
-            [self loadImage:u into:iv width:vw gen:gen];
-            _y += 360;
+            [me->_scroll addSubview:iv];
+            me->_y += 360;
+            [me enqueueImage:u into:iv width:vw gen:gen];
         }
-        _scroll.contentSize = CGSizeMake(vw, _y + 48);
+        [me refreshContentSize];
     } failure:^(NSError *e) {
-        [FYLoadingView hideInView:self.view];
-        if (gen != _gen) return;
-        _loading = NO;
-        [FYToast showInView:self.view text:@"漫画加载失败，请检查网络"];
+        if (gen != me->_gen) return;
+        me->_loading = NO;
+        [me showTip:@"加载失败，点击重试" retry:YES];
     }];
-}
-// 异步拉图并按真实比例重排（保持后续图片不重叠）
-- (void)loadImage:(NSString *)url into:(UIImageView *)iv width:(CGFloat)vw gen:(NSInteger)gen
-{
-    NSString *u = url;
-    dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
-        NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:u]
-                                                       cachePolicy:NSURLRequestReturnCacheDataElseLoad timeoutInterval:20];
-        [FYNetwork asyncRequest:req completion:^(NSData *data, NSError *err) {
-            UIImage *img = (err || !data) ? nil : [UIImage imageWithData:data];
-            dispatch_async(dispatch_get_main_queue(), ^{
-                if (gen != _gen) return;
-                if (!img) return;
-                CGFloat h = _fitWidth ? (vw * img.size.height / MAX(1, img.size.width)) : img.size.height;
-                if (h < 80) h = 80;
-                CGRect f = iv.frame;
-                CGFloat delta = h - f.size.height;
-                f.size.height = h;
-                iv.frame = f;
-                iv.image = img;
-                // 同章后续图片整体下移
-                for (UIView *v in _scroll.subviews) {
-                    if ([v isKindOfClass:[UIImageView class]] && v.frame.origin.y > f.origin.y) {
-                        CGRect vf = v.frame; vf.origin.y += delta; v.frame = vf;
-                    }
-                }
-                _y += delta;
-                _scroll.contentSize = CGSizeMake(vw, _y + 48);
-            });
-        }];
+    // 兜底超时：无论底层回调是否异常，70 秒后一定解除加载态并允许重试
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(70 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        if (gen != me->_gen || !me->_loading) return;
+        me->_loading = NO;
+        [me showTip:@"加载超时，点击重试" retry:YES];
     });
 }
+
+// 当前章出来后顺手预热下一话的图片列表（服务端会缓存该章解密结果），
+// 用户滚到底时直接秒开，不再等 8~20 秒的整章解密。
+- (void)prefetchChapterListAfter:(NSInteger)loadedIdx
+{
+    NSInteger next = loadedIdx + 1;
+    if (next >= (NSInteger)_chapters.count) return;
+    if (_prefetchIdx == next) return;
+    _prefetchIdx = next;
+    NSString *iid = [[_chapters objectAtIndex:next] objectForKey:@"iid"] ?: @"";
+    if (!iid.length) return;
+    [FYNetwork comicImages:iid bookId:_bid success:^(NSArray *urls) { } failure:^(NSError *e) { }];
+}
+
+// ===== 图片下载：限制并发（原先 100+ 张同时发请求会把连接池和内存拖垮），失败自动重试一次 =====
+- (void)enqueueImage:(NSString *)url into:(UIImageView *)iv width:(CGFloat)vw gen:(NSInteger)gen
+{
+    [self enqueueImage:url into:iv width:vw gen:gen attempt:0];
+}
+- (void)enqueueImage:(NSString *)url into:(UIImageView *)iv width:(CGFloat)vw gen:(NSInteger)gen attempt:(NSInteger)attempt
+{
+    if (!url.length || !iv) return;
+    if (!_imgQueue) _imgQueue = [[NSMutableArray alloc] init];
+    [_imgQueue addObject:[NSDictionary dictionaryWithObjectsAndKeys:
+                          url, @"url", iv, @"iv", [NSNumber numberWithFloat:vw], @"vw",
+                          [NSNumber numberWithInteger:gen], @"gen", [NSNumber numberWithInteger:attempt], @"try", nil]];
+    [self pumpImages];
+}
+- (void)pumpImages
+{
+    while (_imgActive < kFYComicMaxImgConcurrent && _imgQueue.count) {
+        NSDictionary *job = [[_imgQueue objectAtIndex:0] retain];
+        [_imgQueue removeObjectAtIndex:0];
+        _imgActive++;
+        [self startImageJob:job];
+        [job release];
+    }
+}
+- (void)finishImageJob
+{
+    _imgActive = MAX(0, _imgActive - 1);
+    [self pumpImages];
+}
+- (void)startImageJob:(NSDictionary *)job
+{
+    NSString *url = [job objectForKey:@"url"];
+    UIImageView *iv = [job objectForKey:@"iv"];
+    CGFloat vw = [[job objectForKey:@"vw"] floatValue];
+    NSInteger gen = [[job objectForKey:@"gen"] integerValue];
+    NSInteger attempt = [[job objectForKey:@"try"] integerValue];
+    NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:url]
+                                                       cachePolicy:NSURLRequestReturnCacheDataElseLoad timeoutInterval:25];
+    FYComicReaderVC *me = self;
+    [FYNetwork asyncRequest:req completion:^(NSData *data, NSError *err) {
+        UIImage *img = (err || !data) ? nil : [UIImage imageWithData:data];
+        void (^done)(void) = ^{
+            if (gen != me->_gen) { [me finishImageJob]; return; }
+            if (!img) {
+                if (attempt < 1) {
+                    // 失败重试一次（同一图片）
+                    [me finishImageJob];
+                    [me enqueueImage:url into:iv width:vw gen:gen attempt:attempt + 1];
+                    return;
+                }
+                [me markImageFailed:iv];
+                [me finishImageJob];
+                return;
+            }
+            [me applyImage:img toView:iv width:vw];
+            [me finishImageJob];
+        };
+        if ([NSThread isMainThread]) done();
+        else dispatch_async(dispatch_get_main_queue(), done);
+    }];
+}
+// 按真实比例重排，保持后续图片不重叠
+- (void)applyImage:(UIImage *)img toView:(UIImageView *)iv width:(CGFloat)vw
+{
+    if (!img || !iv) return;
+    CGFloat h = _fitWidth ? (vw * img.size.height / MAX(1.0, img.size.width)) : img.size.height;
+    if (h < 80) h = 80;
+    CGRect f = iv.frame;
+    CGFloat delta = h - f.size.height;
+    f.size.height = h;
+    iv.frame = f;
+    iv.image = img;
+    if (fabs(delta) < 0.5) return;
+    for (UIView *v in _scroll.subviews) {
+        if ([v isKindOfClass:[UIImageView class]] && v != iv && v.frame.origin.y > f.origin.y - 0.5) {
+            CGRect vf = v.frame; vf.origin.y += delta; v.frame = vf;
+        }
+    }
+    _y += delta;
+    [self refreshContentSize];
+}
+- (void)markImageFailed:(UIImageView *)iv
+{
+    if (!iv) return;
+    iv.backgroundColor = _night ? [UIColor colorWithWhite:0.12 alpha:1] : [FYTheme canvas];
+    if ([iv viewWithTag:3]) return;
+    UILabel *l = [[[UILabel alloc] initWithFrame:CGRectMake(0, 160, iv.bounds.size.width, 20)] autorelease];
+    l.tag = 3;
+    l.text = @"图片加载失败";
+    l.textAlignment = NSTextAlignmentCenter;
+    l.font = [FYTheme fontSub];
+    l.textColor = [FYTheme inkSub];
+    l.backgroundColor = [UIColor clearColor];
+    l.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleTopMargin | UIViewAutoresizingFlexibleBottomMargin;
+    [iv addSubview:l];
+}
+
 - (void)scrollViewDidScroll:(UIScrollView *)sv
 {
+    if (_loading || !_tipBtn.hidden) return;   // 正在加载或停在重试提示时不重复触发
     // 距底部 240px 自动无缝接下一章（fqapp joined scroll 风格）
-    if (sv.contentSize.height - sv.contentOffset.y - sv.bounds.size.height < 240)
+    if (sv.contentSize.height - sv.contentOffset.y - sv.bounds.size.height < 240) {
+        if (_idx + 1 >= (NSInteger)_chapters.count) {
+            [self showTip:@"已是最新一话" retry:NO];
+            return;
+        }
         [self loadNextChapter];
+    }
 }
 - (void)prevCh
 {
@@ -156,10 +303,14 @@
 - (void)loadChapterAtIndex:(NSInteger)i
 {
     _gen++;
+    [_imgQueue removeAllObjects];
+    _imgActive = 0;
     for (UIView *v in [_scroll subviews]) if (v.tag == 1) [v removeFromSuperview];
     _y = 0;
     _idx = i - 1;
     _loading = NO;
+    _prefetchIdx = -1;
+    [self hideTip];
     [_scroll setContentOffset:CGPointZero animated:NO];
     [self loadNextChapter];
 }
@@ -203,6 +354,7 @@
 - (void)dealloc
 {
     [_bid release]; [_chapters release]; [_scroll release]; [_bar release];
+    [_tipBtn release]; [_imgQueue release];
     [super dealloc];
 }
 @end

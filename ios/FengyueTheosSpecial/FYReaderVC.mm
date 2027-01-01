@@ -406,6 +406,8 @@ static NSArray *FYPaginateAttributed(NSAttributedString *attr, CGFloat width, CG
 {
     _chromeShown = !_chromeShown;
     _topChrome.hidden = NO; _bottomChrome.hidden = NO;
+    [self.view bringSubviewToFront:_topChrome];
+    [self.view bringSubviewToFront:_bottomChrome];
     BOOL scrollMode = [_pageMode isEqualToString:@"scroll"];
     _scroll.hidden = scrollMode ? NO : YES;
     _pager.view.hidden = scrollMode;
@@ -581,6 +583,7 @@ static NSArray *FYPaginateAttributed(NSAttributedString *attr, CGFloat width, CG
     // 左右翻页点击（仅分页模式下生效；滚动模式由滚动条滚动）
     UITapGestureRecognizer *tap = [[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(tap:)] autorelease];
     tap.delegate = self;
+    tap.cancelsTouchesInView = NO;   // 不吞掉浮层按钮自己的点击
     [self.view addGestureRecognizer:tap];
     // fqapp 段落长按三级菜单（复制/朗读/划线/书签/搜索/段评/分享）
     UILongPressGestureRecognizer *lp = [[[UILongPressGestureRecognizer alloc] initWithTarget:self
@@ -819,7 +822,10 @@ static NSArray *FYPaginateAttributed(NSAttributedString *attr, CGFloat width, CG
         _scroll.hidden = YES;
         if (_pager) {
             _pager.view.hidden = NO;
-            [_pager.view.superview bringSubviewToFront:_pager.view];
+            // 分页容器必须压在上下浮层之下：此前 bringSubviewToFront 把不透明的 pager 提到
+            // _topChrome/_bottomChrome 上层，点中部后浮层其实已显示却被书页整块盖住
+            if (_topChrome) [self.view insertSubview:_pager.view belowSubview:_topChrome];
+            else [self.view sendSubviewToBack:_pager.view];
         }
     }
 }
@@ -1055,8 +1061,14 @@ static NSArray *FYPaginateAttributed(NSAttributedString *attr, CGFloat width, CG
 {
     CGPoint p = [g locationInView:self.view];
     if (p.x < FYReaderRailWidth()) return; // 侧栏点击不触发翻页
+    if (_chromeShown) {
+        // 点在浮层按钮上交给按钮自己处理，只有点正文区域才收起浮层
+        if (!_topChrome.hidden && p.y <= CGRectGetMaxY(_topChrome.frame)) return;
+        if (!_bottomChrome.hidden && p.y >= CGRectGetMinY(_bottomChrome.frame)) return;
+        [self toggleChrome];
+        return;
+    }
     CGFloat w = self.view.bounds.size.width;
-    if (_chromeShown) { [self toggleChrome]; return; }
     NSInteger zone = [[NSUserDefaults standardUserDefaults] integerForKey:@"fy_tap_zone_v1"];
     CGFloat edge = (zone == 1) ? 0.38 : 0.28;
     if (zone == 2) {
@@ -1068,6 +1080,17 @@ static NSArray *FYPaginateAttributed(NSAttributedString *attr, CGFloat width, CG
     } else {
         [self toggleChrome];
     }
+}
+// 分页模式下 UIPageViewController 内部的滚动手势会截获触摸：允许挂在 self.view 上的
+// 单击手势与内部分页/翻页手势同时识别，保证点中部能弹出浮层、点左右能翻页
+- (BOOL)gestureRecognizer:(UIGestureRecognizer *)g shouldRecognizeSimultaneouslyWithGestureRecognizer:(UIGestureRecognizer *)other
+{
+    if ([g isKindOfClass:[UITapGestureRecognizer class]] || [other isKindOfClass:[UITapGestureRecognizer class]]) return YES;
+    return NO;
+}
+- (BOOL)gestureRecognizer:(UIGestureRecognizer *)g shouldReceiveTouch:(UITouch *)touch
+{
+    return YES;
 }
 - (void)disarmExit
 {

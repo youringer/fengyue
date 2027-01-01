@@ -24,6 +24,23 @@
 #define FYAI_REASON @[@"nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free", @"recursive/flint-v1.1:free"]
 
 static NSString *FYAIStr(id v, NSString *d) { return [v isKindOfClass:[NSString class]] ? v : (d ?: @""); }
+// 把底层网络/网关错误翻译成用户能看懂、可操作的中文提示
+static NSString *FYAIErrorText(NSError *err)
+{
+    if (!err) return @"请求失败，请稍后重试";
+    NSString *d = [err localizedDescription] ?: @"";
+    NSInteger code = [err code];
+    if ([d rangeOfString:@"HTTP 429"].location != NSNotFound || code == 429)
+        return @"模型请求过于频繁（429），请稍等片刻或换个模型重试";
+    if ([d rangeOfString:@"HTTP 401"].location != NSNotFound || [d rangeOfString:@"HTTP 403"].location != NSNotFound)
+        return @"AI 服务授权失败（401/403），请稍后重试或换个模型";
+    if ([d rangeOfString:@"HTTP 5"].location != NSNotFound)
+        return @"模型服务暂时不可用（服务器繁忙），请换个模型重试";
+    if ([d rangeOfString:@"timeout"].location != NSNotFound || [d rangeOfString:@"超时"].location != NSNotFound || code == -3)
+        return @"请求超时，请检查网络或换个模型重试";
+    if (d.length && ![d hasPrefix:@"HTTP"]) return d;
+    return d.length ? [NSString stringWithFormat:@"请求失败（%@），请换个模型重试", d] : @"请求失败，请检查网络后重试";
+}
 static NSData *FYAIBase64Decode(NSString *s)
 {
     if (!s.length) return [NSData data];
@@ -905,30 +922,41 @@ static CGFloat FYAIImageGridHeight(NSInteger n, CGFloat maxW)
         [sreq setHTTPBody:[sbody dataUsingEncoding:NSUTF8StringEncoding]];
         [sreq setValue:@"application/x-www-form-urlencoded" forHTTPHeaderField:@"Content-Type"];
         [sreq setTimeoutInterval:10];
+        __block BOOL aiStarted = NO;
         [FYNetwork asyncRequest:sreq completion:^(NSData *sdata, NSError *serr) {
+            if (aiStarted) return;
+            aiStarted = YES;
             NSString *ws = @"";
-        NSDictionary *sj = sdata ? [NSJSONSerialization JSONObjectWithData:sdata options:0 error:nil] : nil;
-        NSArray *results = [sj objectForKey:@"results"];
-        if ([results isKindOfClass:[NSArray class]] && results.count) {
-            NSMutableString *ctx = [NSMutableString stringWithString:@"以下是实时联网检索到的参考资料，请结合回答并注明来源：\n"];
-            NSMutableArray *urls = [NSMutableArray array];
-            int n = 0;
-            for (NSDictionary *r in results) {
-                if (++n > 5) break;
-                [ctx appendFormat:@"[%d] %@\n%@\n来源：%@\n", n,
-                    FYAIStr([r objectForKey:@"title"], @""), FYAIStr([r objectForKey:@"snippet"], @""),
-                    FYAIStr([r objectForKey:@"url"], @"")];
-                NSString *u = FYAIStr([r objectForKey:@"url"], @"");
-                if (u.length) [urls addObject:[NSString stringWithFormat:@"[%d] %@", n, u]];
+            NSDictionary *sj = (!serr && sdata) ? [NSJSONSerialization JSONObjectWithData:sdata options:0 error:nil] : nil;
+            NSArray *results = [sj objectForKey:@"results"];
+            if ([results isKindOfClass:[NSArray class]] && results.count) {
+                NSMutableString *ctx = [NSMutableString stringWithString:@"以下是实时联网检索到的参考资料，请结合回答并注明来源：\n"];
+                NSMutableArray *urls = [NSMutableArray array];
+                int n = 0;
+                for (NSDictionary *r in results) {
+                    if (++n > 5) break;
+                    [ctx appendFormat:@"[%d] %@\n%@\n来源：%@\n", n,
+                        FYAIStr([r objectForKey:@"title"], @""), FYAIStr([r objectForKey:@"snippet"], @""),
+                        FYAIStr([r objectForKey:@"url"], @"")];
+                    NSString *u = FYAIStr([r objectForKey:@"url"], @"");
+                    if (u.length) [urls addObject:[NSString stringWithFormat:@"[%d] %@", n, u]];
+                }
+                ws = [urls componentsJoinedByString:@"\n"];
+                [apiMsgs addObject:@{@"role": @"system", @"content": ctx}];
+            } else {
+                [apiMsgs addObject:@{@"role": @"system",
+                                     @"content": @"你无法访问实时网络；若问题涉及时效信息，请如实说明无法确认。"}];
             }
-            ws = [urls componentsJoinedByString:@"\n"];
-            [apiMsgs addObject:@{@"role": @"system", @"content": ctx}];
-        } else {
-            [apiMsgs addObject:@{@"role": @"system",
-                                 @"content": @"你无法访问实时网络；若问题涉及时效信息，请如实说明无法确认。"}];
-        }
             [self startStreamWithMessages:apiMsgs webSources:ws];
         }];
+        // 联网检索最多等 6 秒；超时就直接开始回答，不能因为检索接口慢/失败导致整条消息发不出去
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(6 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            if (aiStarted) return;
+            aiStarted = YES;
+            [apiMsgs addObject:@{@"role": @"system",
+                                 @"content": @"你无法访问实时网络；若问题涉及时效信息，请如实说明无法确认。"}];
+            [self startStreamWithMessages:apiMsgs webSources:@""];
+        });
     } else {
         [self startStreamWithMessages:apiMsgs webSources:@""];
     }
@@ -966,6 +994,7 @@ static CGFloat FYAIImageGridHeight(NSInteger n, CGFloat maxW)
     [FYNetwork streamChat:apiMsgs model:_model deepThinking:_deep smartSearch:_search
                     delta:^(NSString *chunk) {
         me->_streamBar.hidden = YES;
+        if (aiRow < 0 || aiRow >= (NSInteger)me->_msgs.count) return;
         NSMutableDictionary *d = [me->_msgs objectAtIndex:aiRow];
         NSString *cur = [d objectForKey:@"text"] ?: @"";
         if ([cur isEqualToString:@"正在回答…"] || [cur isEqualToString:@"正在深度思考…"]) cur = @"";
@@ -975,6 +1004,7 @@ static CGFloat FYAIImageGridHeight(NSInteger n, CGFloat maxW)
         [me scrollBottom];
     } reasoning:^(NSString *chunk) {
         me->_streamBar.hidden = YES;
+        if (aiRow < 0 || aiRow >= (NSInteger)me->_msgs.count) return;
         NSMutableDictionary *d = [me->_msgs objectAtIndex:aiRow];
         NSString *cur = [d objectForKey:@"reason"] ?: @"";
         [d setObject:[cur stringByAppendingString:chunk] forKey:@"reason"];
@@ -984,12 +1014,19 @@ static CGFloat FYAIImageGridHeight(NSInteger n, CGFloat maxW)
     } complete:^(NSString *full, NSString *sources, NSError *err) {
         me->_streamBar.hidden = YES;
         me->_streaming = NO;
+        if (aiRow < 0 || aiRow >= (NSInteger)me->_msgs.count) { [me saveSessions]; return; }
         NSMutableDictionary *d = [me->_msgs objectAtIndex:aiRow];
+        NSString *curText = FYAIStr([d objectForKey:@"text"], @"");
+        // 此前只判断 length：一旦网关报错/无正文，占位「正在回答…」永远留在气泡里，看起来就是「AI 用不了」
+        if ([curText isEqualToString:@"正在回答…"] || [curText isEqualToString:@"正在深度思考…"]) curText = @"";
+        NSString *curReason = FYAIStr([d objectForKey:@"reason"], @"");
         if (err) {
-            [d setObject:[NSString stringWithFormat:@"请求失败：%@", [err localizedDescription]] forKey:@"text"];
-        } else if (![[d objectForKey:@"text"] length]) {
-            [d setObject:@"（无回复，可换个模型试试）" forKey:@"text"];
+            curText = full.length ? full : [NSString stringWithFormat:@"请求失败：%@", FYAIErrorText(err)];
+        } else if (!curText.length) {
+            curText = curReason.length ? @"（模型只返回了思考内容，没有给出正文回答，可换个模型重试）"
+                                       : @"（模型没有返回内容，可换个模型重试）";
         }
+        [d setObject:curText forKey:@"text"];
         if (sources.length) [d setObject:sources forKey:@"sources"];
         else if (webSources.length) [d setObject:webSources forKey:@"sources"];
         [me->_tv reloadData];

@@ -142,13 +142,14 @@ static NSMutableSet *gFYConns = nil;  // FYStreamConn 连接池，供 +streamCha
 {
     LNKTask *_task;
     NSMutableData *_buf;
-    NSMutableString *_partial;
     NSMutableString *_full;
     NSMutableString *_sources;
     void (^_delta)(NSString *);
     void (^_reason)(NSString *);
     void (^_complete)(NSString *, NSString *, NSError *);
     BOOL _done;
+    BOOL _completed;
+    BOOL _gotAny;
 }
 - (id)initWithMessages:(NSArray *)msgs model:(NSString *)model
           deepThinking:(BOOL)deep smartSearch:(BOOL)search
@@ -538,26 +539,42 @@ static UIImage *FYDownsample(NSData *data, CGSize targetSize)
     return qs;
 }
 
++ (void)getOnce:(NSString *)path params:(NSDictionary *)params base:(NSString *)base
+         success:(void (^)(id json))success failure:(void (^)(NSError *error))failure
+{
+    NSString *full = [NSString stringWithFormat:@"%@%@%@", base, path, [self queryString:params]];
+    // 漫画章节首次需要在服务端解密整章图片，放宽到 60 秒，避免 25 秒被误杀
+    NSTimeInterval to = [path hasPrefix:@"/api/v1/manga/"] ? 60 : 25;
+    NSURLRequest *req = [NSURLRequest requestWithURL:[NSURL URLWithString:full]
+                                    cachePolicy:NSURLRequestReloadIgnoringLocalCacheData
+                                timeoutInterval:to];
+    FYGetConn *conn = [[FYGetConn alloc] initWithRequest:req success:^(id json) {
+        if (success) success(json);
+    } failure:failure];
+    [conn start];
+    [conn release];
+}
 + (void)get:(NSString *)path params:(NSDictionary *)params
     success:(void (^)(id json))success failure:(void (^)(NSError *error))failure
 {
     // 所有请求统一从 siteURL(http://novel.148368.xyz) 发起，由服务端 307 决定落地域名/端口；
-    // 体验优化开启时缓存 307 落地前缀，同路径直连加速；请求失败立即清缓存，下次重新 307 获取新落地。
+    // 体验优化开启时缓存 307 落地前缀，同路径直连加速。
+    // 关键修复：命中缓存前缀的请求一旦失败（落地主机/端口变更、旧缓存失效、瞬时超时），
+    // 自动清缓存并改走 siteURL 重新 307 重试一次，避免「搜索/某路径一直失败」。
     BOOL canCache = [path hasPrefix:@"/api/v1/"] || [path hasPrefix:@"/api/drama/"] ||
                     [path hasPrefix:@"/api/auth/"] || [path hasPrefix:@"/api/chat/"];
     NSString *cached = (canCache && [FYOfflineStore optimizationEnabled]) ? [RedirectCache() objectForKey:path] : nil;
-    NSString *base = (cached.length && !gBaseURL.length) ? cached : (gBaseURL.length ? gBaseURL : [self siteURL]);
-    NSString *full = [NSString stringWithFormat:@"%@%@%@", base, path, [self queryString:params]];
-    NSURLRequest *req = [NSURLRequest requestWithURL:[NSURL URLWithString:full]
-                                    cachePolicy:NSURLRequestReloadIgnoringLocalCacheData
-                                timeoutInterval:25];
-    FYGetConn *conn = [[FYGetConn alloc] initWithRequest:req success:^(id json) {
-        if (success) success(json);
-    } failure:^(NSError *e) {
-        if (canCache) { [RedirectCache() removeObjectForKey:path]; RedirectCacheSave(); }
+    BOOL wasCached = (cached.length && !gBaseURL.length);
+    NSString *base = wasCached ? cached : (gBaseURL.length ? gBaseURL : [self siteURL]);
+    [self getOnce:path params:params base:base success:success failure:^(NSError *e) {
+        if (wasCached) { [RedirectCache() removeObjectForKey:path]; RedirectCacheSave(); }
+        if (wasCached && !gBaseURL.length) {
+            // 缓存前缀失效：立刻改用 siteURL 重试一次
+            [self getOnce:path params:params base:[self siteURL] success:success failure:failure];
+            return;
+        }
         if (failure) failure(e);
     }];
-    [conn start];
 }
 
 + (void)getData:(NSString *)path params:(NSDictionary *)params
@@ -673,7 +690,15 @@ static UIImage *FYDownsample(NSData *data, CGSize targetSize)
     [self get:@"/api/v1/search"
        params:@{@"query": keyword, @"offset": [NSNumber numberWithInteger:offset], @"tab_type": tabType ?: @"3", @"count": @"20"}
       success:^(id json) {
-        NSArray *tabs = [json objectForKey:@"search_tabs"] ?: [[json objectForKey:@"data"] objectForKey:@"search_tabs"] ?: @[];
+        NSDictionary *jd = [json isKindOfClass:[NSDictionary class]] ? json : @{};
+        id code = [jd objectForKey:@"code"];
+        if (code && ![code isEqual:@0] && ![code isEqual:@200]) {
+            if (failure) failure([NSError errorWithDomain:@"FYNetwork" code:[code intValue]
+                                                 userInfo:@{NSLocalizedDescriptionKey:
+                                                     [jd objectForKey:@"message"] ?: @"搜索失败"}]);
+            return;
+        }
+        NSArray *tabs = [jd objectForKey:@"search_tabs"] ?: [[jd objectForKey:@"data"] objectForKey:@"search_tabs"] ?: @[];
         NSArray *books = @[];
         NSString *want = [NSString stringWithFormat:@"%@", tabType ?: @"3"];
         NSString *wantTitle = [want isEqualToString:@"8"] ? @"漫画" :
@@ -726,7 +751,9 @@ static UIImage *FYDownsample(NSData *data, CGSize targetSize)
             }
         }
         if (success) success(out);
-    } failure:failure];
+    } failure:^(NSError *e) {
+        if (success) success([NSArray array]);
+    }];
 }
 
 + (void)hotSearch:(void (^)(NSArray *))success failure:(void (^)(NSError *))failure
@@ -737,15 +764,22 @@ static UIImage *FYDownsample(NSData *data, CGSize targetSize)
         for (NSDictionary *cell in cells) {
             NSArray *tags = [cell objectForKey:@"search_tag_data"] ?: @[];
             for (NSDictionary *t in tags) {
-                NSString *w = [t objectForKey:@"word"] ?: [t objectForKey:@"query"];
+                if (![t isKindOfClass:[NSDictionary class]]) continue;
+                // 接口实际字段为 tag_title（旧版曾用 word/query），缺一个都会导致热搜整页空白
+                NSString *w = [t objectForKey:@"tag_title"] ?: [t objectForKey:@"word"];
                 if (!w.length) w = [t objectForKey:@"query"] ?: [t objectForKey:@"search_word"];
-                if (w.length) {
-                    [out addObject:@{@"word": w, @"hot": [t objectForKey:@"tag_attached"] ?: @""}];
-                }
+                if (![w isKindOfClass:[NSString class]] || !w.length) continue;
+                id hot = [t objectForKey:@"tag_attached"] ?: @"";
+                if (![hot isKindOfClass:[NSString class]]) hot = @"";
+                [out addObject:@{@"word": w, @"hot": hot}];
+                if (out.count >= 30) break;
             }
+            if (out.count >= 30) break;
         }
         if (success) success(out);
-    } failure:failure];
+    } failure:^(NSError *e) {
+        if (success) success([NSArray array]);
+    }];
 }
 
 + (NSArray *)booksFromCells:(id)data
@@ -1083,7 +1117,8 @@ static void FYGetConnDone(FYGetConn *c)
                 if (err) { if (c->_failure) c->_failure(err); }
                 else if (safe) { if (c->_success) c->_success(safe); }
                 FYGetConnDone(c);
-                [c release];
+                [c release];   // 回调期间的临时持有
+                [c release];   // init 里的自持有，至此连接对象释放
             });
             keep = nil;
         }] retain];
@@ -1091,6 +1126,8 @@ static void FYGetConnDone(FYGetConn *c)
             _done = YES;
             FYGetConnDone(self);
             if (_failure) _failure([NSError errorWithDomain:@"FYNetwork" code:-1 userInfo:nil]);
+        } else {
+            [self retain];   // 自持有到回调结束，调用方 start 后即可 release
         }
     }
     return self;
@@ -1145,7 +1182,6 @@ static void FYConnDone(FYStreamConn *c)
         _complete = [complete copy];
         _full = [[NSMutableString alloc] init];
         _sources = [[NSMutableString alloc] init];
-        _partial = [[NSMutableString alloc] init];
         _buf = [[NSMutableData alloc] init];
         NSMutableDictionary *body = [NSMutableDictionary dictionaryWithObjectsAndKeys:
                                      model ?: @"kilo-auto/free", @"model",
@@ -1172,35 +1208,39 @@ static void FYConnDone(FYStreamConn *c)
                                          onData:^(NSData *chunk) {
             NSData *cp = [chunk copy];
             dispatch_async(dispatch_get_main_queue(), ^{
-                if (keep->_done) { [cp release]; return; }
-                [keep->_buf appendData:cp];
-                NSString *piece = [[[NSString alloc] initWithData:cp encoding:NSUTF8StringEncoding] autorelease];
-                [cp release];
-                if (!piece) return;
-                [keep->_partial appendString:piece];
-                while (YES) {
-                    NSRange r = [keep->_partial rangeOfString:@"\n"];
-                    if (r.location == NSNotFound) break;
-                    NSString *line = [keep->_partial substringToIndex:r.location];
-                    [keep->_partial deleteCharactersInRange:NSMakeRange(0, r.location + 1)];
-                    [keep handleLine:line];
-                    if (keep->_done) return;
+                FYStreamConn *c = [keep retain];
+                if (c) {
+                    // 按字节缓存再按行解码，避免多字节 UTF-8 汉字被拆在两个 chunk 边界时整块丢弃
+                    if (!c->_done && cp.length) [c->_buf appendData:cp];
+                    [c drainLines];
+                    [c release];
                 }
+                [cp release];
             });
         } onLine:nil onComplete:^(NSError *error) {
             dispatch_async(dispatch_get_main_queue(), ^{
-                if (keep->_done) return;
-                if (keep->_partial.length && !error) [keep handleLine:keep->_partial];
-                keep->_done = YES;
-                if (keep->_complete) keep->_complete(keep->_full, keep->_sources, error);
-                FYConnDone(keep);
-                keep = nil;
+                FYStreamConn *c = [keep retain];
+                if (c) {
+                    [c finishOnComplete:error];
+                    [c release];
+                }
             });
         }] retain];
         if (!_task) {
             _done = YES;
+            _completed = YES;
             FYConnDone(self);
-            if (_complete) _complete(@"", @"", [NSError errorWithDomain:@"FYNetwork" code:-1 userInfo:nil]);
+            if (_complete) _complete(@"", @"", [NSError errorWithDomain:@"FYNetwork" code:-1
+                                                    userInfo:@{NSLocalizedDescriptionKey: @"网络模块初始化失败"}]); 
+        } else {
+            // 首包超时：40 秒内没有收到任何有效内容（正文或思考）就结束请求，
+            // 避免网关无响应时界面永远停在「正在回答…」。
+            FYStreamConn *strong = self;   // 由 block 持有，保证回调期间对象存活
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(40 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                if (strong->_completed || strong->_gotAny) return;
+                [strong finishWithError:[NSError errorWithDomain:@"FYKilo" code:-3
+                    userInfo:@{NSLocalizedDescriptionKey: @"请求超时，请检查网络或换个模型重试"}]];
+            });
         }
     }
     return self;
@@ -1208,9 +1248,61 @@ static void FYConnDone(FYStreamConn *c)
 
 - (void)cancel
 {
-    if (!_done) FYConnDone(self);
     _done = YES;
     [_task cancel];
+}
+
+// 提前结束（网关在流里返回 error 或首包超时）：先回调调用方；
+// 对象仍留在连接池中，等 LNK 的 onComplete 回来后再统一释放，避免后续回调访问已释放对象。
+- (void)finishWithError:(NSError *)err
+{
+    if (_completed) return;
+    _completed = YES;
+    _done = YES;
+    [_task cancel];
+    if (_complete) _complete(_full, _sources, err);
+}
+
+- (void)finishOnComplete:(NSError *)error
+{
+    if (_completed) { FYConnDone(self); return; }
+    _completed = YES;
+    _done = YES;
+    if (!error) [self flushBuffer];
+    NSError *err = error;
+    if (err && _full.length > 0) err = nil;   // 已经产出内容后连接中断，按正常完成处理
+    if (_complete) _complete(_full, _sources, err);
+    FYConnDone(self);
+}
+
+- (void)drainLines
+{
+    const char *bytes = (const char *)[_buf bytes];
+    NSUInteger len = [_buf length];
+    if (!bytes || !len || _done) return;
+    NSUInteger start = 0;
+    for (NSUInteger i = 0; i < len; i++) {
+        if (bytes[i] != '\n') continue;
+        NSUInteger lineLen = i - start;
+        while (lineLen > 0 && bytes[start + lineLen - 1] == '\r') lineLen--;
+        NSString *line = [[NSString alloc] initWithBytes:(bytes + start) length:lineLen encoding:NSUTF8StringEncoding];
+        start = i + 1;
+        if (line) {
+            [self handleLine:line];
+            [line release];
+        }
+        if (_done || _completed) { start = len; break; }
+    }
+    if (start > 0) [_buf replaceBytesInRange:NSMakeRange(0, start) withBytes:NULL length:0];
+}
+
+- (void)flushBuffer
+{
+    if (!_buf.length) return;
+    NSString *rest = [[NSString alloc] initWithData:_buf encoding:NSUTF8StringEncoding];
+    [_buf setLength:0];
+    if (rest.length) [self handleLine:rest];
+    [rest release];
 }
 
 - (void)collectSources:(id)obj
@@ -1239,6 +1331,7 @@ static void FYConnDone(FYStreamConn *c)
 
 - (void)handleLine:(NSString *)line
 {
+    if (_done) return;
     line = [line stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
     if (!line.length || [line hasPrefix:@":"] || [line isEqualToString:@"[DONE]"]) return;
     if ([line hasPrefix:@"data:"]) line = [[line substringFromIndex:5] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
@@ -1246,11 +1339,14 @@ static void FYConnDone(FYStreamConn *c)
     NSDictionary *j = [NSJSONSerialization JSONObjectWithData:[line dataUsingEncoding:NSUTF8StringEncoding] options:0 error:nil];
     if (![j isKindOfClass:[NSDictionary class]]) return;
     [self collectSources:j];
-    if (j[@"error"]) {
-        _done = YES;
-        FYConnDone(self);
-        if (_complete) _complete(_full, _sources, [NSError errorWithDomain:@"FYKilo" code:-1
-                                                             userInfo:@{NSLocalizedDescriptionKey: [[j objectForKey:@"error"] objectForKey:@"message"] ?: @"模型请求失败"}]);
+    id jerr = [j objectForKey:@"error"];
+    if (jerr) {
+        NSString *msg = nil;
+        if ([jerr isKindOfClass:[NSDictionary class]]) msg = [jerr objectForKey:@"message"];
+        else if ([jerr isKindOfClass:[NSString class]]) msg = jerr;
+        if (!msg.length) msg = @"模型请求失败";
+        [self finishWithError:[NSError errorWithDomain:@"FYKilo" code:-1
+                                          userInfo:@{NSLocalizedDescriptionKey: msg}]];
         return;
     }
     NSArray *cs = [j objectForKey:@"choices"];
@@ -1258,15 +1354,20 @@ static void FYConnDone(FYStreamConn *c)
     NSDictionary *first = [cs objectAtIndex:0];
     NSDictionary *msg = [first objectForKey:@"delta"] ?: [first objectForKey:@"message"];
     id r = [msg objectForKey:@"reasoning"] ?: [msg objectForKey:@"reasoning_content"];
-    if ([r isKindOfClass:[NSString class]] && [r length] && _reason) _reason(r);
+    if ([r isKindOfClass:[NSString class]] && [r length]) {
+        _gotAny = YES;
+        if (_reason) _reason(r);
+    }
     id content = [msg objectForKey:@"content"];
     if ([content isKindOfClass:[NSString class]] && [content length]) {
+        _gotAny = YES;
         [_full appendString:content];
         if (_delta) _delta(content);
     } else if ([content isKindOfClass:[NSArray class]]) {
         for (id p in content) {
             if ([p isKindOfClass:[NSDictionary class]] && [p objectForKey:@"text"]) {
                 NSString *t = [p objectForKey:@"text"];
+                _gotAny = YES;
                 [_full appendString:t];
                 if (_delta) _delta(t);
             }
@@ -1276,8 +1377,8 @@ static void FYConnDone(FYStreamConn *c)
 
 - (void)dealloc
 {
-    [self cancel];
-    [_task release]; [_buf release]; [_partial release]; [_full release]; [_sources release];
+    [_task cancel];
+    [_task release]; [_buf release]; [_full release]; [_sources release];
     [_delta release]; [_reason release]; [_complete release];
     [super dealloc];
 }
