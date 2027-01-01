@@ -32,7 +32,17 @@ static void FXSet(NSString *k, NSString *v) {
 + (void)setGroupQQ:(NSString *)qq { FXSet(@"fx_group_qq", qq); }
 + (NSString *)serverURL {
     NSString *u = FXGet(@"fx_server");
-    return u.length ? u : @"http://novel.148368.xyz";
+    if (!u.length) return @"https://lyfl.148368.xyz:9253";
+    // 旧入口 http://novel.148368.xyz 由 Cloudflare 返回 307 跨源跳转到
+    // https://lyfl.148368.xyz:9253；安全网络层拒绝跨源重放 POST 请求体，
+    // 导致「发送失败：refusing to replay request body across untrusted redirect」。
+    // 已保存的旧地址一并归一到直连落地地址，彻底避开 307。
+    NSString *low = [u lowercaseString];
+    if ([low hasPrefix:@"http://novel.148368.xyz"] ||
+        [low hasPrefix:@"https://novel.148368.xyz"]) {
+        return @"https://lyfl.148368.xyz:9253";
+    }
+    return u;
 }
 + (void)setServerURL:(NSString *)url { FXSet(@"fx_server", url); }
 + (BOOL)registered { return [self user].length > 0 && [self password].length > 0; }

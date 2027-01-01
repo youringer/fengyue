@@ -4597,8 +4597,11 @@ class Handler(BaseHTTPRequestHandler):
                     qq = qs.get('qq', [''])[0]
                     items = fengxin_db.contacts(qq)
                     _acc = fengxin_db.account_get(fengxin_db.DIRECT_BOT_USER) or {}
-                    if not items and qq and str(qq) == str(_acc.get('qq') or ''):
-                        # 直联机器人账号：从机器人好友生成联系人，确保联系人页能直接选好友聊天
+                    _botqq = str(_acc.get('qq') or '')
+                    # 账号密码登录的用户 fx_qq 可能为空或填的是用户名；直联机器人账号统一从
+                    # 机器人已同步好友生成联系人，避免联系人页显示为空
+                    if not items and (not qq or qq == fengxin_db.DIRECT_BOT_USER or
+                                      (_botqq and str(qq) == _botqq)):
                         items = [{'peer_qq': f['peer_qq'], 'peer_nick': f['peer_name'],
                                   'nick': f['peer_name'] or f['peer_qq'], 'registered': False,
                                   'mode': 'relay', 'status': 'done'}
@@ -4781,7 +4784,7 @@ class Handler(BaseHTTPRequestHandler):
                 LATEST_READER = '0.8.76'
                 LATEST_AI = '0.3.21'
                 LATEST_SPECIAL = '1.0.64'
-                LATEST_FENGXIN = '0.1.41'
+                LATEST_FENGXIN = '0.1.42'
                 LATEST_GAME = '1.0.2'
                 app = qs.get('app', ['reader'])[0].strip()
                 cur = qs.get('current', [''])[0].strip()
@@ -4807,8 +4810,8 @@ class Handler(BaseHTTPRequestHandler):
                 elif app == 'fengxin':
                     LATEST = LATEST_FENGXIN
                     cur = cur or LATEST_FENGXIN
-                    ipa_name = 'Fengxin-v0.1.41.ipa'
-                    release_tag = 'fengxin-v0.1.41'
+                    ipa_name = 'Fengxin-v0.1.42.ipa'
+                    release_tag = 'fengxin-v0.1.42'
                     app_name = '枫信'
                 else:
                     LATEST = LATEST_READER
@@ -5436,11 +5439,11 @@ class Handler(BaseHTTPRequestHandler):
                 self.resp(manifest_plist(ipa_url, bundle_id=bid, bundle_version=bver, title=ttl),
                           ctype='application/xml; charset=utf-8')
             elif path == '/manifest-fengxin.plist':
-                ipa_url = qs.get('url', ['/ipa/Fengxin-v0.1.41.ipa'])[0]
+                ipa_url = qs.get('url', ['/ipa/Fengxin-v0.1.42.ipa'])[0]
                 if ipa_url.startswith('/'):
                     ipa_url = base + ipa_url
                 self.resp(manifest_plist(ipa_url, bundle_id='com.yl.com.fengxin.messenger',
-                                         bundle_version='0.1.41', title='枫信'),
+                                         bundle_version='0.1.42', title='枫信'),
                           ctype='application/xml; charset=utf-8')
             elif path == '/manifest-special.plist':
                 ipa_url = qs.get('url', ['/ipa/FengyueSpecial-v1.0.64.ipa'])[0]
@@ -5554,13 +5557,13 @@ def lan_links(path):
 
 def install_fengxin_page(user='', pc=False, base=''):
     """枫信安装页：QQ 机器人转达 + 原生聊天双模式。"""
-    ipa_url = '/ipa/Fengxin-v0.1.41.ipa'
+    ipa_url = '/ipa/Fengxin-v0.1.42.ipa'
     inst_base = base or OTA_BASE
     plist_url = inst_base + '/manifest-fengxin.plist?url=' + urllib.parse.quote(inst_base + ipa_url, safe='')
     install_link = f'itms-services://?action=download-manifest&url={urllib.parse.quote(plist_url, safe="")}'
     body = ('<div class="art">'
-            '<h2>枫信 v0.1.41</h2>'
-            '<div class="meta">v0.1.41 · iPhone / iPad 通用 · armv7 · iOS 6.0 - 9.3.6</div>'
+            '<h2>枫信 v0.1.42</h2>'
+            '<div class="meta">v0.1.42 · iPhone / iPad 通用 · armv7 · iOS 6.0 - 9.3.6</div>'
             '<div class="tip" style="margin-top:12px;">'
             '加 QQ / 群后向机器人注册 · 机器人代为加好友与转达消息 · 好友也用枫信即可原生聊天'
             '</div>'

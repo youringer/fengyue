@@ -87,7 +87,7 @@
     } else if (ip.section == 1) {
         if (ip.row == 0) {
             c.textLabel.text = @"检查更新";
-            c.detailTextLabel.text = @"当前 v0.1.40";
+            c.detailTextLabel.text = @"当前 v0.1.42";
             c.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
         } else {
             c.textLabel.text = [NSString stringWithFormat:@"服务器：%@", [FXStore serverURL]];
@@ -110,19 +110,19 @@
     } else if (ip.section == 1 && ip.row == 0) {
         [[FYLoadingView showInView:self.view text:@"正在检查…"] setProgress:0.2];
         [FXNetwork request:@"/api/update" method:@"GET"
-                    params:[NSDictionary dictionaryWithObjectsAndKeys:@"fengxin", @"app", @"0.1.40", @"current", nil]
+                    params:[NSDictionary dictionaryWithObjectsAndKeys:@"fengxin", @"app", @"0.1.42", @"current", nil]
                 completion:^(NSDictionary *json, NSError *err) {
             [FYLoadingView hideInView:self.view];
             NSString *nv = [json objectForKey:@"new_version"];
             FYAlertView *a = [[FYAlertView alloc] initWithTitle:(nv ? @"发现新版本" : @"已是最新")
                 message:(nv ? [NSString stringWithFormat:@"枫信 v%@ 可更新，前往官网安装页下载：\n%@", nv, [json objectForKey:@"ipa_url"] ?: @""]
-                        : @"当前 v0.1.40 已是最新版本")
+                        : @"当前 v0.1.42 已是最新版本")
                 delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
             [a show]; [a release];
         }];
     } else if (ip.section == 1 && ip.row == 1) {
         FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"服务器地址"
-            message:@"输入枫信服务地址，例如 http://novel.148368.xyz"
+            message:@"输入枫信服务地址，例如 https://lyfl.148368.xyz:9253"
             delegate:self cancelButtonTitle:@"取消" otherButtonTitles:@"保存", nil];
         a.alertViewStyle = UIAlertViewStylePlainTextInput;
         [[a textFieldAtIndex:0] setText:[FXStore serverURL]];
@@ -137,7 +137,7 @@
         [s showInView:self.view];
         [s release];
     } else {
-        FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"关于枫信 v0.1.40"
+        FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"关于枫信 v0.1.42"
             message:[NSString stringWithFormat:@"应用内直接注册用户名与密码即可登录；机器人 QQ %@ 的全部群聊已导入，默认置顶 %@（枫系列软件交流群）与 930643297（iOSIPA软件网 1 群）。youring 账号直联机器人账号，无发送者前缀；其余账号发消息显示「用户名: 内容」。最低支持 iOS 6.0。", [FXStore botQQ], [FXStore defaultGroup]]
             delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
         [a show]; [a release];

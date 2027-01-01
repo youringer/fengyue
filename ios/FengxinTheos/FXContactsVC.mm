@@ -26,8 +26,34 @@
 - (void)viewWillAppear:(BOOL)animated
 {
     [super viewWillAppear:animated];
-    [FXNetwork contacts:[FXStore qq] completion:^(NSArray *items, NSError *err) {
-        if (!err) [[FXCache shared] setContacts:items];
+    [self loadContacts];
+}
+- (void)loadContacts
+{
+    // 账号密码登录的用户往往没有单独的 fx_qq，回退用账号名由服务端按直联机器人好友生成联系人
+    NSString *qq = [FXStore qq];
+    if (!qq.length) qq = [FXStore user];
+    [FXNetwork contacts:qq completion:^(NSArray *items, NSError *err) {
+        if (!err && [items count]) {
+            [[FXCache shared] setContacts:items];
+            [self.tableView reloadData];
+            return;
+        }
+        // 服务端联系人表为空时，直接退回机器人已同步的 53 位 QQ 好友，保证联系人列表不为空
+        [FXNetwork qqFriends:[FXStore user] completion:^(NSArray *friends, NSError *e2) {
+            if (!e2 && [friends count]) {
+                NSMutableArray *arr = [NSMutableArray array];
+                for (NSDictionary *f in friends) {
+                    NSString *pq = [f objectForKey:@"peer_qq"] ?: @"";
+                    NSString *pn = [f objectForKey:@"peer_name"] ?: pq;
+                    [arr addObject:[NSDictionary dictionaryWithObjectsAndKeys:
+                                    pq, @"peer_qq", pn, @"peer_nick", pn, @"nick",
+                                    [NSNumber numberWithBool:NO], @"registered", @"done", @"status", nil]];
+                }
+                [[FXCache shared] setContacts:arr];
+                [self.tableView reloadData];
+            }
+        }];
     }];
     [self.tableView reloadData];
 }
