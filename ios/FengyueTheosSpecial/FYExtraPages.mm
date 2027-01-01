@@ -425,6 +425,8 @@ static NSString *FYExtraStr(id v, NSString *def) { return [v isKindOfClass:[NSSt
 {
     [super viewDidLoad];
     FYExtraStyle(self);
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(fyImageLoaded:)
+                                                 name:FYImageLoadedNotification object:nil];
     UIView *head = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, self.view.bounds.size.width, 78)] autorelease];
     head.backgroundColor = [FYTheme surface];
     UILabel *quote = [[[UILabel alloc] initWithFrame:CGRectMake(12, 8, self.view.bounds.size.width - 24, 40)] autorelease];
@@ -455,17 +457,23 @@ static NSString *FYExtraStr(id v, NSString *def) { return [v isKindOfClass:[NSSt
     FYParaCommentsVC *me = self;
     [FYNetwork paraComments:_bid iid:_iid para:_paraNo success:^(NSArray *cs) {
         if (!cs.count) return;
-        NSMutableArray *all = [NSMutableArray arrayWithArray:me->_comments];
+        NSMutableArray *all = [NSMutableArray array];
         for (NSDictionary *c in cs) {
             NSString *t = FYExtraStr([c objectForKey:@"text"], @"");
-            if (!t.length) continue;
-            BOOL dup = NO;
-            for (NSDictionary *e in all) if ([FYExtraStr([e objectForKey:@"text"], @"") isEqualToString:t]) { dup = YES; break; }
-            if (!dup) [all addObject:@{@"text": t, @"user": FYExtraStr([c objectForKey:@"user"], @"读者"), @"date": @""}];
+            NSArray *imgs = [c objectForKey:@"images"];
+            if (!t.length && !imgs.count) continue;
+            [all addObject:@{@"text": t,
+                             @"user": FYExtraStr([c objectForKey:@"user"], @"读者"),
+                             @"date": @"",
+                             @"images": (imgs ?: @[])}];
         }
         [me->_comments release]; me->_comments = [all retain];
         [me.tableView reloadData];
     } failure:^(NSError *e) {}];
+    [FYNetwork paragraphCommentCounts:_iid success:^(NSDictionary *counts) {
+        NSInteger n = [[counts objectForKey:[NSString stringWithFormat:@"%ld", (long)_paraNo]] integerValue];
+        if (n > 0) me.title = [NSString stringWithFormat:@"第%ld段 · 段评(%ld)", (long)_paraNo, (long)n];
+    }];
 }
 - (void)addComment
 {
@@ -479,16 +487,26 @@ static NSString *FYExtraStr(id v, NSString *def) { return [v isKindOfClass:[NSSt
     NSString *t = [[(FYAlertView *)a textFieldAtIndex:0] text];
     t = [t stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
     if (!t.length) return;
-    [_comments insertObject:@{@"text": t, @"user": [FYOfflineStore userName].length ? [FYOfflineStore userName] : @"我",
-                              @"date": [[NSDate date] description]} atIndex:0];
-    [self saveComments]; [self.tableView reloadData];
+    FYParaCommentsVC *me = self;
+    [FYNetwork sendParaComment:_bid iid:_iid para:_paraNo text:t success:^{
+        [me loadComments];
+        [me.tableView reloadData];
+    } failure:^(NSError *e) {
+        [me->_comments insertObject:@{@"text": t,
+                                      @"user": [FYOfflineStore userName].length ? [FYOfflineStore userName] : @"我",
+                                      @"date": [[NSDate date] description], @"images": @[]} atIndex:0];
+        [me saveComments]; [me.tableView reloadData];
+    }];
 }
 - (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s { return (NSInteger)_comments.count; }
 - (CGFloat)tableView:(UITableView *)tv heightForRowAtIndexPath:(NSIndexPath *)ip
 {
-    NSString *t = FYExtraStr([[_comments objectAtIndex:ip.row] objectForKey:@"text"], @"");
-    return MAX(52, [t sizeWithFont:[FYTheme fontBody] constrainedToSize:CGSizeMake(tv.bounds.size.width - 24, 160)
-                     lineBreakMode:NSLineBreakByWordWrapping].height + 28);
+    NSDictionary *d = [_comments objectAtIndex:ip.row];
+    NSString *t = FYExtraStr([d objectForKey:@"text"], @"");
+    CGFloat h = MAX(52, [t sizeWithFont:[FYTheme fontBody] constrainedToSize:CGSizeMake(tv.bounds.size.width - 24, 160)
+                        lineBreakMode:NSLineBreakByWordWrapping].height + 28);
+    if ([[d objectForKey:@"images"] count]) h += 76;
+    return h;
 }
 - (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip
 {
@@ -501,6 +519,24 @@ static NSString *FYExtraStr(id v, NSString *def) { return [v isKindOfClass:[NSSt
          accessory:NO];
     [c fyTitleLabel].numberOfLines = 0;
     c.backgroundColor = [FYTheme surface];
+    NSArray *imgs = [d objectForKey:@"images"];
+    CGFloat y = [c fyTitleLabel].frame.origin.y + [c fyTitleLabel].frame.size.height + 2;
+    for (NSUInteger k = 0; k < MIN((NSUInteger)3, imgs.count); k++) {
+        NSString *u = [imgs objectAtIndex:k];
+        if (![FYImageStore isImageURL:u]) continue;
+        UIImageView *iv = [[[UIImageView alloc] initWithFrame:CGRectMake(12 + k * 78, y, 70, 70)] autorelease];
+        iv.contentMode = UIViewContentModeScaleAspectFill;
+        iv.clipsToBounds = YES;
+        iv.backgroundColor = [FYTheme surface];
+        iv.tag = 400 + k;
+        iv.userInteractionEnabled = YES;
+        UITapGestureRecognizer *g = [[[UITapGestureRecognizer alloc] initWithTarget:self
+                                      action:@selector(openCommentImage:)] autorelease];
+        [iv addGestureRecognizer:g];
+        UIImage *im = [FYImageStore imageForURL:u];
+        if (im) iv.image = im;
+        [c.contentView addSubview:iv];
+    }
     return c;
 }
 - (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip
@@ -519,7 +555,26 @@ static NSString *FYExtraStr(id v, NSString *def) { return [v isKindOfClass:[NSSt
     if (b == 0) [[UIPasteboard generalPasteboard] setString:FYExtraStr([[_comments objectAtIndex:row] objectForKey:@"text"], @"")];
     else if (b == 1) { [_comments removeObjectAtIndex:row]; [self saveComments]; [self.tableView reloadData]; }
 }
-- (void)dealloc { [_bid release]; [_iid release]; [_paraText release]; [_comments release]; [super dealloc]; }
+- (void)openCommentImage:(UITapGestureRecognizer *)g
+{
+    UIView *v = g.view;
+    UITableViewCell *cell = (UITableViewCell *)[v superview];
+    while (cell && ![cell isKindOfClass:[UITableViewCell class]]) cell = (UITableViewCell *)[cell superview];
+    NSIndexPath *ip = [self.tableView indexPathForCell:cell];
+    if (!ip || ip.row >= (NSInteger)_comments.count) return;
+    NSArray *imgs = [[_comments objectAtIndex:ip.row] objectForKey:@"images"];
+    NSUInteger k = v.tag - 400;
+    if (k >= imgs.count) return;
+    NSString *u = [imgs objectAtIndex:k];
+    UIImage *img = [FYImageStore imageForURL:u];
+    if (img) [FYImageStore show:img title:@"轻触关闭" inView:self.view];
+}
+- (void)fyImageLoaded:(NSNotification *)n { [self.tableView reloadData]; }
+- (void)dealloc
+{
+    [[NSNotificationCenter defaultCenter] removeObserver:self];
+    [_bid release]; [_iid release]; [_paraText release]; [_comments release]; [super dealloc];
+}
 @end
 
 #pragma mark - 短剧系列详情（fqapp series_detail_page.dart）

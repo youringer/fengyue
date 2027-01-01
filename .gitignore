@@ -75,3 +75,4 @@ fengxin_bot_alive.txt
 # 漫画图片解密缓存（运行时生成）
 comic_cache/
 msg_uploads/
+img_cache/

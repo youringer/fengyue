@@ -16,6 +16,102 @@
 
 static NSString *kPageModeKey = @"fy_page_mode_v1";
 
+// ===== 正文插图（CoreText RunDelegate + 图片缓存）=====
+static NSString * const kFYImageAttrURL = @"FYInlineImageURL";
+static NSString * const kFYImageAttrW   = @"FYInlineImageW";
+static NSString * const kFYImageAttrH   = @"FYInlineImageH";
+typedef struct { CGFloat width; CGFloat height; } FYImgMetrics;
+static CGFloat FYImgGetAscent(const void *ref)  { return ((FYImgMetrics *)ref)->height; }
+static CGFloat FYImgGetDescent(const void *ref) { return 0; }
+static CGFloat FYImgGetWidth(const void *ref)   { return ((FYImgMetrics *)ref)->width; }
+static void FYImgDealloc(const void *ref)       { free((void *)ref); }
+static const CTRunDelegateCallbacks kFYImgCallbacks = {
+    kCTRunDelegateVersion1, FYImgDealloc, FYImgGetAscent, FYImgGetDescent, FYImgGetWidth
+};
+static BOOL FYIsImageMarker(NSString *line, NSString **outURL)
+{
+    NSString *s = [line stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    if (![s hasPrefix:@"[[IMG:"] || ![s hasSuffix:@"]]"] || s.length < 9) return NO;
+    NSString *u = [s substringWithRange:NSMakeRange(6, s.length - 8)];
+    if (!u.length) return NO;
+    if (outURL) *outURL = u;
+    return YES;
+}
+static NSAttributedString *FYInlineImageAttributed(NSString *url, CGFloat maxW, UIColor *fg)
+{
+    CGFloat w = MIN(240, maxW);
+    UIImage *cached = [FYImageStore cachedImage:url];
+    CGFloat h = 160;
+    if (cached && cached.size.width > 0) {
+        h = MIN(360, MAX(80, w * cached.size.height / cached.size.width));
+    }
+    [FYImageStore prefetch:url];
+    FYImgMetrics *m = (FYImgMetrics *)malloc(sizeof(FYImgMetrics));
+    m->width = w; m->height = h;
+    CTRunDelegateRef d = CTRunDelegateCreate(&kFYImgCallbacks, m);
+    CTTextAlignment al = kCTTextAlignmentCenter;
+    CTParagraphStyleSetting st[] = {
+        { kCTParagraphStyleSpecifierMinimumLineHeight, sizeof(CGFloat), &h },
+        { kCTParagraphStyleSpecifierMaximumLineHeight, sizeof(CGFloat), &h },
+        { kCTParagraphStyleSpecifierAlignment, sizeof(CTTextAlignment), &al }
+    };
+    CTParagraphStyleRef ps = CTParagraphStyleCreate(st, 3);
+    NSMutableDictionary *attrs = [NSMutableDictionary dictionaryWithObjectsAndKeys:
+        (id)d, (id)kCTRunDelegateAttributeName,
+        url, kFYImageAttrURL,
+        [NSNumber numberWithFloat:w], kFYImageAttrW,
+        [NSNumber numberWithFloat:h], kFYImageAttrH,
+        (id)ps, (id)kCTParagraphStyleAttributeName,
+        (id)[UIFont systemFontOfSize:1], (id)kCTFontAttributeName, nil];
+    if (fg) [attrs setObject:(id)[fg CGColor] forKey:(id)kCTForegroundColorAttributeName];
+    if (d) CFRelease(d);
+    if (ps) CFRelease(ps);
+    return [[[NSAttributedString alloc] initWithString:@"\uFFFC" attributes:attrs] autorelease];
+}
+static BOOL FYDrawInlineImagesInFrame(CTFrameRef frame, CGContextRef ctx)
+{
+    if (!frame || !ctx) return NO;
+    NSArray *lines = (NSArray *)CTFrameGetLines(frame);
+    if (!lines.count) return NO;
+    CGPoint *origins = (CGPoint *)malloc(sizeof(CGPoint) * lines.count);
+    if (!origins) return NO;
+    CTFrameGetLineOrigins(frame, CFRangeMake(0, 0), origins);
+    BOOL drawn = NO;
+    for (CFIndex li = 0; li < (CFIndex)lines.count; li++) {
+        CTLineRef line = (CTLineRef)[lines objectAtIndex:li];
+        CGFloat x = origins[li].x;
+        NSArray *runs = (NSArray *)CTLineGetGlyphRuns(line);
+        for (id ro in runs) {
+            CTRunRef run = (CTRunRef)ro;
+            CGFloat asc = 0, desc = 0;
+            CGFloat rw = CTRunGetTypographicBounds(run, CFRangeMake(0, 0), &asc, &desc, NULL);
+            NSDictionary *attrs = (NSDictionary *)CTRunGetAttributes(run);
+            NSString *url = [attrs objectForKey:kFYImageAttrURL];
+            if ([url isKindOfClass:[NSString class]] && url.length) {
+                CGFloat ih = [[attrs objectForKey:kFYImageAttrH] floatValue];
+                if (ih <= 0) ih = asc + desc;
+                CGRect r = CGRectMake(x, origins[li].y - desc, rw, ih);
+                UIImage *img = [FYImageStore imageForURL:url];
+                if (img) {
+                    CGContextSaveGState(ctx);
+                    CGContextTranslateCTM(ctx, r.origin.x, r.origin.y + r.size.height);
+                    CGContextScaleCTM(ctx, 1, -1);
+                    CGContextDrawImage(ctx, CGRectMake(0, 0, r.size.width, r.size.height), img.CGImage);
+                    CGContextRestoreGState(ctx);
+                } else {
+                    CGContextSetStrokeColorWithColor(ctx, [UIColor colorWithWhite:.82 alpha:1].CGColor);
+                    CGContextStrokeRect(ctx, CGRectInset(r, 1, 1));
+                }
+                drawn = YES;
+            }
+            x += rw;
+        }
+    }
+    free(origins);
+    return drawn;
+}
+
+
 @protocol FYChapterListDelegate <NSObject>
 - (void)chapterListDidPick:(NSInteger)idx;
 @end
@@ -101,9 +197,12 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
         self.backgroundColor = [UIColor clearColor];
         self.opaque = NO;
         self.contentMode = UIViewContentModeRedraw;
+        [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(fyImageLoaded:)
+                                                     name:FYImageLoadedNotification object:nil];
     }
     return self;
 }
+- (void)fyImageLoaded:(NSNotification *)n { [self setNeedsDisplay]; }
 - (void)setAttributedString:(NSAttributedString *)s
 {
     if (_attr == s) return;
@@ -137,13 +236,13 @@ static NSString *kPageModeKey = @"fy_page_mode_v1";
     CTFramesetterRef fs = CTFramesetterCreateWithAttributedString((CFAttributedStringRef)_attr);
     if (fs) {
         CTFrameRef frame = CTFramesetterCreateFrame(fs, CFRangeMake(0, 0), path, NULL);
-        if (frame) { CTFrameDraw(frame, ctx); CFRelease(frame); }
+        if (frame) { CTFrameDraw(frame, ctx); FYDrawInlineImagesInFrame(frame, ctx); CFRelease(frame); }
         CFRelease(fs);
     }
     CGPathRelease(path);
     CGContextRestoreGState(ctx);
 }
-- (void)dealloc { [_attr release]; [super dealloc]; }
+- (void)dealloc { [[NSNotificationCenter defaultCenter] removeObserver:self]; [_attr release]; [super dealloc]; }
 @end
 
 // iPad 宽屏正文列：限制最大 580pt 并居中，与分页测量严格一致
@@ -307,6 +406,12 @@ static NSAttributedString *FYBuildChapterAttributed(NSArray *paragraphs, CGFloat
         if (![para isKindOfClass:[NSString class]] || !para.length) continue;
         // 章首标题【xxx】：加粗放大并用主题色，iReader / fqapp 风格每章开头都有清晰标题
         BOOL isTitle = (para.length <= 64 && [para hasPrefix:@"【"] && [para hasSuffix:@"】"]);
+        NSString *imgURL = nil;
+        if (FYIsImageMarker(para, &imgURL)) {
+            [out appendAttributedString:FYInlineImageAttributed(imgURL, 240, fg)];
+            if (pi + 1 < count) [out appendAttributedString:[[[NSAttributedString alloc] initWithString:@"\n"] autorelease]];
+            continue;
+        }
         NSMutableString *line = [NSMutableString string];
         if (indentOn && !isTitle) [line appendString:@"\u3000\u3000"];
         [line appendString:para];
@@ -1170,10 +1275,68 @@ static NSArray *FYPaginateAttributed(NSAttributedString *attr, CGFloat width, CG
         [self flowDidSettleOnPageVC:(FYReaderPageVC *)[pvc.viewControllers objectAtIndex:0]];
     }
 }
+- (BOOL)hitInlineImageAtPoint:(CGPoint)p
+{
+    NSMutableArray *views = [NSMutableArray arrayWithObject:self.view];
+    for (NSUInteger i = 0; i < views.count; i++) {
+        UIView *v = [views objectAtIndex:i];
+        [views addObjectsFromArray:v.subviews];
+    }
+    for (UIView *v in views) {
+        if (![v isKindOfClass:NSClassFromString(@"FYCTTextView")] || v.hidden) continue;
+        CGPoint lp = [self.view convertPoint:p toView:v];
+        if (!CGRectContainsPoint(v.bounds, lp)) continue;
+        CTFramesetterRef fs = CTFramesetterCreateWithAttributedString((CFAttributedStringRef)((FYCTTextView *)v).attributedString);
+        if (!fs) continue;
+        CGMutablePathRef path = CGPathCreateMutable();
+        CGPathAddRect(path, NULL, v.bounds);
+        CTFrameRef frame = CTFramesetterCreateFrame(fs, CFRangeMake(0, 0), path, NULL);
+        if (frame) {
+            NSArray *lines = (NSArray *)CTFrameGetLines(frame);
+            CGPoint *origins = (CGPoint *)malloc(sizeof(CGPoint) * lines.count);
+            if (origins) {
+                CTFrameGetLineOrigins(frame, CFRangeMake(0, 0), origins);
+                for (CFIndex li = 0; li < (CFIndex)lines.count; li++) {
+                    CTLineRef line = (CTLineRef)[lines objectAtIndex:li];
+                    CGFloat x = origins[li].x;
+                    for (id ro in (NSArray *)CTLineGetGlyphRuns(line)) {
+                        CTRunRef run = (CTRunRef)ro;
+                        CGFloat asc = 0, desc = 0;
+                        CGFloat rw = CTRunGetTypographicBounds(run, CFRangeMake(0, 0), &asc, &desc, NULL);
+                        NSDictionary *attrs = (NSDictionary *)CTRunGetAttributes(run);
+                        NSString *url = [attrs objectForKey:kFYImageAttrURL];
+                        if ([url isKindOfClass:[NSString class]] && url.length) {
+                            CGFloat ih = [[attrs objectForKey:kFYImageAttrH] floatValue];
+                            if (ih <= 0) ih = asc + desc;
+                            // CoreText 坐标是底向上；转成视图坐标（顶向下）
+                            CGRect cr = CGRectMake(x, origins[li].y - desc, rw, ih);
+                            CGRect vr = CGRectMake(cr.origin.x, v.bounds.size.height - CGRectGetMaxY(cr), rw, ih);
+                            if (CGRectContainsPoint(vr, lp)) {
+                                UIImage *img = [FYImageStore imageForURL:url];
+                                if (img) {
+                                    [FYImageStore show:img title:@"轻触关闭" inView:self.view];
+                                    free(origins); CFRelease(frame); CGPathRelease(path); CFRelease(fs);
+                                    return YES;
+                                }
+                            }
+                        }
+                        x += rw;
+                    }
+                }
+                free(origins);
+            }
+            CFRelease(frame);
+        }
+        CGPathRelease(path);
+        CFRelease(fs);
+    }
+    return NO;
+}
 - (void)tap:(UITapGestureRecognizer *)g
 {
     CGPoint p = [g locationInView:self.view];
     if (p.x < FYReaderRailWidth()) return; // 侧栏点击不触发翻页
+    if ([self hitInlineImageAtPoint:p]) return;
     if (_chromeShown) {
         // 点在浮层按钮上交给按钮自己处理，只有点正文区域才收起浮层
         if (!_topChrome.hidden && p.y <= CGRectGetMaxY(_topChrome.frame)) return;

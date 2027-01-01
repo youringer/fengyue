@@ -877,13 +877,27 @@ static UIImage *FYDownsample(NSData *data, CGSize targetSize)
 
 + (void)bookComments:(NSString *)bid success:(void (^)(NSArray *))success failure:(void (^)(NSError *))failure
 {
+    [self get:@"/api/shortreviews" params:@{@"bid": bid ?: @"", @"count": @20} success:^(id j) {
+        NSArray *rs = [j isKindOfClass:[NSDictionary class]] ? ([j objectForKey:@"reviews"] ?: @[]) : @[];
+        if ([rs isKindOfClass:[NSArray class]] && rs.count) {
+            if (success) success(rs);
+            return;
+        }
+        [self fetchLegacyBookComments:bid success:success failure:failure];
+    } failure:^(NSError *e) {
+        [self fetchLegacyBookComments:bid success:success failure:failure];
+    }];
+}
++ (void)fetchLegacyBookComments:(NSString *)bid success:(void (^)(NSArray *))success failure:(void (^)(NSError *))failure
+{
     [self getData:[NSString stringWithFormat:@"/api/v1/books/%@/comments", bid] params:nil success:^(id data) {
         NSMutableArray *out = [NSMutableArray array];
         NSArray *cs = [data isKindOfClass:[NSDictionary class]] ? ([data objectForKey:@"comment"] ?: @[]) : @[];
         for (NSDictionary *c in cs) {
             NSString *text = [c objectForKey:@"text"] ?: [c objectForKey:@"content"] ?: @"";
-            NSString *user = [c objectForKey:@"user_name"] ?: [c objectForKey:@"nickname"] ?: @"读者";
-            if (text.length) [out addObject:@{@"text": text, @"user": user}];
+            NSDictionary *ui = [c objectForKey:@"user_info"];
+            NSString *user = [ui objectForKey:@"user_name"] ?: [c objectForKey:@"user_name"] ?: @"读者";
+            if (text.length) [out addObject:@{@"text": text, @"user": user, @"images": @[]}];
         }
         if (success) success(out);
     } failure:failure];
@@ -1408,5 +1422,123 @@ static void FYConnDone(FYStreamConn *c)
     [_task release]; [_buf release]; [_full release]; [_sources release];
     [_delta release]; [_reason release]; [_complete release];
     [super dealloc];
+}
+@end
+
+NSString * const FYImageLoadedNotification = @"FYImageLoadedNotification";
+
+static NSMutableDictionary *gFYImageCache = nil;
+static NSMutableSet *gFYImageLoading = nil;
+
+@implementation FYImageStore
++ (void)initialize
+{
+    if (self == [FYImageStore class]) {
+        gFYImageCache = [[NSMutableDictionary alloc] init];
+        gFYImageLoading = [[NSMutableSet alloc] init];
+    }
+}
++ (BOOL)isImageURL:(NSString *)s
+{
+    if (![s isKindOfClass:[NSString class]] || !s.length) return NO;
+    return [s hasPrefix:@"http://"] || [s hasPrefix:@"https://"] ||
+           [s hasPrefix:@"/msgimg/"] || [s hasPrefix:@"/cimg/"] || [s hasPrefix:@"/imgproxy"];
+}
++ (NSString *)absoluteURL:(NSString *)s
+{
+    if (![s isKindOfClass:[NSString class]] || !s.length) return @"";
+    if ([s hasPrefix:@"//"]) return [@"https:" stringByAppendingString:s];
+    if ([s hasPrefix:@"/"]) return [[FYNetwork siteURL] stringByAppendingString:s];
+    return s;
+}
++ (UIImage *)cachedImage:(NSString *)url
+{
+    if (![url isKindOfClass:[NSString class]] || !url.length) return nil;
+    NSString *key = [self absoluteURL:url];
+    @synchronized (gFYImageCache) {
+        return [gFYImageCache objectForKey:key];
+    }
+}
++ (void)prefetch:(NSString *)url
+{
+    NSString *key = [self absoluteURL:url];
+    if (![self isImageURL:key]) return;
+    @synchronized (gFYImageCache) {
+        if ([gFYImageCache objectForKey:key]) return;
+        if ([gFYImageLoading containsObject:key]) return;
+        [gFYImageLoading addObject:key];
+    }
+    dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
+        NSURLRequest *req = [NSURLRequest requestWithURL:[NSURL URLWithString:key]
+                                            cachePolicy:NSURLRequestReloadIgnoringLocalCacheData
+                                        timeoutInterval:15];
+        NSURLResponse *resp = nil; NSError *err = nil;
+        NSData *data = [NSURLConnection sendSynchronousRequest:req returningResponse:&resp error:&err];
+        UIImage *img = data ? [UIImage imageWithData:data] : nil;
+        @synchronized (gFYImageCache) {
+            [gFYImageLoading removeObject:key];
+            if (img) [gFYImageCache setObject:img forKey:key];
+        }
+        if (img) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                [[NSNotificationCenter defaultCenter] postNotificationName:FYImageLoadedNotification object:key];
+            });
+        }
+    });
+}
++ (UIImage *)imageForURL:(NSString *)url
+{
+    UIImage *img = [self cachedImage:url];
+    if (!img) [self prefetch:url];
+    return img;
+}
++ (void)show:(UIImage *)image title:(NSString *)title inView:(UIView *)view
+{
+    if (!image || !view) return;
+    UIView *host = view.window ?: view;
+    UIView *mask = [[[UIView alloc] initWithFrame:host.bounds] autorelease];
+    mask.backgroundColor = [UIColor colorWithWhite:0 alpha:.92];
+    mask.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    UIImageView *iv = [[[UIImageView alloc] initWithImage:image] autorelease];
+    iv.contentMode = UIViewContentModeScaleAspectFit;
+    CGRect fit = AVMakeRectWithAspectRatioInsideRect(image.size,
+                     CGRectInset(host.bounds, 10, 50));
+    iv.frame = fit;
+    iv.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    [mask addSubview:iv];
+    if (title.length) {
+        UILabel *lb = [[[UILabel alloc] initWithFrame:CGRectMake(12, 20, host.bounds.size.width - 24, 24)] autorelease];
+        lb.text = title; lb.textColor = [UIColor whiteColor]; lb.font = [UIFont systemFontOfSize:13];
+        lb.backgroundColor = [UIColor clearColor]; lb.textAlignment = NSTextAlignmentCenter;
+        [mask addSubview:lb];
+    }
+    UITapGestureRecognizer *t = [[[UITapGestureRecognizer alloc] initWithTarget:mask
+                                   action:@selector(removeFromSuperview)] autorelease];
+    [mask addGestureRecognizer:t];
+    mask.userInteractionEnabled = YES;
+    [host addSubview:mask];
+}
+@end
+
+@implementation FYNetwork (FYComments)
++ (void)paragraphCommentCounts:(NSString *)iid success:(void (^)(NSDictionary *counts))success
+{
+    if (!iid.length) { if (success) success(@{}); return; }
+    [self get:@"/api/parac/counts" params:@{@"bid": @"", @"iid": iid}
+       success:^(id j) {
+           NSDictionary *d = [j isKindOfClass:[NSDictionary class]] ? j : @{};
+           NSDictionary *cs = [d objectForKey:@"counts"];
+           if (success) success([cs isKindOfClass:[NSDictionary class]] ? cs : @{});
+       } failure:^(NSError *e) { if (success) success(@{}); }];
+}
++ (void)shortReviews:(NSString *)bid success:(void (^)(NSArray *reviews))success
+             failure:(void (^)(NSError *e))failure
+{
+    [self get:@"/api/shortreviews" params:@{@"bid": bid ?: @"", @"count": @20}
+       success:^(id j) {
+           NSDictionary *d = [j isKindOfClass:[NSDictionary class]] ? j : @{};
+           NSArray *rs = [d objectForKey:@"reviews"];
+           if (success) success([rs isKindOfClass:[NSArray class]] ? rs : @[]);
+       } failure:failure];
 }
 @end

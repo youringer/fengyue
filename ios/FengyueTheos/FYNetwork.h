@@ -3,7 +3,9 @@
 
 @class UIImage;
 @class UIImageView;
+@class UIView;
 @class LNKMediaResponse;
+extern NSString * const FYImageLoadedNotification;
 typedef void (^FYMediaResponseBlock)(LNKMediaResponse *resp);
 
 @interface FYNetwork : NSObject
@@ -136,4 +138,19 @@ typedef void (^FYMediaResponseBlock)(LNKMediaResponse *resp);
 
 // 走静态现代 TLS 栈的通用异步请求（主线程回调）
 + (void)asyncRequest:(NSURLRequest *)req completion:(void (^)(NSData *data, NSError *err))completion;
+@end
+
+// 段评/短评/正文插图共用图片缓存与全屏看图（iOS6 兼容）
+@interface FYImageStore : NSObject
++ (UIImage *)cachedImage:(NSString *)url;
++ (UIImage *)imageForURL:(NSString *)url;   // 命中缓存直接返回，否则异步预取并发通知
++ (void)prefetch:(NSString *)url;
++ (void)show:(UIImage *)image title:(NSString *)title inView:(UIView *)view;
++ (BOOL)isImageURL:(NSString *)s;
+@end
+
+@interface FYNetwork (FYComments)
++ (void)paragraphCommentCounts:(NSString *)iid success:(void (^)(NSDictionary *counts))success;
++ (void)shortReviews:(NSString *)bid success:(void (^)(NSArray *reviews))success
+             failure:(void (^)(NSError *e))failure;
 @end

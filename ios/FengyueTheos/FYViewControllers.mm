@@ -3043,26 +3043,97 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
     [super viewDidLoad];
     self.view.backgroundColor = FYPaper();
     self.tableView.backgroundColor = FYPaper();
-    [FYNetwork bookComments:_bid success:^(NSArray *cs) { [_comments release]; _comments = [cs copy]; [self.tableView reloadData]; }
-                    failure:^(NSError *e) { }];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(fyImageLoaded:)
+                                                 name:FYImageLoadedNotification object:nil];
+    FYCommentsVC *me = self;
+    [FYNetwork bookComments:_bid success:^(NSArray *cs) {
+        [me->_comments release]; me->_comments = [cs copy]; [me.tableView reloadData];
+    } failure:^(NSError *e) {}];
 }
+- (void)fyImageLoaded:(NSNotification *)n { [self.tableView reloadData]; }
 - (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s { return (NSInteger)_comments.count; }
+- (CGFloat)tableView:(UITableView *)tv heightForRowAtIndexPath:(NSIndexPath *)ip
+{
+    NSDictionary *cm = [_comments objectAtIndex:ip.row];
+    NSString *t = [cm objectForKey:@"text"] ?: @"";
+    CGFloat w = tv.bounds.size.width - 24;
+    CGFloat h = 26 + [t sizeWithFont:[UIFont systemFontOfSize:13]
+                   constrainedToSize:CGSizeMake(w, 600) lineBreakMode:NSLineBreakByWordWrapping].height;
+    if ([[cm objectForKey:@"images"] count]) h += 80;
+    return MAX(62, h + 12);
+}
 - (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip
 {
     static NSString *idn = @"cmcell";
     UITableViewCell *c = [tv dequeueReusableCellWithIdentifier:idn];
     if (!c) c = [[[FYBaseCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:idn] autorelease];
+    for (UIView *sub in c.contentView.subviews) [sub removeFromSuperview];
     NSDictionary *cm = [_comments objectAtIndex:ip.row];
-    c.textLabel.text = [NSString stringWithFormat:@"%@：%@", [cm objectForKey:@"user"] ?: @"读者", [cm objectForKey:@"text"] ?: @""];
-    c.textLabel.font = [UIFont systemFontOfSize:14];
-    c.textLabel.numberOfLines = 0;
-    c.textLabel.textColor = [FYTheme ink];
+    CGFloat w = tv.bounds.size.width - 24;
+    NSString *avatar = [cm objectForKey:@"avatar"];
+    UIImageView *av = [[[UIImageView alloc] initWithFrame:CGRectMake(12, 8, 26, 26)] autorelease];
+    av.backgroundColor = [UIColor colorWithRed:.96 green:.90 blue:.86 alpha:1];
+    av.layer.cornerRadius = 13; av.clipsToBounds = YES;
+    if ([FYImageStore isImageURL:avatar]) {
+        UIImage *aim = [FYImageStore imageForURL:avatar];
+        if (aim) av.image = aim;
+    }
+    [c.contentView addSubview:av];
+    UILabel *who = [[[UILabel alloc] initWithFrame:CGRectMake(44, 8, w - 130, 18)] autorelease];
+    who.text = [cm objectForKey:@"user"] ?: @"读者";
+    who.font = [UIFont boldSystemFontOfSize:12];
+    who.textColor = [FYTheme ink]; who.backgroundColor = [UIColor clearColor];
+    [c.contentView addSubview:who];
+    UILabel *meta = [[[UILabel alloc] initWithFrame:CGRectMake(tv.bounds.size.width - 86, 8, 74, 18)] autorelease];
+    long digg = [[cm objectForKey:@"digg"] longValue];
+    meta.text = digg > 0 ? [NSString stringWithFormat:@"赞 %ld", digg] : @"";
+    meta.font = [UIFont systemFontOfSize:11]; meta.textAlignment = NSTextAlignmentRight;
+    meta.textColor = [FYTheme inkSub]; meta.backgroundColor = [UIColor clearColor];
+    [c.contentView addSubview:meta];
+    NSString *t = [cm objectForKey:@"text"] ?: @"";
+    CGFloat th = [t sizeWithFont:[UIFont systemFontOfSize:13]
+                 constrainedToSize:CGSizeMake(w, 600) lineBreakMode:NSLineBreakByWordWrapping].height;
+    UILabel *body = [[[UILabel alloc] initWithFrame:CGRectMake(12, 32, w, th)] autorelease];
+    body.text = t; body.font = [UIFont systemFontOfSize:13]; body.numberOfLines = 0;
+    body.textColor = [FYTheme ink]; body.backgroundColor = [UIColor clearColor];
+    [c.contentView addSubview:body];
+    NSArray *imgs = [cm objectForKey:@"images"];
+    CGFloat y = 34 + th;
+    for (NSUInteger k = 0; k < MIN((NSUInteger)3, imgs.count); k++) {
+        NSString *u = [imgs objectAtIndex:k];
+        if (![FYImageStore isImageURL:u]) continue;
+        UIImageView *iv = [[[UIImageView alloc] initWithFrame:CGRectMake(12 + k * 78, y, 70, 70)] autorelease];
+        iv.contentMode = UIViewContentModeScaleAspectFill; iv.clipsToBounds = YES;
+        iv.tag = 500 + k; iv.userInteractionEnabled = YES;
+        UITapGestureRecognizer *g = [[[UITapGestureRecognizer alloc] initWithTarget:self
+                                      action:@selector(openReviewImage:)] autorelease];
+        [iv addGestureRecognizer:g];
+        UIImage *im = [FYImageStore imageForURL:u];
+        if (im) iv.image = im;
+        [c.contentView addSubview:iv];
+    }
     c.selectionStyle = UITableViewCellSelectionStyleNone;
     c.backgroundColor = [FYTheme surface];
     return c;
 }
-- (CGFloat)tableView:(UITableView *)tv heightForRowAtIndexPath:(NSIndexPath *)ip { return 80; }
-- (void)dealloc { [_bid release]; [_comments release]; [super dealloc]; }
+- (void)openReviewImage:(UITapGestureRecognizer *)g
+{
+    UIView *v = g.view;
+    UITableViewCell *cell = (UITableViewCell *)[v superview];
+    while (cell && ![cell isKindOfClass:[UITableViewCell class]]) cell = (UITableViewCell *)[cell superview];
+    NSIndexPath *ip = [self.tableView indexPathForCell:cell];
+    if (!ip || ip.row >= (NSInteger)_comments.count) return;
+    NSArray *imgs = [[_comments objectAtIndex:ip.row] objectForKey:@"images"];
+    NSUInteger k = v.tag - 500;
+    if (k >= imgs.count) return;
+    UIImage *img = [FYImageStore imageForURL:[imgs objectAtIndex:k]];
+    if (img) [FYImageStore show:img title:@"轻触关闭" inView:self.view];
+}
+- (void)dealloc
+{
+    [[NSNotificationCenter defaultCenter] removeObserver:self];
+    [_bid release]; [_comments release]; [super dealloc];
+}
 @end
 
 // ===== 听书音色选择 + 播放 =====

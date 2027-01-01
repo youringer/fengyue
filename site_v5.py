@@ -633,6 +633,140 @@ def save_msg_image(data_url):
         return ''
 
 
+# ===== 段评 / 短评 / 图片代理 =====
+IMG_CACHE_DIR = os.path.join(BASE, 'img_cache')
+_PARAC_COUNT_CACHE = {}
+_SHORTREV_CACHE = {}
+
+
+def img_proxy_url(u):
+    """把远端图片（含签名/大图）转成经 8091 代理的本地地址，便于老设备与缓存显示。"""
+    if not isinstance(u, str) or not u:
+        return ''
+    u = u.strip()
+    if u.startswith('//'):
+        u = 'https:' + u
+    if u.startswith('/msgimg/') or u.startswith('/cimg/'):
+        return u
+    if u.startswith('http://') or u.startswith('https://'):
+        return '/imgproxy?u=' + urllib.parse.quote(u, safe='')
+    return ''
+
+
+def _extract_comment_images(obj):
+    """从官方评论数据中递归提取图片地址（兼容 image_data_list / pic_infos / images 等字段）。"""
+    out = []
+    seen = set()
+    def add(u):
+        if not isinstance(u, str):
+            return
+        u = u.strip()
+        if u.startswith('//'):
+            u = 'https:' + u
+        if u.startswith('http://') or u.startswith('https://'):
+            p = img_proxy_url(u)
+            if p and p not in seen:
+                seen.add(p)
+                out.append(p)
+    def walk(x, depth=0):
+        if depth > 4 or x is None:
+            return
+        if isinstance(x, str):
+            if x.startswith('http://') or x.startswith('https://') or x.startswith('//'):
+                add(x)
+            return
+        if isinstance(x, list):
+            for it in x[:12]:
+                walk(it, depth + 1)
+            return
+        if isinstance(x, dict):
+            for k, v in x.items():
+                kl = str(k).lower()
+                if any(t in kl for t in ('image', 'pic', 'photo', 'media', 'avatar')):
+                    if isinstance(v, str):
+                        add(v)
+                    elif isinstance(v, dict):
+                        for kk in ('url', 'image_url', 'pic_url', 'download_url', 'source_url', 'uri', 'path'):
+                            if isinstance(v.get(kk), str):
+                                add(v[kk])
+                    walk(v, depth + 1)
+                elif kl in ('content', 'text', 'user_info'):
+                    if kl == 'content' and isinstance(v, dict):
+                        walk(v, depth + 1)
+    walk(obj)
+    return out[:6]
+
+
+def _official_parac_counts(bid, iid):
+    """从本章说/段评气泡接口按段落取官方段评数，缓存 10 分钟。"""
+    if not iid:
+        return {}
+    now = time.time()
+    hit = _PARAC_COUNT_CACHE.get(iid)
+    if hit and now - hit.get('ts', 0) < 600:
+        return hit.get('counts', {})
+    counts = {}
+    try:
+        d = api('/api/v1/chapters/%s/paragraphs/0/reviews' % iid, _timeout=8, count=1)
+        if isinstance(d, dict):
+            m = d.get('data') if isinstance(d.get('data'), dict) else d
+            for k, v in m.items():
+                if str(k).isdigit() and isinstance(v, dict):
+                    n = int(v.get('count') or 0)
+                    if n > 0:
+                        counts[str(k)] = n
+    except Exception:
+        pass
+    _PARAC_COUNT_CACHE[iid] = {'ts': now, 'counts': counts}
+    return counts
+
+
+def _short_reviews(bid, count=20):
+    """书籍短评/书评（含昵称、头像、点赞、配图与热门回复），缓存 3 分钟。"""
+    if not bid:
+        return []
+    now = time.time()
+    hit = _SHORTREV_CACHE.get(bid)
+    if hit and now - hit.get('ts', 0) < 180:
+        return hit.get('items', [])
+    items = []
+    try:
+        d = api('/api/v1/books/%s/comments' % bid, _timeout=10, count=max(10, min(50, int(count))))
+        cs = (d.get('comment') or []) if isinstance(d, dict) else []
+        for c in cs if isinstance(cs, list) else []:
+            if not isinstance(c, dict):
+                continue
+            ui = c.get('user_info') if isinstance(c.get('user_info'), dict) else {}
+            avatar = img_proxy_url(ui.get('user_avatar') or ui.get('profile_cover_url') or '')
+            txt = str(c.get('text') or c.get('content') or '').strip()
+            imgs = _extract_comment_images(c)
+            replies = []
+            for r in (c.get('reply_list') or [])[:3]:
+                if not isinstance(r, dict):
+                    continue
+                rui = r.get('user_info') if isinstance(r.get('user_info'), dict) else {}
+                rt = str(r.get('text') or '').strip()
+                if rt:
+                    replies.append({'user': str(rui.get('user_name') or '读者'),
+                                    'text': rt, 'images': _extract_comment_images(r)})
+            if txt or imgs:
+                items.append({
+                    'id': str(c.get('comment_id') or ''),
+                    'user': str(ui.get('user_name') or c.get('user_name') or '读者'),
+                    'avatar': avatar,
+                    'text': txt,
+                    'images': imgs,
+                    'digg': int(c.get('digg_count') or 0),
+                    'replies': len(replies),
+                    'reply_list': replies,
+                    'ts': int(c.get('create_timestamp') or 0),
+                })
+    except Exception:
+        pass
+    _SHORTREV_CACHE[bid] = {'ts': now, 'items': items}
+    return items
+
+
 def pw_hash(pw, salt):
     return hashlib.sha256((salt + pw).encode('utf-8')).hexdigest()
 
@@ -1060,6 +1194,25 @@ ul.list li a.bookrow .ttl,ul.list li a.bookrow .meta{display:block;}
  vertical-align:middle;color:#A09589;background:#F5F2ED;border:1px solid #EDE9E2;
  border-radius:11px;cursor:pointer;white-space:nowrap;}
 .pc-bubble.on{color:#FFFFFF;background:#FA6725;border-color:#FA6725;font-weight:bold;}
+/* 段评/短评图片与全屏看图（iOS6 兼容） */
+.pc-item img,.sr-card img{display:block;max-width:100%;height:auto;border-radius:6px;margin:6px 0;cursor:pointer;}
+.pc-imgs{display:-webkit-box;-webkit-box-orient:horizontal;-webkit-box-wrap:wrap;margin:4px -3px;}
+.pc-imgs img{width:31%;margin:1%;max-width:31%;height:auto;-webkit-box-sizing:border-box;box-sizing:border-box;}
+.pc-up{display:inline-block;margin-top:8px;padding:5px 10px;font-size:12px;color:#FA6725;
+ border:1px solid #F4CBB8;border-radius:8px;background:#FFF8F3;cursor:pointer;}
+.sr-wrap{padding:10px 14px 18px;}
+.sr-card{padding:10px 0;border-bottom:1px solid #F0EDE7;font-size:13px;color:#5A4E44;line-height:1.55;}
+.sr-hd{display:-webkit-box;-webkit-box-align:center;margin-bottom:5px;}
+.sr-av{width:28px;height:28px;border-radius:50%;background:#F6E7DC;color:#FA6725;
+ font-size:13px;font-weight:bold;line-height:28px;text-align:center;margin-right:8px;flex:0 0 28px;overflow:hidden;}
+.sr-av img{width:28px;height:28px;margin:0;border-radius:50%;object-fit:cover;}
+.sr-name{font-weight:bold;color:#262522;}
+.sr-meta{margin-left:auto;color:#A09589;font-size:11px;}
+.sr-txt{white-space:pre-wrap;}
+.fy-imgview{display:none;position:fixed;left:0;top:0;right:0;bottom:0;z-index:99999;
+ background:rgba(0,0,0,.92);text-align:center;}
+.fy-imgview.open{display:block;}
+.fy-imgview img{max-width:100%;max-height:92%;margin-top:4%;}
 /* 阅读背景4色选择（fqapp 风格） */
 .pm-grid{padding:8px 12px 12px;}
 .pm-grid a{display:inline-block;width:23%;text-align:center;font-size:12px;color:#8A7E72;
@@ -1511,8 +1664,20 @@ function showNotice(){
   document.body.appendChild(t);
   setTimeout(closeNotice,4000);
 }
-// ===== 段评（点击段落浮层）=====
+// ===== 段评 / 短评 / 图片查看（点击段落浮层）=====
 var _pcBid='',_pcIid='',_pcPara=0;
+function fyImgCount(n){return n>=10000?(n/10000).toFixed(1)+'万':String(n);}
+function fyImgListHTML(imgs){
+  var a=imgs||[],s='<div class="pc-imgs">';
+  for(var i=0;i<a.length&&i<6;i++){var u=String(a[i]||'');if(!u)continue;
+    if(u.indexOf('/')===0||u.indexOf('http')===0)
+      s+='<img src="'+esc(u)+'" alt="配图" onclick="fyViewImg(this.src)"/>';}
+  return s+'</div>';
+}
+function fyViewImg(src){var v=document.getElementById('fyImgView');
+  if(!v){v=document.createElement('div');v.id='fyImgView';v.className='fy-imgview';
+    v.onclick=function(){v.className='fy-imgview';};document.body.appendChild(v);}
+  v.innerHTML='<img src="'+esc(src)+'" alt="图片"/>';v.className='fy-imgview open';}
 function openParaC(bid,iid,para){
   _pcBid=bid;_pcIid=iid;_pcPara=para;
   var m=document.getElementById('pcMask'),p=document.getElementById('pcPanel');
@@ -1523,17 +1688,47 @@ function openParaC(bid,iid,para){
   x.open('GET','/api/parac?bid='+encodeURIComponent(bid)+'&iid='+encodeURIComponent(iid)+'&para='+para,true);
   x.onreadystatechange=function(){if(x.readyState!==4||x.status!==200)return;
     try{var j=JSON.parse(x.responseText),cs=j.comments||[],s='';
-      if(h)h.innerHTML='第 '+(para+1)+' 段 · '+cs.length+' 条段评';
+      var n=Math.max(Number(j.count||0),cs.length);
+      if(h)h.innerHTML='第 '+(para+1)+' 段 · '+(n?fyImgCount(n)+' 条段评':'段评');
       var bub=document.getElementById('pb'+para);
-      if(bub){bub.className=cs.length?'pc-bubble on':'pc-bubble';bub.textContent=cs.length?('评 '+cs.length):'+ 段评';}
-      if(!cs.length)s='<div class="pc-none">还没有段评，来说第一句吧</div>';
-      for(var i=0;i<cs.length;i++){s+='<div class="pc-item"><b>'+esc(cs[i].user)+'：</b>'+esc(cs[i].text)+'</div>';}
+      if(bub){bub.className=n?'pc-bubble on':'pc-bubble';bub.textContent=n?('评 '+fyImgCount(n)):'+ 段评';}
+      if(!cs.length)s='<div class="pc-none">'+(n?'官方段评需登录番茄账号查看，可先发表本地段评':'还没有段评，来说第一句吧')+'</div>';
+      for(var i=0;i<cs.length;i++){
+        s+='<div class="pc-item"><b>'+esc(cs[i].user)+'：</b>'+esc(cs[i].text||'');
+        if(cs[i].images&&cs[i].images.length)s+=fyImgListHTML(cs[i].images);
+        s+='</div>';}
       if(box)box.innerHTML=s;
     }catch(e){if(box)box.innerHTML='<div class="pc-none">加载失败</div>';}};
   x.send();
 }
 function closeParaC(){var m=document.getElementById('pcMask'),p=document.getElementById('pcPanel');
   if(m)m.className='pc-mask';if(p)p.className='pc-panel';}
+function postParaImg(file){
+  if(!file)return;var r=new FileReader();
+  r.onload=function(){var x=new XMLHttpRequest();x.open('POST','/api/parac',true);
+    x.setRequestHeader('Content-Type','application/x-www-form-urlencoded');
+    x.onreadystatechange=function(){if(x.readyState===4)openParaC(_pcBid,_pcIid,_pcPara);};
+    x.send('bid='+encodeURIComponent(_pcBid)+'&iid='+encodeURIComponent(_pcIid)+'&para='+_pcPara+'&images='+encodeURIComponent(String(r.result||'')));};
+  r.readAsDataURL(file);
+}
+function loadShortReviews(bid,boxId){
+  var box=document.getElementById(boxId||'srList');if(!box)return;
+  box.innerHTML='<div class="pc-none">加载短评…</div>';
+  var x=new XMLHttpRequest();x.open('GET','/api/shortreviews?bid='+encodeURIComponent(bid)+'&count=15',true);
+  x.onreadystatechange=function(){if(x.readyState!==4||x.status!==200)return;
+    try{var j=JSON.parse(x.responseText),a=j.reviews||[],s='';
+      if(!a.length)s='<div class="pc-none">暂无短评</div>';
+      for(var i=0;i<a.length;i++){var c=a[i];
+        s+='<div class="sr-card"><div class="sr-hd">'+
+           (c.avatar?'<span class="sr-av"><img src="'+esc(c.avatar)+'" onerror="this.parentNode.innerHTML=\'评\'"/></span>':'<span class="sr-av">评</span>')+
+           '<span class="sr-name">'+esc(c.user)+'</span><span class="sr-meta">赞 '+Number(c.digg||0)+(c.replies?' · 回复 '+Number(c.replies):'')+'</span></div>'+
+           '<div class="sr-txt">'+esc(c.text||'')+'</div>';
+        if(c.images&&c.images.length)s+=fyImgListHTML(c.images);
+        s+='</div>';}
+      box.innerHTML=s;
+    }catch(e){box.innerHTML='<div class="pc-none">短评加载失败</div>';}};
+  x.send();
+}
 // 轻量富文本渲染：Markdown + LaTeX + 安全 HTML（ES5，兼容 iOS6 Safari）
 function fyMath(tex){
   var greek={'alpha':'α','beta':'β','gamma':'γ','delta':'δ','epsilon':'ε','theta':'θ','lambda':'λ','mu':'μ','pi':'π','sigma':'σ','omega':'ω','Delta':'Δ','Sigma':'Σ','Omega':'Ω','infty':'∞','times':'×','cdot':'·','div':'÷','pm':'±','leq':'≤','geq':'≥','neq':'≠','approx':'≈','to':'→','Rightarrow':'⇒','forall':'∀','exists':'∃','in':'∈','sum':'∑','prod':'∏','int':'∫','sqrt':'√','partial':'∂','nabla':'∇','angle':'∠','perp':'⊥'};
@@ -1573,7 +1768,8 @@ function fyRich(src){
 }
 function fyScrollBottom(){try{window.scrollTo(0,Math.max(document.body.scrollHeight,document.documentElement.scrollHeight));}catch(e){}}
 function fyToast(msg){var t=document.getElementById('fyToast');if(!t){t=document.createElement('div');t.id='fyToast';t.style.cssText='position:fixed;left:50%;bottom:88px;z-index:99999;max-width:80%;padding:9px 14px;border-radius:10px;background:rgba(28,28,30,.88);color:#fff;font-size:13px;line-height:1.4;text-align:center;-webkit-transform:translateX(-50%);transform:translateX(-50%);pointer-events:none;';document.body.appendChild(t);}t.innerHTML='';t.appendChild(document.createTextNode(msg));t.style.display='block';if(t._tm)clearTimeout(t._tm);t._tm=setTimeout(function(){t.style.display='none';},2200);}
-function sendParaC(){var i=document.getElementById('pcInput');if(!i||!i.value)return;
+function sendParaC(){var i=document.getElementById('pcInput');
+  if(!i||!i.value){var f=document.getElementById('pcFile');if(f)f.click();return;}
   var txt=i.value;i.value='';
   var x=new XMLHttpRequest();x.open('POST','/api/parac',true);
   x.setRequestHeader('Content-Type','application/x-www-form-urlencoded');
@@ -1828,6 +2024,25 @@ body.powersave .pc-more-drop{background:#111!important;border-color:#333!importa
 body.powersave .pc-more-drop a{color:#ccc!important;background:#111!important;}
 body.powersave .pc-more-drop a:hover{background:#222!important;color:#fff!important;}
 body.powersave .empty{color:#888!important;}
+/* 短评/段评图片与看图 */
+.pc-imgs{display:flex;flex-wrap:wrap;margin:4px -3px;}
+.pc-imgs img{width:31%;margin:1%;max-width:31%;height:auto;border-radius:6px;cursor:pointer;}
+.pc-item img,.sr-card img{display:block;max-width:100%;height:auto;border-radius:6px;margin:6px 0;cursor:pointer;}
+.sr-wrap{padding:8px 0 18px;max-width:900px;}
+.sr-card{padding:12px 0;border-bottom:1px solid #F0EDE7;font-size:14px;color:#5A4E44;line-height:1.55;}
+.sr-hd{display:flex;-webkit-box-align:center;align-items:center;margin-bottom:5px;}
+.sr-av{width:28px;height:28px;border-radius:50%;background:#F6E7DC;color:#FA6725;
+ font-size:13px;font-weight:bold;line-height:28px;text-align:center;margin-right:8px;flex:0 0 28px;overflow:hidden;}
+.sr-av img{width:28px;height:28px;margin:0;border-radius:50%;object-fit:cover;}
+.sr-name{font-weight:bold;color:#262522;}
+.sr-meta{margin-left:auto;color:#A09589;font-size:12px;}
+.sr-txt{white-space:pre-wrap;}
+.pc-up{display:inline-block;margin:8px 6px 0 0;padding:5px 10px;font-size:12px;color:#FA6725;
+ border:1px solid #F4CBB8;border-radius:8px;background:#FFF8F3;cursor:pointer;}
+.fy-imgview{display:none;position:fixed;left:0;top:0;right:0;bottom:0;z-index:99999;
+ background:rgba(0,0,0,.92);text-align:center;}
+.fy-imgview.open{display:block;}
+.fy-imgview img{max-width:100%;max-height:92%;margin-top:4%;}
 '''
 
 
@@ -3258,7 +3473,9 @@ def show_book(bid, user='', pc=False):
                 f'<a class="pc-btn" href="javascript:;" onclick="favClick();return false;" id="favbtn">加入书架</a>'
                 f'<a class="pc-btn red" href="/download/{bid}">下载全书 EPUB</a>'
                 f'<div class="pc-grid" style="margin-top:20px">{"".join(rows)}</div>'
-                f'<script>renderFav(\'{bid}\');</script>')
+                f'<h2 class="pc-head" style="margin-top:24px">短评 · 书评</h2>'
+                f'<div class="sr-wrap" id="srList"><div class="pc-none">加载短评…</div></div>'
+                f'<script>renderFav(\'{bid}\');loadShortReviews(\'{bid}\');</script>')
         return pc_page(str(title), body, '', user)
     first_id = str(items[0].get('item_id', '')) if items else ''
     ids = [str(it.get('item_id', '')) for it in items if isinstance(it, dict) and str(it.get('item_id', ''))]
@@ -3313,7 +3530,10 @@ def show_book(bid, user='', pc=False):
             f'<a class="nav" href="/download/{bid}" style="background:#FA6725">下载 EPUB</a>'
             '</div>'
             f'<script>renderFav(\'{bid}\');</script>'
-            + dir_list + dir_more)
+            + dir_list + dir_more
+            + '<h2 style="font-size:16px;margin:20px 0 4px;padding:0 14px;color:#262522">短评 · 书评</h2>'
+            + '<div class="sr-wrap" id="srList"><div class="pc-none">加载短评…</div></div>'
+            + f'<script>loadShortReviews(\'{bid}\');</script>')
     return page(str(title) + ' - 枫阅', body, user=user)
 
 
@@ -3396,20 +3616,24 @@ def read_chapter(bid, iid, user='', pc=False):
         title = '正文'
     # 段落加 data-pi 索引 + 段评气泡（服务端直接渲染已有段评数，点击段落/气泡展开）
     try:
-        pcnts = fydb.get_chapter_comment_counts(bid, iid)
+        pcnts = {int(k): int(v) for k, v in _official_parac_counts(bid, iid).items()}
+        for k, v in (fydb.get_chapter_comment_counts(bid, iid) or {}).items():
+            pcnts[int(k)] = pcnts.get(int(k), 0) + int(v)
     except Exception:
         pcnts = {}
     def _para_html(i, raw):
         l = raw.strip()
         m = IMG_MARKER_RE.match(l)
         if m:
-            u = html.escape(m.group(1), quote=True)
+            u = html.escape(img_proxy_url(m.group(1)) or m.group(1), quote=True)
             return (f'<div class="ch-img"><img src="{u}" alt="正文插图" '
+                    f'onclick="fyViewImg(this.src)" '
                     f'onerror="this.parentNode.style.display=\'none\'" /></div>')
+        n = pcnts.get(i, 0)
+        label = ('评 ' + (f'{n/10000:.1f}万' if n >= 10000 else str(n))) if n else '+ 段评'
         return (f'<p data-pi="{i}" onclick="openParaC(\'{bid}\',\'{iid}\',{i})">'
                 f'{html.escape(l)}'
-                f'<span class="pc-bubble{" on" if pcnts.get(i) else ""}" id="pb{i}">'
-                f'{"评 " + str(pcnts[i]) if pcnts.get(i) else "+ 段评"}</span></p>')
+                f'<span class="pc-bubble{" on" if n else ""}" id="pb{i}">{label}</span></p>')
     paras = ''.join(_para_html(i, l) for i, l in enumerate(x for x in content.splitlines() if x.strip()))
     dd = api(f'/api/v1/books/{bid}/directory') or {}
     _ditems = _extract_items(dd)
@@ -3536,6 +3760,9 @@ def read_chapter(bid, iid, user='', pc=False):
         '<div class="pc-panel" id="pcPanel">'
         '<h3 id="pcTitle">段评</h3><div id="pcList"></div>'
         '<input type="text" class="pc-in" id="pcInput" placeholder="说点什么…">'
+        '<input type="file" accept="image/*" id="pcFile" style="display:none" '
+        'onchange="if(this.files&&this.files[0])postParaImg(this.files[0]);this.value=\'\'">'
+        '<span class="pc-up" onclick="var f=document.getElementById(\'pcFile\');if(f)f.click()">＋ 配图段评</span>'
         '<input type="button" class="pc-send" value="发送段评" onclick="sendParaC()">'
         '</div>')
     last_id = str(ids[-1]) if ids else iid
@@ -3958,7 +4185,7 @@ def settings_page(user='', pc=False):
              '</div></div>'
              '<div class="set-group"><div class="set-title">关于</div>'
              '<div class="readset"><div class="row"><span>版本</span><div class="btns">'
-             '<a class="sel">枫阅 v0.8.77</a></div></div></div></div>'
+             '<a class="sel">枫阅 v0.8.78</a></div></div></div></div>'
              '<script>'
              'function togglePowerSave(){var b=document.getElementById("psbtn");'
              'var on=b.textContent==="开启";b.textContent=on?"关闭":"开启";'
@@ -4736,7 +4963,7 @@ class Handler(BaseHTTPRequestHandler):
                               ctype='application/json; charset=utf-8')
                     return
                 if path == '/api/parac':
-                    # 段评提交：POST bid=&iid=&para=&text=
+                    # 段评提交：POST bid=&iid=&para=&text=&images=（images 可为 data URL / /msgimg/ 路径）
                     text = data.get('text', [''])[0].strip()
                     bid = data.get('bid', [''])[0]
                     iid = data.get('iid', [''])[0]
@@ -4744,7 +4971,28 @@ class Handler(BaseHTTPRequestHandler):
                         para = int(data.get('para', ['0'])[0])
                     except ValueError:
                         para = 0
-                    if not text or len(text) > 200:
+                    imgs = []
+                    raw_imgs = data.get('images', []) or data.get('images[]', [])
+                    if raw_imgs and isinstance(raw_imgs, list):
+                        vals = []
+                        for it in raw_imgs:
+                            if isinstance(it, str) and (';base64,' in it or it.startswith('base64://')):
+                                vals.append(it)  # data URL 内含逗号，不可按逗号切分
+                            else:
+                                vals.extend(str(it).split(','))
+                        for u in vals:
+                            u = u.strip()
+                            if not u:
+                                continue
+                            if u.startswith('/msgimg/'):
+                                imgs.append(u)
+                            else:
+                                saved = save_msg_image(u)
+                                if saved:
+                                    imgs.append(saved)
+                            if len(imgs) >= 3:
+                                break
+                    if (not text and not imgs) or len(text) > 200:
                         self.resp(json.dumps({'code': -1, 'msg': '内容为空或过长'}, ensure_ascii=False),
                                   ctype='application/json; charset=utf-8')
                         return
@@ -4755,8 +5003,8 @@ class Handler(BaseHTTPRequestHandler):
                         if part.startswith('fy_sess='):
                             fb_user = SESSIONS.get(part.split('=', 1)[1], '') or 'guest'
                             break
-                    cid = fydb.add_para_comment(bid, iid, para, fb_user or 'guest', text)
-                    self.resp(json.dumps({'code': 0, 'id': cid}, ensure_ascii=False),
+                    cid = fydb.add_para_comment(bid, iid, para, fb_user or 'guest', text, imgs)
+                    self.resp(json.dumps({'code': 0, 'id': cid, 'images': imgs}, ensure_ascii=False),
                               ctype='application/json; charset=utf-8')
                     return
                 if path == '/api/ai/search':
@@ -5164,10 +5412,10 @@ class Handler(BaseHTTPRequestHandler):
                         self.resp(json.dumps({'code': -2, 'msg': '语音生成失败，请稍后重试或换音色'}), ctype='application/json; charset=utf-8')
             elif path == '/api/update':
                 # 原生 App / 网页 追更更新检测：客户端传 ?current=&app= 版本号，低于最新则提示升级
-                # app: 'reader' (枫阅 v0.8.77) / 'ai' (枫灵Ai v0.3.21) / 'special' (特供版独立渠道)
-                LATEST_READER = '0.8.77'
+                # app: 'reader' (枫阅 v0.8.78) / 'ai' (枫灵Ai v0.3.21) / 'special' (特供版独立渠道)
+                LATEST_READER = '0.8.78'
                 LATEST_AI = '0.3.21'
-                LATEST_SPECIAL = '1.0.65'
+                LATEST_SPECIAL = '1.0.66'
                 LATEST_FENGXIN = '0.1.43'
                 LATEST_GAME = '1.0.2'
                 app = qs.get('app', ['reader'])[0].strip()
@@ -5182,8 +5430,8 @@ class Handler(BaseHTTPRequestHandler):
                     # 特供版独立更新渠道，不与主版本混用
                     LATEST = LATEST_SPECIAL
                     cur = cur or LATEST_SPECIAL
-                    ipa_name = 'FengyueSpecial-v1.0.65.ipa'
-                    release_tag = 'fengyue-special-v1.0.65'
+                    ipa_name = 'FengyueSpecial-v1.0.66.ipa'
+                    release_tag = 'fengyue-special-v1.0.66'
                     app_name = '洋柿子小说'
                 elif app == 'game':
                     LATEST = LATEST_GAME
@@ -5200,8 +5448,8 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     LATEST = LATEST_READER
                     cur = cur or LATEST_READER
-                    ipa_name = 'Fengyue-v0.8.77.ipa'
-                    release_tag = 'v0.8.77'
+                    ipa_name = 'Fengyue-v0.8.78.ipa'
+                    release_tag = 'v0.8.78'
                     app_name = '枫阅'
                 def _vt(s):
                     try:
@@ -5268,26 +5516,97 @@ class Handler(BaseHTTPRequestHandler):
                     para = int(qs.get('para', ['0'])[0])
                 except ValueError:
                     para = 0
+                counts = _official_parac_counts(bid, iid) if bid and iid else {}
                 cs = fydb.get_para_comments(bid, iid, para) if bid and iid else []
-                # 优先拉取番茄官方段评（para_index），失败时回落本地表
+                # 官方本章说 infos（若上游返回评论正文）合入，保留本地段评与配图
                 if bid and iid:
                     try:
-                        up = api(f'/api/v1/books/{bid}/reviews',
-                                 _timeout=8, group_id=iid, para_index=para, count=20)
-                        if isinstance(up, dict) and up.get('Code') == 0:
-                            raw = up.get('data') or {}
-                            arr = raw.get('comments') or raw.get('comment_list') or []
-                            got = []
-                            for c in arr if isinstance(arr, list) else []:
-                                if not isinstance(c, dict): continue
-                                u = c.get('user_name') or c.get('nickname') or c.get('author_name') or '匿名'
-                                t = c.get('text') or c.get('content') or c.get('comment_text') or ''
-                                if t: got.append({'user': str(u), 'text': str(t)})
-                            if got: cs = got
+                        up = api(f'/api/v1/chapters/{iid}/paragraphs/{para}/reviews',
+                                 _timeout=8, count=20)
+                        raw = (up.get('data') if isinstance(up, dict) else None) or {}
+                        slot = raw.get(str(para)) if isinstance(raw, dict) else None
+                        arr = (slot.get('infos') or []) if isinstance(slot, dict) else []
+                        for c in arr if isinstance(arr, list) else []:
+                            if not isinstance(c, dict):
+                                continue
+                            ui = c.get('user_info') if isinstance(c.get('user_info'), dict) else {}
+                            t = str(c.get('text') or c.get('content') or c.get('comment_text') or '').strip()
+                            if not t:
+                                continue
+                            cs.append({'user': str(ui.get('user_name') or c.get('user_name') or '读者'),
+                                       'text': t, 'images': _extract_comment_images(c)})
                     except Exception:
                         pass
-                self.resp(json.dumps({'code': 0, 'comments': cs}, ensure_ascii=False),
+                official_n = int(counts.get(str(para), 0))
+                self.resp(json.dumps({'code': 0, 'comments': cs, 'count': max(official_n, len(cs)),
+                                      'counts': counts}, ensure_ascii=False),
                           ctype='application/json; charset=utf-8')
+            elif path == '/api/parac/counts':
+                # 本章各段段评气泡数（官方本章说 + 本地段评合并）
+                bid = qs.get('bid', [''])[0]
+                iid = qs.get('iid', [''])[0]
+                counts = _official_parac_counts(bid, iid)
+                try:
+                    for k, v in (fydb.get_chapter_comment_counts(bid, iid) or {}).items():
+                        counts[str(k)] = int(counts.get(str(k), 0)) + int(v)
+                except Exception:
+                    pass
+                self.resp(json.dumps({'code': 0, 'counts': counts}, ensure_ascii=False),
+                          ctype='application/json; charset=utf-8')
+            elif path == '/api/shortreviews':
+                # 书籍短评/书评（含昵称、头像、点赞与图片）
+                bid = qs.get('bid', [''])[0]
+                try:
+                    n = int(qs.get('count', ['20'])[0])
+                except ValueError:
+                    n = 20
+                self.resp(json.dumps({'code': 0, 'reviews': _short_reviews(bid, n)}, ensure_ascii=False),
+                          ctype='application/json; charset=utf-8')
+            elif path == '/imgproxy':
+                # 图片代理 + 磁盘缓存：解决 iOS6 签名图/SNI/过期签名导致的「图片看不了」
+                u = qs.get('u', [''])[0]
+                if not (u.startswith('http://') or u.startswith('https://')):
+                    self.send_error(400)
+                    return
+                if not os.path.isdir(IMG_CACHE_DIR):
+                    os.makedirs(IMG_CACHE_DIR)
+                key = hashlib.md5(u.encode('utf-8')).hexdigest()
+                fp = os.path.join(IMG_CACHE_DIR, key + '.img')
+                blob = None
+                ct = 'image/jpeg'
+                if os.path.isfile(fp) and time.time() - os.path.getmtime(fp) < 86400 * 7:
+                    try:
+                        with open(fp, 'rb') as f:
+                            blob = f.read()
+                    except Exception:
+                        blob = None
+                if blob is None:
+                    try:
+                        req = urllib.request.Request(u, headers={'User-Agent': 'Mozilla/5.0'})
+                        with urllib.request.urlopen(req, timeout=10) as r:
+                            ct = (r.headers.get('Content-Type') or 'image/jpeg').split(';')[0].strip().lower()
+                            blob = r.read(3 * 1024 * 1024)
+                        if blob and blob[:2] == b'\xff\xd8':
+                            ct = 'image/jpeg'
+                        elif blob and blob[:8] == b'\x89PNG\r\n\x1a\n':
+                            ct = 'image/png'
+                        elif blob and blob[:4] == b'RIFF' and blob[8:12] == b'WEBP':
+                            ct = 'image/webp'
+                        if blob and ct.startswith('image/'):
+                            with open(fp, 'wb') as f:
+                                f.write(blob)
+                    except Exception:
+                        blob = None
+                if not blob:
+                    self.send_error(404)
+                    return
+                self.send_response(200)
+                self.send_header('Content-Type', ct)
+                self.send_header('Content-Length', str(len(blob)))
+                self.send_header('Cache-Control', 'public, max-age=604800')
+                self.end_headers()
+                self.wfile.write(blob)
+                return
             elif path == '/api/bookmeta':
                 # 批量书籍最新章节元数据（书架"已更新"判断用，带缓存）
                 ids = [x for x in qs.get('ids', [''])[0].split(',') if x][:30]
@@ -5815,12 +6134,12 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     self.send_error(404)
             elif path == '/manifest.plist':
-                ipa_url = qs.get('url', ['/ipa/Fengyue-v0.8.77.ipa'])[0]
+                ipa_url = qs.get('url', ['/ipa/Fengyue-v0.8.78.ipa'])[0]
                 if ipa_url.startswith('/'):
                     ipa_url = base + ipa_url
                 fname = urllib.parse.unquote(ipa_url.split('?')[0].rsplit('/', 1)[-1])
                 mv = re.search(r'v?(\d+\.\d+\.\d+(?:\.\d+)?)', fname)
-                bver = qs.get('version', [mv.group(1) if mv else '0.8.77'])[0]
+                bver = qs.get('version', [mv.group(1) if mv else '0.8.78'])[0]
                 bid = qs.get('bid', ['com.yl.com.fengyue.special' if 'Special' in fname
                                      else 'com.yl.com.fengyue.reader'])[0]
                 ttl = qs.get('title', ['洋柿子小说' if 'Special' in fname else '枫阅'])[0]
@@ -5834,11 +6153,11 @@ class Handler(BaseHTTPRequestHandler):
                                          bundle_version='0.1.43', title='枫信'),
                           ctype='application/xml; charset=utf-8')
             elif path == '/manifest-special.plist':
-                ipa_url = qs.get('url', ['/ipa/FengyueSpecial-v1.0.65.ipa'])[0]
+                ipa_url = qs.get('url', ['/ipa/FengyueSpecial-v1.0.66.ipa'])[0]
                 if ipa_url.startswith('/'):
                     ipa_url = base + ipa_url
                 self.resp(manifest_plist(ipa_url, bundle_id='com.yl.com.fengyue.special',
-                                         bundle_version='1.0.65', title='洋柿子小说'),
+                                         bundle_version='1.0.66', title='洋柿子小说'),
                           ctype='application/xml; charset=utf-8')
             elif path == '/manifestchatbox.plist':
                 ipa_url = qs.get('url', ['/ipa/ChatBox-v0.3.21.ipa'])[0]
@@ -6250,12 +6569,12 @@ def fengxin_intro_page(user='', pc=False, base=''):
 
 def install_page(user='', pc=False, base=''):
     """IPA 安装页：类 88ipa 一键安装，iOS 通过 itms-services 协议下载安装。"""
-    ipa_url = '/ipa/Fengyue-v0.8.77.ipa'
+    ipa_url = '/ipa/Fengyue-v0.8.78.ipa'
     # iOS itms-services 要求 plist 与 IPA 均为绝对 URL
     inst_base = base or OTA_BASE
-    plist_url = inst_base + '/manifest.plist?v=0.8.77&url=' + urllib.parse.quote(inst_base + ipa_url, safe='')
+    plist_url = inst_base + '/manifest.plist?v=0.8.78&url=' + urllib.parse.quote(inst_base + ipa_url, safe='')
     install_link = f'itms-services://?action=download-manifest&url={urllib.parse.quote(plist_url, safe="")}'
-    direct_link = '/ipa/Fengyue-v0.8.77.ipa'
+    direct_link = '/ipa/Fengyue-v0.8.78.ipa'
     desktop_link = '/dl/FinkReader-1.0.4-x64.Setup.exe'
     desktop_block = (
         '<div style="margin-top:16px;padding:14px;background:#f4f1ee;border-radius:8px;">'
@@ -6276,7 +6595,7 @@ def install_page(user='', pc=False, base=''):
     special_block = (
         '<div style="margin-top:16px;padding:14px;background:#FFF1EE;border-radius:8px;">'
         '<h3 style="font-size:15px;margin-bottom:8px;">洋柿子小说 · 原生版</h3>'
-        '<div class="meta">v1.0.65 · 本地阅读 · iPhone / iPad 通用 · armv7 · iOS 6.0 - 9.3.6</div>'
+        '<div class="meta">v1.0.66 · 本地阅读 · iPhone / iPad 通用 · armv7 · iOS 6.0 - 9.3.6</div>'
         + (f'<a class="nav pc-btn red" href="/install-special" style="display:block;width:220px;margin:10px auto 0;text-align:center;">前往安装 洋柿子小说</a>'
            if not pc else f'<a class="nav pc-btn red" href="/install-special?pc=1" style="display:block;width:220px;margin:10px auto 0;text-align:center;">前往安装 洋柿子小说</a>')
         + '</div>')
@@ -6303,7 +6622,7 @@ def install_page(user='', pc=False, base=''):
         '</div>')
     body = ('<div class="art">'
             '<h2>枫阅 iOS 安装</h2>'
-            '<div class="meta">枫阅 · v0.8.77 · iPhone / iPad 通用 · armv7 · iOS 6.0+ · 竖屏</div>'
+            '<div class="meta">枫阅 · v0.8.78 · iPhone / iPad 通用 · armv7 · iOS 6.0+ · 竖屏</div>'
             '<div class="meta">兼容：iPhone 4s/5/5s/SE、iPad 2/3/4/mini/Air（32 位 ARMv7，iPad 为兼容布局）</div>'
             f'<a class="nav pc-btn red" href="{install_link}" style="display:block;width:220px;margin:16px auto;text-align:center;">一键安装 IPA（iPhone/iPad）</a>'
             f'<a class="nav pc-btn gray" href="{direct_link}" style="display:block;width:220px;margin:0 auto;text-align:center;">直接下载 IPA 文件</a>'
@@ -6331,13 +6650,13 @@ def install_page(user='', pc=False, base=''):
 
 def install_special_page(user='', pc=False, base=''):
     """特供版独立更新渠道安装页：无账号同步、无服务器转发、不留痕迹。"""
-    ipa_url = '/ipa/FengyueSpecial-v1.0.65.ipa'
+    ipa_url = '/ipa/FengyueSpecial-v1.0.66.ipa'
     inst_base = base or OTA_BASE
     plist_url = inst_base + '/manifest-special.plist?url=' + urllib.parse.quote(inst_base + ipa_url, safe='')
     install_link = f'itms-services://?action=download-manifest&url={urllib.parse.quote(plist_url, safe="")}'
     body = ('<div class="art">'
-            '<h2>洋柿子小说 v1.0.65</h2>'
-            '<div class="meta">v1.0.65 · iPhone / iPad 通用 · armv7 · iOS 6.0 - 9.3.6</div>'
+            '<h2>洋柿子小说 v1.0.66</h2>'
+            '<div class="meta">v1.0.66 · iPhone / iPad 通用 · armv7 · iOS 6.0 - 9.3.6</div>'
             '<div class="tip" style="margin-top:12px;">'
             'iPhone / iPad 原生版 · 本地阅读'
             '</div>'
@@ -6385,7 +6704,7 @@ def install_qq_page(user='', pc=False, base=''):
     return page('安装 QQ 客户端 - 枫阅', body, tab='app', user=user, pc=pc)
 
 
-def manifest_plist(ipa_url, bundle_id='com.yl.com.fengyue.reader', bundle_version='0.8.77', title='枫阅'):
+def manifest_plist(ipa_url, bundle_id='com.yl.com.fengyue.reader', bundle_version='0.8.78', title='枫阅'):
     """itms-services manifest.plist，供 iOS 一键安装读取。"""
     return f'''<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -6422,7 +6741,7 @@ def install_remote_page(user='', pc=False, base=''):
             '<div class="readset" style="padding:14px;">'
             '<div class="row"><span>IPA 安装地址</span></div>'
             '<div class="row" style="-webkit-box-orient:vertical;-webkit-box-align:start;">'
-            '<input type="text" id="remoteUrl" placeholder="例如 https://你的域名/ipa/Fengyue-v0.8.77.ipa" '
+            '<input type="text" id="remoteUrl" placeholder="例如 https://你的域名/ipa/Fengyue-v0.8.78.ipa" '
             'style="width:92%;padding:10px;border:1px solid #d8cabc;border-radius:8px;font-size:15px;margin-bottom:10px;">'
             '<a class="nav pc-btn red" href="javascript:installRemote()" style="width:100%;margin-top:6px;">生成一键安装链接</a>'
             '</div></div>'
@@ -6433,7 +6752,7 @@ def install_remote_page(user='', pc=False, base=''):
             '2. 点「生成一键安装链接」，将出现 itms-services 安装地址。<br>'
             '3. 在 iPhone/iPad Safari 点击该地址，即可一键下载安装该 IPA。<br>'
             '<b>内置 IPA 地址：</b><br>'
-            f'<a class="nav pc-btn gray" href="https://v4.gh-proxy.org/https://github.com/youringer/fengyue/releases/download/v0.8.77/Fengyue.ipa" style="display:inline-block;margin:6px 6px 0 0;">枫阅 v0.8.77 IPA 直链</a>'
+            f'<a class="nav pc-btn gray" href="https://v4.gh-proxy.org/https://github.com/youringer/fengyue/releases/download/v0.8.78/Fengyue.ipa" style="display:inline-block;margin:6px 6px 0 0;">枫阅 v0.8.78 IPA 直链</a>'
             '</div>'
             '<script>'
             'function installRemote(){'

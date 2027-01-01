@@ -100,6 +100,7 @@ def _init():
             para INTEGER NOT NULL,
             username TEXT,
             text TEXT NOT NULL,
+            images TEXT DEFAULT '[]',
             ts INTEGER
         );
         CREATE INDEX IF NOT EXISTS idx_parac ON para_comments(bid, iid, para);
@@ -110,6 +111,10 @@ def _init():
             c.execute('ALTER TABLE messages ADD COLUMN is_read INTEGER DEFAULT 0')
         if 'images' not in cols:
             c.execute('ALTER TABLE messages ADD COLUMN images TEXT DEFAULT \'\'')
+        # 兼容旧库：段评表缺 images 列时补上
+        pcols = [r[1] for r in c.execute('PRAGMA table_info(para_comments)').fetchall()]
+        if 'images' not in pcols:
+            c.execute('ALTER TABLE para_comments ADD COLUMN images TEXT DEFAULT \'[]\'')
         c.commit()
     _migrate()
 
@@ -337,21 +342,32 @@ def merge_progress(user, items):
 
 
 # ---------- 段评 ----------
-def add_para_comment(bid, iid, para, username, text):
+def add_para_comment(bid, iid, para, username, text, images=None):
     c = _conn()
+    im = json.dumps(images or [], ensure_ascii=False)
     with _WLOCK:
-        cur = c.execute('INSERT INTO para_comments(bid,iid,para,username,text,ts) VALUES(?,?,?,?,?,?)',
-                        (bid, iid, int(para), username, text, int(time.time())))
+        cur = c.execute('INSERT INTO para_comments(bid,iid,para,username,text,images,ts) VALUES(?,?,?,?,?,?,?)',
+                        (bid, iid, int(para), username, text, im, int(time.time())))
         c.commit()
         return cur.lastrowid
 
 
 def get_para_comments(bid, iid, para, limit=20):
     c = _conn()
-    rows = c.execute('SELECT id,username,text,ts FROM para_comments '
+    rows = c.execute('SELECT id,username,text,images,ts FROM para_comments '
                      'WHERE bid=? AND iid=? AND para=? ORDER BY id DESC LIMIT ?',
                      (bid, iid, int(para), limit)).fetchall()
-    return [{'id': r['id'], 'user': r['username'] or '读者', 'text': r['text'], 'ts': r['ts']} for r in rows]
+    out = []
+    for r in rows:
+        try:
+            imgs = json.loads(r['images'] or '[]')
+            if not isinstance(imgs, list):
+                imgs = []
+        except Exception:
+            imgs = []
+        out.append({'id': r['id'], 'user': r['username'] or '读者', 'text': r['text'],
+                    'images': imgs, 'ts': r['ts']})
+    return out
 
 
 def get_chapter_comment_counts(bid, iid):
