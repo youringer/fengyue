@@ -29,7 +29,7 @@ static UIView *FYHeaderView(NSString *title, CGFloat width);
 #define kFYStoreHeadTag 8895
 #define kFYSearchHeadTag 8896
 #define kFYShelfHeadTag 8894
-static const char kFYHeadOwnerKey;
+static const char kFYHeadOwnerKey = 0;
 static void FYPinFixedHead(UIView *head, UITableViewController *vc, NSInteger tag)
 {
     if (!head) return;
