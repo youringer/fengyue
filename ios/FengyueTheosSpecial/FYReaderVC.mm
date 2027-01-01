@@ -1205,8 +1205,8 @@ static NSArray *FYPaginateAttributed(NSAttributedString *attr, CGFloat width, CG
         FYReaderVC *me = self;
         [_pager setViewControllers:[NSArray arrayWithObject:target]
                          direction:UIPageViewControllerNavigationDirectionForward
-                          animated:YES completion:^{
-            [me flowDidSettleOnPageVC:target];
+                          animated:YES completion:^(BOOL finished) {
+            if (finished) [me flowDidSettleOnPageVC:target];
         }];
         return;
     }
@@ -1236,8 +1236,8 @@ static NSArray *FYPaginateAttributed(NSAttributedString *attr, CGFloat width, CG
         FYReaderVC *me = self;
         [_pager setViewControllers:[NSArray arrayWithObject:target]
                          direction:UIPageViewControllerNavigationDirectionReverse
-                          animated:YES completion:^{
-            [me flowDidSettleOnPageVC:target];
+                          animated:YES completion:^(BOOL finished) {
+            if (finished) [me flowDidSettleOnPageVC:target];
         }];
     } else if (_idx > 0) {
         _pendingLastPage = YES;
