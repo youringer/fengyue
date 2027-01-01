@@ -121,6 +121,8 @@ static NSString *FYMgrStr(id v, NSString *def) { return [v isKindOfClass:[NSStri
 
 - (void)startBook:(NSString *)bid chapter:(NSString *)iid tone:(NSString *)tone
 {
+    [[NSUserDefaults standardUserDefaults] setBool:NO forKey:@"fy_audio_capsule_off_v1"];
+    [[NSUserDefaults standardUserDefaults] synchronize];
     _reqGen++;   // 切书/切章代次，丢弃过期目录与音频回调
     _audioRetry = NO;
     NSInteger myGen = _reqGen;
@@ -278,6 +280,9 @@ static NSString *FYMgrStr(id v, NSString *def) { return [v isKindOfClass:[NSStri
 
 - (void)play
 {
+    // 用户主动恢复播放时允许悬浮迷你胶囊再次出现
+    [[NSUserDefaults standardUserDefaults] setBool:NO forKey:@"fy_audio_capsule_off_v1"];
+    [[NSUserDefaults standardUserDefaults] synchronize];
     if (_loading) return;
     if (!_player.currentItem) { [self playCurrent]; return; }
     [self ensureBackgroundSession];

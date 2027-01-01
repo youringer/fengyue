@@ -557,8 +557,8 @@ static UIImage *FYDownsample(NSData *data, CGSize targetSize)
          success:(void (^)(id json))success failure:(void (^)(NSError *error))failure
 {
     NSString *full = [NSString stringWithFormat:@"%@%@%@", base, path, [self queryString:params]];
-    // 漫画章节首次需要在服务端解密整章图片，放宽到 60 秒，避免 25 秒被误杀
-    NSTimeInterval to = [path hasPrefix:@"/api/v1/manga/"] ? 60 : 25;
+    // 漫画章节首次需要在服务端解密整章图片、听书可能后台 edge-tts 合成，放宽到 60 秒，避免 25 秒被误杀
+    NSTimeInterval to = ([path hasPrefix:@"/api/v1/manga/"] || [path hasPrefix:@"/api/tts"]) ? 60 : 25;
     NSURLRequest *req = [NSURLRequest requestWithURL:[NSURL URLWithString:full]
                                     cachePolicy:NSURLRequestReloadIgnoringLocalCacheData
                                 timeoutInterval:to];
@@ -785,7 +785,14 @@ static UIImage *FYDownsample(NSData *data, CGSize targetSize)
                 if (![w isKindOfClass:[NSString class]] || !w.length) continue;
                 id hot = [t objectForKey:@"tag_attached"] ?: @"";
                 if (![hot isKindOfClass:[NSString class]]) hot = @"";
-                [out addObject:@{@"word": w, @"hot": hot}];
+                NSString *badge = @"";
+                NSArray *dt = [t objectForKey:@"display_tag"];
+                if ([dt isKindOfClass:[NSArray class]] && dt.count &&
+                    [[dt objectAtIndex:0] isKindOfClass:[NSDictionary class]]) {
+                    id bt = [[dt objectAtIndex:0] objectForKey:@"text"];
+                    if ([bt isKindOfClass:[NSString class]]) badge = bt;
+                }
+                [out addObject:@{@"word": w, @"hot": hot, @"badge": badge}];
                 if (out.count >= 30) break;
             }
             if (out.count >= 30) break;

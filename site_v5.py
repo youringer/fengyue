@@ -298,6 +298,7 @@ VOICES = {'xiaoxiao': 'zh-CN-XiaoxiaoNeural', 'yunxi': 'zh-CN-YunxiNeural',
           'xiaoyi': 'zh-CN-XiaoyiNeural'}
 JOBS = {}
 JLOCK = threading.Lock()
+TTS_TONE_FAILED = set()   # 已探测为下线/不可用的番茄音色，跳过以加快听书首响
 
 # ===== 漫画图片兜底：lite-api /api/v1/manga 上游失败时，直接用章节 novel 的 picInfos
 # （encrypt_key + AES-256-GCM 加密图）在本机解密并缓存到 comic_cache，经 /cimg/ 提供。
@@ -823,7 +824,10 @@ ul.list li a.bookrow .ttl,ul.list li a.bookrow .meta{display:block;}
 .art h2{font-size:20px;margin:0 0 8px 0;color:#262522;line-height:1.35;}
 .art .body{font-size:19px;line-height:1.85;color:#3a2d24;word-break:break-all;}
 .art .body p{margin:0 0 1em 0;text-indent:2em;}
+.ch-img{margin:12px 0;text-align:center;}
+.ch-img img{max-width:100%;height:auto;border-radius:4px;}
 .pc-art .body{font-size:19px;line-height:1.9;color:#3a2d24;word-break:break-all;}
+.pc-art .ch-img img{max-width:100%;height:auto;border-radius:4px;}
 .bk-intro{background:#FBF8F2;border-left:3px solid #FA6725;padding:9px 10px;margin:8px 0;font-size:12px;
  color:#7A6A5C;line-height:1.6;border-radius:4px;}
 .jump-item{display:block;padding:9px 12px;border-bottom:1px solid #F0EDE7;color:#3A332A;font-size:13px;text-decoration:none;}
@@ -1982,10 +1986,48 @@ def pc_page(title, body, tab, user):
 <div class="wrap">{sync_input}{body}</div>{sync_script}</div></body></html>'''
 
 
+EPUB_IMG_DIR = os.path.join(AUDIO_DIR, 'epub_images')
+
+
+def _fetch_epub_image(url):
+    """下载并缓存正文插图，返回本地文件路径；失败返回 None。"""
+    if not url or not (url.startswith('http://') or url.startswith('https://')):
+        return None
+    os.makedirs(EPUB_IMG_DIR, exist_ok=True)
+    key = hashlib.md5(url.encode('utf-8')).hexdigest()
+    for ext in ('jpg', 'png', 'gif', 'webp'):
+        cached = os.path.join(EPUB_IMG_DIR, key + '.' + ext)
+        if os.path.isfile(cached) and os.path.getsize(cached) > 100:
+            return cached
+    try:
+        req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
+        with urllib.request.urlopen(req, timeout=12) as r:
+            data = r.read(4 * 1024 * 1024)
+        if not data or len(data) <= 100:
+            return None
+        if data[:8] == b'\x89PNG\r\n\x1a\n':
+            ext = 'png'
+        elif data[:4] == b'GIF8':
+            ext = 'gif'
+        elif data[:4] == b'RIFF':
+            ext = 'webp'
+        else:
+            ext = 'jpg'
+        dst = os.path.join(EPUB_IMG_DIR, key + '.' + ext)
+        tmp = dst + '.tmp%d' % os.getpid()
+        with open(tmp, 'wb') as f:
+            f.write(data)
+        os.replace(tmp, dst)
+        return dst
+    except Exception:
+        return None
+
+
 def make_epub(title, chapters, path, cover_path=None):
     """EPUB 2.0 标准：mimetype + container.xml + content.opf + toc.ncx + 各章 XHTML。
     兼容旧版 iOS 图书 App 及各类阅读器，避免 EPUB 3 nav.xhtml 导致目录/章节不显示。
-    cover_path: 本地封面图片路径（jpg/png），会作为封面页 + meta cover 嵌入。"""
+    cover_path: 本地封面图片路径（jpg/png），会作为封面页 + meta cover 嵌入。
+    正文中的 [[IMG:url]] 标记会下载并内嵌到 OEBPS/images/，保证离线也能看到插图。"""
     esc = html.escape
     n = max(1, len(chapters))
     uid = 'fengyue-' + str(abs(hash(title)))
@@ -1995,10 +2037,21 @@ def make_epub(title, chapters, path, cover_path=None):
                  '</container>')
     css = ('body{font-family:"Noto Serif CJK SC","Songti SC",serif;line-height:1.9;'
            'margin:1.2em 1em;}h2{font-size:1.3em;margin:0 0 1em;}p{margin:0 0 0.8em;text-indent:2em;}'
+           '.illus{text-align:center;margin:0.8em 0;text-indent:0;}'
+           '.illus img{max-width:100%;height:auto;}'
            '.navlink{display:block;margin:1.5em 0 0.3em;color:#FA6725;text-decoration:none;}'
            'ol li{margin:0.4em 0;}a{color:#FA6725;text-decoration:none;}'
            '.cover{text-align:center;margin:0;padding:0;}'
            '.cover img{max-width:100%;max-height:95%;height:auto;}')
+    # 并发下载正文插图（去重，缓存复用，失败不阻断导出）
+    img_urls = sorted({m.group(1) for _, body in chapters
+                       for m in (IMG_MARKER_RE.match(l.strip()) for l in (body or '').splitlines()) if m})
+    img_map = {}
+    if img_urls:
+        with ThreadPoolExecutor(max_workers=8) as ex:
+            for u, fp in zip(img_urls, ex.map(_fetch_epub_image, img_urls)):
+                if fp:
+                    img_map[u] = fp
     # 封面：有图片则嵌入为独立 cover.xhtml + meta:cover（EPUB2 标准）
     has_cover = bool(cover_path and os.path.isfile(cover_path) and os.path.getsize(cover_path) > 0)
     cover_ext = 'jpg'
@@ -2013,6 +2066,13 @@ def make_epub(title, chapters, path, cover_path=None):
             f'<item id="cover-image" href="cover.{cover_ext}" media-type="image/{ "png" if cover_ext=="png" else "jpeg" }"/>')
         manifest_items.append('<item id="cover" href="cover.xhtml" media-type="application/xhtml+xml"/>')
         spine_items.append('<itemref idref="cover"/>')
+    img_item_names = {}
+    for idx, (u, fp) in enumerate(sorted(img_map.items())):
+        ext = os.path.splitext(fp)[1].lstrip('.').lower()
+        mime = {'png': 'png', 'gif': 'gif', 'webp': 'webp'}.get(ext, 'jpeg')
+        name = f'img{idx + 1}.{ext}'
+        img_item_names[u] = name
+        manifest_items.append(f'<item id="epubimg{idx + 1}" href="images/{name}" media-type="image/{mime}"/>')
     for i in range(n):
         cid = f'c{i + 1}'
         manifest_items.append(f'<item id="{cid}" href="{cid}.xhtml" media-type="application/xhtml+xml"/>')
@@ -2065,7 +2125,19 @@ def make_epub(title, chapters, path, cover_path=None):
             z.write(cover_path, f'OEBPS/cover.{cover_ext}')
         for i, (ct, body) in enumerate(chapters):
             cid = f'c{i + 1}'
-            paras = ''.join(f'<p>{esc(l.strip())}</p>' for l in (body or '').splitlines() if l.strip())
+            parts = []
+            for l in (body or '').splitlines():
+                l = l.strip()
+                if not l:
+                    continue
+                m = IMG_MARKER_RE.match(l)
+                if m and m.group(1) in img_item_names:
+                    parts.append(f'<div class="illus"><img src="images/{img_item_names[m.group(1)]}" alt="插图"/></div>')
+                elif m:
+                    parts.append(f'<p>{esc("[图片：" + m.group(1) + "]", quote=True)}</p>')
+                else:
+                    parts.append(f'<p>{esc(l)}</p>')
+            paras = ''.join(parts)
             links = '<a class="navlink" href="toc.ncx">← 返回目录</a>'
             if i > 0:
                 links += f'<a class="navlink" href="c{i}.xhtml">← 上一章</a>'
@@ -2075,6 +2147,8 @@ def make_epub(title, chapters, path, cover_path=None):
                          f'<title>{esc(ct)}</title><link rel="stylesheet" type="text/css" href="style.css"/>'
                          f'</head><body><h2>{esc(ct)}</h2>{paras}{links}</body></html>')
             z.writestr(f'OEBPS/{cid}.xhtml', page_html)
+        for u, fp in img_map.items():
+            z.write(fp, 'OEBPS/images/' + img_item_names[u])
 
 
 def _fetch_cover(info, bid):
@@ -2109,7 +2183,49 @@ def _fetch_cover(info, bid):
     return None
 
 
+EXPORT_CACHE_DIR = os.path.join(AUDIO_DIR, 'export_chapters')
+
+
+def _export_chapter(bid, cid, dir_title='', dir_md5=''):
+    """单章拉取并按内容 md5 落盘缓存：/chapters/full → novel/toutiao 回退，保留插图标记。"""
+    os.makedirs(EXPORT_CACHE_DIR, exist_ok=True)
+    key = hashlib.md5((str(bid) + '|' + str(cid) + '|' + str(dir_md5 or '')).encode('utf-8')).hexdigest()[:24]
+    cache = os.path.join(EXPORT_CACHE_DIR, key + '.json')
+    if os.path.isfile(cache):
+        try:
+            with open(cache, encoding='utf-8') as f:
+                d = json.load(f)
+            if d.get('content'):
+                return d.get('title') or dir_title or '正文', d['content']
+        except Exception:
+            pass
+    ct, cv = '', ''
+    try:
+        one = api('/api/v1/chapters/full', _timeout=4, book_id=bid, item_ids=cid) or {}
+        c = (one.get('item_infos') or {}).get(str(cid)) or {}
+        ct, cv = c.get('title') or '', c.get('content') or ''
+    except Exception:
+        pass
+    if not cv:
+        cv, ft = fy_chapter_fallback(cid)
+        ct = ct or ft
+    elif '<' in cv and '>' in cv:
+        cv = fy_html_to_text(cv)
+    ct = ct or dir_title or '正文'
+    cv = (cv or '').replace('\r', '').strip()
+    try:
+        tmp = cache + '.tmp%d' % os.getpid()
+        with open(tmp, 'w', encoding='utf-8') as f:
+            json.dump({'title': ct, 'content': cv}, f, ensure_ascii=False)
+        os.replace(tmp, cache)
+    except Exception:
+        pass
+    return ct, cv
+
+
 def build_download(bid):
+    """并发导出：批量接口可用时按批并发，失效（500）时单章 16 线程并发 + 磁盘缓存，
+    把原先串行逐章 0.2~0.4s/章 提速到数十章/秒。"""
     with JLOCK:
         job = JOBS.get(str(bid))
     if not job:
@@ -2118,48 +2234,78 @@ def build_download(bid):
         info = api(f'/api/v1/books/{bid}') or {}
         title = info.get('title') or info.get('book_name') or str(bid)
         d = api(f'/api/v1/books/{bid}/directory') or {}
-        ids = [str(x.get('item_id')) for x in (d.get('item_data_list') or []) if x.get('item_id')]
+        items = _extract_items(d)
+        ids = [str(x.get('item_id')) for x in items if x.get('item_id')]
+        meta = {str(x.get('item_id')): (x.get('title') or '', x.get('content_md5') or '')
+                for x in items if x.get('item_id')}
         total = len(ids)
         with JLOCK:
-            job.update(title=title, total=total, status='running')
-        chapters = []
-        for i in range(0, total, 80):
-            batch = ids[i:i + 80]
-            # 分批获取章节，单批失败不中断整个任务
-            full = api('/api/v1/chapters/full', book_id=bid, item_ids=','.join(batch)) or {}
-            infos = full.get('item_infos') or {}
-            if not infos:
-                # 尝试单章获取作为回退
-                for cid in batch:
-                    one = api('/api/v1/chapters/full', book_id=bid, item_ids=cid) or {}
-                    c = (one.get('item_infos') or {}).get(cid) or {}
-                    ct, cv = c.get('title') or '', c.get('content') or ''
-                    if not cv:
-                        cv, ft = fy_chapter_fallback(cid)
-                        ct = ct or ft
-                    chapters.append((ct or '正文', cv.replace('\r', '')))
-                    with JLOCK:
-                        job['done'] = min(len(chapters), total)
-                continue
-            for cid in batch:
-                c = infos.get(cid) or {}
-                ct, cv = c.get('title') or '', c.get('content') or ''
-                if not cv:
-                    cv, ft = fy_chapter_fallback(cid)
-                    ct = ct or ft
-                chapters.append((ct or '正文', cv.replace('\r', '')))
+            job.update(title=title, total=total, status='running', done=0)
+        # 探测批量接口：可用则批量并发，否则直接走并发单章（避免在 500 上反复浪费时间）
+        probe = api('/api/v1/chapters/full', _timeout=4, book_id=bid, item_ids=','.join(ids[:40])) if ids else {}
+        batch_ok = bool((probe or {}).get('item_infos'))
+        chapters = [None] * total
+        done = [0]
+        def _mark(*_a):
             with JLOCK:
-                job['done'] = min(i + 80, total)
-        safe = safe_name(title)
-        fname = safe + '.txt'
-        with open(os.path.join(DL_DIR, fname), 'w', encoding='utf-8') as f:
-            f.write(f'{title}\n（枫阅导出）\n' + ''.join(f'\n\n{ct}\n\n{bd}\n' for ct, bd in chapters))
-        ename = safe + '.epub'
+                job['done'] = min(total, done[0])
+        if batch_ok:
+            def _fetch_batch(start):
+                batch = ids[start:start + 40]
+                try:
+                    full = api('/api/v1/chapters/full', _timeout=8, book_id=bid,
+                               item_ids=','.join(batch)) or {}
+                    infos = full.get('item_infos') or {}
+                except Exception:
+                    infos = {}
+                out = []
+                for cid in batch:
+                    c = infos.get(cid) or {}
+                    cv = c.get('content') or ''
+                    ct = c.get('title') or meta.get(cid, ('正文', ''))[0]
+                    if not cv:
+                        dt, dm = meta.get(cid, ('', ''))
+                        ct, cv = _export_chapter(bid, cid, dt, dm)
+                    elif '<' in cv and '>' in cv:
+                        cv = fy_html_to_text(cv)
+                    out.append((ct or '正文', cv.replace('\r', '')))
+                return start, out
+            starts = list(range(0, total, 40))
+            with ThreadPoolExecutor(max_workers=6) as ex:
+                for start, out in ex.map(_fetch_batch, starts):
+                    for j, ch in enumerate(out):
+                        if start + j < total:
+                            chapters[start + j] = ch
+                    done[0] += len(out)
+                    _mark()
+        else:
+            def _fetch_one(pair):
+                i, cid = pair
+                dt, dm = meta.get(cid, ('', ''))
+                ct, cv = _export_chapter(bid, cid, dt, dm)
+                return i, (ct or '正文', cv.replace('\r', ''))
+            with ThreadPoolExecutor(max_workers=16) as ex:
+                for i, ch in ex.map(_fetch_one, enumerate(ids)):
+                    chapters[i] = ch
+                    done[0] += 1
+                    if done[0] % 8 == 0 or done[0] == total:
+                        _mark()
+        chapters = [c for c in chapters if c is not None]
+        fname = f'{safe_name(title)}_{bid}.txt'
+        ename = f'{safe_name(title)}_{bid}.epub'
+        fpath = os.path.join(DL_DIR, fname)
+        with open(fpath, 'w', encoding='utf-8') as f:
+            f.write(f'{title}\n（枫阅导出）\n' + ''.join(
+                f'\n\n{ct}\n\n'
+                + ''.join(('[图片：' + IMG_MARKER_RE.match(l.strip()).group(1) + ']\n'
+                           if IMG_MARKER_RE.match(l.strip()) else l.strip() + '\n')
+                          for l in (bd or '').splitlines() if l.strip())
+                + '\n' for ct, bd in chapters))
         cover_file = _fetch_cover(info, bid)
         make_epub(title, chapters, os.path.join(DL_DIR, ename), cover_path=cover_file)
         with JLOCK:
             job.update(status='done', file=fname, epub=ename, chapters=len(chapters),
-                       size=os.path.getsize(os.path.join(DL_DIR, fname)))
+                       size=os.path.getsize(fpath))
     except Exception as e:
         with JLOCK:
             job.update(status='error', error=str(e)[:200])
@@ -2186,10 +2332,15 @@ def _clear_export_files(bid):
                 os.remove(p)
         except Exception:
             pass
-    # 兜底：按 bid 模糊匹配清理（防 job 丢失后残留旧文件）
+    # 兜底：按 bid 前缀/后缀匹配清理（含旧版不带 bid 的同名文件，保证重新导出真正覆盖）
     try:
         for fn in os.listdir(DL_DIR):
-            if fn.startswith(str(bid)) and fn.lower().endswith(('.epub', '.txt')):
+            if not fn.lower().endswith(('.epub', '.txt')):
+                continue
+            stem = fn.rsplit('.', 1)[0]
+            old_title_stem = safe_name(ti) if ti else ''
+            if (fn.startswith(str(bid)) or stem.endswith('_' + str(bid))
+                    or (old_title_stem and stem == old_title_stem)):
                 os.remove(os.path.join(DL_DIR, fn))
     except Exception:
         pass
@@ -2207,10 +2358,10 @@ def download_page(bid, user='', pc=False):
     # 关键：完成后就地渲染下载按钮，绝不 location.reload()（reload 会再次触发导出→死循环）
     body = (f'<div class="art"><h2 id="dltitle">{html.escape(status.get("title", "准备中"))}</h2>'
             f'<div class="meta" id="dlprog">正在导出 {status["done"]}/{status["total"]} 章 · {pct}%</div>'
-            f'<div class="tip">每次打开都会重新导出最新版本（分章完整），完成后自动显示下载按钮</div>'
+            f'<div class="tip">极速并发导出 · 含正文插图 · 重新导出会直接覆盖同名旧文件（分章完整）</div>'
             f'<div id="dlresult"></div></div>'
             f'<a class="nav" href="/book/{bid}">返回目录</a>'
-            f'<a class="nav" id="dlrebuild" href="/download/{bid}" style="display:none;background:#FA6725">重新导出</a>'
+            f'<a class="nav" id="dlrebuild" href="/download/{bid}" style="display:none;background:#FA6725">重新导出（覆盖旧文件）</a>'
             f'<script>(function(){{var n=0;var t=setInterval(function(){{'
             f'n++;if(n>300){{clearInterval(t);return;}}'
             f'var x=new XMLHttpRequest();'
@@ -2221,9 +2372,9 @@ def download_page(bid, user='', pc=False):
             f'if(j.status==="done"&&j.epub){{'
             f'clearInterval(t);'
             f'var r=document.getElementById("dlresult");'
-            f'if(r){{var ea=encodeURIComponent(j.epub||""),ta=encodeURIComponent(j.file||"");'
-            f'r.innerHTML=\'<a class="nav" href="/dl/\'+ea+\'" style="background:#FA6725">下载 EPUB（图书 App 打开）</a>\''
-            f'+\'<a class="nav" href="/dl/\'+ta+\'">下载 TXT</a>\''
+            f'if(r){{var ea=encodeURIComponent(j.epub||""),ta=encodeURIComponent(j.file||""),ts=new Date().getTime();'
+            f'r.innerHTML=\'<a class="nav" href="/dl/\'+ea+\'?t=\'+ts+\'" style="background:#FA6725">下载 EPUB（图书 App 打开）</a>\''
+            f'+\'<a class="nav" href="/dl/\'+ta+\'?t=\'+ts+\'">下载 TXT</a>\''
             f'+\'<div class="meta">\'+(j.chapters||0)+\' 章 · 导出完成</div>\';}}'
             f'var p=document.getElementById("dlprog");if(p)p.style.display="none";'
             f'var rb=document.getElementById("dlrebuild");if(rb)rb.style.display="block";'
@@ -2241,10 +2392,12 @@ def download_page(bid, user='', pc=False):
         eq = urllib.parse.quote(status.get('epub', ''))
         nch = status.get('chapters', '')
         chinfo = f' · {nch} 章' if nch else ''
-        body = (f'<div class="art"><h2>{html.escape(status["title"])}{chinfo}</h2></div>'
-                f'<a class="nav" href="/dl/{eq}" style="background:#FA6725">下载 EPUB（图书 App 打开）</a>'
-                f'<a class="nav" href="/dl/{q}">下载 TXT</a>'
-                f'<a class="nav" href="/download/{bid}" style="background:#FA6725">重新导出</a>'
+        ts = int(time.time())
+        body = (f'<div class="art"><h2>{html.escape(status["title"])}{chinfo}</h2>'
+                f'<div class="tip">极速并发导出 · 含正文插图 · 重新导出直接覆盖旧文件</div></div>'
+                f'<a class="nav" href="/dl/{eq}?t={ts}" style="background:#FA6725">下载 EPUB（图书 App 打开）</a>'
+                f'<a class="nav" href="/dl/{q}?t={ts}">下载 TXT</a>'
+                f'<a class="nav" href="/download/{bid}" style="background:#FA6725">重新导出（覆盖旧文件）</a>'
                 f'<a class="nav" href="/book/{bid}">返回目录</a>')
     return page('下载 - 枫阅', body, user=user, pc=pc)
 
@@ -3179,13 +3332,30 @@ def _chapter_title_fallback(bid, iid, default='正文'):
     return default
 
 
+IMG_MARKER_RE = re.compile(r'^\[\[IMG:([^\]]+)\]\]$')
+
+
 def fy_html_to_text(s):
-    """正文 HTML 转纯文本段落，兼容 /chapters/{id}/novel 与 /toutiao。"""
-    s = re.sub(r'<header[\s\S]*?</header>', '', s or '', flags=re.I)
+    """正文 HTML 转纯文本段落，兼容 /chapters/{id}/novel 与 /toutiao。
+    图片不再被丢弃：统一转成 [[IMG:url]] 行标记，供网页阅读与 EPUB/TXT 导出还原。"""
+    s = s or ''
+    imgs = []
+    def _keep_img(m):
+        u = html.unescape(m.group(1) or '').strip()
+        if u.startswith('//'):
+            u = 'https:' + u
+        if u.startswith('http://') or u.startswith('https://'):
+            imgs.append(u)
+            return '\n[[IMG:%s]]\n' % u
+        return ''
+    s = re.sub(r'<img\b[^>]*?\bsrc\s*=\s*["\']([^"\']+)["\'][^>]*>', _keep_img, s, flags=re.I)
+    s = re.sub(r'<header[\s\S]*?</header>', '', s, flags=re.I)
     s = re.sub(r'<br\s*/?>', '\n', s, flags=re.I)
     s = re.sub(r'</(p|div|header|article|h\d)>', '\n', s, flags=re.I)
     s = re.sub(r'<[^>]+>', '', s)
-    return html.unescape(s).strip()
+    s = html.unescape(s)
+    lines = [l.strip() for l in s.splitlines()]
+    return '\n'.join(l for l in lines if l).strip()
 
 
 def fy_chapter_fallback(iid):
@@ -3229,12 +3399,18 @@ def read_chapter(bid, iid, user='', pc=False):
         pcnts = fydb.get_chapter_comment_counts(bid, iid)
     except Exception:
         pcnts = {}
-    paras = ''.join(
-        f'<p data-pi="{i}" onclick="openParaC(\'{bid}\',\'{iid}\',{i})">'
-        f'{html.escape(l.strip())}'
-        f'<span class="pc-bubble{" on" if pcnts.get(i) else ""}" id="pb{i}">'
-        f'{"评 " + str(pcnts[i]) if pcnts.get(i) else "+ 段评"}</span></p>'
-        for i, l in enumerate(x for x in content.splitlines() if x.strip()))
+    def _para_html(i, raw):
+        l = raw.strip()
+        m = IMG_MARKER_RE.match(l)
+        if m:
+            u = html.escape(m.group(1), quote=True)
+            return (f'<div class="ch-img"><img src="{u}" alt="正文插图" '
+                    f'onerror="this.parentNode.style.display=\'none\'" /></div>')
+        return (f'<p data-pi="{i}" onclick="openParaC(\'{bid}\',\'{iid}\',{i})">'
+                f'{html.escape(l)}'
+                f'<span class="pc-bubble{" on" if pcnts.get(i) else ""}" id="pb{i}">'
+                f'{"评 " + str(pcnts[i]) if pcnts.get(i) else "+ 段评"}</span></p>')
+    paras = ''.join(_para_html(i, l) for i, l in enumerate(x for x in content.splitlines() if x.strip()))
     dd = api(f'/api/v1/books/{bid}/directory') or {}
     _ditems = _extract_items(dd)
     ids = [str(x.get('item_id', '')) for x in _ditems]
@@ -3782,7 +3958,7 @@ def settings_page(user='', pc=False):
              '</div></div>'
              '<div class="set-group"><div class="set-title">关于</div>'
              '<div class="readset"><div class="row"><span>版本</span><div class="btns">'
-             '<a class="sel">枫阅 v0.8.76</a></div></div></div></div>'
+             '<a class="sel">枫阅 v0.8.77</a></div></div></div></div>'
              '<script>'
              'function togglePowerSave(){var b=document.getElementById("psbtn");'
              'var on=b.textContent==="开启";b.textContent=on?"关闭":"开启";'
@@ -4907,12 +5083,12 @@ class Handler(BaseHTTPRequestHandler):
                 seen_tones = set()
                 cand_list = []
                 for _t in [tone] + tone_ids + ['97', '74', '1', '5', '2', '6']:
-                    if _t and _t not in seen_tones:
+                    if _t and _t not in seen_tones and _t not in TTS_TONE_FAILED:
                         seen_tones.add(_t)
                         cand_list.append(_t)
-                for cand in cand_list[:2]:
+                for cand in cand_list[:3]:
                     try:
-                        pi = api(f'/api/v1/audio/books/{bid}/chapters/{iid}', _timeout=4, tone_id=cand) or {}
+                        pi = api(f'/api/v1/audio/books/{bid}/chapters/{iid}', _timeout=3, tone_id=cand) or {}
                         if isinstance(pi, list):
                             arr = pi
                         elif isinstance(pi, dict):
@@ -4920,6 +5096,7 @@ class Handler(BaseHTTPRequestHandler):
                         else:
                             arr = []
                         if not isinstance(arr, list) or not arr:
+                            TTS_TONE_FAILED.add(cand)
                             continue
                         item = arr[0]
                         url = item.get('backup_url') or item.get('url') or ''
@@ -4942,7 +5119,7 @@ class Handler(BaseHTTPRequestHandler):
                                   ctype='application/json; charset=utf-8')
                         return
                     except Exception:
-                        pass
+                        TTS_TONE_FAILED.add(cand)
                 # 2) 回退：章节正文（单章 novel 兜底）+ edge-tts 合成
                 # 上游已不可用时把探测控制在 3 秒内，避免 iOS6 旧网络库等待超时报
                 # "Failure when receiving data from the peer"；漫画章没有正文则立即返回友好提示。
@@ -4964,6 +5141,12 @@ class Handler(BaseHTTPRequestHandler):
                 if not content:
                     self.resp(json.dumps({'code': -1, 'msg': '该章节暂无可用音频（漫画章节不支持朗读），请换一章或切换音色重试'}), ctype='application/json; charset=utf-8')
                 else:
+                    # 去掉插图标记，只朗读正文文字，避免把 [[IMG:...]] 读出来
+                    content = '\n'.join(l.strip() for l in content.splitlines()
+                                        if l.strip() and not IMG_MARKER_RE.match(l.strip()))
+                    if not content:
+                        self.resp(json.dumps({'code': -1, 'msg': '该章节仅有图片，暂无可朗读文字'}), ctype='application/json; charset=utf-8')
+                        return
                     key = re.sub(r'[^A-Za-z0-9]', '', bid + iid + voice)[:60]
                     ok = tts_generate(content, key, voice)
                     if not ok:
@@ -4981,10 +5164,10 @@ class Handler(BaseHTTPRequestHandler):
                         self.resp(json.dumps({'code': -2, 'msg': '语音生成失败，请稍后重试或换音色'}), ctype='application/json; charset=utf-8')
             elif path == '/api/update':
                 # 原生 App / 网页 追更更新检测：客户端传 ?current=&app= 版本号，低于最新则提示升级
-                # app: 'reader' (枫阅 v0.8.76) / 'ai' (枫灵Ai v0.3.21) / 'special' (特供版独立渠道)
-                LATEST_READER = '0.8.76'
+                # app: 'reader' (枫阅 v0.8.77) / 'ai' (枫灵Ai v0.3.21) / 'special' (特供版独立渠道)
+                LATEST_READER = '0.8.77'
                 LATEST_AI = '0.3.21'
-                LATEST_SPECIAL = '1.0.64'
+                LATEST_SPECIAL = '1.0.65'
                 LATEST_FENGXIN = '0.1.43'
                 LATEST_GAME = '1.0.2'
                 app = qs.get('app', ['reader'])[0].strip()
@@ -4999,8 +5182,8 @@ class Handler(BaseHTTPRequestHandler):
                     # 特供版独立更新渠道，不与主版本混用
                     LATEST = LATEST_SPECIAL
                     cur = cur or LATEST_SPECIAL
-                    ipa_name = 'FengyueSpecial-v1.0.64.ipa'
-                    release_tag = 'fengyue-special-v1.0.64'
+                    ipa_name = 'FengyueSpecial-v1.0.65.ipa'
+                    release_tag = 'fengyue-special-v1.0.65'
                     app_name = '洋柿子小说'
                 elif app == 'game':
                     LATEST = LATEST_GAME
@@ -5017,8 +5200,8 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     LATEST = LATEST_READER
                     cur = cur or LATEST_READER
-                    ipa_name = 'Fengyue-v0.8.76.ipa'
-                    release_tag = 'v0.8.76'
+                    ipa_name = 'Fengyue-v0.8.77.ipa'
+                    release_tag = 'v0.8.77'
                     app_name = '枫阅'
                 def _vt(s):
                     try:
@@ -5475,6 +5658,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_response(200)
                 self.send_header('Content-Type', mime)
                 self.send_header('Content-Disposition', 'attachment; filename*=UTF-8\'\'' + urllib.parse.quote(name))
+                self.send_header('Cache-Control', 'no-store, must-revalidate')
                 self.send_header('Content-Length', str(os.path.getsize(fpath)))
                 self.end_headers()
                 with open(fpath, 'rb') as f:
@@ -5497,6 +5681,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_response(200)
                 self.send_header('Content-Type', 'application/octet-stream')
                 self.send_header('Content-Disposition', 'attachment; filename*=UTF-8\'\'' + urllib.parse.quote(name))
+                self.send_header('Cache-Control', 'no-store, must-revalidate')
                 self.send_header('Content-Length', str(os.path.getsize(fpath)))
                 self.end_headers()
                 with open(fpath, 'rb') as f:
@@ -5630,12 +5815,12 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     self.send_error(404)
             elif path == '/manifest.plist':
-                ipa_url = qs.get('url', ['/ipa/Fengyue-v0.8.76.ipa'])[0]
+                ipa_url = qs.get('url', ['/ipa/Fengyue-v0.8.77.ipa'])[0]
                 if ipa_url.startswith('/'):
                     ipa_url = base + ipa_url
                 fname = urllib.parse.unquote(ipa_url.split('?')[0].rsplit('/', 1)[-1])
                 mv = re.search(r'v?(\d+\.\d+\.\d+(?:\.\d+)?)', fname)
-                bver = qs.get('version', [mv.group(1) if mv else '0.8.76'])[0]
+                bver = qs.get('version', [mv.group(1) if mv else '0.8.77'])[0]
                 bid = qs.get('bid', ['com.yl.com.fengyue.special' if 'Special' in fname
                                      else 'com.yl.com.fengyue.reader'])[0]
                 ttl = qs.get('title', ['洋柿子小说' if 'Special' in fname else '枫阅'])[0]
@@ -5649,11 +5834,11 @@ class Handler(BaseHTTPRequestHandler):
                                          bundle_version='0.1.43', title='枫信'),
                           ctype='application/xml; charset=utf-8')
             elif path == '/manifest-special.plist':
-                ipa_url = qs.get('url', ['/ipa/FengyueSpecial-v1.0.64.ipa'])[0]
+                ipa_url = qs.get('url', ['/ipa/FengyueSpecial-v1.0.65.ipa'])[0]
                 if ipa_url.startswith('/'):
                     ipa_url = base + ipa_url
                 self.resp(manifest_plist(ipa_url, bundle_id='com.yl.com.fengyue.special',
-                                         bundle_version='1.0.64', title='洋柿子小说'),
+                                         bundle_version='1.0.65', title='洋柿子小说'),
                           ctype='application/xml; charset=utf-8')
             elif path == '/manifestchatbox.plist':
                 ipa_url = qs.get('url', ['/ipa/ChatBox-v0.3.21.ipa'])[0]
@@ -6065,12 +6250,12 @@ def fengxin_intro_page(user='', pc=False, base=''):
 
 def install_page(user='', pc=False, base=''):
     """IPA 安装页：类 88ipa 一键安装，iOS 通过 itms-services 协议下载安装。"""
-    ipa_url = '/ipa/Fengyue-v0.8.76.ipa'
+    ipa_url = '/ipa/Fengyue-v0.8.77.ipa'
     # iOS itms-services 要求 plist 与 IPA 均为绝对 URL
     inst_base = base or OTA_BASE
-    plist_url = inst_base + '/manifest.plist?v=0.8.76&url=' + urllib.parse.quote(inst_base + ipa_url, safe='')
+    plist_url = inst_base + '/manifest.plist?v=0.8.77&url=' + urllib.parse.quote(inst_base + ipa_url, safe='')
     install_link = f'itms-services://?action=download-manifest&url={urllib.parse.quote(plist_url, safe="")}'
-    direct_link = '/ipa/Fengyue-v0.8.76.ipa'
+    direct_link = '/ipa/Fengyue-v0.8.77.ipa'
     desktop_link = '/dl/FinkReader-1.0.4-x64.Setup.exe'
     desktop_block = (
         '<div style="margin-top:16px;padding:14px;background:#f4f1ee;border-radius:8px;">'
@@ -6091,7 +6276,7 @@ def install_page(user='', pc=False, base=''):
     special_block = (
         '<div style="margin-top:16px;padding:14px;background:#FFF1EE;border-radius:8px;">'
         '<h3 style="font-size:15px;margin-bottom:8px;">洋柿子小说 · 原生版</h3>'
-        '<div class="meta">v1.0.64 · 本地阅读 · iPhone / iPad 通用 · armv7 · iOS 6.0 - 9.3.6</div>'
+        '<div class="meta">v1.0.65 · 本地阅读 · iPhone / iPad 通用 · armv7 · iOS 6.0 - 9.3.6</div>'
         + (f'<a class="nav pc-btn red" href="/install-special" style="display:block;width:220px;margin:10px auto 0;text-align:center;">前往安装 洋柿子小说</a>'
            if not pc else f'<a class="nav pc-btn red" href="/install-special?pc=1" style="display:block;width:220px;margin:10px auto 0;text-align:center;">前往安装 洋柿子小说</a>')
         + '</div>')
@@ -6118,7 +6303,7 @@ def install_page(user='', pc=False, base=''):
         '</div>')
     body = ('<div class="art">'
             '<h2>枫阅 iOS 安装</h2>'
-            '<div class="meta">枫阅 · v0.8.76 · iPhone / iPad 通用 · armv7 · iOS 6.0+ · 竖屏</div>'
+            '<div class="meta">枫阅 · v0.8.77 · iPhone / iPad 通用 · armv7 · iOS 6.0+ · 竖屏</div>'
             '<div class="meta">兼容：iPhone 4s/5/5s/SE、iPad 2/3/4/mini/Air（32 位 ARMv7，iPad 为兼容布局）</div>'
             f'<a class="nav pc-btn red" href="{install_link}" style="display:block;width:220px;margin:16px auto;text-align:center;">一键安装 IPA（iPhone/iPad）</a>'
             f'<a class="nav pc-btn gray" href="{direct_link}" style="display:block;width:220px;margin:0 auto;text-align:center;">直接下载 IPA 文件</a>'
@@ -6146,13 +6331,13 @@ def install_page(user='', pc=False, base=''):
 
 def install_special_page(user='', pc=False, base=''):
     """特供版独立更新渠道安装页：无账号同步、无服务器转发、不留痕迹。"""
-    ipa_url = '/ipa/FengyueSpecial-v1.0.64.ipa'
+    ipa_url = '/ipa/FengyueSpecial-v1.0.65.ipa'
     inst_base = base or OTA_BASE
     plist_url = inst_base + '/manifest-special.plist?url=' + urllib.parse.quote(inst_base + ipa_url, safe='')
     install_link = f'itms-services://?action=download-manifest&url={urllib.parse.quote(plist_url, safe="")}'
     body = ('<div class="art">'
-            '<h2>洋柿子小说 v1.0.64</h2>'
-            '<div class="meta">v1.0.64 · iPhone / iPad 通用 · armv7 · iOS 6.0 - 9.3.6</div>'
+            '<h2>洋柿子小说 v1.0.65</h2>'
+            '<div class="meta">v1.0.65 · iPhone / iPad 通用 · armv7 · iOS 6.0 - 9.3.6</div>'
             '<div class="tip" style="margin-top:12px;">'
             'iPhone / iPad 原生版 · 本地阅读'
             '</div>'
@@ -6200,7 +6385,7 @@ def install_qq_page(user='', pc=False, base=''):
     return page('安装 QQ 客户端 - 枫阅', body, tab='app', user=user, pc=pc)
 
 
-def manifest_plist(ipa_url, bundle_id='com.yl.com.fengyue.reader', bundle_version='0.8.76', title='枫阅'):
+def manifest_plist(ipa_url, bundle_id='com.yl.com.fengyue.reader', bundle_version='0.8.77', title='枫阅'):
     """itms-services manifest.plist，供 iOS 一键安装读取。"""
     return f'''<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -6237,7 +6422,7 @@ def install_remote_page(user='', pc=False, base=''):
             '<div class="readset" style="padding:14px;">'
             '<div class="row"><span>IPA 安装地址</span></div>'
             '<div class="row" style="-webkit-box-orient:vertical;-webkit-box-align:start;">'
-            '<input type="text" id="remoteUrl" placeholder="例如 https://你的域名/ipa/Fengyue-v0.8.76.ipa" '
+            '<input type="text" id="remoteUrl" placeholder="例如 https://你的域名/ipa/Fengyue-v0.8.77.ipa" '
             'style="width:92%;padding:10px;border:1px solid #d8cabc;border-radius:8px;font-size:15px;margin-bottom:10px;">'
             '<a class="nav pc-btn red" href="javascript:installRemote()" style="width:100%;margin-top:6px;">生成一键安装链接</a>'
             '</div></div>'
@@ -6248,7 +6433,7 @@ def install_remote_page(user='', pc=False, base=''):
             '2. 点「生成一键安装链接」，将出现 itms-services 安装地址。<br>'
             '3. 在 iPhone/iPad Safari 点击该地址，即可一键下载安装该 IPA。<br>'
             '<b>内置 IPA 地址：</b><br>'
-            f'<a class="nav pc-btn gray" href="https://v4.gh-proxy.org/https://github.com/youringer/fengyue/releases/download/v0.8.76/Fengyue.ipa" style="display:inline-block;margin:6px 6px 0 0;">枫阅 v0.8.76 IPA 直链</a>'
+            f'<a class="nav pc-btn gray" href="https://v4.gh-proxy.org/https://github.com/youringer/fengyue/releases/download/v0.8.77/Fengyue.ipa" style="display:inline-block;margin:6px 6px 0 0;">枫阅 v0.8.77 IPA 直链</a>'
             '</div>'
             '<script>'
             'function installRemote(){'

@@ -23,8 +23,8 @@ static NSString *kReadThemeKey = @"fy_read_theme_v1";
 + (NSInteger)defaultFontSize
 {
     CGFloat w = [UIScreen mainScreen].bounds.size.width;
-    NSInteger s = (NSInteger)floor(w / 17.0 + 0.5);   // 320→19、375→22、414→24（对齐掌阅/番茄默认字号）
-    return MAX(16, MIN(26, s));
+    NSInteger s = (NSInteger)floor(w / 16.0 + 0.5);   // 320→20、375→23、414→26（对齐掌阅 iReader 更饱满的默认字号）
+    return MAX(17, MIN(26, s));
 }
 + (NSInteger)fontSize
 {
@@ -64,7 +64,7 @@ static NSString *kReadThemeKey = @"fy_read_theme_v1";
     if (idx == 3) return [UIFont boldSystemFontOfSize:s];
     return [UIFont systemFontOfSize:s];
 }
-+ (CGFloat)lineSpacing { return [[NSUserDefaults standardUserDefaults] floatForKey:kLineKey] ?: 1.7; }
++ (CGFloat)lineSpacing { return [[NSUserDefaults standardUserDefaults] floatForKey:kLineKey] ?: 1.55; }
 + (void)setLineSpacing:(CGFloat)s { [[NSUserDefaults standardUserDefaults] setFloat:MAX(1.2, MIN(3.0,s)) forKey:kLineKey]; [[NSUserDefaults standardUserDefaults] synchronize]; }
 + (NSUInteger)textAlignment { return [[NSUserDefaults standardUserDefaults] integerForKey:kAlignKey] ?: 1; }
 + (void)setTextAlignment:(NSUInteger)a { [[NSUserDefaults standardUserDefaults] setInteger:a forKey:kAlignKey]; [[NSUserDefaults standardUserDefaults] synchronize]; }

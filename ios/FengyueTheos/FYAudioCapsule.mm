@@ -7,6 +7,8 @@
 #import "FYIconView.h"
 #import <QuartzCore/QuartzCore.h>
 
+static NSString * const kFYAudioCapsuleOffKey = @"fy_audio_capsule_off_v1";
+
 static UIViewController *FYTopVC(UIViewController *vc)
 {
     if (!vc) return nil;
@@ -42,9 +44,11 @@ static UIViewController *FYTopVC(UIViewController *vc)
 {
     static FYAudioCapsule *cap = nil;
     if (!cap) {
-        cap = [[FYAudioCapsule alloc] initWithFrame:CGRectMake(12, window.bounds.size.height - 108,
-                                                              window.bounds.size.width - 24, 48)];
-        cap.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleTopMargin;
+        // iReader 风格紧凑迷你胶囊（右侧悬浮，不再横贯整屏压住阅读内容）
+        CGFloat cw = 152, ch = 38;
+        cap = [[FYAudioCapsule alloc] initWithFrame:CGRectMake(window.bounds.size.width - cw - 12,
+                                                              window.bounds.size.height - 102 - ch, cw, ch)];
+        cap.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleTopMargin;
         [window addSubview:cap];
     }
 }
@@ -63,20 +67,20 @@ static UIViewController *FYTopVC(UIViewController *vc)
         self.layer.shadowOffset = CGSizeMake(0, 1);
         self.hidden = YES;
 
-        _cover = [[UIImageView alloc] initWithFrame:CGRectMake(6, 4, 34, 40)];
-        _cover.layer.cornerRadius = 4;
+        _cover = [[UIImageView alloc] initWithFrame:CGRectMake(4, 5, 26, 28)];
+        _cover.layer.cornerRadius = 3;
         _cover.clipsToBounds = YES;
         [self addSubview:_cover];
 
-        _title = [[UILabel alloc] initWithFrame:CGRectMake(48, 5, 160, 18)];
-        _title.font = [FYTheme fontSub];
+        _title = [[UILabel alloc] initWithFrame:CGRectMake(34, 3, 60, 15)];
+        _title.font = [FYTheme fontCaption];
         _title.textColor = [FYTheme ink];
         _title.backgroundColor = [UIColor clearColor];
         _title.lineBreakMode = NSLineBreakByTruncatingTail;
         [self addSubview:_title];
 
-        _sub = [[UILabel alloc] initWithFrame:CGRectMake(48, 24, 160, 16)];
-        _sub.font = [FYTheme fontCaption];
+        _sub = [[UILabel alloc] initWithFrame:CGRectMake(34, 19, 60, 13)];
+        _sub.font = [UIFont systemFontOfSize:10];
         _sub.textColor = [FYTheme inkSub];
         _sub.backgroundColor = [UIColor clearColor];
         _sub.lineBreakMode = NSLineBreakByTruncatingTail;
@@ -85,7 +89,7 @@ static UIViewController *FYTopVC(UIViewController *vc)
         _playB = [UIButton buttonWithType:UIButtonTypeCustom];
         _playB.frame = CGRectZero;
         _playB.backgroundColor = [FYTheme accent];
-        _playB.layer.cornerRadius = 15;
+        _playB.layer.cornerRadius = 11;
         [_playB addTarget:self action:@selector(togglePlay) forControlEvents:UIControlEventTouchUpInside];
         [self addSubview:_playB];
 
@@ -93,7 +97,7 @@ static UIViewController *FYTopVC(UIViewController *vc)
         closeB.frame = CGRectZero;
         [closeB setTitle:@"×" forState:UIControlStateNormal];
         [closeB setTitleColor:[FYTheme inkSub] forState:UIControlStateNormal];
-        closeB.titleLabel.font = [UIFont systemFontOfSize:20];
+        closeB.titleLabel.font = [UIFont systemFontOfSize:16];
         [closeB addTarget:self action:@selector(closeCapsule) forControlEvents:UIControlEventTouchUpInside];
         closeB.tag = 2;
         [self addSubview:closeB];
@@ -115,13 +119,14 @@ static UIViewController *FYTopVC(UIViewController *vc)
 {
     [super layoutSubviews];
     CGFloat w = self.bounds.size.width;
-    _title.frame = CGRectMake(48, 5, w - 114, 18);
-    _sub.frame = CGRectMake(48, 24, w - 114, 16);
-    _playB.frame = CGRectMake(w - 62, 9, 30, 30);
+    CGFloat h = self.bounds.size.height;
+    _title.frame = CGRectMake(34, 3, MAX(30, w - 94), 15);
+    _sub.frame = CGRectMake(34, 19, MAX(30, w - 94), 13);
+    _playB.frame = CGRectMake(w - 58, 7, 24, 24);
     UIButton *closeB = (UIButton *)[self viewWithTag:2];
-    closeB.frame = CGRectMake(w - 30, 6, 28, 36);
+    closeB.frame = CGRectMake(w - 26, 7, 22, 24);
     UIButton *openB = (UIButton *)[self viewWithTag:3];
-    openB.frame = CGRectMake(0, 0, w - 62, 48);
+    openB.frame = CGRectMake(0, 0, w - 58, h);
 }
 - (void)onReaderChrome:(NSNotification *)n
 {
@@ -135,7 +140,9 @@ static UIViewController *FYTopVC(UIViewController *vc)
     NSString *cn = NSStringFromClass([top class]);
     BOOL onAudio = [cn isEqualToString:@"FYAudioPlayerVC"];
     BOOL onReader = [cn isEqualToString:@"FYReaderVC"] || [cn isEqualToString:@"FYComicReaderVC"];
-    BOOL show = (m.bid.length > 0) && !onAudio && (!onReader || _readerChrome);
+    BOOL dismissed = [[NSUserDefaults standardUserDefaults] boolForKey:kFYAudioCapsuleOffKey];
+    BOOL hasItem = (m.playing || m.loading || m.player.currentItem != nil);
+    BOOL show = !dismissed && (m.bid.length > 0) && hasItem && !onAudio && (!onReader || _readerChrome);
     self.hidden = !show;
     if (!show) return;
     _title.text = m.bookName.length ? m.bookName : @"听书";
@@ -153,16 +160,19 @@ static UIViewController *FYTopVC(UIViewController *vc)
     [_playB.titleLabel setFont:[UIFont systemFontOfSize:12]];
     // 阅读页菜单显示时胶囊上移，不压底栏；其余页面在 dock 上方
     BOOL pad = UI_USER_INTERFACE_IDIOM() == UIUserInterfaceIdiomPad;
-    CGFloat bottom = onReader ? 102 : 108;
+    CGFloat bottom = onReader ? 90 : 100;
     CGRect f = self.frame;
-    f.origin.x = pad ? 100 : 12;
-    f.size.width = self.superview.bounds.size.width - (pad ? 112 : 24);
+    f.size = CGSizeMake(152, 38);
+    f.origin.x = self.superview.bounds.size.width - f.size.width - (pad ? 16 : 12);
     f.origin.y = self.superview.bounds.size.height - bottom - f.size.height;
     self.frame = f;
 }
 - (void)togglePlay { [[FYAudioManager shared] togglePlay]; }
 - (void)closeCapsule
 {
+    // 用户主动关闭后记住状态：后续播放状态通知不再把胶囊弹回来；再次点播放才恢复
+    [[NSUserDefaults standardUserDefaults] setBool:YES forKey:kFYAudioCapsuleOffKey];
+    [[NSUserDefaults standardUserDefaults] synchronize];
     [[FYAudioManager shared] stop];
     self.hidden = YES;
 }

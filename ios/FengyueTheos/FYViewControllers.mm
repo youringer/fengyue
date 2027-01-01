@@ -354,6 +354,21 @@ static NSString *FYResolvedBookName(NSString *bid, id rawName)
     objc_setAssociatedObject(b, "fy_bid", bid, OBJC_ASSOCIATION_COPY_NONATOMIC);
     [b addTarget:self action:@selector(openContinueReading:) forControlEvents:UIControlEventTouchUpInside];
     [row addSubview:b];
+    // 继续阅读条右侧「+书架」按钮（fqapp 继续阅读可直接收藏，不用再进详情页）
+    UIButton *shelf = [UIButton buttonWithType:UIButtonTypeCustom];
+    shelf.frame = CGRectMake(vw - 66, 16, 58, 30);
+    shelf.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin;
+    shelf.layer.cornerRadius = 6;
+    shelf.layer.borderWidth = 1;
+    shelf.layer.borderColor = [[FYTheme accent] CGColor];
+    shelf.backgroundColor = [FYTheme surface];
+    BOOL inShelf = ([FYOfflineStore favoriteInfo:bid] != nil);
+    [shelf setTitle:(inShelf ? @"已在架" : @"+书架") forState:UIControlStateNormal];
+    [shelf setTitleColor:[FYTheme accent] forState:UIControlStateNormal];
+    shelf.titleLabel.font = [UIFont systemFontOfSize:11];
+    objc_setAssociatedObject(shelf, "fy_bid", bid, OBJC_ASSOCIATION_COPY_NONATOMIC);
+    [shelf addTarget:self action:@selector(addContinueToShelf:) forControlEvents:UIControlEventTouchUpInside];
+    [row addSubview:shelf];
     [self.navigationController.view addSubview:row];
     self.tableView.contentInset = UIEdgeInsetsMake(146, 0, 0, 0);
     // 书名/章节名/封面缺失时异步补拉书籍详情并回填，避免首页显示「未知 / 正文」或纯色假封面
@@ -386,6 +401,29 @@ static NSString *FYResolvedBookName(NSString *bid, id rawName)
             if ([l isKindOfClass:[UILabel class]]) l.text = @"继续阅读";
         }];
     }
+}
+- (void)addContinueToShelf:(UIButton *)b
+{
+    NSString *bid = objc_getAssociatedObject(b, "fy_bid");
+    if (!bid.length) return;
+    if ([FYOfflineStore favoriteInfo:bid]) {
+        [FYOfflineStore removeFavorite:bid];
+        [b setTitle:@"+书架" forState:UIControlStateNormal];
+        [FYToast showInView:self.view text:@"已从书架移除"];
+        return;
+    }
+    NSString *name = FYResolvedBookName(bid, @"");
+    NSString *cover = [FYOfflineStore coverOfBook:bid];
+    NSMutableDictionary *info = [NSMutableDictionary dictionary];
+    if (name.length) [info setObject:name forKey:@"name"];
+    if (cover.length) [info setObject:cover forKey:@"cover"];
+    [FYOfflineStore addFavorite:bid info:info];
+    [b setTitle:@"已在架" forState:UIControlStateNormal];
+    [FYToast showInView:self.view text:[NSString stringWithFormat:@"已加入书架：%@", name ?: @"本书"]];
+    NSString *u = [FYOfflineStore userName];
+    if (u.length) [FYNetwork uploadSync:u shelf:[FYOfflineStore favoritesForCloud]
+                              progress:[FYOfflineStore allProgressForSync]
+                               success:^{} failure:^(NSError *e) {}];
 }
 - (void)openContinueReading:(UIButton *)b
 {
@@ -766,12 +804,85 @@ static NSString *FYResolvedBookName(NSString *bid, id rawName)
 - (void)dealloc { [_books release]; [_booksBackup release]; [_rank release]; [_cats release]; [_menuBook release]; [_topHead release]; [super dealloc]; }
 @end
 
+// 番茄/iReader 风格热搜榜行：彩色前三名次 + 热搜词 + 标签徽章 + 热度副标题
+@interface FYHotWordCell : UITableViewCell
+{
+    UILabel *_rank, *_word, *_badge, *_hot;
+    UIView *_badgeBg;
+}
+- (void)setRank:(NSInteger)r word:(NSString *)w badge:(NSString *)b hot:(NSString *)h;
+@end
+@implementation FYHotWordCell
+- (id)initWithStyle:(UITableViewCellStyle)s reuseIdentifier:(NSString *)rid
+{
+    self = [super initWithStyle:s reuseIdentifier:rid];
+    if (self) {
+        self.backgroundColor = [FYTheme surface];
+        self.selectionStyle = UITableViewCellSelectionStyleNone;
+        _rank = [[UILabel alloc] initWithFrame:CGRectMake(12, 12, 26, 22)];
+        _rank.textAlignment = NSTextAlignmentCenter;
+        _rank.font = [UIFont boldSystemFontOfSize:15];
+        _rank.backgroundColor = [UIColor clearColor];
+        [self.contentView addSubview:_rank];
+        _word = [[UILabel alloc] initWithFrame:CGRectMake(44, 8, 180, 20)];
+        _word.font = [UIFont systemFontOfSize:15];
+        _word.textColor = [FYTheme ink];
+        _word.backgroundColor = [UIColor clearColor];
+        _word.lineBreakMode = NSLineBreakByTruncatingTail;
+        [self.contentView addSubview:_word];
+        _badgeBg = [[UIView alloc] initWithFrame:CGRectZero];
+        _badgeBg.layer.cornerRadius = 4;
+        [self.contentView addSubview:_badgeBg];
+        _badge = [[UILabel alloc] initWithFrame:CGRectZero];
+        _badge.font = [UIFont systemFontOfSize:10];
+        _badge.textColor = [UIColor whiteColor];
+        _badge.textAlignment = NSTextAlignmentCenter;
+        _badge.backgroundColor = [UIColor clearColor];
+        [self.contentView addSubview:_badge];
+        _hot = [[UILabel alloc] initWithFrame:CGRectMake(44, 30, 220, 14)];
+        _hot.font = [FYTheme fontCaption];
+        _hot.textColor = [FYTheme inkSub];
+        _hot.backgroundColor = [UIColor clearColor];
+        _hot.lineBreakMode = NSLineBreakByTruncatingTail;
+        [self.contentView addSubview:_hot];
+    }
+    return self;
+}
+- (void)layoutSubviews
+{
+    [super layoutSubviews];
+    CGFloat w = self.contentView.bounds.size.width;
+    _word.frame = CGRectMake(44, 8, MAX(60, w - 128), 20);
+    _hot.frame = CGRectMake(44, 30, MAX(60, w - 60), 14);
+    CGFloat bw = _badge.text.length ? (_badge.text.length * 12 + 12) : 0;
+    _badgeBg.frame = CGRectMake(w - bw - 14, 10, bw, 17);
+    _badge.frame = _badgeBg.frame;
+}
+- (void)setRank:(NSInteger)r word:(NSString *)w badge:(NSString *)b hot:(NSString *)h
+{
+    _rank.text = [NSString stringWithFormat:@"%ld", (long)r];
+    UIColor *col = (r <= 3) ? [FYTheme accent]
+                 : ((r <= 10) ? [UIColor colorWithRed:0xF2/255.0 green:0x8A/255.0 blue:0x35/255.0 alpha:1]
+                              : [FYTheme inkSub]);
+    _rank.textColor = col;
+    _word.text = w;
+    _badge.text = b ?: @"";
+    _badgeBg.hidden = !b.length;
+    _badgeBg.backgroundColor = col;
+    _hot.text = h ?: @"";
+    [self setNeedsLayout];
+}
+- (void)dealloc { [_rank release]; [_word release]; [_badge release]; [_hot release]; [_badgeBg release]; [super dealloc]; }
+@end
+
 // ===== 搜索 =====
 @implementation FYSearchVC
 {
     NSArray *_results;
     NSArray *_hotWords;
     NSArray *_suggestWords;   // 联想词独立存放，不污染热搜榜
+    NSString *_hotAlias;      // 榜单更新时间
+    NSInteger _hotOffset;     // 「换一换」轮播偏移
     UITextField *_sb;
     BOOL _searching;
     BOOL _suggesting;         // 正在展示联想词
@@ -790,8 +901,74 @@ static NSString *FYResolvedBookName(NSString *bid, id rawName)
         _results = [[NSArray alloc] init];
         _hotWords = [[NSArray alloc] init];
         _suggestWords = [[NSArray alloc] init];
+        _hotAlias = @"";
     }
     return self;
+}
+- (NSArray *)displayHotWords
+{
+    if (_hotWords.count <= 1) return _hotWords;
+    NSInteger off = ((_hotOffset % (NSInteger)_hotWords.count) + (NSInteger)_hotWords.count) % (NSInteger)_hotWords.count;
+    if (off == 0) return _hotWords;
+    NSMutableArray *arr = [NSMutableArray arrayWithCapacity:_hotWords.count];
+    for (NSInteger i = 0; i < (NSInteger)_hotWords.count; i++) {
+        [arr addObject:[_hotWords objectAtIndex:(i + off) % (NSInteger)_hotWords.count]];
+    }
+    return arr;
+}
+- (UIView *)historyHeaderView
+{
+    CGFloat vw = self.view.bounds.size.width;
+    NSArray *hist = [FYOfflineStore searchHistory];
+    CGFloat h = hist.count ? (40 + ((hist.count + 2) / 3) * 30) : 24;
+    UIView *v = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, vw, h)] autorelease];
+    v.backgroundColor = [FYTheme surface];
+    UILabel *l = [[[UILabel alloc] initWithFrame:CGRectMake(14, 10, 100, 18)] autorelease];
+    l.text = @"搜索历史";
+    l.font = [UIFont boldSystemFontOfSize:13];
+    l.textColor = [FYTheme ink];
+    l.backgroundColor = [UIColor clearColor];
+    [v addSubview:l];
+    if (hist.count) {
+        UIButton *clr = [UIButton buttonWithType:UIButtonTypeCustom];
+        clr.frame = CGRectMake(vw - 56, 8, 44, 22);
+        [clr setTitle:@"清空" forState:UIControlStateNormal];
+        [clr.titleLabel setFont:[FYTheme fontCaption]];
+        [clr setTitleColor:[FYTheme inkSub] forState:UIControlStateNormal];
+        [clr addTarget:self action:@selector(clearHistoryTapped) forControlEvents:UIControlEventTouchUpInside];
+        [v addSubview:clr];
+        CGFloat cw = (vw - 42) / 3;
+        NSInteger n = MIN((NSInteger)hist.count, 9);
+        for (NSInteger i = 0; i < n; i++) {
+            NSString *w = [hist objectAtIndex:i];
+            UIButton *chip = [UIButton buttonWithType:UIButtonTypeCustom];
+            chip.frame = CGRectMake(14 + (i % 3) * (cw + 6), 36 + (i / 3) * 30, cw - 6, 24);
+            chip.layer.cornerRadius = 12;
+            chip.backgroundColor = [FYTheme canvas];
+            [chip setTitle:w forState:UIControlStateNormal];
+            [chip.titleLabel setFont:[FYTheme fontCaption]];
+            [chip.titleLabel setLineBreakMode:NSLineBreakByTruncatingTail];
+            [chip setTitleColor:[FYTheme ink] forState:UIControlStateNormal];
+            objc_setAssociatedObject(chip, "fy_hist_word", w, OBJC_ASSOCIATION_COPY_NONATOMIC);
+            [chip addTarget:self action:@selector(historyChipTapped:) forControlEvents:UIControlEventTouchUpInside];
+            [v addSubview:chip];
+        }
+    }
+    UIView *ln = [[[UIView alloc] initWithFrame:CGRectMake(0, h - 1, vw, 1)] autorelease];
+    ln.backgroundColor = [FYTheme line];
+    [v addSubview:ln];
+    return v;
+}
+- (void)clearHistoryTapped { [FYOfflineStore clearSearchHistory]; [self.tableView reloadData]; }
+- (void)historyChipTapped:(UIButton *)b
+{
+    NSString *w = objc_getAssociatedObject(b, "fy_hist_word");
+    if (w.length) { _sb.text = w; [self searchBarSearchButtonClicked:_sb]; }
+}
+- (void)refreshHotTapped
+{
+    _hotOffset += 5;
+    [self.tableView reloadSections:[NSIndexSet indexSetWithIndex:1] withRowAnimation:UITableViewRowAnimationFade];
 }
 - (void)viewDidLoad
 {
@@ -853,9 +1030,16 @@ static NSString *FYResolvedBookName(NSString *bid, id rawName)
     _sbar = [sbar retain];
     FYPinFixedHead(_sbar, self, kFYSearchHeadTag);
     self.tableView.contentInset = UIEdgeInsetsMake(44, 0, 52, 0);
-    // 热搜
+    // 热搜榜（含榜单更新时间与「荐/热/飙升」徽章）
     [FYNetwork hotSearch:^(NSArray *items) {
         [_hotWords release]; _hotWords = [items copy];
+        if (!_searching) [self.tableView reloadData];
+    } failure:^(NSError *e) { }];
+    [FYNetwork getData:@"/api/v1/search/hot" params:nil success:^(id d) {
+        NSArray *cells = [d isKindOfClass:[NSArray class]] ? d : @[];
+        NSDictionary *c = cells.count ? [cells objectAtIndex:0] : nil;
+        NSString *alias = [c isKindOfClass:[NSDictionary class]] ? [c objectForKey:@"cell_alias"] : nil;
+        [_hotAlias release]; _hotAlias = ([alias isKindOfClass:[NSString class]] ? alias : @"") ?: @"" copy;
         if (!_searching) [self.tableView reloadData];
     } failure:^(NSError *e) { }];
 }
@@ -946,36 +1130,81 @@ static NSString *FYResolvedBookName(NSString *bid, id rawName)
         [self.tableView reloadData];
     } failure:^(NSError *e) { }];
 }
-- (NSInteger)numberOfSectionsInTableView:(UITableView *)tv { return _searching ? 1 : 1; }
+- (NSInteger)numberOfSectionsInTableView:(UITableView *)tv { return _searching ? 1 : 2; }
+- (CGFloat)tableView:(UITableView *)tv heightForHeaderInSection:(NSInteger)s
+{
+    if (_searching) return 0;
+    if (s == 0) {
+        NSArray *hist = [FYOfflineStore searchHistory];
+        return hist.count ? (40 + ((hist.count + 2) / 3) * 30) : 24;
+    }
+    return 34;
+}
+- (UIView *)tableView:(UITableView *)tv viewForHeaderInSection:(NSInteger)s
+{
+    if (_searching) return nil;
+    if (s == 0) return [self historyHeaderView];
+    CGFloat vw = self.view.bounds.size.width;
+    UIView *h = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, vw, 34)] autorelease];
+    h.backgroundColor = [FYTheme canvas];
+    UILabel *l = [[[UILabel alloc] initWithFrame:CGRectMake(14, 8, 160, 18)] autorelease];
+    l.text = @"番茄热搜榜";
+    l.font = [UIFont boldSystemFontOfSize:14];
+    l.textColor = [FYTheme ink];
+    l.backgroundColor = [UIColor clearColor];
+    [h addSubview:l];
+    UILabel *alias = [[[UILabel alloc] initWithFrame:CGRectMake(96, 10, vw - 190, 14)] autorelease];
+    alias.text = _hotAlias;
+    alias.font = [UIFont systemFontOfSize:10];
+    alias.textColor = [FYTheme inkSub];
+    alias.backgroundColor = [UIColor clearColor];
+    alias.lineBreakMode = NSLineBreakByTruncatingTail;
+    [h addSubview:alias];
+    UIButton *shuffle = [UIButton buttonWithType:UIButtonTypeCustom];
+    shuffle.frame = CGRectMake(vw - 78, 6, 64, 22);
+    [shuffle setTitle:@"换一换" forState:UIControlStateNormal];
+    [shuffle.titleLabel setFont:[FYTheme fontCaption]];
+    [shuffle setTitleColor:[FYTheme accent] forState:UIControlStateNormal];
+    [shuffle addTarget:self action:@selector(refreshHotTapped) forControlEvents:UIControlEventTouchUpInside];
+    [h addSubview:shuffle];
+    return h;
+}
+- (CGFloat)tableView:(UITableView *)tv heightForRowAtIndexPath:(NSIndexPath *)ip
+{
+    if (!_searching && ip.section == 0 && !_suggesting) return 54;
+    return 98;
+}
 - (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s
 {
     if (_searching) return _results.count ? (NSInteger)_results.count : 1;
-    NSInteger n = _suggesting ? (NSInteger)_suggestWords.count : (NSInteger)_hotWords.count;
-    return n + 1;
+    if (s == 0) return 0;
+    NSInteger n = _suggesting ? (NSInteger)_suggestWords.count : (NSInteger)[self displayHotWords].count;
+    return n + (_suggesting ? 1 : 0);
 }
 - (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip
 {
+    if (!_searching && ip.section == 0) return nil;
     if (!_searching) {
-        static NSString *idn = @"hotcell";
-        UITableViewCell *c = [tv dequeueReusableCellWithIdentifier:idn];
-        if (!c) c = [[[FYBaseCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:idn] autorelease];
-        c.accessoryType = UITableViewCellAccessoryNone;
-        if (ip.row == 0) {
-            c.textLabel.text = _suggesting ? @"联想词（点词可搜）" : @" 搜索历史（点词可搜）";
-            c.textLabel.font = [UIFont boldSystemFontOfSize:13];
-            c.textLabel.textColor = [FYTheme inkSub];
-        } else {
-            NSArray *src = _suggesting ? _suggestWords : _hotWords;
-            id w = ip.row - 1 < (NSInteger)src.count ? [src objectAtIndex:ip.row - 1] : nil;
-            NSString *word = [w isKindOfClass:[NSString class]] ? w : [w objectForKey:@"word"];
-            NSString *hot = ([w isKindOfClass:[NSDictionary class]] && !_suggesting) ? [w objectForKey:@"hot"] : @"";
-            c.textLabel.text = hot.length ? [NSString stringWithFormat:@"%ld. %@  %@", (long)ip.row, word, hot]
-                                          : [NSString stringWithFormat:@"%ld. %@", (long)ip.row, word];
-            c.textLabel.font = [UIFont systemFontOfSize:15];
-            c.textLabel.textColor = [FYTheme ink];
+        if (_suggesting) {
+            static NSString *sid = @"suggheader";
+            UITableViewCell *hc = [tv dequeueReusableCellWithIdentifier:sid];
+            if (!hc) hc = [[[FYBaseCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:sid] autorelease];
+            hc.textLabel.text = @"联想词（点词可搜）";
+            hc.textLabel.font = [UIFont boldSystemFontOfSize:13];
+            hc.textLabel.textColor = [FYTheme inkSub];
+            hc.backgroundColor = [FYTheme surface];
+            hc.selectionStyle = UITableViewCellSelectionStyleNone;
+            return hc;
         }
-        c.backgroundColor = [FYTheme surface];
-        c.selectionStyle = UITableViewCellSelectionStyleNone;
+        static NSString *idn = @"fyhotcell";
+        FYHotWordCell *c = [tv dequeueReusableCellWithIdentifier:idn];
+        if (!c) c = [[[FYHotWordCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:idn] autorelease];
+        NSArray *src = [self displayHotWords];
+        NSDictionary *w = ip.row < (NSInteger)src.count ? [src objectAtIndex:ip.row] : nil;
+        NSString *word = [w objectForKey:@"word"] ?: @"";
+        NSString *hot = [w objectForKey:@"hot"] ?: @"";
+        NSString *badge = [w objectForKey:@"badge"] ?: @"";
+        [c setRank:(ip.row + 1) word:word badge:badge hot:hot];
         return c;
     }
     if (!_results.count) {
@@ -1004,20 +1233,16 @@ static NSString *FYResolvedBookName(NSString *bid, id rawName)
 {
     [tv deselectRowAtIndexPath:ip animated:NO];
     if (!_searching) {
-        if (ip.row == 0) {
-            // 搜索历史：ActionSheet 选择
-            NSArray *hist = [FYOfflineStore searchHistory];
-            if (!hist.count) return;
-            FYActionSheet *s = [[[FYActionSheet alloc] initWithTitle:@"搜索历史" delegate:self
-                                                  cancelButtonTitle:@"取消" destructiveButtonTitle:@"清除历史"
-                                                  otherButtonTitles:nil] autorelease];
-            for (NSString *w in hist) [s addButtonWithTitle:w];
-            s.tag = 10;
-            [s showInView:self.view];
+        if (ip.section != 1) return;
+        if (_suggesting) {
+            if (ip.row == 0) return;
+            id w = ip.row - 1 < (NSInteger)_suggestWords.count ? [_suggestWords objectAtIndex:ip.row - 1] : nil;
+            NSString *word = [w isKindOfClass:[NSString class]] ? w : [w objectForKey:@"word"];
+            if (word.length) { _sb.text = word; [self searchBarSearchButtonClicked:_sb]; }
             return;
         }
-        NSArray *src = _suggesting ? _suggestWords : _hotWords;
-        id w = ip.row - 1 < (NSInteger)src.count ? [src objectAtIndex:ip.row - 1] : nil;
+        NSArray *src = [self displayHotWords];
+        id w = ip.row < (NSInteger)src.count ? [src objectAtIndex:ip.row] : nil;
         NSString *word = [w isKindOfClass:[NSString class]] ? w : [w objectForKey:@"word"];
         if (word.length) { _sb.text = word; [self searchBarSearchButtonClicked:_sb]; }
         return;
@@ -1042,7 +1267,7 @@ static NSString *FYResolvedBookName(NSString *bid, id rawName)
         }
     }
 }
-- (void)dealloc { [_results release]; [_hotWords release]; [_suggestWords release]; [_sb release]; [_lastKeyword release]; [_errorText release]; [_sbar release]; [super dealloc]; }
+- (void)dealloc { [_results release]; [_hotWords release]; [_suggestWords release]; [_hotAlias release]; [_sb release]; [_lastKeyword release]; [_errorText release]; [_sbar release]; [super dealloc]; }
 @end
 
 // ===== 书架 =====

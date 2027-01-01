@@ -152,9 +152,9 @@ static CGFloat FYReaderAreaWidth(CGFloat vw) { return MAX(240, vw - FYReaderRail
 static CGFloat FYReaderColumnWidth(CGFloat vw) { return MIN(vw, 580); }
 static CGFloat FYReaderColumnX(CGFloat vw) { return (vw - FYReaderColumnWidth(vw)) / 2; }
 
-static const CGFloat kFYReaderMarginX = 18;   // 正文左右留白（与页眉页脚对齐）
-static const CGFloat kFYReaderBodyTop = 44;   // 正文顶部（页眉 12..30 在留白区）
-static const CGFloat kFYReaderBodyBottom = 46; // 正文底部（页脚在留白区）
+static const CGFloat kFYReaderMarginX = 12;   // 正文左右留白（iReader 风格更饱满）
+static const CGFloat kFYReaderBodyTop = 36;   // 正文顶部（页眉/电量状态在留白区）
+static const CGFloat kFYReaderBodyBottom = 34; // 正文底部（页脚在留白区）
 
 // ===== iOS 6 原生翻页单页（对齐掌阅 iReader：不透明书页 + 随页卷曲的页眉/页脚）=====
 @interface FYReaderPageVC : UIViewController
@@ -279,16 +279,9 @@ static const CGFloat kFYReaderBodyBottom = 46; // 正文底部（页脚在留白
 static NSAttributedString *FYBuildChapterAttributed(NSArray *paragraphs, CGFloat fontSize, CGFloat lineSpacing,
                                                     UIColor *fg, BOOL indentOn)
 {
-    NSMutableString *text = [NSMutableString string];
-    NSString *indent = @"\u3000\u3000";
-    for (NSString *para in paragraphs) {
-        if (![para isKindOfClass:[NSString class]] || !para.length) continue;
-        if (text.length) [text appendString:@"\n"];
-        if (indentOn) [text appendString:indent];
-        [text appendString:para];
-    }
+    NSMutableAttributedString *out = [[[NSMutableAttributedString alloc] initWithString:@""] autorelease];
     CGFloat lineHeight = MAX(fontSize, fontSize * lineSpacing);
-    CGFloat paraSpacing = MAX(2.0, fontSize * 0.25);
+    CGFloat paraSpacing = MAX(2.0, fontSize * 0.22);
     CTTextAlignment al = kCTTextAlignmentLeft;
     CTLineBreakMode lb = kCTLineBreakByWordWrapping;
     CTParagraphStyleSetting settings[] = {
@@ -301,16 +294,41 @@ static NSAttributedString *FYBuildChapterAttributed(NSArray *paragraphs, CGFloat
     CTParagraphStyleRef ctps = CTParagraphStyleCreate(settings, 5);
     UIFont *uf = [FYTheme readerFontOfSize:fontSize];
     CTFontRef ctFont = CTFontCreateWithName((CFStringRef)(uf.fontName ?: @"Helvetica"), fontSize, NULL);
-    NSMutableDictionary *attrs = [NSMutableDictionary dictionary];
-    if (ctFont) { [attrs setObject:(id)ctFont forKey:(NSString *)kCTFontAttributeName]; CFRelease(ctFont); }
-    if ([fg isKindOfClass:[UIColor class]]) [attrs setObject:(id)[fg CGColor] forKey:(NSString *)kCTForegroundColorAttributeName];
-    if (ctps) { [attrs setObject:(id)ctps forKey:(NSString *)kCTParagraphStyleAttributeName]; CFRelease(ctps); }
+    UIFont *titleUF = [UIFont boldSystemFontOfSize:fontSize + 2];
+    CTFontRef ctTitleFont = CTFontCreateWithName((CFStringRef)(titleUF.fontName ?: @"Helvetica-Bold"), fontSize + 2, NULL);
+    CGColorRef fgColor = [fg isKindOfClass:[UIColor class]] ? [fg CGColor] : NULL;
     NSMutableParagraphStyle *ps = [[[NSMutableParagraphStyle alloc] init] autorelease];
     ps.minimumLineHeight = lineHeight;
     ps.maximumLineHeight = lineHeight;
     ps.paragraphSpacing = paraSpacing;
-    [attrs setObject:ps forKey:NSParagraphStyleAttributeName];
-    return [[[NSAttributedString alloc] initWithString:text attributes:attrs] autorelease];
+    NSUInteger count = paragraphs.count;
+    for (NSUInteger pi = 0; pi < count; pi++) {
+        NSString *para = [paragraphs objectAtIndex:pi];
+        if (![para isKindOfClass:[NSString class]] || !para.length) continue;
+        // 章首标题【xxx】：加粗放大并用主题色，iReader / fqapp 风格每章开头都有清晰标题
+        BOOL isTitle = (para.length <= 64 && [para hasPrefix:@"【"] && [para hasSuffix:@"】"]);
+        NSMutableString *line = [NSMutableString string];
+        if (indentOn && !isTitle) [line appendString:@"\u3000\u3000"];
+        [line appendString:para];
+        NSMutableDictionary *attrs = [NSMutableDictionary dictionary];
+        CTFontRef cf = isTitle ? ctTitleFont : ctFont;
+        if (cf) [attrs setObject:(id)cf forKey:(NSString *)kCTFontAttributeName];
+        if (fgColor) [attrs setObject:(id)fgColor forKey:(NSString *)kCTForegroundColorAttributeName];
+        if (ctps) [attrs setObject:(id)ctps forKey:(NSString *)kCTParagraphStyleAttributeName];
+        [attrs setObject:ps forKey:NSParagraphStyleAttributeName];
+        if (isTitle) {
+            UIColor *accent = [FYTheme accent];
+            if (accent) [attrs setObject:(id)[accent CGColor] forKey:(NSString *)kCTForegroundColorAttributeName];
+        }
+        [out appendAttributedString:[[[NSAttributedString alloc] initWithString:line attributes:attrs] autorelease]];
+        if (pi + 1 < count) {
+            [out appendAttributedString:[[[NSAttributedString alloc] initWithString:@"\n" attributes:attrs] autorelease]];
+        }
+    }
+    if (ctFont) CFRelease(ctFont);
+    if (ctTitleFont) CFRelease(ctTitleFont);
+    if (ctps) CFRelease(ctps);
+    return out;
 }
 
 static NSArray *FYParagraphsFromContent(NSString *content)
@@ -389,6 +407,11 @@ static NSArray *FYPaginateAttributed(NSAttributedString *attr, CGFloat width, CG
     NSString *_bookName;   // 书名（页脚/历史用，避免显示「未知」）
     NSInteger _joinedNext; // 无缝滚动已拼接到的章节下标（-1=未启用）
     CGFloat _scrollJoinBoundary; // 滚动模式当前章与已拼接下一章的分界 offset
+    NSUInteger _scrollJoinedStart; // 已拼接下一章在 _paragraphs 中的起始下标（用于滑动窗口裁剪）
+    BOOL _turning;             // 翻页动画进行中，防止多次触发导致 UIPageViewController 崩溃/连翻
+    NSTimeInterval _lastTurnTime;
+    UIButton *_shelfB;         // 阅读页顶栏「+书架」按钮
+    NSDictionary *_bookInfo;   // 书籍详情（加入书架带真实书名/封面）
     BOOL _loadingNext;     // 防止重复触发下一章加载
     NSTimer *_autoTimer;   // 自动滚动定时器
     NSDate *_enterTime;    // 阅读计时起点
@@ -402,9 +425,56 @@ static NSArray *FYPaginateAttributed(NSAttributedString *attr, CGFloat width, CG
     NSMutableSet *_prefetching; // 正在预取的章节 iid，避免重复请求
     BOOL _pendingLastPage;      // 上一章返回时落到该章最后一页
 }
+- (void)updateReaderStatusLabel
+{
+    UILabel *sl = (UILabel *)[self.view viewWithTag:11];
+    if (![sl isKindOfClass:[UILabel class]]) return;
+    UIDevice *dev = [UIDevice currentDevice];
+    dev.batteryMonitoringEnabled = YES;
+    NSString *bat = @"";
+    if (dev.batteryState != UIDeviceBatteryStateUnknown) {
+        bat = [NSString stringWithFormat:@"电量 %d%%", (int)(MAX(0, dev.batteryLevel) * 100)];
+    }
+    NSInteger total = MAX(1, (NSInteger)_chapters.count);
+    NSString *prog = [NSString stringWithFormat:@"第 %ld/%ld 章", (long)(_idx + 1), (long)total];
+    NSDateFormatter *df = [[[NSDateFormatter alloc] init] autorelease];
+    [df setDateStyle:NSDateFormatterNoStyle];
+    [df setTimeStyle:NSDateFormatterShortStyle];
+    NSString *clock = [df stringFromDate:[NSDate date]];
+    sl.text = [NSString stringWithFormat:@"%@  ·  %@  ·  %@", prog, bat, clock];
+}
+- (void)refreshShelfButton
+{
+    if (![_shelfB isKindOfClass:[UIButton class]]) return;
+    BOOL inShelf = ([FYOfflineStore favoriteInfo:_bid] != nil);
+    [_shelfB setTitle:(inShelf ? @"已在架" : @"+书架") forState:UIControlStateNormal];
+}
+- (void)toggleShelfAction
+{
+    if (!_bid.length) return;
+    BOOL inShelf = ([FYOfflineStore favoriteInfo:_bid] != nil);
+    if (inShelf) {
+        [FYOfflineStore removeFavorite:_bid];
+        [FYToast showInView:self.view text:@"已从书架移除"];
+    } else {
+        NSString *name = [self knownBookName];
+        NSMutableDictionary *m = [NSMutableDictionary dictionaryWithDictionary:(_bookInfo ?: @{})];
+        if (name.length) [m setObject:name forKey:@"name"];
+        NSString *cu = [FYOfflineStore coverOfBook:_bid];
+        if (cu.length) [m setObject:cu forKey:@"cover"];
+        [FYOfflineStore addFavorite:_bid info:m];
+        [FYToast showInView:self.view text:[NSString stringWithFormat:@"已加入书架：%@", name ?: @"本书"]];
+        NSString *u = [FYOfflineStore userName];
+        if (u.length) [FYNetwork uploadSync:u shelf:[FYOfflineStore favoritesForCloud]
+                                  progress:[FYOfflineStore allProgressForSync] success:^{} failure:^(NSError *e) {}];
+    }
+    [self refreshShelfButton];
+}
 - (void)toggleChrome
 {
     _chromeShown = !_chromeShown;
+    [self updateReaderStatusLabel];
+    [self refreshShelfButton];
     _topChrome.hidden = NO; _bottomChrome.hidden = NO;
     [self.view bringSubviewToFront:_topChrome];
     [self.view bringSubviewToFront:_bottomChrome];
@@ -535,16 +605,16 @@ static NSArray *FYPaginateAttributed(NSAttributedString *attr, CGFloat width, CG
                                                  name:@"FYReaderPrefsChanged" object:nil];
 
     // 点屏幕中央唤出的顶部浮层
-    _topChrome = [[UIView alloc] initWithFrame:CGRectMake(0, top, vw, 44)];
+    _topChrome = [[UIView alloc] initWithFrame:CGRectMake(0, top, vw, 56)];
     _topChrome.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     _topChrome.backgroundColor = [FYTheme surface];
     _topChrome.alpha = 0;
     _topChrome.hidden = YES;
-    UIView *tl = [[[UIView alloc] initWithFrame:CGRectMake(0, 43, vw, 1)] autorelease];
+    UIView *tl = [[[UIView alloc] initWithFrame:CGRectMake(0, 55, vw, 1)] autorelease];
     tl.backgroundColor = [FYTheme line];
     [_topChrome addSubview:tl];
     UIButton *rback = [UIButton buttonWithType:UIButtonTypeCustom];
-    rback.frame = CGRectMake(0, 0, 78, 44);
+    rback.frame = CGRectMake(0, 0, 78, 56);
     rback.backgroundColor = [UIColor clearColor];
     [rback setTitle:@"返回" forState:UIControlStateNormal];
     [rback.titleLabel setFont:[FYTheme fontBody]];
@@ -555,7 +625,7 @@ static NSArray *FYPaginateAttributed(NSAttributedString *attr, CGFloat width, CG
     [rback addTarget:self action:@selector(back) forControlEvents:UIControlEventTouchUpInside];
     [_topChrome addSubview:rback];
     UIButton *rtoc = [UIButton buttonWithType:UIButtonTypeCustom];
-    rtoc.frame = CGRectMake(vw - 68, 0, 68, 44);
+    rtoc.frame = CGRectMake(vw - 68, 0, 68, 56);
     rtoc.backgroundColor = [UIColor clearColor];
     [rtoc setTitle:@"目录" forState:UIControlStateNormal];
     [rtoc.titleLabel setFont:[FYTheme fontBody]];
@@ -565,7 +635,24 @@ static NSArray *FYPaginateAttributed(NSAttributedString *attr, CGFloat width, CG
     [rtoc addSubview:[FYIconView icon:FYIconList tint:[FYTheme accent] frame:CGRectMake(46, 13, 18, 18)]];
     [rtoc addTarget:self action:@selector(openTOC) forControlEvents:UIControlEventTouchUpInside];
     [_topChrome addSubview:rtoc];
-    UILabel *titleL = [[[UILabel alloc] initWithFrame:CGRectMake(78, 8, vw - 146, 28)] autorelease];
+    _shelfB = [UIButton buttonWithType:UIButtonTypeCustom];
+    _shelfB.frame = CGRectMake(vw - 136, 0, 68, 56);
+    _shelfB.backgroundColor = [UIColor clearColor];
+    [_shelfB setTitle:@"+书架" forState:UIControlStateNormal];
+    [_shelfB.titleLabel setFont:[UIFont systemFontOfSize:13]];
+    [_shelfB setTitleColor:[FYTheme accent] forState:UIControlStateNormal];
+    [_shelfB addTarget:self action:@selector(toggleShelfAction) forControlEvents:UIControlEventTouchUpInside];
+    [_topChrome addSubview:_shelfB];
+    [self refreshShelfButton];
+    UILabel *sl = [[[UILabel alloc] initWithFrame:CGRectMake(78, 31, vw - 216, 14)] autorelease];
+    sl.tag = 11;
+    sl.font = [UIFont systemFontOfSize:10];
+    sl.textColor = [FYTheme inkSub];
+    sl.backgroundColor = [UIColor clearColor];
+    sl.lineBreakMode = NSLineBreakByTruncatingTail;
+    [_topChrome addSubview:sl];
+    [self updateReaderStatusLabel];
+    UILabel *titleL = [[[UILabel alloc] initWithFrame:CGRectMake(78, 5, vw - 216, 26)] autorelease];
     titleL.text = _chapters.count ? ([[_chapters objectAtIndex:_idx] objectForKey:@"title"] ?: @"正文") : @"正在加载目录…";
     titleL.font = [FYTheme fontBody];
     titleL.textAlignment = NSTextAlignmentCenter;
@@ -640,8 +727,18 @@ static NSArray *FYPaginateAttributed(NSAttributedString *attr, CGFloat width, CG
         NSString *t = [line stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
         if (t.length) [ps addObject:t];
     }
-    [_paragraphs release];
-    _paragraphs = [ps copy];
+    NSString *firstTitle = (_chapters.count && _idx < (NSInteger)_chapters.count)
+        ? [NSString stringWithFormat:@"【%@】", ([[_chapters objectAtIndex:_idx] objectForKey:@"title"] ?: @"正文")] : nil;
+    if (firstTitle.length && (ps.count == 0 || ![[ps objectAtIndex:0] isEqualToString:firstTitle])) {
+        NSMutableArray *withTitle = [NSMutableArray arrayWithObject:firstTitle];
+        [withTitle addObjectsFromArray:ps];
+        [_paragraphs release];
+        _paragraphs = [withTitle copy];
+    } else {
+        [_paragraphs release];
+        _paragraphs = [ps copy];
+    }
+    _scrollJoinedStart = 0;
 
     // 记录进度 + 阅读历史
     NSString *ct = _chapters.count ? ([[_chapters objectAtIndex:_idx] objectForKey:@"iid"] ?: @"") : @"";
@@ -662,6 +759,8 @@ static NSArray *FYPaginateAttributed(NSAttributedString *attr, CGFloat width, CG
     }
     // 书籍简介 + 书名回填（对齐 fqapp 阅读页；书名缺失时从详情补，修掉页脚/首页「未知」）
     [FYNetwork bookDetail:_bid success:^(NSDictionary *info) {
+        [_bookInfo release];
+        _bookInfo = [info copy];
         [_bookIntro release];
         _bookIntro = [[info objectForKey:@"abstract"] ?: [info objectForKey:@"description"] ?: @"" copy];
         NSString *real = [info objectForKey:@"book_name"];
@@ -965,6 +1064,10 @@ static NSArray *FYPaginateAttributed(NSAttributedString *attr, CGFloat width, CG
         _pager.view.backgroundColor = [self pageBackground];
         _pager.view.opaque = YES;
         _pager.view.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+        // 关掉 UIPageViewController 自带 tap：否则与阅读页单击手势叠加，一次点击连翻数页
+        for (UIGestureRecognizer *g in [NSArray arrayWithArray:_pager.view.gestureRecognizers]) {
+            if ([g isKindOfClass:[UITapGestureRecognizer class]]) g.enabled = NO;
+        }
         [self.view insertSubview:_pager.view belowSubview:_bottomChrome];
         [self.view insertSubview:_pager.view belowSubview:_topChrome];
     }
@@ -1007,11 +1110,8 @@ static NSArray *FYPaginateAttributed(NSAttributedString *attr, CGFloat width, CG
        viewControllerAfterViewController:(UIViewController *)vc
 {
     NSInteger i = [(FYReaderPageVC *)vc index];
+    // 数据源回调中严禁修改 _flowPages（UIPageViewController 正在遍历），避免滑动翻页多页后崩溃
     if (i + 1 < (NSInteger)_flowPages.count) return [self pageVCAtIndex:i + 1];
-    // 章末：先补页流（预取可能刚完成），仍未就绪时触发下一章拉取
-    [self appendNextChaptersToFlow];
-    if (i + 1 < (NSInteger)_flowPages.count) return [self pageVCAtIndex:i + 1];
-    [self ensureNextChapterPrefetched];
     return nil;
 }
 
@@ -1022,6 +1122,7 @@ static NSArray *FYPaginateAttributed(NSAttributedString *attr, CGFloat width, CG
     NSInteger fidx = [vc index];
     if (fidx < 0 || fidx >= (NSInteger)_flowPages.count) return;
     _flowIndex = fidx;
+    if (_flowIndex + 3 >= (NSInteger)_flowPages.count) [self ensureNextChapterPrefetched];
     NSDictionary *e = [_flowPages objectAtIndex:fidx];
     NSInteger chap = [[e objectForKey:@"chap"] integerValue];
     NSInteger local = [[e objectForKey:@"local"] integerValue];
@@ -1041,11 +1142,23 @@ static NSArray *FYPaginateAttributed(NSAttributedString *attr, CGFloat width, CG
         NSString *bname = [self knownBookName];
         if (bname.length) [FYOfflineStore addHistory:_bid name:bname chapter:title];
     }
+    [self updateReaderStatusLabel];
     if (changed) {
         [self uploadCurrentProgress];
         [self pruneChapterMemory];
         [self prefetchChaptersAhead];
-        // 换到新章节后把页流重置为「新章节 + 后续已缓存章节」，保持当前页不跳变
+        // 动画完成回调里同步重建 UIPageViewController 会卡顿/连翻；延迟到下一轮安全重建有界页流
+        [self performSelector:@selector(rebuildPagerAfterSettle) withObject:nil afterDelay:0.08];
+    } else if (_flowPages.count > 240) {
+        [self performSelector:@selector(rebuildPagerAfterSettle) withObject:nil afterDelay:0.08];
+    }
+}
+- (void)clearTurning { _turning = NO; }
+- (void)rebuildPagerAfterSettle
+{
+    if (_turning || [_pageMode isEqualToString:@"scroll"] || !_pager || !_flowPages.count) return;
+    NSInteger ci = [[[_flowPages objectAtIndex:MIN(_flowIndex, (NSInteger)_flowPages.count - 1)] objectForKey:@"chap"] integerValue];
+    if (_flowPages.count > 240 || _flowIndex >= (NSInteger)_flowPages.count - 2 || ci != _idx) {
         [self renderPage];
     }
 }
@@ -1085,6 +1198,7 @@ static NSArray *FYPaginateAttributed(NSAttributedString *attr, CGFloat width, CG
 // 单击手势与内部分页/翻页手势同时识别，保证点中部能弹出浮层、点左右能翻页
 - (BOOL)gestureRecognizer:(UIGestureRecognizer *)g shouldRecognizeSimultaneouslyWithGestureRecognizer:(UIGestureRecognizer *)other
 {
+    if ([g isKindOfClass:[UITapGestureRecognizer class]] && [other isKindOfClass:[UITapGestureRecognizer class]]) return NO;
     if ([g isKindOfClass:[UITapGestureRecognizer class]] || [other isKindOfClass:[UITapGestureRecognizer class]]) return YES;
     return NO;
 }
@@ -1104,13 +1218,28 @@ static NSArray *FYPaginateAttributed(NSAttributedString *attr, CGFloat width, CG
 - (void)scrollViewDidScroll:(UIScrollView *)sv
 {
     if (sv != _scroll || ![_pageMode isEqualToString:@"scroll"]) return;
-    // 滚过拼接分界：把当前章节切到下一章（进度/标题/后续预取都跟着走）
+    // 滚过拼接分界：切到下一章并裁掉已读的上章段落（滚动缓冲区最多两章，
+    // 彻底修掉长时间滚动后正文无限累积导致的「回到开头 / 文字拉伸 / 内存暴涨」）
     if (_joinedNext >= 0 && _scrollJoinBoundary > 0 && sv.contentOffset.y + 80 > _scrollJoinBoundary && _joinedNext < (NSInteger)_chapters.count) {
+        CGFloat oldOffset = sv.contentOffset.y;
+        CGFloat joinedStartY = MAX(0, _scrollJoinBoundary - kFYReaderBodyBottom - 4);
+        CGFloat consumed = MAX(0, oldOffset - joinedStartY);
+        NSUInteger dropped = MIN(_scrollJoinedStart, _paragraphs.count);
+        if (dropped > 0) {
+            NSArray *rest = [_paragraphs subarrayWithRange:NSMakeRange(dropped, _paragraphs.count - dropped)];
+            [_paragraphs release];
+            _paragraphs = [rest copy];
+        }
         _idx = _joinedNext;
         _joinedNext = -1;
         _scrollJoinBoundary = 0;
+        _scrollJoinedStart = 0;
+        [self renderScrollAll];
+        CGFloat maxY = MAX(0, _scroll.contentSize.height - _scroll.bounds.size.height);
+        [_scroll setContentOffset:CGPointMake(0, MIN(maxY, kFYReaderBodyTop + consumed)) animated:NO];
         [self updateChapterProgressAndTitle];
         [self prefetchChaptersAhead];
+        return;
     }
     if (_loadingNext) return;
     CGFloat threshold = 300;  // 距底部 300px 开始接下一章，做到无缝滚动
@@ -1152,6 +1281,7 @@ static NSArray *FYPaginateAttributed(NSAttributedString *attr, CGFloat width, CG
     _scrollJoinBoundary = MAX(0, _scroll.contentSize.height - kFYReaderBodyBottom - 4);
     NSMutableArray *lines = [NSMutableArray arrayWithObjects:[NSString stringWithFormat:@"【%@】", title], nil];
     [lines addObjectsFromArray:FYParagraphsFromContent(content)];
+    _scrollJoinedStart = _paragraphs.count;
     NSMutableArray *all = [NSMutableArray arrayWithArray:_paragraphs];
     [all addObjectsFromArray:lines];
     [_paragraphs release]; _paragraphs = [all copy];
@@ -1221,14 +1351,21 @@ static NSArray *FYPaginateAttributed(NSAttributedString *attr, CGFloat width, CG
 - (void)nextPage
 {
     if ([_pageMode isEqualToString:@"scroll"]) return;
+    if (_turning) return;
+    NSTimeInterval now = [[NSDate date] timeIntervalSince1970];
+    if (now - _lastTurnTime < 0.25) return;
     if (_flowIndex + 1 < (NSInteger)_flowPages.count) {
         NSInteger ni = _flowIndex + 1;
         FYReaderPageVC *target = [self pageVCAtIndex:ni];
         if (!target) return;
+        _turning = YES;
+        _lastTurnTime = now;
+        [self performSelector:@selector(clearTurning) withObject:nil afterDelay:0.8];
         FYReaderVC *me = self;
         [_pager setViewControllers:[NSArray arrayWithObject:target]
                          direction:UIPageViewControllerNavigationDirectionForward
                           animated:YES completion:^(BOOL finished) {
+            me->_turning = NO;
             if (finished) [me flowDidSettleOnPageVC:target];
         }];
         return;
@@ -1252,14 +1389,21 @@ static NSArray *FYPaginateAttributed(NSAttributedString *attr, CGFloat width, CG
 - (void)prevPage
 {
     if ([_pageMode isEqualToString:@"scroll"]) return;
+    if (_turning) return;
+    NSTimeInterval now = [[NSDate date] timeIntervalSince1970];
+    if (now - _lastTurnTime < 0.25) return;
     if (_flowIndex > 0) {
         NSInteger ni = _flowIndex - 1;
         FYReaderPageVC *target = [self pageVCAtIndex:ni];
         if (!target) return;
+        _turning = YES;
+        _lastTurnTime = now;
+        [self performSelector:@selector(clearTurning) withObject:nil afterDelay:0.8];
         FYReaderVC *me = self;
         [_pager setViewControllers:[NSArray arrayWithObject:target]
                          direction:UIPageViewControllerNavigationDirectionReverse
                           animated:YES completion:^(BOOL finished) {
+            me->_turning = NO;
             if (finished) [me flowDidSettleOnPageVC:target];
         }];
     } else if (_idx > 0) {
@@ -1475,9 +1619,18 @@ static NSArray *FYPaginateAttributed(NSAttributedString *attr, CGFloat width, CG
         NSString *t = [line stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
         if (t.length) [ps addObject:t];
     }
-    [_paragraphs release];
-    _paragraphs = [ps copy];
     NSString *ct = [c objectForKey:@"title"] ?: @"正文";
+    NSString *titleMark = [NSString stringWithFormat:@"【%@】", ct];
+    if (ps.count == 0 || ![[ps objectAtIndex:0] isEqualToString:titleMark]) {
+        NSMutableArray *withTitle = [NSMutableArray arrayWithObject:titleMark];
+        [withTitle addObjectsFromArray:ps];
+        [_paragraphs release];
+        _paragraphs = [withTitle copy];
+    } else {
+        [_paragraphs release];
+        _paragraphs = [ps copy];
+    }
+    _scrollJoinedStart = 0;
     ((UILabel *)[self.view viewWithTag:10]).text = ct;
     [FYOfflineStore setProgress:[c objectForKey:@"iid"] forBook:_bid chapterTitle:ct];
     // 翻章同步更新阅读历史的章节标题（书名未知时不写「未知书」占位，等详情回来后补写）
@@ -1539,7 +1692,7 @@ static NSArray *FYPaginateAttributed(NSAttributedString *attr, CGFloat width, CG
                             delegate:self cancelButtonTitle:@"取消" destructiveButtonTitle:nil
                             otherButtonTitles:@"书籍简介", @"阅读设置", @"自动滚动", @"跳转到指定章节",
                             @"书签与想法", @"书内查找", @"更多偏好", @"AI 阅读", @"读书笔记",
-                            @"缓存本章", @"缓存全书（下载整本）", @"离线缓存管理", nil];
+                            @"缓存本章", @"缓存全书（下载整本）", @"离线缓存管理", @"加入书架 / 移出书架", nil];
     s.tag = 5;
     [s showInView:self.view];
     [s release];
@@ -1781,6 +1934,8 @@ static UILabel *FYSettingLabel(CGRect r, NSString *t)
             FYOfflineBooksVC *v = [[FYOfflineBooksVC alloc] init];
             [self.navigationController pushViewController:v animated:YES];
             [v release];
+        } else if (b == 12) {
+            [self toggleShelfAction];
         }
         return;
     }
@@ -1946,7 +2101,7 @@ static UILabel *FYSettingLabel(CGRect r, NSString *t)
     [_topChrome release]; [_bottomChrome release]; [_pager release]; [_pageStrings release]; [_flowPages release]; [_chapterRail release];
     [_bid release]; [_chapters release]; [_paragraphs release]; [_scroll release]; [_scrollBody release];
     [_msgLabel release]; [_prefetching release]; [_settingsPanel release]; [_cacheBar release];
-    [_bookIntro release]; [_bookName release];
+    [_bookIntro release]; [_bookName release]; [_bookInfo release];
     [super dealloc];
 }
 
