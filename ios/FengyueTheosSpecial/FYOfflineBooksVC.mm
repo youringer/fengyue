@@ -5,6 +5,7 @@
 #import "FYReaderVC.h"
 #import "FYDialog.h"
 #import "FYTopBarView.h"
+#import <QuartzCore/QuartzCore.h>
 
 @implementation FYOfflineBooksVC
 {
