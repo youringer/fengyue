@@ -272,8 +272,10 @@
     _dock.hidden = pad || [self immersiveFor:[(UINavigationController *)[_vcs objectAtIndex:MAX(0, _sel)] topViewController]];
     if (_sel >= 0 && _sel < (NSInteger)_vcs.count) {
         UINavigationController *nc = [_vcs objectAtIndex:_sel];
-        nc.view.frame = [self contentFrameForImmersive:[self immersiveFor:[nc topViewController]]];
-        [FYTopBarView installOn:[nc topViewController]];
+        UIViewController *top = [nc topViewController];
+        nc.view.frame = [self contentFrameForImmersive:[self immersiveFor:top]];
+        [FYTopBarView installOn:top];
+        FYHideFixedHeadsNotOwnedBy(nc, top);
     }
     [self layoutTabIndicators];
 }
@@ -377,7 +379,9 @@
             _dock.hidden = pad || full;
             _rail.hidden = !pad;
             [v.view setNeedsLayout];
-            [FYTopBarView installOn:[v topViewController]];
+            UIViewController *top = [v topViewController];
+            [FYTopBarView installOn:top];
+            FYHideFixedHeadsNotOwnedBy(v, top);
             if ([FYTheme animationsEnabled]) {
                 v.view.alpha = 0.25;
                 [UIView beginAnimations:nil context:nil];

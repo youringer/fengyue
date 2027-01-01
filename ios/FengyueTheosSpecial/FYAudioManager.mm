@@ -120,6 +120,8 @@ static NSString *FYMgrStr(id v, NSString *def) { return [v isKindOfClass:[NSStri
 
 - (void)startBook:(NSString *)bid chapter:(NSString *)iid tone:(NSString *)tone
 {
+    _reqGen++;   // 切书/切章代次，丢弃过期目录与音频回调
+    NSInteger myGen = _reqGen;
     BOOL changed = ![bid isEqualToString:_bid];
     [_bid release]; _bid = [bid copy];
     if (iid.length) { [_iid release]; _iid = [iid copy]; }
@@ -129,8 +131,11 @@ static NSString *FYMgrStr(id v, NSString *def) { return [v isKindOfClass:[NSStri
         _index = 0;
         NSDictionary *info = [FYOfflineStore favoriteInfo:_bid];
         [self setBookName:([info objectForKey:@"name"] ?: [FYOfflineStore titleOfBook:_bid] ?: @"听书")];
+        NSString *reqBid = [[bid copy] autorelease];
+        __block FYAudioManager *me = self;
         [FYNetwork getData:[NSString stringWithFormat:@"/api/v1/books/%@/directory", _bid ?: @""]
                     params:nil success:^(id d) {
+            if (myGen != me->_reqGen || ![reqBid isEqualToString:me->_bid]) return;
             NSArray *items = [FYNetwork extractDirectoryItems:d];
             NSMutableArray *chs = [NSMutableArray arrayWithCapacity:items.count];
             for (NSDictionary *it in items) {
@@ -145,7 +150,7 @@ static NSString *FYMgrStr(id v, NSString *def) { return [v isKindOfClass:[NSStri
             }
             [self setChapters:chs index:idx];
         } failure:^(NSError *e) {
-            [self setStatus:@"目录加载失败，仍可播放当前章"];
+            if (myGen == me->_reqGen) [me setStatus:@"目录加载失败，仍可播放当前章"];
         }];
     }
     [self ensureBackgroundSession];
@@ -217,15 +222,19 @@ static NSString *FYMgrStr(id v, NSString *def) { return [v isKindOfClass:[NSStri
 - (void)playLocalFallback
 {
     if (!_curRemoteURL.length) return;
-    NSString *url = [_curRemoteURL retain];
+    NSString *urlStr = [_curRemoteURL copy];
+    NSURL *u = [NSURL URLWithString:urlStr];
+    if (!u) { [urlStr release]; _active = NO; [self setStatus:@"音频地址无效，请重试"]; return; }
+    NSInteger myGen = _reqGen;
     _loading = YES;
     [self setStatus:@"流式播放异常，正在切换本地播放…"];
-    NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:url]
+    NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:u
                                                      cachePolicy:NSURLRequestReloadIgnoringLocalCacheData
                                                  timeoutInterval:40];
     __block FYAudioManager *me = self;
     [FYNetwork asyncRequest:req completion:^(NSData *data, NSError *err) {
-        [url release];
+        [urlStr release];
+        if (myGen != me->_reqGen || !me->_player) return;  // 已切章/切书，丢弃过期回退回调
         me->_loading = NO;
         if (err || !data.length) {
             me->_active = NO;

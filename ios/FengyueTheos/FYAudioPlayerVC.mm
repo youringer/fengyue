@@ -321,7 +321,8 @@ static NSString *FYTimeStr(Float64 sec)
     FYAudioPlayerVC *me = self;
     NSString *bookId = [_bid copy];
     [FYNetwork bookDetail:_bid success:^(NSDictionary *info2) {
-        if (![info2 isKindOfClass:[NSDictionary class]]) return;
+        if (!me->_viewAlive || ![bookId isEqualToString:me->_bid] ||
+            ![info2 isKindOfClass:[NSDictionary class]]) { [bookId release]; return; }
         NSString *ab = FYAStr([info2 objectForKey:@"abstract"], @"");
         if (!ab.length) ab = FYAStr([info2 objectForKey:@"description"], @"");
         if (ab.length) { [me->_intro release]; me->_intro = [ab copy]; }
@@ -330,12 +331,14 @@ static NSString *FYTimeStr(Float64 sec)
             [FYOfflineStore rememberCover:cu forBook:bookId];
             [me->_coverURL release]; me->_coverURL = [cu copy];
             UIImageView *cv = me->_cover;
+            [cv retain];
             [FYNetwork loadCover:cu targetSize:CGSizeMake(100, 136) completion:^(UIImage *img) {
-                if (img) cv.image = img;
+                if (img && me->_viewAlive) cv.image = img;
+                [cv release];
             }];
         }
-    } failure:^(NSError *e) {}];
-    [bookId release];
+        [bookId release];
+    } failure:^(NSError *e) { [bookId release]; }];
 
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(refreshFromManager)
                                                  name:FYAudioStateChanged object:nil];
@@ -374,8 +377,11 @@ static NSString *FYTimeStr(Float64 sec)
     if (!cu.length) return;
     [_coverURL release]; _coverURL = [cu copy];
     UIImageView *cv = _cover;
+    FYAudioPlayerVC *keep = self;
+    [cv retain];
     [FYNetwork loadCover:cu targetSize:CGSizeMake(100, 136) completion:^(UIImage *img) {
-        if (img) cv.image = img;
+        if (img && keep->_viewAlive) cv.image = img;
+        [cv release];
     }];
 }
 

@@ -7,6 +7,7 @@
 #import <arpa/inet.h>
 #import <unistd.h>
 #import <errno.h>
+#import <signal.h>
 
 static int FYWSendAll(int fd, const void *buf, size_t len)
 {
@@ -48,6 +49,7 @@ static int FYWSendAll(int fd, const void *buf, size_t len)
 - (void)startServer
 {
     if (_listenFd >= 0) return;
+    signal(SIGPIPE, SIG_IGN);  // 客户端断开时 send 不能杀进程（听书页过段时间随机闪退）
     int fd = socket(AF_INET, SOCK_STREAM, 0);
     if (fd < 0) return;
     int yes = 1;
@@ -69,6 +71,8 @@ static int FYWSendAll(int fd, const void *buf, size_t len)
         while (YES) {
             int c = accept(fd, NULL, NULL);
             if (c < 0) break;
+            int nz = 1;
+            setsockopt(c, SOL_SOCKET, SO_NOSIGPIPE, &nz, sizeof(nz));
             dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
                 [self handleClient:c];
             });
@@ -131,36 +135,47 @@ static NSString *FYHeaderValue(NSString *request, NSString *name)
     if (!remote.length) { close(fd); return; }
     NSString *range = FYHeaderValue(raw, @"Range");
 
-    __block BOOL started = NO;
     __block id stream = nil;
     __block BOOL closed = NO;
-    stream = [[FYNetwork mediaStreamForURL:remote range:range
+    id s = [FYNetwork mediaStreamForURL:remote range:range
         onResponse:^(LNKMediaResponse *resp) {
-            NSInteger status = resp.statusCode;
-            NSString *ct = resp.contentType.length ? resp.contentType : @"audio/mp4";
-            NSString *cr = resp.contentRange.length ? resp.contentRange : nil;
-            long long cl = resp.contentLength;
-            NSMutableString *hdr = [NSMutableString stringWithFormat:
-                @"HTTP/1.1 %ld %@\r\nContent-Type: %@\r\nAccept-Ranges: bytes\r\n",
-                (long)status, (status == 206 ? @"Partial Content" : @"OK"), ct];
-            if (cr.length) [hdr appendFormat:@"Content-Range: %@\r\n", cr];
-            if (cl >= 0) [hdr appendFormat:@"Content-Length: %lld\r\n", cl];
-            [hdr appendString:@"Cache-Control: no-store\r\nConnection: close\r\n\r\n"];
-            started = YES;
-            NSData *hd = [hdr dataUsingEncoding:NSASCIIStringEncoding];
-            if (FYWSendAll(fd, hd.bytes, hd.length) < 0) [stream cancel];
+            @synchronized (self) {
+                if (closed) return;
+                NSInteger status = resp.statusCode;
+                NSString *ct = resp.contentType.length ? resp.contentType : @"audio/mp4";
+                NSString *cr = resp.contentRange.length ? resp.contentRange : nil;
+                long long cl = resp.contentLength;
+                NSMutableString *hdr = [NSMutableString stringWithFormat:
+                    @"HTTP/1.1 %ld %@\r\nContent-Type: %@\r\nAccept-Ranges: bytes\r\n",
+                    (long)status, (status == 206 ? @"Partial Content" : @"OK"), ct];
+                if (cr.length) [hdr appendFormat:@"Content-Range: %@\r\n", cr];
+                if (cl >= 0) [hdr appendFormat:@"Content-Length: %lld\r\n", cl];
+                [hdr appendString:@"Cache-Control: no-store\r\nConnection: close\r\n\r\n"];
+                NSData *hd = [hdr dataUsingEncoding:NSASCIIStringEncoding];
+                if (FYWSendAll(fd, hd.bytes, hd.length) < 0) [stream cancel];
+            }
         }
         onData:^(NSData *chunk) {
-            if (!chunk.length) return;
-            if (FYWSendAll(fd, chunk.bytes, chunk.length) < 0) [stream cancel];
+            @synchronized (self) {
+                if (closed || !chunk.length) return;
+                if (FYWSendAll(fd, chunk.bytes, chunk.length) < 0) [stream cancel];
+            }
         }
         onComplete:^(NSError *error) {
             (void)error;
-            if (!closed) { closed = YES; close(fd); }
-            id st = stream;
-            stream = nil;
+            id st = nil;
+            @synchronized (self) {
+                if (closed) return;
+                closed = YES;
+                st = stream;
+                stream = nil;
+                close(fd);
+            }
             [st release];
-        }] retain];
+        }];
+    @synchronized (self) {
+        if (!closed) stream = [s retain];  // 若 onComplete 已同步触发，s 由 autorelease 回收
+    }
 }
 
 - (void)dealloc

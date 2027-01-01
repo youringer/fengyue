@@ -24,6 +24,9 @@
     BOOL _tipRetry;
     NSMutableArray *_imgQueue;   // 待下载图片任务
     NSInteger _imgActive;        // 正在进行中的图片下载数
+    NSInteger _imgDone, _imgTotal; // 当前话图片加载进度
+    UIProgressView *_tipProg;    // 内容末尾非模态加载条（非弹窗）
+    NSTimer *_progTimer;         // 拉取章节列表阶段的流动进度
     NSInteger _prefetchIdx;      // 已预热下一话图片列表的章节下标
 }
 
@@ -87,12 +90,42 @@
     _tipBtn.hidden = YES;
     _tipBtn.enabled = NO;
     [_tipBtn addTarget:self action:@selector(retryTapped) forControlEvents:UIControlEventTouchUpInside];
+    UIView *tipBg = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, vw, 52)] autorelease];
+    tipBg.backgroundColor = [FYTheme surface];
+    tipBg.userInteractionEnabled = NO;
+    tipBg.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    UIView *tipLine = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, vw, 1)] autorelease];
+    tipLine.backgroundColor = [FYTheme line];
+    tipLine.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    [tipBg addSubview:tipLine];
+    [_tipBtn addSubview:tipBg];
+    _tipBtn.titleEdgeInsets = UIEdgeInsetsMake(0, 0, 10, 0);
+    _tipProg = [[UIProgressView alloc] initWithProgressViewStyle:UIProgressViewStyleDefault];
+    _tipProg.frame = CGRectMake(14, 40, vw - 28, 4);
+    _tipProg.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    _tipProg.progress = 0;
+    [_tipBtn addSubview:_tipProg];
     [_scroll addSubview:_tipBtn];
 
     [self loadNextChapter];
 }
 - (void)back { [self.navigationController popViewControllerAnimated:YES]; }
 
+- (void)startProgAnim
+{
+    [_progTimer invalidate]; _progTimer = nil;
+    _tipProg.progress = 0.06;
+    _progTimer = [NSTimer scheduledTimerWithTimeInterval:0.25 target:self selector:@selector(progTick:) userInfo:nil repeats:YES];
+}
+- (void)progTick:(NSTimer *)t
+{
+    float p = _tipProg.progress + 0.035;
+    _tipProg.progress = (p > 0.88 ? 0.12 : p);
+}
+- (void)stopProgAnim
+{
+    [_progTimer invalidate]; _progTimer = nil;
+}
 - (void)showTip:(NSString *)text retry:(BOOL)retry
 {
     _tipRetry = retry;
@@ -100,13 +133,25 @@
     _tipBtn.enabled = retry;
     [_tipBtn setTitle:text forState:UIControlStateNormal];
     [_tipBtn setTitleColor:(retry ? [FYTheme accent] : [FYTheme inkSub]) forState:UIControlStateNormal];
+    [_tipProg setHidden:retry];  // 加载中显示进度条；失败时隐藏并提示点击重试
+    if (retry) [self stopProgAnim];
     [self refreshContentSize];
 }
 - (void)hideTip
 {
+    [self stopProgAnim];
     _tipRetry = NO;
     _tipBtn.hidden = YES;
     [self refreshContentSize];
+}
+- (void)refreshTipProgress
+{
+    if (_imgTotal <= 0 || _tipBtn.hidden) return;
+    NSInteger done = MIN(_imgDone, _imgTotal);
+    _tipProg.progress = (float)done / (float)_imgTotal;
+    [_tipBtn setTitle:[NSString stringWithFormat:@"正在加载图片 %ld/%ld…", (long)done, (long)_imgTotal]
+               forState:UIControlStateNormal];
+    if (_imgDone >= _imgTotal && !_loading) [self hideTip];
 }
 - (void)refreshContentSize
 {
@@ -134,14 +179,22 @@
     NSInteger ni = _idx + 1;
     NSInteger gen = _gen;
     NSString *iid = [[_chapters objectAtIndex:ni] objectForKey:@"iid"] ?: @"";
+    _imgDone = 0; _imgTotal = 0;
+    [self startProgAnim];
     [self showTip:@"正在加载下一话…" retry:NO];
     FYComicReaderVC *me = self;
     [FYNetwork comicImages:iid bookId:_bid success:^(NSArray *urls) {
         if (gen != me->_gen) return;
         me->_loading = NO;
         if (!urls.count) { [me showTip:@"图片获取失败，点击重试" retry:YES]; return; }
+        CGFloat startY = me->_y;
+        BOOL nearBottom = (me->_scroll.contentSize.height - me->_scroll.contentOffset.y -
+                           me->_scroll.bounds.size.height < 600);
         me->_idx = ni;
-        [me hideTip];
+        me->_imgDone = 0;
+        me->_imgTotal = (NSInteger)urls.count;
+        [me showTip:[NSString stringWithFormat:@"正在加载图片 0/%lu…", (unsigned long)urls.count] retry:NO];
+        [me->_tipProg setProgress:0.05 animated:NO];
         [me prefetchChapterListAfter:ni];
         CGFloat vw = me->_scroll.bounds.size.width;
         for (NSString *u in urls) {
@@ -155,13 +208,15 @@
             [me enqueueImage:u into:iv width:vw gen:gen];
         }
         [me refreshContentSize];
+        // 加载完立刻滚进新接上的下一话，避免进度条消失后画面「没反应」
+        if (nearBottom) [me->_scroll setContentOffset:CGPointMake(0, startY) animated:YES];
     } failure:^(NSError *e) {
         if (gen != me->_gen) return;
         me->_loading = NO;
         [me showTip:@"加载失败，点击重试" retry:YES];
     }];
-    // 兜底超时：无论底层回调是否异常，70 秒后一定解除加载态并允许重试
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(70 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+    // 兜底超时：无论底层回调是否异常，45 秒后一定解除加载态并允许重试
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(45 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         if (gen != me->_gen || !me->_loading) return;
         me->_loading = NO;
         [me showTip:@"加载超时，点击重试" retry:YES];
@@ -188,7 +243,13 @@
 }
 - (void)enqueueImage:(NSString *)url into:(UIImageView *)iv width:(CGFloat)vw gen:(NSInteger)gen attempt:(NSInteger)attempt
 {
-    if (!url.length || !iv) return;
+    if (!url.length || !iv || ![NSURL URLWithString:url]) {
+        // 未占用并发槽位，只记进度不调用 finishImageJob
+        [self markImageFailed:iv];
+        _imgDone++;
+        [self refreshTipProgress];
+        return;
+    }
     if (!_imgQueue) _imgQueue = [[NSMutableArray alloc] init];
     [_imgQueue addObject:[NSDictionary dictionaryWithObjectsAndKeys:
                           url, @"url", iv, @"iv", [NSNumber numberWithFloat:vw], @"vw",
@@ -232,10 +293,14 @@
                     return;
                 }
                 [me markImageFailed:iv];
+                me->_imgDone++;
+                [me refreshTipProgress];
                 [me finishImageJob];
                 return;
             }
             [me applyImage:img toView:iv width:vw];
+            me->_imgDone++;
+            [me refreshTipProgress];
             [me finishImageJob];
         };
         if ([NSThread isMainThread]) done();
@@ -261,6 +326,7 @@
     }
     _y += delta;
     [self refreshContentSize];
+    [self refreshTipProgress];
 }
 - (void)markImageFailed:(UIImageView *)iv
 {
@@ -276,6 +342,7 @@
     l.backgroundColor = [UIColor clearColor];
     l.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleTopMargin | UIViewAutoresizingFlexibleBottomMargin;
     [iv addSubview:l];
+    [self refreshTipProgress];
 }
 
 - (void)scrollViewDidScroll:(UIScrollView *)sv
@@ -310,6 +377,7 @@
     _idx = i - 1;
     _loading = NO;
     _prefetchIdx = -1;
+    _imgDone = 0; _imgTotal = 0;
     [self hideTip];
     [_scroll setContentOffset:CGPointZero animated:NO];
     [self loadNextChapter];
@@ -354,7 +422,8 @@
 - (void)dealloc
 {
     [_bid release]; [_chapters release]; [_scroll release]; [_bar release];
-    [_tipBtn release]; [_imgQueue release];
+    [self stopProgAnim];
+    [_tipBtn release]; [_tipProg release]; [_imgQueue release];
     [super dealloc];
 }
 @end

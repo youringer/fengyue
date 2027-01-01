@@ -56,7 +56,8 @@ static void FYHideFixedHeadsExcept(UINavigationController *nc, UIViewController 
     for (UIView *v in [nc.view.subviews copy]) {
         if (![tags containsObject:[NSNumber numberWithInteger:v.tag]]) continue;
         id h = objc_getAssociatedObject(v, &kFYHeadOwnerKey);
-        if (owner && h == owner) continue;   // 新页面自己的固定头，不能误隐藏
+        // 有归属且属于当前页才保留；无归属的遗留头一律隐藏，防止在别的页面「浮空」
+        if (owner && h && h == owner) continue;
         v.hidden = YES;
     }
 }
@@ -301,6 +302,8 @@ static NSString *FYResolvedBookName(NSString *bid, id rawName)
     CGFloat vw = self.view.bounds.size.width;
     UIView *row = [[[UIView alloc] initWithFrame:CGRectMake(0, 84, vw, 62)] autorelease];
     row.tag = 8893;
+    // 继续阅读条也要按归属页面管理：否则壳层统一收口会把它隐藏，分类栏下方留出 62pt 空白（浮空）
+    objc_setAssociatedObject(row, &kFYHeadOwnerKey, self, OBJC_ASSOCIATION_ASSIGN);
     row.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     row.backgroundColor = [FYTheme surface];
     UIView *ln = [[[UIView alloc] initWithFrame:CGRectMake(0, 61, vw, 1)] autorelease];
@@ -1192,6 +1195,8 @@ static NSString *FYResolvedBookName(NSString *bid, id rawName)
         [self.navigationController.view addSubview:head];
     }
     head.tag = kFYShelfHeadTag;
+    // 书架头归属书架页：留在书架页时不能被收口隐藏（否则顶部出现 84pt 空白）
+    objc_setAssociatedObject(head, &kFYHeadOwnerKey, self, OBJC_ASSOCIATION_ASSIGN);
     head.hidden = NO;
     [self.navigationController.view bringSubviewToFront:head];
     [self refreshShelfTabs];
@@ -1211,8 +1216,9 @@ static NSString *FYResolvedBookName(NSString *bid, id rawName)
 - (void)viewWillAppear:(BOOL)animated
 {
     [super viewWillAppear:animated];
+    // 书架头固定 84pt：每次出现精确重置，避免从带继续阅读条(146pt)的页面切来时布局错位
     UIEdgeInsets in = self.tableView.contentInset;
-    if (in.top < 84) { in.top = 84; self.tableView.contentInset = in; }
+    if (in.top != 84) { in.top = 84; self.tableView.contentInset = in; }
     [self installShelfHead];
     [_favs release]; _favs = [[FYOfflineStore favorites] retain];
     [_offline release]; _offline = [[FYOfflineStore offlineBookIds] retain];
