@@ -45,6 +45,12 @@ def main():
                 msg_id = max(msg_id, r[0])
                 with open(LOG, 'a', encoding='utf-8') as f:
                     f.write('MSG id=%d user=%s time=%s: %s\n' % (r[0], r[2], time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(r[1])), (r[3] or '').replace('\n', ' ')[:2000]))
+                # 轮询守护（即助手）已经读到这条用户消息：立即标记已读，消息中心显示「✓已读」
+                try:
+                    c.execute('UPDATE messages SET is_read=1 WHERE id=? AND role=\'user\'', (r[0],))
+                    c.commit()
+                except Exception:
+                    pass
             c.close()
         except Exception:
             pass

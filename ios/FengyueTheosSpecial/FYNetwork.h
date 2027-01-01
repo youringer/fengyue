@@ -101,6 +101,7 @@ typedef void (^FYMediaResponseBlock)(LNKMediaResponse *resp);
 + (void)fetchMessages:(NSString *)user success:(void (^)(NSArray *messages))success failure:(void (^)(NSError *error))failure;
 + (void)sendMessage:(NSString *)text user:(NSString *)user success:(void (^)(void))success failure:(void (^)(NSError *error))failure;
 + (void)sendMessage:(NSString *)text images:(NSArray *)images user:(NSString *)user success:(void (^)(void))success failure:(void (^)(NSError *error))failure;
++ (void)markMessagesRead:(NSString *)user upto:(NSInteger)upto;
 
 // 三端统一同步（书架 + 阅读进度，与桌面端/网页版共用 /api/sync）
 + (void)fetchSync:(NSString *)user success:(void (^)(NSArray *shelf, NSDictionary *progress))success failure:(void (^)(NSError *error))failure;

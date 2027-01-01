@@ -22,8 +22,12 @@ static NSString *FYMgrStr(id v, NSString *def) { return [v isKindOfClass:[NSStri
     UIBackgroundTaskIdentifier _bgTask;
     NSInteger _nowPlayingTick;
     NSInteger _reqGen;
+    NSString *_curRemoteURL;
+    BOOL _fallbackTried;
 }
 - (void)playCurrent;
+- (void)playLocalFallback;
+- (void)itemPlayFailed:(NSNotification *)n;
 - (void)refreshNowPlaying;
 - (void)notify;
 @end
@@ -159,6 +163,7 @@ static NSString *FYMgrStr(id v, NSString *def) { return [v isKindOfClass:[NSStri
     [_subtitle release]; _subtitle = @"正在打开听书…";
     [self notify];
     _reqGen++;
+    _fallbackTried = NO;
     NSInteger myGen = _reqGen;
     __block FYAudioManager *me = self;
     [FYNetwork audioForBook:_bid chapter:_iid tone:_tone ?: @"4" success:^(NSDictionary *audio) {
@@ -180,6 +185,10 @@ static NSString *FYMgrStr(id v, NSString *def) { return [v isKindOfClass:[NSStri
             [me setStatus:@"音频地址无效，请重试"];
             return;
         }
+        [_curRemoteURL release]; _curRemoteURL = [url copy];
+        [[NSNotificationCenter defaultCenter] removeObserver:me name:AVPlayerItemFailedToPlayToEndTimeNotification object:nil];
+        [[NSNotificationCenter defaultCenter] addObserver:me selector:@selector(itemPlayFailed:)
+                                                     name:AVPlayerItemFailedToPlayToEndTimeNotification object:it];
         [me->_player replaceCurrentItemWithPlayerItem:it];
         [me->_player play];
         me->_player.rate = me->_rate;
@@ -195,6 +204,49 @@ static NSString *FYMgrStr(id v, NSString *def) { return [v isKindOfClass:[NSStri
         me->_active = NO;
         NSString *msg = [e isKindOfClass:[NSError class]] ? e.localizedDescription : nil;
         [me setStatus:(msg.length ? msg : @"音频获取失败，请重试")];
+    }];
+}
+
+// 流式代理播放失败（CDN/代理不兼容等）时自动回退：现代 TLS 下载整段音频到临时文件再本地播放
+- (void)itemPlayFailed:(NSNotification *)n
+{
+    if (_fallbackTried) return;
+    _fallbackTried = YES;
+    [self playLocalFallback];
+}
+- (void)playLocalFallback
+{
+    if (!_curRemoteURL.length) return;
+    NSString *url = [_curRemoteURL retain];
+    _loading = YES;
+    [self setStatus:@"流式播放异常，正在切换本地播放…"];
+    NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:url]
+                                                     cachePolicy:NSURLRequestReloadIgnoringLocalCacheData
+                                                 timeoutInterval:40];
+    __block FYAudioManager *me = self;
+    [FYNetwork asyncRequest:req completion:^(NSData *data, NSError *err) {
+        [url release];
+        me->_loading = NO;
+        if (err || !data.length) {
+            me->_active = NO;
+            [me setStatus:@"音频获取失败，请检查网络后重试"];
+            return;
+        }
+        NSString *path = [NSTemporaryDirectory() stringByAppendingPathComponent:@"fy_tts_fallback.m4a"];
+        if (![data writeToFile:path atomically:YES]) {
+            me->_active = NO;
+            [me setStatus:@"音频写入失败，请重试"];
+            return;
+        }
+        AVPlayerItem *it = [AVPlayerItem playerItemWithURL:[NSURL fileURLWithPath:path]];
+        [me->_player replaceCurrentItemWithPlayerItem:it];
+        [me->_player play];
+        me->_player.rate = me->_rate;
+        me->_active = YES;
+        [me ensureBackgroundSession];
+        [me setStatus:@"本地播放中（流式回退）"];
+        [me refreshNowPlaying];
+        [me notify];
     }];
 }
 
@@ -338,6 +390,11 @@ static NSString *FYMgrStr(id v, NSString *def) { return [v isKindOfClass:[NSStri
 {
     if (!_active || _loading) return;
     AVPlayerItem *it = _player.currentItem;
+    if (it && it.status == AVPlayerItemStatusFailed && !_fallbackTried && _curRemoteURL.length) {
+        _fallbackTried = YES;
+        [self playLocalFallback];
+        return;
+    }
     Float64 d = [self duration];
     Float64 c = [self currentTime];
     if (it && d > 0 && c >= 0) {
@@ -366,8 +423,10 @@ static NSString *FYMgrStr(id v, NSString *def) { return [v isKindOfClass:[NSStri
 
 - (void)dealloc
 {
+    [[NSNotificationCenter defaultCenter] removeObserver:self];
     [_tickTimer invalidate]; [_sleepTimer invalidate];
     [self endBackgroundSession];
+    [_curRemoteURL release];
     [_player release]; [_bid release]; [_iid release]; [_tone release];
     [_bookName release]; [_chapterTitle release]; [_status release]; [_subtitle release];
     [_chapters release];

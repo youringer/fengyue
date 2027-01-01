@@ -3642,7 +3642,7 @@ def settings_page(user='', pc=False):
              '</div></div>'
              '<div class="set-group"><div class="set-title">关于</div>'
              '<div class="readset"><div class="row"><span>版本</span><div class="btns">'
-             '<a class="sel">枫阅 v0.8.72</a></div></div></div></div>'
+             '<a class="sel">枫阅 v0.8.73</a></div></div></div></div>'
              '<script>'
              'function togglePowerSave(){var b=document.getElementById("psbtn");'
              'var on=b.textContent==="开启";b.textContent=on?"关闭":"开启";'
@@ -3877,7 +3877,7 @@ def messages_page(user='', pc=False):
     tip = ('<div class="tip" style="text-align:center;font-size:12px;color:#A09589;padding:8px;">'
            '消息中心 · 支持文字与多张图片（最多 6 张），会自动同步给枫阅与编译 agent</div>')
     last_id = max([m['id'] for m in history], default=0)
-    js = '\nvar _msgLast=%(last)s, _msgUser=%(user)r, _msgPick=[];\nfunction msgView(u){var v=document.getElementById("imgView");if(!v)return;document.getElementById("imgViewImg").src=u;v.style.display="block";}\nfunction msgCloseView(){var v=document.getElementById("imgView");if(v)v.style.display="none";}\nfunction msgDocToggle(btn){var p=btn.parentNode.parentNode;if(p.className.indexOf(" open")>=0){p.className=p.className.replace(" open","");btn.value="展开";}else{p.className=p.className+" open";btn.value="收起";}}\nfunction msgScroll(){window.scrollTo(0,document.body.scrollHeight);}\nfunction msgRenderPre(){var p=document.getElementById("msgPre");if(!p)return;if(!_msgPick.length){p.style.display="none";p.innerHTML="";return;}var h="";for(var i=0;i<_msgPick.length;i++){h+=\'<span class="pitem"><img src="\'+_msgPick[i].s+\'"><b onclick="msgDrop(\'+i+\')">×</b></span>\';}p.innerHTML=h;p.style.display="block";}\nfunction msgDrop(i){_msgPick.splice(i,1);msgRenderPre();}\nfunction msgCompress(file,cb){try{var fr=new FileReader();fr.onload=function(){var img=new Image();img.onload=function(){try{var mw=900,mh=900,w=img.width,h=img.height;if(w>mw||h>mh){var r=Math.min(mw/w,mh/h);w=Math.round(w*r);h=Math.round(h*r);}var cv=document.createElement("canvas");cv.width=w;cv.height=h;cv.getContext("2d").drawImage(img,0,0,w,h);var d=cv.toDataURL("image/jpeg",0.72);if(d.length>900000)d=cv.toDataURL("image/jpeg",0.5);cb(d);}catch(e){cb(fr.result);}};img.onerror=function(){cb(null);};img.src=fr.result;};fr.onerror=function(){cb(null);};fr.readAsDataURL(file);}catch(e){cb(null);}}\nfunction msgFileChange(inp){var fs=inp.files||[],list=[];for(var i=0;i<fs.length;i++)list.push(fs[i]);try{inp.value="";}catch(e){}(function next(){if(!list.length||_msgPick.length>=6){msgRenderPre();return;}var f=list.shift();msgCompress(f,function(d){if(d)_msgPick.push({d:d,s:d});next();});})();}\nfunction msgAppend(role,text,t,read,imgs){\n  var l=document.getElementById("msgList");if(!l)return;var e=l.firstChild;if(e&&e.className=="msg-empty")l.removeChild(e);\n  var d=document.createElement("div");d.className="msg-row";\n  var cls=role=="user"?"msg-user":(role=="build"?"msg-build":"msg-me");\n  var who=role=="user"?"我":(role=="build"?"编译":"枫阅");\n  var b=document.createElement("div");\n  var ih="";imgs=imgs||[];if(imgs.length){ih=\'<div class="msg-imgs">\';for(var q=0;q<imgs.length;q++)ih+=\'<img src="\'+esc(imgs[q])+\'" onclick="msgView(this.src)">\';ih+=\'</div>\';}\n  if(text&&text.indexOf("[DOC]")===0){\n    var lines=text.split("\\n"),title=lines[0].substring(5)||"文档",body=lines.length>1?lines.slice(1).join("\\n"):"";\n    b.className="msg-bub "+cls+" msg-doc";\n    b.innerHTML=\'<div class="msg-doc-h">\'+who+"："+esc(title)+\'<input type="button" class="msg-doc-btn" value="展开" onclick="msgDocToggle(this)"></div><pre class="msg-doc-body">\'+esc(body)+\'</pre>\'+ih;\n  } else if(!text||!text.replace(/\\s/g,"").length){\n    b.className="msg-bub "+cls;b.innerHTML=ih;\n  } else {\n    b.className="msg-bub "+cls;b.innerHTML=who+"："+fyRich(text)+ih;\n  }\n  d.appendChild(b);\n  var s=document.createElement("span");s.className="msg-time";\n  var flag=role==="user"?(read?" ✓已读":" ·未读"):"";\n  s.appendChild(document.createTextNode(t+flag));s.setAttribute("data-msg-read",read?"1":"0");\n  d.appendChild(s);l.appendChild(d);msgScroll();\n}\nfunction msgSend(){\n  var i=document.getElementById("msgInput");var txt=i?i.value.replace(/^\\s+|\\s+$/g,""):"";\n  if(!txt&&!_msgPick.length)return;\n  var imgs=[],tmp=[];for(var k=0;k<_msgPick.length;k++){imgs.push(_msgPick[k].d);tmp.push(_msgPick[k].s);}\n  if(i)i.value="";_msgPick=[];msgRenderPre();\n  msgAppend("user",txt,"刚刚",false,tmp);\n  var x=new XMLHttpRequest();x.open("POST","/api/message",true);x.setRequestHeader("Content-Type","application/json");\n  x.onreadystatechange=function(){if(x.readyState!==4)return;try{var j=JSON.parse(x.responseText);if(j.id)_msgLast=j.id;}catch(e){}};\n  x.send(JSON.stringify({text:txt,images:imgs,user:_msgUser}));\n}\nfunction msgPoll(){var x=new XMLHttpRequest();x.open("GET","/api/messages?after="+_msgLast+"&user="+encodeURIComponent(_msgUser),true);\n  x.onreadystatechange=function(){if(x.readyState!==4||x.status!==200)return;try{var j=JSON.parse(x.responseText);var ms=j.messages||[];for(var k=0;k<ms.length;k++){var m=ms[k];if(m.id>_msgLast){var d=new Date(m.time*1000);var t=("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2);msgAppend(m.role,m.text,t,m.read,m.images);_msgLast=m.id;}}}catch(e){}};x.send();}\ndocument.getElementById("msgSend").onclick=msgSend;\ndocument.getElementById("msgInput").onkeydown=function(e){if(e.keyCode===13)msgSend();};\nvar _mf=document.getElementById("msgFile");if(_mf){_mf.onchange=function(){msgFileChange(_mf);};}\nsetInterval(msgPoll,5000);msgScroll();setTimeout(msgScroll,200);\n' % {'last': last_id, 'user': uname}
+    js = '\nvar _msgLast=%(last)s, _msgUser=%(user)r, _msgPick=[];\nfunction msgView(u){var v=document.getElementById("imgView");if(!v)return;document.getElementById("imgViewImg").src=u;v.style.display="block";}\nfunction msgCloseView(){var v=document.getElementById("imgView");if(v)v.style.display="none";}\nfunction msgDocToggle(btn){var p=btn.parentNode.parentNode;if(p.className.indexOf(" open")>=0){p.className=p.className.replace(" open","");btn.value="展开";}else{p.className=p.className+" open";btn.value="收起";}}\nfunction msgScroll(){window.scrollTo(0,document.body.scrollHeight);}\nfunction msgRenderPre(){var p=document.getElementById("msgPre");if(!p)return;if(!_msgPick.length){p.style.display="none";p.innerHTML="";return;}var h="";for(var i=0;i<_msgPick.length;i++){h+=\'<span class="pitem"><img src="\'+_msgPick[i].s+\'"><b onclick="msgDrop(\'+i+\')">×</b></span>\';}p.innerHTML=h;p.style.display="block";}\nfunction msgDrop(i){_msgPick.splice(i,1);msgRenderPre();}\nfunction msgCompress(file,cb){try{var fr=new FileReader();fr.onload=function(){var img=new Image();img.onload=function(){try{var mw=900,mh=900,w=img.width,h=img.height;if(w>mw||h>mh){var r=Math.min(mw/w,mh/h);w=Math.round(w*r);h=Math.round(h*r);}var cv=document.createElement("canvas");cv.width=w;cv.height=h;cv.getContext("2d").drawImage(img,0,0,w,h);var d=cv.toDataURL("image/jpeg",0.72);if(d.length>900000)d=cv.toDataURL("image/jpeg",0.5);cb(d);}catch(e){cb(fr.result);}};img.onerror=function(){cb(null);};img.src=fr.result;};fr.onerror=function(){cb(null);};fr.readAsDataURL(file);}catch(e){cb(null);}}\nfunction msgFileChange(inp){var fs=inp.files||[],list=[];for(var i=0;i<fs.length;i++)list.push(fs[i]);try{inp.value="";}catch(e){}(function next(){if(!list.length||_msgPick.length>=6){msgRenderPre();return;}var f=list.shift();msgCompress(f,function(d){if(d)_msgPick.push({d:d,s:d});next();});})();}\nfunction msgAppend(role,text,t,read,imgs){\n  var l=document.getElementById("msgList");if(!l)return;var e=l.firstChild;if(e&&e.className=="msg-empty")l.removeChild(e);\n  var d=document.createElement("div");d.className="msg-row";\n  var cls=role=="user"?"msg-user":(role=="build"?"msg-build":"msg-me");\n  var who=role=="user"?"我":(role=="build"?"编译":"枫阅");\n  var b=document.createElement("div");\n  var ih="";imgs=imgs||[];if(imgs.length){ih=\'<div class="msg-imgs">\';for(var q=0;q<imgs.length;q++)ih+=\'<img src="\'+esc(imgs[q])+\'" onclick="msgView(this.src)">\';ih+=\'</div>\';}\n  if(text&&text.indexOf("[DOC]")===0){\n    var lines=text.split("\\n"),title=lines[0].substring(5)||"文档",body=lines.length>1?lines.slice(1).join("\\n"):"";\n    b.className="msg-bub "+cls+" msg-doc";\n    b.innerHTML=\'<div class="msg-doc-h">\'+who+"："+esc(title)+\'<input type="button" class="msg-doc-btn" value="展开" onclick="msgDocToggle(this)"></div><pre class="msg-doc-body">\'+esc(body)+\'</pre>\'+ih;\n  } else if(!text||!text.replace(/\\s/g,"").length){\n    b.className="msg-bub "+cls;b.innerHTML=ih;\n  } else {\n    b.className="msg-bub "+cls;b.innerHTML=who+"："+fyRich(text)+ih;\n  }\n  d.appendChild(b);\n  var s=document.createElement("span");s.className="msg-time";\n  var flag=role==="user"?(read?" ✓已读":" ·未读"):"";\n  s.appendChild(document.createTextNode(t+flag));s.setAttribute("data-msg-read",read?"1":"0");\n  d.appendChild(s);l.appendChild(d);if(role!=\"user\")msgMarkMyRead();msgScroll();\n}\nfunction msgMarkMyRead(){var bs=document.querySelectorAll(\"#msgList .msg-bub\");for(var i=0;i<bs.length;i++){var b=bs[i];if(b.className.indexOf(\"msg-user\")<0)continue;var s=b.nextSibling;while(s&&s.nodeType!==1)s=s.nextSibling;if(s&&s.getAttribute&&s.getAttribute(\"data-msg-read\")===\"0\"){s.setAttribute(\"data-msg-read\",\"1\");s.textContent=s.textContent.replace(\"·未读\",\"✓已读\");}}}\nfunction msgMarkAssistantRead(){var x=new XMLHttpRequest();x.open(\"POST\",\"/api/messages/read\",true);x.setRequestHeader(\"Content-Type\",\"application/json\");x.send(JSON.stringify({user:_msgUser,upto:_msgLast}));}\nfunction msgSend(){\n  var i=document.getElementById("msgInput");var txt=i?i.value.replace(/^\\s+|\\s+$/g,""):"";\n  if(!txt&&!_msgPick.length)return;\n  var imgs=[],tmp=[];for(var k=0;k<_msgPick.length;k++){imgs.push(_msgPick[k].d);tmp.push(_msgPick[k].s);}\n  if(i)i.value="";_msgPick=[];msgRenderPre();\n  msgAppend("user",txt,"刚刚",false,tmp);\n  var x=new XMLHttpRequest();x.open("POST","/api/message",true);x.setRequestHeader("Content-Type","application/json");\n  x.onreadystatechange=function(){if(x.readyState!==4)return;try{var j=JSON.parse(x.responseText);if(j.id)_msgLast=j.id;}catch(e){}};\n  x.send(JSON.stringify({text:txt,images:imgs,user:_msgUser}));\n}\nfunction msgPoll(){var x=new XMLHttpRequest();x.open("GET","/api/messages?after="+_msgLast+"&user="+encodeURIComponent(_msgUser),true);\n  x.onreadystatechange=function(){if(x.readyState!==4||x.status!==200)return;try{var j=JSON.parse(x.responseText);var ms=j.messages||[],got=false;for(var k=0;k<ms.length;k++){var m=ms[k];if(m.id>_msgLast){var d=new Date(m.time*1000);var t=("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2);msgAppend(m.role,m.text,t,m.read,m.images);_msgLast=m.id;got=true;}if(got)msgMarkAssistantRead();}}catch(e){}};x.send();}\ndocument.getElementById("msgSend").onclick=msgSend;\ndocument.getElementById("msgInput").onkeydown=function(e){if(e.keyCode===13)msgSend();};\nvar _mf=document.getElementById("msgFile");if(_mf){_mf.onchange=function(){msgFileChange(_mf);};}\nsetInterval(msgPoll,5000);msgScroll();setTimeout(msgScroll,200);msgMarkAssistantRead();\n' % {'last': last_id, 'user': uname}
     chat = (f'{tip}<div class="msg-list" id="msgList">{"".join(rows)}</div>'
             '<div class="msg-pre" id="msgPre"></div>'
             '<div class="msg-bar">'
@@ -4435,11 +4435,23 @@ class Handler(BaseHTTPRequestHandler):
                                   ctype='application/json; charset=utf-8')
                     return
                 if path == '/api/messages/read':
-                    # 标记消息已读（WorkBuddy 轮询看到后调用）
+                    # 标记已读：
+                    #   1) 传 user+upto → 用户已看过该会话 <= upto 的助手/编译消息（用户侧已读）
+                    #   2) 传 id        → 单条标记已读（旧接口）
                     try:
-                        mid = int(data.get('id', ['0'])[0])
+                        mid = int(data.get('id', ['0'])[0] or 0)
                     except ValueError:
                         mid = 0
+                    ruser = data.get('user', [''])[0].strip()
+                    try:
+                        rupto = int(data.get('upto', ['0'])[0] or 0)
+                    except ValueError:
+                        rupto = 0
+                    if ruser and rupto:
+                        n = fydb.mark_user_side_read(ruser, rupto)
+                        self.resp(json.dumps({'code': 0, 'msg': '已读', 'updated': n}, ensure_ascii=False),
+                                  ctype='application/json; charset=utf-8')
+                        return
                     if mid:
                         fydb.mark_read(mid)
                     self.resp(json.dumps({'code': 0, 'msg': '已读'}, ensure_ascii=False),
@@ -4639,10 +4651,10 @@ class Handler(BaseHTTPRequestHandler):
                         self.resp(json.dumps({'code': -2, 'msg': '语音生成失败'}), ctype='application/json; charset=utf-8')
             elif path == '/api/update':
                 # 原生 App / 网页 追更更新检测：客户端传 ?current=&app= 版本号，低于最新则提示升级
-                # app: 'reader' (枫阅 v0.8.72) / 'ai' (枫灵Ai v0.3.21) / 'special' (特供版独立渠道)
-                LATEST_READER = '0.8.72'
+                # app: 'reader' (枫阅 v0.8.73) / 'ai' (枫灵Ai v0.3.21) / 'special' (特供版独立渠道)
+                LATEST_READER = '0.8.73'
                 LATEST_AI = '0.3.21'
-                LATEST_SPECIAL = '1.0.60'
+                LATEST_SPECIAL = '1.0.61'
                 LATEST_FENGXIN = '0.1.39'
                 LATEST_GAME = '1.0.2'
                 app = qs.get('app', ['reader'])[0].strip()
@@ -4657,8 +4669,8 @@ class Handler(BaseHTTPRequestHandler):
                     # 特供版独立更新渠道，不与主版本混用
                     LATEST = LATEST_SPECIAL
                     cur = cur or LATEST_SPECIAL
-                    ipa_name = 'FengyueSpecial-v1.0.60.ipa'
-                    release_tag = 'fengyue-special-v1.0.60'
+                    ipa_name = 'FengyueSpecial-v1.0.61.ipa'
+                    release_tag = 'fengyue-special-v1.0.61'
                     app_name = '洋柿子小说'
                 elif app == 'game':
                     LATEST = LATEST_GAME
@@ -4675,8 +4687,8 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     LATEST = LATEST_READER
                     cur = cur or LATEST_READER
-                    ipa_name = 'Fengyue-v0.8.72.ipa'
-                    release_tag = 'v0.8.72'
+                    ipa_name = 'Fengyue-v0.8.73.ipa'
+                    release_tag = 'v0.8.73'
                     app_name = '枫阅'
                 def _vt(s):
                     try:
@@ -5281,12 +5293,12 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     self.send_error(404)
             elif path == '/manifest.plist':
-                ipa_url = qs.get('url', ['/ipa/Fengyue-v0.8.72.ipa'])[0]
+                ipa_url = qs.get('url', ['/ipa/Fengyue-v0.8.73.ipa'])[0]
                 if ipa_url.startswith('/'):
                     ipa_url = base + ipa_url
                 fname = urllib.parse.unquote(ipa_url.split('?')[0].rsplit('/', 1)[-1])
                 mv = re.search(r'v?(\d+\.\d+\.\d+(?:\.\d+)?)', fname)
-                bver = qs.get('version', [mv.group(1) if mv else '0.8.72'])[0]
+                bver = qs.get('version', [mv.group(1) if mv else '0.8.73'])[0]
                 bid = qs.get('bid', ['com.yl.com.fengyue.special' if 'Special' in fname
                                      else 'com.yl.com.fengyue.reader'])[0]
                 ttl = qs.get('title', ['洋柿子小说' if 'Special' in fname else '枫阅'])[0]
@@ -5300,11 +5312,11 @@ class Handler(BaseHTTPRequestHandler):
                                          bundle_version='0.1.39', title='枫信'),
                           ctype='application/xml; charset=utf-8')
             elif path == '/manifest-special.plist':
-                ipa_url = qs.get('url', ['/ipa/FengyueSpecial-v1.0.60.ipa'])[0]
+                ipa_url = qs.get('url', ['/ipa/FengyueSpecial-v1.0.61.ipa'])[0]
                 if ipa_url.startswith('/'):
                     ipa_url = base + ipa_url
                 self.resp(manifest_plist(ipa_url, bundle_id='com.yl.com.fengyue.special',
-                                         bundle_version='1.0.60', title='洋柿子小说'),
+                                         bundle_version='1.0.61', title='洋柿子小说'),
                           ctype='application/xml; charset=utf-8')
             elif path == '/manifestchatbox.plist':
                 ipa_url = qs.get('url', ['/ipa/ChatBox-v0.3.21.ipa'])[0]
@@ -5471,12 +5483,12 @@ def fengxin_intro_page(user='', pc=False, base=''):
 
 def install_page(user='', pc=False, base=''):
     """IPA 安装页：类 88ipa 一键安装，iOS 通过 itms-services 协议下载安装。"""
-    ipa_url = '/ipa/Fengyue-v0.8.72.ipa'
+    ipa_url = '/ipa/Fengyue-v0.8.73.ipa'
     # iOS itms-services 要求 plist 与 IPA 均为绝对 URL
     inst_base = base or OTA_BASE
-    plist_url = inst_base + '/manifest.plist?v=0.8.72&url=' + urllib.parse.quote(inst_base + ipa_url, safe='')
+    plist_url = inst_base + '/manifest.plist?v=0.8.73&url=' + urllib.parse.quote(inst_base + ipa_url, safe='')
     install_link = f'itms-services://?action=download-manifest&url={urllib.parse.quote(plist_url, safe="")}'
-    direct_link = '/ipa/Fengyue-v0.8.72.ipa'
+    direct_link = '/ipa/Fengyue-v0.8.73.ipa'
     desktop_link = '/dl/FinkReader-1.0.4-x64.Setup.exe'
     desktop_block = (
         '<div style="margin-top:16px;padding:14px;background:#f4f1ee;border-radius:8px;">'
@@ -5497,7 +5509,7 @@ def install_page(user='', pc=False, base=''):
     special_block = (
         '<div style="margin-top:16px;padding:14px;background:#FFF1EE;border-radius:8px;">'
         '<h3 style="font-size:15px;margin-bottom:8px;">洋柿子小说 · 原生版</h3>'
-        '<div class="meta">v1.0.60 · 本地阅读 · iPhone / iPad 通用 · armv7 · iOS 6.0 - 9.3.6</div>'
+        '<div class="meta">v1.0.61 · 本地阅读 · iPhone / iPad 通用 · armv7 · iOS 6.0 - 9.3.6</div>'
         + (f'<a class="nav pc-btn red" href="/install-special" style="display:block;width:220px;margin:10px auto 0;text-align:center;">前往安装 洋柿子小说</a>'
            if not pc else f'<a class="nav pc-btn red" href="/install-special?pc=1" style="display:block;width:220px;margin:10px auto 0;text-align:center;">前往安装 洋柿子小说</a>')
         + '</div>')
@@ -5524,7 +5536,7 @@ def install_page(user='', pc=False, base=''):
         '</div>')
     body = ('<div class="art">'
             '<h2>枫阅 iOS 安装</h2>'
-            '<div class="meta">枫阅 · v0.8.72 · iPhone / iPad 通用 · armv7 · iOS 6.0+ · 竖屏</div>'
+            '<div class="meta">枫阅 · v0.8.73 · iPhone / iPad 通用 · armv7 · iOS 6.0+ · 竖屏</div>'
             '<div class="meta">兼容：iPhone 4s/5/5s/SE、iPad 2/3/4/mini/Air（32 位 ARMv7，iPad 为兼容布局）</div>'
             f'<a class="nav pc-btn red" href="{install_link}" style="display:block;width:220px;margin:16px auto;text-align:center;">一键安装 IPA（iPhone/iPad）</a>'
             f'<a class="nav pc-btn gray" href="{direct_link}" style="display:block;width:220px;margin:0 auto;text-align:center;">直接下载 IPA 文件</a>'
@@ -5552,13 +5564,13 @@ def install_page(user='', pc=False, base=''):
 
 def install_special_page(user='', pc=False, base=''):
     """特供版独立更新渠道安装页：无账号同步、无服务器转发、不留痕迹。"""
-    ipa_url = '/ipa/FengyueSpecial-v1.0.60.ipa'
+    ipa_url = '/ipa/FengyueSpecial-v1.0.61.ipa'
     inst_base = base or OTA_BASE
     plist_url = inst_base + '/manifest-special.plist?url=' + urllib.parse.quote(inst_base + ipa_url, safe='')
     install_link = f'itms-services://?action=download-manifest&url={urllib.parse.quote(plist_url, safe="")}'
     body = ('<div class="art">'
-            '<h2>洋柿子小说 v1.0.60</h2>'
-            '<div class="meta">v1.0.60 · iPhone / iPad 通用 · armv7 · iOS 6.0 - 9.3.6</div>'
+            '<h2>洋柿子小说 v1.0.61</h2>'
+            '<div class="meta">v1.0.61 · iPhone / iPad 通用 · armv7 · iOS 6.0 - 9.3.6</div>'
             '<div class="tip" style="margin-top:12px;">'
             'iPhone / iPad 原生版 · 本地阅读'
             '</div>'
@@ -5606,7 +5618,7 @@ def install_qq_page(user='', pc=False, base=''):
     return page('安装 QQ 客户端 - 枫阅', body, tab='app', user=user, pc=pc)
 
 
-def manifest_plist(ipa_url, bundle_id='com.yl.com.fengyue.reader', bundle_version='0.8.72', title='枫阅'):
+def manifest_plist(ipa_url, bundle_id='com.yl.com.fengyue.reader', bundle_version='0.8.73', title='枫阅'):
     """itms-services manifest.plist，供 iOS 一键安装读取。"""
     return f'''<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -5643,7 +5655,7 @@ def install_remote_page(user='', pc=False, base=''):
             '<div class="readset" style="padding:14px;">'
             '<div class="row"><span>IPA 安装地址</span></div>'
             '<div class="row" style="-webkit-box-orient:vertical;-webkit-box-align:start;">'
-            '<input type="text" id="remoteUrl" placeholder="例如 https://你的域名/ipa/Fengyue-v0.8.72.ipa" '
+            '<input type="text" id="remoteUrl" placeholder="例如 https://你的域名/ipa/Fengyue-v0.8.73.ipa" '
             'style="width:92%;padding:10px;border:1px solid #d8cabc;border-radius:8px;font-size:15px;margin-bottom:10px;">'
             '<a class="nav pc-btn red" href="javascript:installRemote()" style="width:100%;margin-top:6px;">生成一键安装链接</a>'
             '</div></div>'
@@ -5654,7 +5666,7 @@ def install_remote_page(user='', pc=False, base=''):
             '2. 点「生成一键安装链接」，将出现 itms-services 安装地址。<br>'
             '3. 在 iPhone/iPad Safari 点击该地址，即可一键下载安装该 IPA。<br>'
             '<b>内置 IPA 地址：</b><br>'
-            f'<a class="nav pc-btn gray" href="https://v4.gh-proxy.org/https://github.com/youringer/fengyue/releases/download/v0.8.72/Fengyue.ipa" style="display:inline-block;margin:6px 6px 0 0;">枫阅 v0.8.72 IPA 直链</a>'
+            f'<a class="nav pc-btn gray" href="https://v4.gh-proxy.org/https://github.com/youringer/fengyue/releases/download/v0.8.73/Fengyue.ipa" style="display:inline-block;margin:6px 6px 0 0;">枫阅 v0.8.73 IPA 直链</a>'
             '</div>'
             '<script>'
             'function installRemote(){'

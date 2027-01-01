@@ -5,6 +5,7 @@
 #import "FYOfflineStore.h"
 #import "FYTopBarView.h"
 #import <QuartzCore/QuartzCore.h>
+#include <time.h>
 
 // ===== iOS6 兼容 Base64（NSData 的 base64EncodedStringWithOptions 是 iOS7+）=====
 static NSString *FYB64Encode(NSData *data)
@@ -53,6 +54,7 @@ static const CGFloat FYMGap = 4;
 {
     UIView *_bubble;
     UILabel *_lbl;
+    UILabel *_metaL;     // 时间 + 已读/未读（用户消息）
     NSMutableArray *_imgBtns;
     NSArray *_imgs;
     NSInteger _row;
@@ -79,6 +81,12 @@ static const CGFloat FYMGap = 4;
         _lbl.backgroundColor = [UIColor clearColor];
         _lbl.lineBreakMode = NSLineBreakByWordWrapping;
         [_bubble addSubview:_lbl];
+        _metaL = [[UILabel alloc] initWithFrame:CGRectZero];
+        _metaL.font = [UIFont systemFontOfSize:10];
+        _metaL.textColor = [FYTheme inkSub];
+        _metaL.backgroundColor = [UIColor clearColor];
+        _metaL.textAlignment = NSTextAlignmentRight;
+        [self.contentView addSubview:_metaL];
         _imgBtns = [[NSMutableArray alloc] init];
         _imgs = [[NSArray alloc] init];
     }
@@ -136,7 +144,7 @@ static const CGFloat FYMGap = 4;
     CGFloat bw = 0, th = 0, ih = 0;
     [self layoutMetricsForMessage:m width:w textW:NULL bubbleW:&bw textH:&th imgH:&ih cols:NULL count:0];
     CGFloat innerH = FYMBubblePad * 2 + th + ((th > 0 && ih > 0) ? 6 : 0) + ih;
-    return ceil(MAX(38, innerH)) + 12;
+    return 4 + ceil(MAX(38, innerH)) + 15;
 }
 
 - (void)setMessage:(NSDictionary *)m width:(CGFloat)w target:(id)t action:(SEL)a row:(NSInteger)row
@@ -157,7 +165,7 @@ static const CGFloat FYMGap = 4;
     CGFloat innerH = FYMBubblePad * 2 + th + ((th > 0 && ih > 0) ? 6 : 0) + ih;
     CGFloat bh = ceil(MAX(38, innerH));
     CGFloat bx = isUser ? (w - 10 - bw) : 10;
-    _bubble.frame = CGRectMake(bx, 6, bw, bh);
+    _bubble.frame = CGRectMake(bx, 4, bw, bh);
     _bubble.backgroundColor = isUser
         ? [UIColor colorWithRed:0xEF/255.0 green:0x50/255.0 blue:0x38/255.0 alpha:1]
         : [FYTheme surface];
@@ -194,11 +202,35 @@ static const CGFloat FYMGap = 4;
         }
     }
     (void)innerW;
+
+    // 时间 + 已读/未读（用户消息显示助手是否已读；助手消息只显示时间）
+    id tv = [m objectForKey:@"time"];
+    NSString *timeStr = @"";
+    if ([tv isKindOfClass:[NSNumber class]] || [tv isKindOfClass:[NSString class]]) {
+        time_t tt = (time_t)[tv longLongValue];
+        struct tm tmv;
+        if (tt > 0 && localtime_r(&tt, &tmv)) {
+            timeStr = [NSString stringWithFormat:@"%02d:%02d", tmv.tm_hour, tmv.tm_min];
+        }
+    }
+    NSString *meta = timeStr;
+    if (isUser) {
+        BOOL rd = [[m objectForKey:@"read"] integerValue] != 0;
+        NSString *flag = rd ? @"✓已读" : @"·未读";
+        meta = timeStr.length ? [NSString stringWithFormat:@"%@  %@", timeStr, flag] : flag;
+        _metaL.textAlignment = NSTextAlignmentRight;
+        _metaL.frame = CGRectMake(bx + bw - 120, 4 + bh + 1, 120, 12);
+    } else {
+        _metaL.textAlignment = NSTextAlignmentLeft;
+        _metaL.frame = CGRectMake(bx, 4 + bh + 1, 120, 12);
+    }
+    _metaL.text = meta;
+    _metaL.hidden = (meta.length == 0);
 }
 
 - (void)dealloc
 {
-    [_bubble release]; [_lbl release]; [_imgBtns release]; [_imgs release];
+    [_bubble release]; [_lbl release]; [_metaL release]; [_imgBtns release]; [_imgs release];
     [super dealloc];
 }
 @end
@@ -368,6 +400,7 @@ static const CGFloat FYMGap = 4;
         BOOL changed = (arr.count != _msgs.count) || (mx != _lastId);
         [_msgs release]; _msgs = [arr copy];
         _lastId = mx;
+        if (mx > 0) [FYNetwork markMessagesRead:[self chatUser] upto:mx];
         if (changed) {
             [_tv reloadData];
             [self scrollBottom];

@@ -2,6 +2,9 @@
 #import "FYGridCell.h"
 
 @protocol FYGridCellDelegate;
+// 隐藏不属于 owner 的固定头（书城搜索头/分类条/书架头/继续阅读条），防止双层顶栏
+void FYHideFixedHeadsNotOwnedBy(UINavigationController *nc, UIViewController *owner);
+
 @interface FYBookStoreVC : UITableViewController <FYGridCellDelegate, UIActionSheetDelegate>
 @end
 

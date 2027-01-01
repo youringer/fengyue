@@ -3,6 +3,7 @@
 #import "FYTheme.h"
 #import "FYTopBarView.h"
 #import "FYMorePages.h"
+#import "FYViewControllers.h"
 
 #define FY_RAIL_W 88.0
 #define FY_CONTENT_MAX_W 720.0
@@ -445,6 +446,9 @@
 - (void)syncShellFor:(UINavigationController *)nc viewController:(UIViewController *)vc
 {
     [FYTopBarView installOn:vc];
+    // 固定头（书城搜索头+分类条 / 搜索头 / 书架头 / 继续阅读条）只属于各自根页面，
+    // 切到其他页面时统一隐藏，根除「详情页/阅读页上面还压着书城顶栏」的双层顶栏
+    FYHideFixedHeadsNotOwnedBy(nc, vc);
     BOOL full = [self immersiveFor:vc];
     BOOL pad = [FYShellVC isPadLayout];
     _dock.hidden = pad || full;

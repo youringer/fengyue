@@ -225,8 +225,13 @@ def add_message(user, role, text, images=None):
     with _WLOCK:
         cur = c.execute('INSERT INTO messages(time,username,role,text,images) VALUES(?,?,?,?,?)',
                         (int(time.time()), user, role, text or '', imgs))
+        mid = cur.lastrowid
+        # 助手/编译回复即代表已读过该用户此前的消息：自动把之前的用户消息标为已读
+        if role != 'user':
+            c.execute("UPDATE messages SET is_read=1 WHERE username=? AND role='user' AND is_read=0 AND id<?",
+                      (user, mid))
         c.commit()
-        return cur.lastrowid
+        return mid
 
 
 def _msg_images(raw):
@@ -260,6 +265,18 @@ def mark_read_upto(user, msg_id):
     with _WLOCK:
         c.execute('UPDATE messages SET is_read=1 WHERE username=? AND id<=?', (user, msg_id))
         c.commit()
+
+
+def mark_user_side_read(user, upto):
+    """用户打开消息中心/App 拉到消息后，把该用户 <= upto 的助手/编译消息标为已读（用户已读）。"""
+    if not user or not upto:
+        return 0
+    c = _conn()
+    with _WLOCK:
+        cur = c.execute("UPDATE messages SET is_read=1 WHERE username=? AND role!='user' AND is_read=0 AND id<=?",
+                        (user, int(upto)))
+        c.commit()
+        return cur.rowcount
 
 
 def unread_messages(user):

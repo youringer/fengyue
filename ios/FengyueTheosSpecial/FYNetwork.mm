@@ -307,6 +307,20 @@ static UIImage *FYDownsample(NSData *data, CGSize targetSize)
     });
 }
 
+// 标记用户侧已读：把该会话 <= upto 的助手/编译消息标为已读（打开消息中心/轮询拉到新回复时调用）
++ (void)markMessagesRead:(NSString *)user upto:(NSInteger)upto
+{
+    if (!user.length || upto <= 0) return;
+    NSString *escU = [user stringByReplacingOccurrencesOfString:@"\"" withString:@""];
+    NSString *json = [NSString stringWithFormat:@"{\"user\":\"%@\",\"upto\":%ld}", escU, (long)upto];
+    NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:[NSString stringWithFormat:@"%@/api/messages/read", [self siteURL]]]
+                                                     cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:12];
+    [req setHTTPMethod:@"POST"];
+    [req setHTTPBody:[json dataUsingEncoding:NSUTF8StringEncoding]];
+    [req setValue:@"application/json; charset=utf-8" forHTTPHeaderField:@"Content-Type"];
+    FYAsyncRequest(req, ^(NSHTTPURLResponse *resp, NSData *data, NSError *err) {});
+}
+
 + (void)directory:(NSString *)bid success:(void (^)(NSArray *))success failure:(void (^)(NSError *))failure
 {
     NSString *path = [NSString stringWithFormat:@"/api/v1/books/%@/directory", bid ?: @""];

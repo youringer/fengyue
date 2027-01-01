@@ -66,6 +66,22 @@ static void FYHideFixedHeads(UINavigationController *nc)
 {
     FYHideFixedHeadsExcept(nc, nil);
 }
+// 只隐藏「属于本页面」的固定头：旧页面 viewWillDisappear 时用它，
+// 避免把刚 push 的新页面自己的固定头（如搜索栏）一起关掉。
+static void FYHideOwnFixedHeads(UINavigationController *nc, UIViewController *owner)
+{
+    if (!nc || !owner) return;
+    for (UIView *v in [nc.view.subviews copy]) {
+        id h = objc_getAssociatedObject(v, &kFYHeadOwnerKey);
+        if (h == owner) v.hidden = YES;
+    }
+}
+// 供 FYShellVC 在 willShow/didShow 时统一收口：隐藏不属于当前显示页面的所有固定头，
+// 防止书城/搜索/书架的固定头残留盖在新页面（详情/阅读页）上造成双层顶栏。
+void FYHideFixedHeadsNotOwnedBy(UINavigationController *nc, UIViewController *owner)
+{
+    FYHideFixedHeadsExcept(nc, owner);
+}
 
 static UIColor *FYAccent(void) { return [FYTheme accent]; }
 static NSString *FYAppVersion(void) {
@@ -394,7 +410,7 @@ static NSString *FYResolvedBookName(NSString *bid, id rawName)
 - (void)viewWillDisappear:(BOOL)animated
 {
     [super viewWillDisappear:animated];
-    FYHideFixedHeadsExcept(self.navigationController, self);
+    FYHideOwnFixedHeads(self.navigationController, self);
 }
 - (void)applyHomeData:(NSDictionary *)s cache:(BOOL)save
 {
@@ -864,7 +880,7 @@ static NSString *FYResolvedBookName(NSString *bid, id rawName)
 - (void)viewWillDisappear:(BOOL)animated
 {
     [super viewWillDisappear:animated];
-    FYHideFixedHeadsExcept(self.navigationController, self);
+    FYHideOwnFixedHeads(self.navigationController, self);
 }
 - (void)searchBarSearchButtonClicked:(UITextField *)sb
 {
