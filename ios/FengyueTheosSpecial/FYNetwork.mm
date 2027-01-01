@@ -1501,8 +1501,11 @@ static NSMutableSet *gFYImageLoading = nil;
     mask.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     UIImageView *iv = [[[UIImageView alloc] initWithImage:image] autorelease];
     iv.contentMode = UIViewContentModeScaleAspectFit;
-    CGRect fit = AVMakeRectWithAspectRatioInsideRect(image.size,
-                     CGRectInset(host.bounds, 10, 50));
+    CGSize box = CGRectInset(host.bounds, 10, 50).size;
+    CGFloat sc = MIN(box.width / MAX(1, image.size.width), box.height / MAX(1, image.size.height));
+    CGSize fs = CGSizeMake(image.size.width * sc, image.size.height * sc);
+    CGRect fit = CGRectMake((host.bounds.size.width - fs.width) / 2,
+                            (host.bounds.size.height - fs.height) / 2, fs.width, fs.height);
     iv.frame = fit;
     iv.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     [mask addSubview:iv];
