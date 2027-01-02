@@ -20,6 +20,6 @@
   },
   "notice": "",
   "hotfix_note": "服务端小更新 v2：导出页响应可靠性修复（原子覆盖、不触发同步删除）、服务端热更新通道启用。常规修复可直接服务端下发，无需重装 IPA。",
-  "min_native_version": "0.8.80",
+  "min_native_version": "0.8.81",
   "full_update_required": false
 }
