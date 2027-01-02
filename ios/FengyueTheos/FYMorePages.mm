@@ -96,7 +96,7 @@ static NSString *FYMoreStr(id v, NSString *def) { return [v isKindOfClass:[NSStr
         else { t = @"数据管理"; sub = @"备份 / 导入 / 本地数据统计"; }
     } else {
         if (ip.row == 0) { t = @"关于枫阅"; sub = [[[NSBundle mainBundle] infoDictionary] objectForKey:@"CFBundleShortVersionString"]; }
-        else { t = @"检查更新"; sub = @"获取最新版本"; }
+        else { t = @"检查小更新"; sub = [NSString stringWithFormat:@"服务端热更新 v%ld · 无需重装", (long)[FYNetwork hotfixVersion]]; }
     }
     [c fySetTitle:t subtitle:sub accessory:YES];
     c.backgroundColor = [FYTheme surface];
@@ -137,9 +137,12 @@ static NSString *FYMoreStr(id v, NSString *def) { return [v isKindOfClass:[NSStr
         FYAboutVC *v = [[FYAboutVC alloc] init];
         [self.navigationController pushViewController:v animated:YES]; [v release];
     } else {
-        [FYNetwork checkUpdate:^(NSString *newV, NSString *ipaURL, NSString *msg) {
-            [FYToast showInView:self.view text:(newV.length ? [NSString stringWithFormat:@"发现新版本 %@", newV] : @"已是最新版本")];
-        } failure:^(NSError *e) { [FYToast showInView:self.view text:@"检查失败，请稍后重试"]; }];
+        [FYNetwork fetchHotfixWithCompletion:^(NSDictionary *cfg, NSError *e) {
+            if (e || !cfg) { [FYToast showInView:self.view text:@"检查失败，请稍后重试"]; return; }
+            NSString *note = [cfg objectForKey:@"hotfix_note"] ?: @"";
+            [FYToast showInView:self.view text:[NSString stringWithFormat:@"服务端小更新 v%ld 已生效%@",
+                (long)[[cfg objectForKey:@"config_version"] integerValue], note.length ? [NSString stringWithFormat:@" · %@", note] : @""]];
+        }];
     }
 }
 - (void)openBackup

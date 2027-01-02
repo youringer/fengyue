@@ -6,6 +6,22 @@
 
 static NSString *gBaseURL = @"";   // 默认空：走 siteURL 的 307 跳转链路
 
+// 服务端热更新配置（小更新）：来自 /api/hotfix，落盘 NSUserDefaults，启动即生效
+static NSDictionary *gHotfixConfig = nil;
+static NSTimeInterval gHotfixLastFetch = 0;
+static NSDictionary *HotfixConfig(void)
+{
+    if (!gHotfixConfig) {
+        NSDictionary *saved = [[NSUserDefaults standardUserDefaults] dictionaryForKey:@"fy_hotfix_v1"];
+        gHotfixConfig = saved ? [saved copy] : [[NSDictionary alloc] init];
+    }
+    return gHotfixConfig;
+}
+static BOOL FYHotfixValidBase(NSString *s)
+{
+    return s.length > 10 && ([s hasPrefix:@"https://"] || [s hasPrefix:@"http://"]);
+}
+
 // API 307/302 重定向地址缓存：path -> 最终落地主机前缀(scheme://host:port)，避免每次打开书/章节都走一次重定向往返
 // 注意：变量名与函数名不能同名（否则 "redefinition as different kind of symbol" 编译失败）
 static NSMutableDictionary *gRedirectCacheDict = nil;
@@ -214,6 +230,64 @@ static UIImage *FYDownsample(NSData *data, CGSize targetSize)
     UIImage *img = [UIImage imageWithCGImage:cg scale:scale orientation:UIImageOrientationUp];
     CGImageRelease(cg);
     return img;
+}
+
++ (NSDictionary *)hotfixConfig { return HotfixConfig(); }
++ (NSInteger)hotfixVersion
+{
+    return [[[HotfixConfig() objectForKey:@"config_version"] description] integerValue];
+}
++ (BOOL)hotfixFlag:(NSString *)key defaultValue:(BOOL)def
+{
+    id v = [[HotfixConfig() objectForKey:@"flags"] objectForKey:key];
+    return v ? [v boolValue] : def;
+}
++ (id)hotfixParam:(NSString *)key defaultValue:(id)def
+{
+    id v = [[HotfixConfig() objectForKey:@"params"] objectForKey:key];
+    return v ? v : def;
+}
++ (NSString *)hotfixEndpoint:(NSString *)key
+{
+    id v = [[HotfixConfig() objectForKey:@"endpoints"] objectForKey:key];
+    return [v isKindOfClass:[NSString class]] ? v : key;
+}
++ (void)fetchHotfixWithCompletion:(void (^)(NSDictionary *, NSError *))completion
+{
+    NSString *cur = [[[NSBundle mainBundle] infoDictionary] objectForKey:@"CFBundleShortVersionString"] ?: @"0.0.0";
+    NSString *bid = [[NSBundle mainBundle] bundleIdentifier] ?: @"";
+    NSString *app = ([bid rangeOfString:@"special"].location == NSNotFound) ? @"reader" : @"special";
+    NSInteger cv = [self hotfixVersion];
+    [self get:@"/api/hotfix" params:@{@"app": app, @"current": cur, @"v": [NSNumber numberWithInteger:cv]}
+      success:^(id j) {
+        NSDictionary *d = [j isKindOfClass:[NSDictionary class]] ? j : nil;
+        NSDictionary *wrapped = [d objectForKey:@"data"];
+        if ([wrapped isKindOfClass:[NSDictionary class]]) d = wrapped;
+        if (!d || [[d objectForKey:@"code"] integerValue] != 0) {
+            if (completion) completion(nil, [NSError errorWithDomain:@"FYHotfix" code:-1 userInfo:nil]);
+            return;
+        }
+        NSDictionary *fresh = [d copy];
+        [gHotfixConfig release];
+        gHotfixConfig = fresh;
+        [[NSUserDefaults standardUserDefaults] setObject:fresh forKey:@"fy_hotfix_v1"];
+        [[NSUserDefaults standardUserDefaults] synchronize];
+        gHotfixLastFetch = [[NSDate date] timeIntervalSince1970];
+        // 服务端可换落地地址/接口路径：立即生效且清掉旧 307 缓存
+        if (FYHotfixValidBase([[fresh objectForKey:@"server_base"] description])) {
+            [self setBaseURL:@""];
+        }
+        if (completion) completion(fresh, nil);
+      } failure:^(NSError *e) {
+        if (completion) completion(nil, e);
+      }];
+}
++ (void)refreshHotfixIfNeeded
+{
+    NSTimeInterval now = [[NSDate date] timeIntervalSince1970];
+    if (now - gHotfixLastFetch < 600) return;
+    gHotfixLastFetch = now;
+    [self fetchHotfixWithCompletion:nil];
 }
 
 + (void)checkUpdate:(void (^)(NSString *, NSString *, NSString *))success
@@ -500,7 +574,12 @@ static UIImage *FYDownsample(NSData *data, CGSize targetSize)
 }
 
 + (NSString *)baseURL { return gBaseURL; }
-+ (NSString *)siteURL { return @"http://novel.148368.xyz"; }
++ (NSString *)siteURL
+{
+    NSString *sb = [[HotfixConfig() objectForKey:@"server_base"] description];
+    if (FYHotfixValidBase(sb)) return sb;
+    return @"http://novel.148368.xyz";
+}
 // 现代 TLS 媒体流（Range 透传，供 iOS6 本地代理边下边播）
 + (id)mediaStreamForURL:(NSString *)url range:(NSString *)range
              onResponse:(FYMediaResponseBlock)onResponse
@@ -565,6 +644,8 @@ static UIImage *FYDownsample(NSData *data, CGSize targetSize)
     NSString *full = [NSString stringWithFormat:@"%@%@%@", base, path, [self queryString:params]];
     // 漫画章节首次需要在服务端解密整章图片、听书可能后台 edge-tts 合成，放宽到 60 秒，避免 25 秒被误杀
     NSTimeInterval to = ([path hasPrefix:@"/api/v1/manga/"] || [path hasPrefix:@"/api/tts"]) ? 60 : 25;
+    id hto = [[HotfixConfig() objectForKey:@"params"] objectForKey:@"request_timeout"];
+    if ([hto respondsToSelector:@selector(doubleValue)] && [hto doubleValue] > 0) to = [hto doubleValue];
     NSURLRequest *req = [NSURLRequest requestWithURL:[NSURL URLWithString:full]
                                     cachePolicy:NSURLRequestReloadIgnoringLocalCacheData
                                 timeoutInterval:to];

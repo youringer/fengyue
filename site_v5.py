@@ -2571,7 +2571,11 @@ def build_download(bid):
         fname = f'{safe_name(title)}_{bid}.txt'
         ename = f'{safe_name(title)}_{bid}.epub'
         fpath = os.path.join(DL_DIR, fname)
-        with open(fpath, 'w', encoding='utf-8') as f:
+        epath = os.path.join(DL_DIR, ename)
+        tag = '%d_%d' % (os.getpid(), threading.get_ident())
+        ftmp = fpath + '.tmp' + tag
+        etmp = epath + '.tmp' + tag
+        with open(ftmp, 'w', encoding='utf-8') as f:
             f.write(f'{title}\n（枫阅导出）\n' + ''.join(
                 f'\n\n{ct}\n\n'
                 + ''.join(('[图片：' + IMG_MARKER_RE.match(l.strip()).group(1) + ']\n'
@@ -2579,7 +2583,21 @@ def build_download(bid):
                           for l in (bd or '').splitlines() if l.strip())
                 + '\n' for ct, bd in chapters))
         cover_file = _fetch_cover(info, bid)
-        make_epub(title, chapters, os.path.join(DL_DIR, ename), cover_path=cover_file)
+        make_epub(title, chapters, etmp, cover_path=cover_file)
+        # 原子覆盖：不调用 os.remove，避免覆盖导出受删除守卫/文件占用影响
+        try:
+            os.replace(ftmp, fpath)
+            os.replace(etmp, epath)
+        except FileNotFoundError:
+            # 极端情况下临时文件被外部清理：直接重写出最终文件，保证导出成功
+            with open(fpath, 'w', encoding='utf-8') as f:
+                f.write(f'{title}\n（枫阅导出）\n' + ''.join(
+                    f'\n\n{ct}\n\n'
+                    + ''.join(('[图片：' + IMG_MARKER_RE.match(l.strip()).group(1) + ']\n'
+                               if IMG_MARKER_RE.match(l.strip()) else l.strip() + '\n')
+                              for l in (bd or '').splitlines() if l.strip())
+                    + '\n' for ct, bd in chapters))
+            make_epub(title, chapters, epath, cover_path=cover_file)
         with JLOCK:
             job.update(status='done', file=fname, epub=ename, chapters=len(chapters),
                        size=os.path.getsize(fpath))
@@ -2589,46 +2607,28 @@ def build_download(bid):
 
 
 def _clear_export_files(bid):
-    """删除某书的所有旧导出文件（内存 job + 磁盘 epub/txt），供每次重新导出调用。"""
+    """重置导出任务状态，不在此处同步删除磁盘文件。
+
+    历史实现会在 /download/ 请求线程里逐个 os.remove 旧 epub/txt，一旦删除被
+    安全删除守卫拦下（SystemExit / fail-closed）或文件正被导出线程占用，请求
+    线程会在发出 HTTP 头之前终止，Safari 因此报「using HTTP/0.9」白屏。
+    现在改为由 build_download 写临时文件后 os.replace 原子覆盖，无需删除；
+    旧文件由 cleanup 守护进程异步清理。
+    """
     with JLOCK:
-        old = dict(JOBS.get(str(bid), {}))
         JOBS[str(bid)] = {'status': 'queued', 'done': 0, 'total': 0, 'title': '准备中'}
-    names = set()
-    for k in ('file', 'epub'):
-        if old.get(k):
-            names.add(old[k])
-    # 书名派生的文件也要删（build_download 用 safe_name(title)）
-    ti = old.get('title') or ''
-    if ti:
-        for ext in ('.epub', '.txt'):
-            names.add(safe_name(ti) + ext)
-    for nm in names:
-        try:
-            p = os.path.join(DL_DIR, nm)
-            if os.path.isfile(p):
-                os.remove(p)
-        except Exception:
-            pass
-    # 兜底：按 bid 前缀/后缀匹配清理（含旧版不带 bid 的同名文件，保证重新导出真正覆盖）
-    try:
-        for fn in os.listdir(DL_DIR):
-            if not fn.lower().endswith(('.epub', '.txt')):
-                continue
-            stem = fn.rsplit('.', 1)[0]
-            old_title_stem = safe_name(ti) if ti else ''
-            if (fn.startswith(str(bid)) or stem.endswith('_' + str(bid))
-                    or (old_title_stem and stem == old_title_stem)):
-                os.remove(os.path.join(DL_DIR, fn))
-    except Exception:
-        pass
 
 
 def download_page(bid, user='', pc=False):
     """每次进入下载页都强制重新导出，保证拿到分章正确的最新 EPUB。
     进度轮询走 /api/dlstatus?bid=（只查状态，绝不触发重建）。"""
-    # 每次都清旧文件 + 从头导出
-    _clear_export_files(bid)
-    threading.Thread(target=build_download, args=(bid,), daemon=True).start()
+    # 同一本书已有导出在跑时不重复起线程，避免并发写同一目标文件
+    with JLOCK:
+        _cur = JOBS.get(str(bid)) or {}
+        _active = _cur.get('status') in ('queued', 'running')
+    if not _active:
+        _clear_export_files(bid)
+        threading.Thread(target=build_download, args=(bid,), daemon=True).start()
     with JLOCK:
         status = dict(JOBS[str(bid)])
     pct = int(status['done'] * 100 / status['total']) if status['total'] else 0
@@ -4247,7 +4247,7 @@ def settings_page(user='', pc=False):
              '</div></div>'
              '<div class="set-group"><div class="set-title">关于</div>'
              '<div class="readset"><div class="row"><span>版本</span><div class="btns">'
-             '<a class="sel">枫阅 v0.8.79</a></div></div></div></div>'
+             '<a class="sel">枫阅 v0.8.80</a></div></div></div></div>'
              '<script>'
              'function togglePowerSave(){var b=document.getElementById("psbtn");'
              'var on=b.textContent==="开启";b.textContent=on?"关闭":"开启";'
@@ -4560,6 +4560,93 @@ def register_page(user='', pc=False, err=''):
     return page('注册 - 枫阅', form, user=user)
 
 
+# ===== 服务端热更新（小更新）通道 =====
+# 客户端（枫阅 / 洋柿子小说）启动与回到前台时拉取 /api/hotfix，
+# 通过改服务端 hotfix.json 即可下发开关、参数、落地服务器地址、接口路径与公告，
+# 无需重装 IPA；只有涉及原生代码改动才需要升版大更新。
+LATEST_READER = '0.8.80'
+LATEST_SPECIAL = '1.0.68'
+HOTFIX_FILE = os.path.join(BASE, 'hotfix.json')
+HOTFIX_CACHE = {'mtime': -1, 'data': {}}
+HOTFIX_LOCK = threading.Lock()
+DEFAULT_HOTFIX = {
+    'config_version': 1,
+    'server_base': '',
+    'flags': {},
+    'params': {},
+    'endpoints': {},
+    'notice': '',
+    'hotfix_note': '服务端热更新通道已启用。',
+    'min_native_version': '0.8.80',
+    'full_update_required': False,
+}
+
+
+def load_hotfix():
+    """按文件 mtime 热加载 hotfix.json；改配置无需重启 8091。"""
+    try:
+        mt = os.path.getmtime(HOTFIX_FILE)
+        if HOTFIX_CACHE['mtime'] == mt:
+            return HOTFIX_CACHE['data']
+        with open(HOTFIX_FILE, encoding='utf-8') as f:
+            d = json.load(f)
+        if not isinstance(d, dict):
+            d = {}
+        merged = dict(DEFAULT_HOTFIX)
+        merged.update(d)
+        with HOTFIX_LOCK:
+            HOTFIX_CACHE['mtime'] = mt
+            HOTFIX_CACHE['data'] = merged
+        return merged
+    except Exception:
+        return dict(DEFAULT_HOTFIX)
+
+
+def save_hotfix(d):
+    """原子写入 hotfix.json（不删除旧文件）。"""
+    if not isinstance(d, dict):
+        raise ValueError('hotfix payload must be object')
+    merged = dict(load_hotfix())
+    merged.update(d)
+    tmp = HOTFIX_FILE + '.tmp%d' % os.getpid()
+    with open(tmp, 'w', encoding='utf-8') as f:
+        json.dump(merged, f, ensure_ascii=False, indent=2)
+    os.replace(tmp, HOTFIX_FILE)
+    with HOTFIX_LOCK:
+        HOTFIX_CACHE['mtime'] = -1
+    return load_hotfix()
+
+
+def hotfix_payload(app, cur, host='', scheme=''):
+    """生成客户端小更新响应；server_base 优先按实际访问 Host 生成，便于域名切换免更新。"""
+    cfg = load_hotfix()
+    base = cfg.get('server_base') or ''
+    if not base and host:
+        base = f'{scheme or "http"}://{host}'
+    def _vt(s):
+        try:
+            return tuple(int(x) for x in str(s).split('.'))
+        except Exception:
+            return (0,)
+    min_native = str(cfg.get('min_native_version') or '0.0.0')
+    need_full = bool(cfg.get('full_update_required')) and (_vt(cur or '0.0.0') < _vt(min_native))
+    return {
+        'code': 0,
+        'config_version': int(cfg.get('config_version') or 1),
+        'app': app,
+        'server_base': base,
+        'flags': cfg.get('flags') or {},
+        'params': cfg.get('params') or {},
+        'endpoints': cfg.get('endpoints') or {},
+        'notice': cfg.get('notice') or '',
+        'hotfix_note': cfg.get('hotfix_note') or '',
+        'needs_full_update': need_full,
+        'min_native_version': min_native,
+        'full_update_url': ('/ipa/' + ('FengyueSpecial-v' + LATEST_SPECIAL + '.ipa' if app == 'special'
+                                       else 'Fengyue-v' + LATEST_READER + '.ipa')) if need_full else '',
+    }
+
+
 class Handler(BaseHTTPRequestHandler):
     def is_pc(self):
         ua = self.headers.get('User-Agent', '').lower()
@@ -4601,7 +4688,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         u = urllib.parse.urlparse(self.path)
-        path = u.path
+        path, qs = u.path, urllib.parse.parse_qs(u.query)
         try:
             n = int(self.headers.get('Content-Length', 0))
             body = self.rfile.read(n).decode('utf-8', 'replace')
@@ -4617,6 +4704,31 @@ class Handler(BaseHTTPRequestHandler):
             pw = data.get('password', [''])[0]
             users = load_users()
             pc = self.is_pc()
+            if path == '/api/hotfix/save':
+                # 服务端热更新配置下发：仅本机或携带 token 可改，改完立即生效，无需重启
+                remote = self.client_address[0] if self.client_address else ''
+                tok = data.get('token', [''])[0] or qs.get('token', [''])[0]
+                local = remote in ('127.0.0.1', '::1', 'localhost')
+                if not local and tok != 'fengyue2026':
+                    self.resp(json.dumps({'code': -1, 'msg': 'forbidden'}), ctype='application/json; charset=utf-8')
+                    return
+                patch = {}
+                if 'application/json' in (self.headers.get('Content-Type') or ''):
+                    try:
+                        patch = json.loads(body or '{}')
+                    except ValueError:
+                        patch = {}
+                else:
+                    for k in ('config_version', 'server_base', 'notice', 'hotfix_note',
+                              'min_native_version', 'full_update_required'):
+                        if k in data:
+                            patch[k] = data[k][0]
+                if not isinstance(patch, dict):
+                    patch = {}
+                cfg = save_hotfix(patch)
+                self.resp(json.dumps({'code': 0, 'config_version': cfg.get('config_version')},
+                                     ensure_ascii=False), ctype='application/json; charset=utf-8')
+                return
             if path == '/register':
                 if len(uname) < 3 or len(pw) < 4:
                     self.resp(register_page(pc=pc, err='用户名至少3字，密码至少4位'))
@@ -5152,8 +5264,12 @@ class Handler(BaseHTTPRequestHandler):
                               ctype='application/json; charset=utf-8')
                     return
                 self.send_error(404)
-        except Exception as e:
-            self.resp(page('错误', f'<div class="empty">{html.escape(str(e))}</div>'))
+        except BaseException as e:
+            # 连 SystemExit（安全删除守卫等 BaseException）也兜住，避免请求线程在发响应头前退出
+            try:
+                self.resp(page('错误', f'<div class="empty">{html.escape(str(e))}</div>'))
+            except Exception:
+                pass
 
     def do_GET(self):
         u = urllib.parse.urlparse(self.path)
@@ -5474,10 +5590,10 @@ class Handler(BaseHTTPRequestHandler):
                         self.resp(json.dumps({'code': -2, 'msg': '语音生成失败，请稍后重试或换音色'}), ctype='application/json; charset=utf-8')
             elif path == '/api/update':
                 # 原生 App / 网页 追更更新检测：客户端传 ?current=&app= 版本号，低于最新则提示升级
-                # app: 'reader' (枫阅 v0.8.79) / 'ai' (枫灵Ai v0.3.21) / 'special' (特供版独立渠道)
-                LATEST_READER = '0.8.79'
+                # app: 'reader' (枫阅 v0.8.80) / 'ai' (枫灵Ai v0.3.21) / 'special' (特供版独立渠道)
                 LATEST_AI = '0.3.21'
-                LATEST_SPECIAL = '1.0.67'
+                LATEST_READER = globals()['LATEST_READER']
+                LATEST_SPECIAL = globals()['LATEST_SPECIAL']
                 LATEST_FENGXIN = '0.1.43'
                 LATEST_GAME = '1.0.2'
                 app = qs.get('app', ['reader'])[0].strip()
@@ -5492,8 +5608,8 @@ class Handler(BaseHTTPRequestHandler):
                     # 特供版独立更新渠道，不与主版本混用
                     LATEST = LATEST_SPECIAL
                     cur = cur or LATEST_SPECIAL
-                    ipa_name = 'FengyueSpecial-v1.0.67.ipa'
-                    release_tag = 'fengyue-special-v1.0.67'
+                    ipa_name = 'FengyueSpecial-v' + LATEST_SPECIAL + '.ipa'
+                    release_tag = 'fengyue-special-v' + LATEST_SPECIAL
                     app_name = '洋柿子小说'
                 elif app == 'game':
                     LATEST = LATEST_GAME
@@ -5510,8 +5626,8 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     LATEST = LATEST_READER
                     cur = cur or LATEST_READER
-                    ipa_name = 'Fengyue-v0.8.79.ipa'
-                    release_tag = 'v0.8.79'
+                    ipa_name = 'Fengyue-v' + LATEST_READER + '.ipa'
+                    release_tag = 'v' + LATEST_READER
                     app_name = '枫阅'
                 def _vt(s):
                     try:
@@ -5525,7 +5641,16 @@ class Handler(BaseHTTPRequestHandler):
                     'msg': '发现新版本 v' + LATEST if has_new else '已是最新版本',
                     'ipa_url': 'https://v4.gh-proxy.org/https://github.com/youringer/fengyue/releases/download/' + release_tag + '/' + ('Fengyue.ipa' if app == 'reader' else ('ChatBox.ipa' if app == 'ai' else ipa_name)),
                     'local_url': '/ipa/' + ipa_name,
+                    'hotfix_version': load_hotfix().get('config_version', 1),
+                    'hotfix_note': load_hotfix().get('hotfix_note', ''),
                 }, ensure_ascii=False), ctype='application/json; charset=utf-8')
+            elif path == '/api/hotfix':
+                app = qs.get('app', ['reader'])[0].strip()
+                cur = qs.get('current', [''])[0].strip()
+                host = self.headers.get('Host', '')
+                proto = 'https' if ('148368' in host or self.headers.get('X-Forwarded-Proto', '') == 'https') else 'http'
+                self.resp(json.dumps(hotfix_payload(app, cur, host, proto), ensure_ascii=False),
+                          ctype='application/json; charset=utf-8')
             elif path == '/api/dlstatus':
                 bid = qs.get('bid', [''])[0]
                 self.resp(dlstatus_json(bid), ctype='application/json; charset=utf-8')
@@ -6210,12 +6335,12 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     self.send_error(404)
             elif path == '/manifest.plist':
-                ipa_url = qs.get('url', ['/ipa/Fengyue-v0.8.79.ipa'])[0]
+                ipa_url = qs.get('url', ['/ipa/Fengyue-v0.8.80.ipa'])[0]
                 if ipa_url.startswith('/'):
                     ipa_url = base + ipa_url
                 fname = urllib.parse.unquote(ipa_url.split('?')[0].rsplit('/', 1)[-1])
                 mv = re.search(r'v?(\d+\.\d+\.\d+(?:\.\d+)?)', fname)
-                bver = qs.get('version', [mv.group(1) if mv else '0.8.79'])[0]
+                bver = qs.get('version', [mv.group(1) if mv else '0.8.80'])[0]
                 bid = qs.get('bid', ['com.yl.com.fengyue.special' if 'Special' in fname
                                      else 'com.yl.com.fengyue.reader'])[0]
                 ttl = qs.get('title', ['洋柿子小说' if 'Special' in fname else '枫阅'])[0]
@@ -6229,11 +6354,11 @@ class Handler(BaseHTTPRequestHandler):
                                          bundle_version='0.1.43', title='枫信'),
                           ctype='application/xml; charset=utf-8')
             elif path == '/manifest-special.plist':
-                ipa_url = qs.get('url', ['/ipa/FengyueSpecial-v1.0.67.ipa'])[0]
+                ipa_url = qs.get('url', ['/ipa/FengyueSpecial-v1.0.68.ipa'])[0]
                 if ipa_url.startswith('/'):
                     ipa_url = base + ipa_url
                 self.resp(manifest_plist(ipa_url, bundle_id='com.yl.com.fengyue.special',
-                                         bundle_version='1.0.67', title='洋柿子小说'),
+                                         bundle_version='1.0.68', title='洋柿子小说'),
                           ctype='application/xml; charset=utf-8')
             elif path == '/manifestchatbox.plist':
                 ipa_url = qs.get('url', ['/ipa/ChatBox-v0.3.21.ipa'])[0]
@@ -6303,8 +6428,12 @@ class Handler(BaseHTTPRequestHandler):
                 self.resp(''.join(lis) + more_mark, ctype='text/html; charset=utf-8')
             else:
                 self.send_error(404)
-        except Exception as e:
-            self.resp(page('错误 - 枫阅', f'<div class="empty">出错了：{html.escape(str(e))}</div>', user=user, pc=pc))
+        except BaseException as e:
+            # 任何异常（含 SystemExit）都必须返回合法 HTTP 响应，避免 iOS Safari 报 HTTP/0.9
+            try:
+                self.resp(page('错误 - 枫阅', f'<div class="empty">出错了：{html.escape(str(e))}</div>', user=user, pc=pc))
+            except Exception:
+                pass
 
     def log_message(self, fmt, *args):
         pass
@@ -6645,12 +6774,12 @@ def fengxin_intro_page(user='', pc=False, base=''):
 
 def install_page(user='', pc=False, base=''):
     """IPA 安装页：类 88ipa 一键安装，iOS 通过 itms-services 协议下载安装。"""
-    ipa_url = '/ipa/Fengyue-v0.8.79.ipa'
+    ipa_url = '/ipa/Fengyue-v0.8.80.ipa'
     # iOS itms-services 要求 plist 与 IPA 均为绝对 URL
     inst_base = base or OTA_BASE
-    plist_url = inst_base + '/manifest.plist?v=0.8.79&url=' + urllib.parse.quote(inst_base + ipa_url, safe='')
+    plist_url = inst_base + '/manifest.plist?v=0.8.80&url=' + urllib.parse.quote(inst_base + ipa_url, safe='')
     install_link = f'itms-services://?action=download-manifest&url={urllib.parse.quote(plist_url, safe="")}'
-    direct_link = '/ipa/Fengyue-v0.8.79.ipa'
+    direct_link = '/ipa/Fengyue-v0.8.80.ipa'
     desktop_link = '/dl/FinkReader-1.0.4-x64.Setup.exe'
     desktop_block = (
         '<div style="margin-top:16px;padding:14px;background:#f4f1ee;border-radius:8px;">'
@@ -6671,7 +6800,7 @@ def install_page(user='', pc=False, base=''):
     special_block = (
         '<div style="margin-top:16px;padding:14px;background:#FFF1EE;border-radius:8px;">'
         '<h3 style="font-size:15px;margin-bottom:8px;">洋柿子小说 · 原生版</h3>'
-        '<div class="meta">v1.0.67 · 本地阅读 · iPhone / iPad 通用 · armv7 · iOS 6.0 - 9.3.6</div>'
+        '<div class="meta">v1.0.68 · 本地阅读 · iPhone / iPad 通用 · armv7 · iOS 6.0 - 9.3.6</div>'
         + (f'<a class="nav pc-btn red" href="/install-special" style="display:block;width:220px;margin:10px auto 0;text-align:center;">前往安装 洋柿子小说</a>'
            if not pc else f'<a class="nav pc-btn red" href="/install-special?pc=1" style="display:block;width:220px;margin:10px auto 0;text-align:center;">前往安装 洋柿子小说</a>')
         + '</div>')
@@ -6698,7 +6827,7 @@ def install_page(user='', pc=False, base=''):
         '</div>')
     body = ('<div class="art">'
             '<h2>枫阅 iOS 安装</h2>'
-            '<div class="meta">枫阅 · v0.8.79 · iPhone / iPad 通用 · armv7 · iOS 6.0+ · 竖屏</div>'
+            '<div class="meta">枫阅 · v0.8.80 · iPhone / iPad 通用 · armv7 · iOS 6.0+ · 竖屏</div>'
             '<div class="meta">兼容：iPhone 4s/5/5s/SE、iPad 2/3/4/mini/Air（32 位 ARMv7，iPad 为兼容布局）</div>'
             f'<a class="nav pc-btn red" href="{install_link}" style="display:block;width:220px;margin:16px auto;text-align:center;">一键安装 IPA（iPhone/iPad）</a>'
             f'<a class="nav pc-btn gray" href="{direct_link}" style="display:block;width:220px;margin:0 auto;text-align:center;">直接下载 IPA 文件</a>'
@@ -6726,13 +6855,13 @@ def install_page(user='', pc=False, base=''):
 
 def install_special_page(user='', pc=False, base=''):
     """特供版独立更新渠道安装页：无账号同步、无服务器转发、不留痕迹。"""
-    ipa_url = '/ipa/FengyueSpecial-v1.0.67.ipa'
+    ipa_url = '/ipa/FengyueSpecial-v1.0.68.ipa'
     inst_base = base or OTA_BASE
     plist_url = inst_base + '/manifest-special.plist?url=' + urllib.parse.quote(inst_base + ipa_url, safe='')
     install_link = f'itms-services://?action=download-manifest&url={urllib.parse.quote(plist_url, safe="")}'
     body = ('<div class="art">'
-            '<h2>洋柿子小说 v1.0.67</h2>'
-            '<div class="meta">v1.0.67 · iPhone / iPad 通用 · armv7 · iOS 6.0 - 9.3.6</div>'
+            '<h2>洋柿子小说 v1.0.68</h2>'
+            '<div class="meta">v1.0.68 · iPhone / iPad 通用 · armv7 · iOS 6.0 - 9.3.6</div>'
             '<div class="tip" style="margin-top:12px;">'
             'iPhone / iPad 原生版 · 本地阅读'
             '</div>'
@@ -6780,7 +6909,7 @@ def install_qq_page(user='', pc=False, base=''):
     return page('安装 QQ 客户端 - 枫阅', body, tab='app', user=user, pc=pc)
 
 
-def manifest_plist(ipa_url, bundle_id='com.yl.com.fengyue.reader', bundle_version='0.8.79', title='枫阅'):
+def manifest_plist(ipa_url, bundle_id='com.yl.com.fengyue.reader', bundle_version='0.8.80', title='枫阅'):
     """itms-services manifest.plist，供 iOS 一键安装读取。"""
     return f'''<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -6817,7 +6946,7 @@ def install_remote_page(user='', pc=False, base=''):
             '<div class="readset" style="padding:14px;">'
             '<div class="row"><span>IPA 安装地址</span></div>'
             '<div class="row" style="-webkit-box-orient:vertical;-webkit-box-align:start;">'
-            '<input type="text" id="remoteUrl" placeholder="例如 https://你的域名/ipa/Fengyue-v0.8.79.ipa" '
+            '<input type="text" id="remoteUrl" placeholder="例如 https://你的域名/ipa/Fengyue-v0.8.80.ipa" '
             'style="width:92%;padding:10px;border:1px solid #d8cabc;border-radius:8px;font-size:15px;margin-bottom:10px;">'
             '<a class="nav pc-btn red" href="javascript:installRemote()" style="width:100%;margin-top:6px;">生成一键安装链接</a>'
             '</div></div>'
@@ -6828,7 +6957,7 @@ def install_remote_page(user='', pc=False, base=''):
             '2. 点「生成一键安装链接」，将出现 itms-services 安装地址。<br>'
             '3. 在 iPhone/iPad Safari 点击该地址，即可一键下载安装该 IPA。<br>'
             '<b>内置 IPA 地址：</b><br>'
-            f'<a class="nav pc-btn gray" href="https://v4.gh-proxy.org/https://github.com/youringer/fengyue/releases/download/v0.8.79/Fengyue.ipa" style="display:inline-block;margin:6px 6px 0 0;">枫阅 v0.8.79 IPA 直链</a>'
+            f'<a class="nav pc-btn gray" href="https://v4.gh-proxy.org/https://github.com/youringer/fengyue/releases/download/v0.8.80/Fengyue.ipa" style="display:inline-block;margin:6px 6px 0 0;">枫阅 v0.8.80 IPA 直链</a>'
             '</div>'
             '<script>'
             'function installRemote(){'

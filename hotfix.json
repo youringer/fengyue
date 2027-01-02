@@ -1,0 +1,25 @@
+{
+  "config_version": 2,
+  "server_base": "https://lyfl.148368.xyz:9253",
+  "flags": {
+    "server_hotfix_enabled": true,
+    "use_imgproxy": true,
+    "export_overwrite": true,
+    "compact_audio_capsule": true,
+    "comic_inline_progress": true
+  },
+  "params": {
+    "request_timeout": 25,
+    "tts_timeout": 60,
+    "img_thumb_size": 960
+  },
+  "endpoints": {
+    "/api/manga": "/api/v1/manga",
+    "/api/tts": "/api/tts",
+    "/api/hotfix": "/api/hotfix"
+  },
+  "notice": "",
+  "hotfix_note": "服务端小更新 v2：导出页响应可靠性修复（原子覆盖、不触发同步删除）、服务端热更新通道启用。常规修复可直接服务端下发，无需重装 IPA。",
+  "min_native_version": "0.8.80",
+  "full_update_required": false
+}

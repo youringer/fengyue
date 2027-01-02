@@ -102,6 +102,7 @@
         [[NSUserDefaults standardUserDefaults] synchronize];
     }
     [FYNetwork setBaseURL:@""];  // 走 novel.148368.xyz 307 跳转 + 落地缓存
+    [FYNetwork refreshHotfixIfNeeded];  // 启动时拉取服务端小更新（开关/参数/落地地址）
 
     // 手绘壳层：悬浮 dock + 手绘顶栏，完全不用原生 UITabBar / UINavigationBar
     FYBookStoreVC *store = [[[FYBookStoreVC alloc] init] autorelease];
@@ -138,6 +139,7 @@
 
 - (void)applicationDidBecomeActive:(UIApplication *)application
 {
+    [FYNetwork refreshHotfixIfNeeded];  // 回到前台自动检查服务端小更新
 }
 
 - (void)dealloc

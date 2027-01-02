@@ -90,6 +90,15 @@ typedef void (^FYMediaResponseBlock)(LNKMediaResponse *resp);
 + (void)checkUpdate:(void (^)(NSString *newVersion, NSString *ipaURL, NSString *msg))success
            failure:(void (^)(NSError *error))failure;
 
+// 服务端热更新（小更新）：拉取 /api/hotfix 下发开关/参数/落地地址/公告，无需重装 IPA
++ (NSDictionary *)hotfixConfig;
++ (NSInteger)hotfixVersion;
++ (BOOL)hotfixFlag:(NSString *)key defaultValue:(BOOL)def;
++ (id)hotfixParam:(NSString *)key defaultValue:(id)def;
++ (NSString *)hotfixEndpoint:(NSString *)key;
++ (void)fetchHotfixWithCompletion:(void (^)(NSDictionary *cfg, NSError *err))completion;
++ (void)refreshHotfixIfNeeded;
+
 // 段评（对齐网页版）：读取/发送某章某段的评论
 + (void)paraComments:(NSString *)bid iid:(NSString *)iid para:(NSInteger)para
             success:(void (^)(NSArray *comments))success failure:(void (^)(NSError *error))failure;

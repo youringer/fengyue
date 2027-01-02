@@ -2084,20 +2084,20 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
         }
     }
     [self.tableView reloadData];
-    // 进「我的」页自动检查一次更新（同一版本只提示一次，避免反复打扰）
-    static NSString *lastPrompted = nil;
-    if (![lastPrompted isEqualToString:FYAppVersion()]) {
-        [FYNetwork checkUpdate:^(NSString *newV, NSString *ipaURL, NSString *msg) {
-            if (newV.length && ![lastPrompted isEqualToString:newV]) {
-                lastPrompted = [newV copy];
-                FYAlertView *a = [[FYAlertView alloc] initWithTitle:[NSString stringWithFormat:@"发现新版本 %@", newV]
-                    message:@"点击「去官网下载」前往安装页更新" delegate:self cancelButtonTitle:@"稍后"
-                    otherButtonTitles:@"去官网下载", nil];
-                a.tag = 200;
-                [a show]; [a release];
-            }
-        } failure:^(NSError *e) {}];
-    }
+    // 进「我的」页静默检查服务端小更新；仅当服务端明确要求原生大版本升级时才提示
+    [FYNetwork fetchHotfixWithCompletion:^(NSDictionary *cfg, NSError *e) {
+        if (!cfg || ![[cfg objectForKey:@"needs_full_update"] boolValue]) return;
+        static NSString *lastPrompted = nil;
+        NSString *v = [cfg objectForKey:@"min_native_version"] ?: @"";
+        if (v.length && ![lastPrompted isEqualToString:v]) {
+            lastPrompted = [v copy];
+            FYAlertView *a = [[FYAlertView alloc] initWithTitle:[NSString stringWithFormat:@"需升级原生版 %@", v]
+                message:@"本次修复涉及原生代码，点击「去官网下载」安装新版" delegate:self cancelButtonTitle:@"稍后"
+                otherButtonTitles:@"去官网下载", nil];
+            a.tag = 200;
+            [a show]; [a release];
+        }
+    }];
 }
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tv { return 5; }
 - (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s
@@ -2339,22 +2339,27 @@ static NSInteger FYProfileIconKind(NSString *icon, NSString *title)
 }
 - (void)checkForUpdate
 {
-    [FYNetwork checkUpdate:^(NSString *newV, NSString *ipaURL, NSString *msg) {
-        if (newV.length) {
-            FYAlertView *a = [[FYAlertView alloc] initWithTitle:[NSString stringWithFormat:@"发现新版本 %@", newV]
-                message:[NSString stringWithFormat:@"当前版本 v%@，有新版本可用。\n点击「去官网下载」前往安装页更新。\n\n%@", FYAppVersion(), msg.length ? msg : @""]
+    [FYNetwork fetchHotfixWithCompletion:^(NSDictionary *cfg, NSError *e) {
+        if (e || !cfg) {
+            FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"检查小更新"
+                message:@"网络异常，暂时无法连接服务端" delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
+            [a show]; [a release];
+            return;
+        }
+        NSString *note = [cfg objectForKey:@"hotfix_note"] ?: @"";
+        long cv = [[cfg objectForKey:@"config_version"] integerValue];
+        if ([[cfg objectForKey:@"needs_full_update"] boolValue]) {
+            FYAlertView *a = [[FYAlertView alloc] initWithTitle:[NSString stringWithFormat:@"需升级原生版 %@", [cfg objectForKey:@"min_native_version"] ?: @""]
+                message:[NSString stringWithFormat:@"服务端小更新 v%ld 已应用，但本次修复还需重装 IPA。\n%@", cv, note]
                 delegate:self cancelButtonTitle:@"稍后" otherButtonTitles:@"去官网下载", nil];
             a.tag = 200;
             [a show]; [a release];
         } else {
-            FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"检查更新"
-                message:[NSString stringWithFormat:@"已是最新版本 v%@", FYAppVersion()] delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
+            FYAlertView *a = [[FYAlertView alloc] initWithTitle:[NSString stringWithFormat:@"服务端小更新 v%ld", cv]
+                message:[NSString stringWithFormat:@"无需重装 IPA，连接服务器即已生效。\n\n%@", note.length ? note : @"已是最新配置"]
+                delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
             [a show]; [a release];
         }
-    } failure:^(NSError *e) {
-        FYAlertView *a = [[FYAlertView alloc] initWithTitle:@"检查更新"
-            message:@"网络异常，暂时无法检查更新" delegate:nil cancelButtonTitle:@"好" otherButtonTitles:nil];
-        [a show]; [a release];
     }];
 }
 - (void)alertView:(UIAlertView *)a clickedButtonAtIndex:(NSInteger)b
