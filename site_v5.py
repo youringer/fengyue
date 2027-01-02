@@ -4,6 +4,7 @@
 端口 8091。后端 fanqie-lite-api:18921。
 """
 import os
+import io
 import re
 import json
 import html
@@ -2204,34 +2205,98 @@ def pc_page(title, body, tab, user):
 EPUB_IMG_DIR = os.path.join(AUDIO_DIR, 'epub_images')
 
 
+def _to_compatible_jpeg(data):
+    """把 WebP / 带透明通道 PNG / GIF 等老设备不能解码的图统一转成不透明 JPEG。
+    返回 (bytes, 'jpg') 或 ('png' 原样)；空白/全透明占位图返回 (None, None)。"""
+    if not data or len(data) <= 100:
+        return None, None
+    try:
+        from PIL import Image
+        im = Image.open(io.BytesIO(data))
+        im.load()
+        w, h = im.size
+        if w < 24 or h < 24:
+            return None, None
+        if im.mode in ('RGBA', 'LA') or (im.mode == 'P' and 'transparency' in im.info):
+            rgba = im.convert('RGBA')
+            alpha = rgba.getchannel('A')
+            if alpha.getextrema()[1] < 32:  # 全透明占位图，避免导出空白透明图
+                return None, None
+            bg = Image.new('RGB', rgba.size, (255, 255, 255))
+            bg.paste(rgba, mask=alpha)
+            im = bg
+        elif im.mode != 'RGB':
+            im = im.convert('RGB')
+        if max(w, h) > 1600:
+            im.thumbnail((1600, 1600), Image.LANCZOS)
+        out = io.BytesIO()
+        im.save(out, 'JPEG', quality=84, optimize=True)
+        blob = out.getvalue()
+        return (blob, 'jpg') if len(blob) > 100 else (None, None)
+    except Exception:
+        if data[:2] == b'\xff\xd8':
+            return data, 'jpg'
+        if data[:8] == b'\x89PNG\r\n\x1a\n':
+            return data, 'png'
+        return None, None
+
+
+def _epub_compat_image(fp):
+    """确保缓存的插图能被旧版 iOS 图书 App / EPUB 阅读器解码；
+    旧缓存 WebP/透明 PNG 就地转成 .jpg 后返回新路径，失败返回 None。"""
+    if not fp or not os.path.isfile(fp):
+        return None
+    if fp.lower().endswith('.jpg') and fp.split('.')[-1] == 'jpg':
+        try:
+            with open(fp, 'rb') as f:
+                head = f.read(4)
+            if head[:2] == b'\xff\xd8' and os.path.getsize(fp) > 100:
+                return fp
+        except OSError:
+            return None
+    try:
+        with open(fp, 'rb') as f:
+            raw = f.read(4 * 1024 * 1024)
+        blob, ext = _to_compatible_jpeg(raw)
+        if not blob:
+            return None
+        dst = os.path.splitext(fp)[0] + '.' + ext
+        if os.path.abspath(dst) == os.path.abspath(fp):
+            return fp
+        tmp = dst + '.tmp%d' % os.getpid()
+        with open(tmp, 'wb') as f:
+            f.write(blob)
+        os.replace(tmp, dst)
+        return dst
+    except Exception:
+        return None
+
+
 def _fetch_epub_image(url):
-    """下载并缓存正文插图，返回本地文件路径；失败返回 None。"""
+    """下载并缓存正文插图，统一转 JPEG（解决导出 EPUB 插图空白/透明），返回本地文件路径。"""
     if not url or not (url.startswith('http://') or url.startswith('https://')):
         return None
     os.makedirs(EPUB_IMG_DIR, exist_ok=True)
     key = hashlib.md5(url.encode('utf-8')).hexdigest()
-    for ext in ('jpg', 'png', 'gif', 'webp'):
-        cached = os.path.join(EPUB_IMG_DIR, key + '.' + ext)
-        if os.path.isfile(cached) and os.path.getsize(cached) > 100:
-            return cached
+    cached = _epub_compat_image(os.path.join(EPUB_IMG_DIR, key + '.jpg'))
+    if cached:
+        return cached
+    # 兼容旧版缓存（签名图已过期，直接把本地 WebP/PNG 转 JPEG，无需重新下载）
+    for ext in ('webp', 'png', 'gif'):
+        legacy = os.path.join(EPUB_IMG_DIR, key + '.' + ext)
+        if os.path.isfile(legacy) and os.path.getsize(legacy) > 100:
+            return _epub_compat_image(legacy)
     try:
         req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
         with urllib.request.urlopen(req, timeout=12) as r:
             data = r.read(4 * 1024 * 1024)
-        if not data or len(data) <= 100:
+        blob, ext = _to_compatible_jpeg(data)
+        if not blob:
             return None
-        if data[:8] == b'\x89PNG\r\n\x1a\n':
-            ext = 'png'
-        elif data[:4] == b'GIF8':
-            ext = 'gif'
-        elif data[:4] == b'RIFF':
-            ext = 'webp'
-        else:
-            ext = 'jpg'
         dst = os.path.join(EPUB_IMG_DIR, key + '.' + ext)
         tmp = dst + '.tmp%d' % os.getpid()
         with open(tmp, 'wb') as f:
-            f.write(data)
+            f.write(blob)
         os.replace(tmp, dst)
         return dst
     except Exception:
@@ -2265,6 +2330,7 @@ def make_epub(title, chapters, path, cover_path=None):
     if img_urls:
         with ThreadPoolExecutor(max_workers=8) as ex:
             for u, fp in zip(img_urls, ex.map(_fetch_epub_image, img_urls)):
+                fp = _epub_compat_image(fp)
                 if fp:
                     img_map[u] = fp
     # 封面：有图片则嵌入为独立 cover.xhtml + meta:cover（EPUB2 标准）
@@ -2372,26 +2438,22 @@ def _fetch_cover(info, bid):
                  or info.get('detail_page_thumb_url') or '')
     if not cover_url:
         return None
-    # 用 bid 做缓存文件名，避免重复下载（先查已存的 jpg/png）
-    for ext in ('jpg', 'png'):
-        cached = os.path.join(AUDIO_DIR, f'cover_{bid}.{ext}')
-        if os.path.isfile(cached) and os.path.getsize(cached) > 0:
-            return cached
+    # 用 bid 做缓存文件名（统一转兼容 JPEG，避免 WebP 伪装 .jpg 导致封面空白）
+    cached = os.path.join(AUDIO_DIR, f'cover_{bid}.jpg')
+    compat = _epub_compat_image(cached)
+    if compat:
+        return compat
     try:
         req = urllib.request.Request(cover_url, headers={'User-Agent': 'Mozilla/5.0'})
         with urllib.request.urlopen(req, timeout=20) as r:
-            data = r.read()
-        if data and len(data) > 100:
-            # 判断真实格式：JPEG(FFD8) / PNG(89504E47) / WEBP(RIFF)
-            if data[:2] == b'\xff\xd8':
-                ext = 'jpg'
-            elif data[:8] == b'\x89PNG\r\n\x1a\n':
-                ext = 'png'
-            else:
-                ext = 'jpg'  # 兜底按 jpg 存（多数封面是 jpeg）
+            data = r.read(4 * 1024 * 1024)
+        blob, ext = _to_compatible_jpeg(data)
+        if blob:
             dst = os.path.join(AUDIO_DIR, f'cover_{bid}.{ext}')
-            with open(dst, 'wb') as f:
-                f.write(data)
+            tmp = dst + '.tmp%d' % os.getpid()
+            with open(tmp, 'wb') as f:
+                f.write(blob)
+            os.replace(tmp, dst)
             return dst
     except Exception:
         pass
@@ -4185,7 +4247,7 @@ def settings_page(user='', pc=False):
              '</div></div>'
              '<div class="set-group"><div class="set-title">关于</div>'
              '<div class="readset"><div class="row"><span>版本</span><div class="btns">'
-             '<a class="sel">枫阅 v0.8.78</a></div></div></div></div>'
+             '<a class="sel">枫阅 v0.8.79</a></div></div></div></div>'
              '<script>'
              'function togglePowerSave(){var b=document.getElementById("psbtn");'
              'var on=b.textContent==="开启";b.textContent=on?"关闭":"开启";'
@@ -5412,10 +5474,10 @@ class Handler(BaseHTTPRequestHandler):
                         self.resp(json.dumps({'code': -2, 'msg': '语音生成失败，请稍后重试或换音色'}), ctype='application/json; charset=utf-8')
             elif path == '/api/update':
                 # 原生 App / 网页 追更更新检测：客户端传 ?current=&app= 版本号，低于最新则提示升级
-                # app: 'reader' (枫阅 v0.8.78) / 'ai' (枫灵Ai v0.3.21) / 'special' (特供版独立渠道)
-                LATEST_READER = '0.8.78'
+                # app: 'reader' (枫阅 v0.8.79) / 'ai' (枫灵Ai v0.3.21) / 'special' (特供版独立渠道)
+                LATEST_READER = '0.8.79'
                 LATEST_AI = '0.3.21'
-                LATEST_SPECIAL = '1.0.66'
+                LATEST_SPECIAL = '1.0.67'
                 LATEST_FENGXIN = '0.1.43'
                 LATEST_GAME = '1.0.2'
                 app = qs.get('app', ['reader'])[0].strip()
@@ -5430,8 +5492,8 @@ class Handler(BaseHTTPRequestHandler):
                     # 特供版独立更新渠道，不与主版本混用
                     LATEST = LATEST_SPECIAL
                     cur = cur or LATEST_SPECIAL
-                    ipa_name = 'FengyueSpecial-v1.0.66.ipa'
-                    release_tag = 'fengyue-special-v1.0.66'
+                    ipa_name = 'FengyueSpecial-v1.0.67.ipa'
+                    release_tag = 'fengyue-special-v1.0.67'
                     app_name = '洋柿子小说'
                 elif app == 'game':
                     LATEST = LATEST_GAME
@@ -5448,8 +5510,8 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     LATEST = LATEST_READER
                     cur = cur or LATEST_READER
-                    ipa_name = 'Fengyue-v0.8.78.ipa'
-                    release_tag = 'v0.8.78'
+                    ipa_name = 'Fengyue-v0.8.79.ipa'
+                    release_tag = 'v0.8.79'
                     app_name = '枫阅'
                 def _vt(s):
                     try:
@@ -5572,32 +5634,46 @@ class Handler(BaseHTTPRequestHandler):
                     os.makedirs(IMG_CACHE_DIR)
                 key = hashlib.md5(u.encode('utf-8')).hexdigest()
                 fp = os.path.join(IMG_CACHE_DIR, key + '.img')
+                fp_jpg = os.path.join(IMG_CACHE_DIR, key + '.jpg')
                 blob = None
                 ct = 'image/jpeg'
-                if os.path.isfile(fp) and time.time() - os.path.getmtime(fp) < 86400 * 7:
-                    try:
-                        with open(fp, 'rb') as f:
-                            blob = f.read()
-                    except Exception:
-                        blob = None
+                # 优先命中已转成 JPEG 的缓存；旧 .img 缓存若仍是 WebP 则就地转码
+                for cfp in (fp_jpg, fp):
+                    if os.path.isfile(cfp) and time.time() - os.path.getmtime(cfp) < 86400 * 7:
+                        try:
+                            with open(cfp, 'rb') as f:
+                                cached = f.read(3 * 1024 * 1024)
+                            if cached and cached[:4] == b'RIFF' and cached[8:12] == b'WEBP':
+                                jb, _ = _to_compatible_jpeg(cached)
+                                if jb:
+                                    cached = jb
+                                    with open(fp_jpg, 'wb') as f:
+                                        f.write(jb)
+                            if cached:
+                                blob = cached
+                                ct = 'image/png' if cached[:8] == b'\x89PNG\r\n\x1a\n' else 'image/jpeg'
+                                break
+                        except Exception:
+                            pass
                 if blob is None:
                     try:
                         req = urllib.request.Request(u, headers={'User-Agent': 'Mozilla/5.0'})
                         with urllib.request.urlopen(req, timeout=10) as r:
-                            ct = (r.headers.get('Content-Type') or 'image/jpeg').split(';')[0].strip().lower()
                             blob = r.read(3 * 1024 * 1024)
-                        if blob and blob[:2] == b'\xff\xd8':
-                            ct = 'image/jpeg'
-                        elif blob and blob[:8] == b'\x89PNG\r\n\x1a\n':
-                            ct = 'image/png'
-                        elif blob and blob[:4] == b'RIFF' and blob[8:12] == b'WEBP':
-                            ct = 'image/webp'
-                        if blob and ct.startswith('image/'):
-                            with open(fp, 'wb') as f:
+                        # 番茄正文插图大多是 WebP，旧 iOS 图书/浏览器解码失败显示为透明空白，
+                        # 统一转 JPEG 返回，保证 EPUB 与网页/App 插图都能正常显示
+                        if blob and not (blob[:2] == b'\xff\xd8' or blob[:8] == b'\x89PNG\r\n\x1a\n'):
+                            jb, _ = _to_compatible_jpeg(blob)
+                            if jb:
+                                blob = jb
+                        if blob:
+                            ct = 'image/png' if blob[:8] == b'\x89PNG\r\n\x1a\n' else 'image/jpeg'
+                            dst = fp_jpg if ct == 'image/jpeg' else fp
+                            with open(dst, 'wb') as f:
                                 f.write(blob)
                     except Exception:
                         blob = None
-                if not blob:
+                if not blob or not ct.startswith('image/'):
                     self.send_error(404)
                     return
                 self.send_response(200)
@@ -6134,12 +6210,12 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     self.send_error(404)
             elif path == '/manifest.plist':
-                ipa_url = qs.get('url', ['/ipa/Fengyue-v0.8.78.ipa'])[0]
+                ipa_url = qs.get('url', ['/ipa/Fengyue-v0.8.79.ipa'])[0]
                 if ipa_url.startswith('/'):
                     ipa_url = base + ipa_url
                 fname = urllib.parse.unquote(ipa_url.split('?')[0].rsplit('/', 1)[-1])
                 mv = re.search(r'v?(\d+\.\d+\.\d+(?:\.\d+)?)', fname)
-                bver = qs.get('version', [mv.group(1) if mv else '0.8.78'])[0]
+                bver = qs.get('version', [mv.group(1) if mv else '0.8.79'])[0]
                 bid = qs.get('bid', ['com.yl.com.fengyue.special' if 'Special' in fname
                                      else 'com.yl.com.fengyue.reader'])[0]
                 ttl = qs.get('title', ['洋柿子小说' if 'Special' in fname else '枫阅'])[0]
@@ -6153,11 +6229,11 @@ class Handler(BaseHTTPRequestHandler):
                                          bundle_version='0.1.43', title='枫信'),
                           ctype='application/xml; charset=utf-8')
             elif path == '/manifest-special.plist':
-                ipa_url = qs.get('url', ['/ipa/FengyueSpecial-v1.0.66.ipa'])[0]
+                ipa_url = qs.get('url', ['/ipa/FengyueSpecial-v1.0.67.ipa'])[0]
                 if ipa_url.startswith('/'):
                     ipa_url = base + ipa_url
                 self.resp(manifest_plist(ipa_url, bundle_id='com.yl.com.fengyue.special',
-                                         bundle_version='1.0.66', title='洋柿子小说'),
+                                         bundle_version='1.0.67', title='洋柿子小说'),
                           ctype='application/xml; charset=utf-8')
             elif path == '/manifestchatbox.plist':
                 ipa_url = qs.get('url', ['/ipa/ChatBox-v0.3.21.ipa'])[0]
@@ -6569,12 +6645,12 @@ def fengxin_intro_page(user='', pc=False, base=''):
 
 def install_page(user='', pc=False, base=''):
     """IPA 安装页：类 88ipa 一键安装，iOS 通过 itms-services 协议下载安装。"""
-    ipa_url = '/ipa/Fengyue-v0.8.78.ipa'
+    ipa_url = '/ipa/Fengyue-v0.8.79.ipa'
     # iOS itms-services 要求 plist 与 IPA 均为绝对 URL
     inst_base = base or OTA_BASE
-    plist_url = inst_base + '/manifest.plist?v=0.8.78&url=' + urllib.parse.quote(inst_base + ipa_url, safe='')
+    plist_url = inst_base + '/manifest.plist?v=0.8.79&url=' + urllib.parse.quote(inst_base + ipa_url, safe='')
     install_link = f'itms-services://?action=download-manifest&url={urllib.parse.quote(plist_url, safe="")}'
-    direct_link = '/ipa/Fengyue-v0.8.78.ipa'
+    direct_link = '/ipa/Fengyue-v0.8.79.ipa'
     desktop_link = '/dl/FinkReader-1.0.4-x64.Setup.exe'
     desktop_block = (
         '<div style="margin-top:16px;padding:14px;background:#f4f1ee;border-radius:8px;">'
@@ -6595,7 +6671,7 @@ def install_page(user='', pc=False, base=''):
     special_block = (
         '<div style="margin-top:16px;padding:14px;background:#FFF1EE;border-radius:8px;">'
         '<h3 style="font-size:15px;margin-bottom:8px;">洋柿子小说 · 原生版</h3>'
-        '<div class="meta">v1.0.66 · 本地阅读 · iPhone / iPad 通用 · armv7 · iOS 6.0 - 9.3.6</div>'
+        '<div class="meta">v1.0.67 · 本地阅读 · iPhone / iPad 通用 · armv7 · iOS 6.0 - 9.3.6</div>'
         + (f'<a class="nav pc-btn red" href="/install-special" style="display:block;width:220px;margin:10px auto 0;text-align:center;">前往安装 洋柿子小说</a>'
            if not pc else f'<a class="nav pc-btn red" href="/install-special?pc=1" style="display:block;width:220px;margin:10px auto 0;text-align:center;">前往安装 洋柿子小说</a>')
         + '</div>')
@@ -6622,7 +6698,7 @@ def install_page(user='', pc=False, base=''):
         '</div>')
     body = ('<div class="art">'
             '<h2>枫阅 iOS 安装</h2>'
-            '<div class="meta">枫阅 · v0.8.78 · iPhone / iPad 通用 · armv7 · iOS 6.0+ · 竖屏</div>'
+            '<div class="meta">枫阅 · v0.8.79 · iPhone / iPad 通用 · armv7 · iOS 6.0+ · 竖屏</div>'
             '<div class="meta">兼容：iPhone 4s/5/5s/SE、iPad 2/3/4/mini/Air（32 位 ARMv7，iPad 为兼容布局）</div>'
             f'<a class="nav pc-btn red" href="{install_link}" style="display:block;width:220px;margin:16px auto;text-align:center;">一键安装 IPA（iPhone/iPad）</a>'
             f'<a class="nav pc-btn gray" href="{direct_link}" style="display:block;width:220px;margin:0 auto;text-align:center;">直接下载 IPA 文件</a>'
@@ -6650,13 +6726,13 @@ def install_page(user='', pc=False, base=''):
 
 def install_special_page(user='', pc=False, base=''):
     """特供版独立更新渠道安装页：无账号同步、无服务器转发、不留痕迹。"""
-    ipa_url = '/ipa/FengyueSpecial-v1.0.66.ipa'
+    ipa_url = '/ipa/FengyueSpecial-v1.0.67.ipa'
     inst_base = base or OTA_BASE
     plist_url = inst_base + '/manifest-special.plist?url=' + urllib.parse.quote(inst_base + ipa_url, safe='')
     install_link = f'itms-services://?action=download-manifest&url={urllib.parse.quote(plist_url, safe="")}'
     body = ('<div class="art">'
-            '<h2>洋柿子小说 v1.0.66</h2>'
-            '<div class="meta">v1.0.66 · iPhone / iPad 通用 · armv7 · iOS 6.0 - 9.3.6</div>'
+            '<h2>洋柿子小说 v1.0.67</h2>'
+            '<div class="meta">v1.0.67 · iPhone / iPad 通用 · armv7 · iOS 6.0 - 9.3.6</div>'
             '<div class="tip" style="margin-top:12px;">'
             'iPhone / iPad 原生版 · 本地阅读'
             '</div>'
@@ -6704,7 +6780,7 @@ def install_qq_page(user='', pc=False, base=''):
     return page('安装 QQ 客户端 - 枫阅', body, tab='app', user=user, pc=pc)
 
 
-def manifest_plist(ipa_url, bundle_id='com.yl.com.fengyue.reader', bundle_version='0.8.78', title='枫阅'):
+def manifest_plist(ipa_url, bundle_id='com.yl.com.fengyue.reader', bundle_version='0.8.79', title='枫阅'):
     """itms-services manifest.plist，供 iOS 一键安装读取。"""
     return f'''<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -6741,7 +6817,7 @@ def install_remote_page(user='', pc=False, base=''):
             '<div class="readset" style="padding:14px;">'
             '<div class="row"><span>IPA 安装地址</span></div>'
             '<div class="row" style="-webkit-box-orient:vertical;-webkit-box-align:start;">'
-            '<input type="text" id="remoteUrl" placeholder="例如 https://你的域名/ipa/Fengyue-v0.8.78.ipa" '
+            '<input type="text" id="remoteUrl" placeholder="例如 https://你的域名/ipa/Fengyue-v0.8.79.ipa" '
             'style="width:92%;padding:10px;border:1px solid #d8cabc;border-radius:8px;font-size:15px;margin-bottom:10px;">'
             '<a class="nav pc-btn red" href="javascript:installRemote()" style="width:100%;margin-top:6px;">生成一键安装链接</a>'
             '</div></div>'
@@ -6752,7 +6828,7 @@ def install_remote_page(user='', pc=False, base=''):
             '2. 点「生成一键安装链接」，将出现 itms-services 安装地址。<br>'
             '3. 在 iPhone/iPad Safari 点击该地址，即可一键下载安装该 IPA。<br>'
             '<b>内置 IPA 地址：</b><br>'
-            f'<a class="nav pc-btn gray" href="https://v4.gh-proxy.org/https://github.com/youringer/fengyue/releases/download/v0.8.78/Fengyue.ipa" style="display:inline-block;margin:6px 6px 0 0;">枫阅 v0.8.78 IPA 直链</a>'
+            f'<a class="nav pc-btn gray" href="https://v4.gh-proxy.org/https://github.com/youringer/fengyue/releases/download/v0.8.79/Fengyue.ipa" style="display:inline-block;margin:6px 6px 0 0;">枫阅 v0.8.79 IPA 直链</a>'
             '</div>'
             '<script>'
             'function installRemote(){'

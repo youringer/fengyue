@@ -1474,7 +1474,20 @@ static NSMutableSet *gFYImageLoading = nil;
                                         timeoutInterval:15];
         NSURLResponse *resp = nil; NSError *err = nil;
         NSData *data = [NSURLConnection sendSynchronousRequest:req returningResponse:&resp error:&err];
-        UIImage *img = data ? [UIImage imageWithData:data] : nil;
+        // 番茄正文插图是 WebP，iOS6 UIImage 无法解码（显示为空白透明图），
+        // 检测 WebP 或解码失败时改走服务端 /imgproxy 转 JPEG
+        BOOL isWebP = data.length > 12 && !memcmp(data.bytes, "RIFF", 4) &&
+                      !memcmp((const char *)data.bytes + 8, "WEBP", 4);
+        UIImage *img = (!isWebP && data) ? [UIImage imageWithData:data] : nil;
+        if (!img) {
+            NSString *enc = [FYNetwork encode:key];
+            NSString *proxy = [[FYNetwork siteURL] stringByAppendingFormat:@"/imgproxy?u=%@", enc];
+            NSURLRequest *preq = [NSURLRequest requestWithURL:[NSURL URLWithString:proxy]
+                                                cachePolicy:NSURLRequestReloadIgnoringLocalCacheData
+                                            timeoutInterval:15];
+            NSData *pdata = [NSURLConnection sendSynchronousRequest:preq returningResponse:nil error:nil];
+            img = pdata ? [UIImage imageWithData:pdata] : nil;
+        }
         @synchronized (gFYImageCache) {
             [gFYImageLoading removeObject:key];
             if (img) [gFYImageCache setObject:img forKey:key];
